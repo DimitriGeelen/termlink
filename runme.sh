@@ -1770,6 +1770,13 @@ origin_reporting_guard() {
         s1="$(p31_json "$sc" 'v["activity"]["sessions"]["'"$sess"'"]["s1"]')"
         po="$(p31_json "$sc" '(v["activity"]["sessions"]["'"$sess"'"]["last_prompt"] or {}).get("origin","")')"
         pat="$(p31_json "$sc" '(v["activity"]["sessions"]["'"$sess"'"]["last_prompt"] or {}).get("at_ms","")')"
+        # T-3881: the last CHECKED human prompt, whatever came after it. The last prompt alone is
+        # always automated here: this agent's own runme watch delivers a task-notification to the
+        # main session before action 39 runs (run of 2026-11-28 12:14Z refused on exactly that).
+        # A sidecar older than T-3881 has no such field; the last_prompt reading stays the fallback.
+        local hat
+        hat="$(p31_json "$sc" '(v["activity"]["sessions"]["'"$sess"'"].get("last_human_prompt") or {}).get("at_ms","")')"
+        if [[ "$hat" =~ ^[0-9]+$ ]]; then po=human pat="$hat"; fi
         if [ -z "$sc" ]; then missing="the holder's sidecar ($agent) status unreadable"
         else
             [ -z "$s1" ] || [ "${s1#unknown}" != "$s1" ] && missing="S1 not bound (${s1:-no entry for $sess})"

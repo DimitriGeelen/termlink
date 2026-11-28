@@ -875,6 +875,57 @@ fn p1_restart_reads_the_persisted_last_prompt() {
     assert_eq!(cv(&bare, "s"), Conversation::None, "without persistence the person is unprotected");
 }
 
+/// T-3881: `last_human_prompt` remembers the last prompt whose CHECKED origin was human.
+/// runme action 39's lockout guard needs "a checked human prompt within 24 h"; reading
+/// `last_prompt` alone failed in the field, because the agent's own runme watch delivers a
+/// task-notification (automated) to the main session before action 39 runs.
+/// Rows: null before any human prompt; set by a human prompt; kept through a later automated
+/// prompt and through a "human" claim the receiver downgrades (it typed that line itself);
+/// survives a sidecar restart; a state written before this field restores it as null, not an error.
+/// Mutant control: drop the `last_human` assignment (or its persist line) and this goes red.
+#[test]
+fn t3881_last_human_prompt_survives_automated_prompts_and_restarts() {
+    let e = Estate::create_without_hub().unwrap();
+    let now = Arc::new(AtomicU64::new(5_000_000));
+    let r = rig_on(now.clone(), Some(open_store(&e)));
+    r.ev("s", "prompt_submit", 10, json!({"origin": "automated", "basis": "harness-mark"}));
+    assert!(r.act("s")["last_human_prompt"].is_null(), "no human prompt yet: {}", r.act("s"));
+    r.ev("s", "prompt_submit", 11, json!({"origin": "human", "basis": "inferred"}));
+    assert_eq!(r.m.last_prompt("s").unwrap().origin, Origin::Human);
+    let a = r.act("s");
+    assert_eq!(a["last_human_prompt"]["at_ms"], 11, "{a}");
+    assert_eq!(a["last_human_prompt"]["basis"], "inferred", "{a}");
+    // A task-notification after it: last_prompt moves on, last_human_prompt stays.
+    r.ev("s", "prompt_submit", 12, json!({"origin": "automated", "basis": "harness-mark"}));
+    let a = r.act("s");
+    assert_eq!(a["last_prompt"]["origin"], "automated", "{a}");
+    assert_eq!(a["last_human_prompt"]["at_ms"], 11, "an automated prompt does not clear it: {a}");
+    // A "human" claim the receiver downgrades (it typed that line itself) does not count.
+    r.m.note_typed("s", &["m-1".into()]);
+    r.ev("s", "prompt_submit", 13, json!({"origin": "human", "basis": "inferred", "doorbell_ids": ["m-1"]}));
+    assert_eq!(r.m.last_prompt("s").unwrap().origin, Origin::Automated);
+    assert_eq!(r.act("s")["last_human_prompt"]["at_ms"], 11, "a downgraded claim is not a human prompt");
+    drop(r);
+
+    // Restart: read back from the persisted state.
+    now.fetch_add(30_000, Ordering::SeqCst);
+    let r = rig_on(now.clone(), Some(open_store(&e)));
+    let a = r.act("s");
+    assert_eq!(a["last_human_prompt"]["at_ms"], 11, "survives a restart: {a} {:?}", r.m.counters());
+    drop(r);
+
+    // A state written before T-3881 (no last_human): restores, with the field null.
+    let st = open_store(&e);
+    let mut doc: Value = serde_json::from_str(&st.read_state(STATE_NAME).unwrap().unwrap()).unwrap();
+    doc["sessions"]["s"].as_object_mut().unwrap().remove("last_human");
+    st.write_state(STATE_NAME, &doc.to_string()).unwrap();
+    drop(st);
+    let r = rig_on(now.clone(), Some(open_store(&e)));
+    assert_eq!(r.m.counters().restored, 1, "{:?}", r.m.counters());
+    assert!(r.m.last_prompt("s").is_some(), "the rest of the state is still restored");
+    assert!(r.act("s")["last_human_prompt"].is_null(), "an old state restores it as null");
+}
+
 /// The turn stop is persisted with the prompt, so the window after a restart
 /// ends 120 s after the stop; a later report after the restart is persisted
 /// again; ordering against the restored READY record still applies (FCW-3).

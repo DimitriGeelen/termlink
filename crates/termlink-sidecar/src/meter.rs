@@ -469,6 +469,10 @@ struct Session {
     /// The last tick's `lstat` of the transcript failed (F-28).
     tr_unreadable: bool,
     last_prompt: Option<Prompt>,
+    /// T-3881: (at_ms, basis) of the last prompt whose CHECKED origin was human. A later
+    /// automated prompt (a task-notification, a doorbell) leaves it in place, so a reader
+    /// can ask "did a person prompt this session recently?" whatever arrived since.
+    last_human: Option<(u64, String)>,
     /// rx of the first turn_stop or READY report after the last prompt.
     stopped: Option<u64>,
     tool: Option<(String, u64)>,
@@ -650,6 +654,8 @@ impl Meter {
                 json!({
                     "ready": s.ready.as_ref().map(|r| json!({"state": r.state, "at_ms": r.at_ms, "ord": r.ord.view(), "rx_mono": r.rx_mono, "seq": r.seq, "epoch": r.epoch.to_string()})),
                     "last_prompt": s.last_prompt.as_ref().map(|p| json!({"origin": p.origin.name(), "basis": p.basis, "at_ms": p.at_ms, "ord": p.ord.view(), "rx_mono": p.rx_mono, "doorbell_ids": p.doorbell_ids})),
+                    // T-3881: restored with the rest, so a sidecar restart (runme 4b) keeps it.
+                    "last_human": s.last_human.as_ref().map(|(at, basis)| json!({"at_ms": at, "basis": basis})),
                     "stopped": s.stopped,
                     "ended": s.ended,
                     // T-3787: restored only if that pid still has this start time.
@@ -878,6 +884,9 @@ impl Meter {
                 // T-3779 (04 17.5.c, 06 AL-1): no basis field (or null) IS basis `absent`,
                 // the only basis of an `unknown` report; it is not an inconsistent pair.
                 let (origin, basis) = check_origin(counters, s("origin").unwrap_or(""), s("basis").unwrap_or("absent"), &ids, &typed_ids, origin_s1, rx, prev, last_typed);
+                if origin == Origin::Human {
+                    sess.last_human = Some((at_ms, basis.to_string()));
+                }
                 sess.last_prompt = Some(Prompt { origin, basis, at_ms, ord: ord.clone(), rx_mono: rx, doorbell_ids: ids });
                 sess.stopped = None;
             }
@@ -1241,6 +1250,8 @@ impl Meter {
             "watchdog": watchdog,
             "ready": s.ready.as_ref().map(|r| json!({"state": r.state, "at_ms": r.at_ms, "ord": r.ord.view(), "rx_mono": r.rx_mono, "seq": r.seq, "sidecar_epoch": r.epoch, "current_epoch": r.epoch == self.epoch})),
             "last_prompt": s.last_prompt.as_ref().map(|p| json!({"origin": p.origin.name(), "basis": p.basis, "at_ms": p.at_ms, "ord": p.ord.view(), "rx_mono": p.rx_mono, "doorbell_ids": p.doorbell_ids})),
+            // T-3881: the last prompt whose checked origin was human (null until one arrives).
+            "last_human_prompt": s.last_human.as_ref().map(|(at, basis)| json!({"at_ms": at, "basis": basis})),
             "turn_stopped": s.stopped,
             "interactive": s.interactive,
             "transcript": s.transcript.is_some(),
@@ -1543,9 +1554,15 @@ fn restore(raw: &str, boot: Option<&str>, start_of: &dyn Fn(u32) -> Option<u64>)
             .get("harness")
             .and_then(|h| Some((u32::try_from(h.get("pid")?.as_u64()?).ok()?, h.get("start")?.as_u64()?)))
             .filter(|(pid, start)| *pid > 1 && start_of(*pid) == Some(*start));
+        // T-3881: optional and lenient: a state written before it (or a malformed entry) restores
+        // as "no human prompt seen", never as an error that would drop the whole state.
+        let last_human = e
+            .get("last_human")
+            .and_then(|h| Some((h.get("at_ms")?.as_u64()?, h.get("basis")?.as_str()?.to_owned())));
         let sess = Session {
             ready,
             last_prompt,
+            last_human,
             stopped: e.get("stopped").and_then(Value::as_u64),
             ended: e.get("ended").and_then(Value::as_bool).unwrap_or(false),
             harness_pid: harness.map(|h| h.0),

@@ -506,7 +506,9 @@ case "\$1 \$2" in
   "sidecar status")
     [ "\${FAKE_ORG_SC:-}" = none ] && exit 2
     s1="\${FAKE_ORG_S1:-known}"; po="\${FAKE_ORG_PO:-human}"; pat="\${FAKE_ORG_PAT:-1000000}"
-    printf '{"activity":{"sessions":{"S-1":{"s1":"%s","last_prompt":{"origin":"%s","at_ms":%s}}}}}\n' "\$s1" "\$po" "\$pat" ;;
+    # T-3881: FAKE_ORG_SCLH = the sidecar's last_human_prompt.at_ms (absent = a sidecar older than T-3881).
+    lhp=""; [ -n "\${FAKE_ORG_SCLH:-}" ] && lhp=',"last_human_prompt":{"at_ms":'"\$FAKE_ORG_SCLH"',"basis":"inferred"}'
+    printf '{"activity":{"sessions":{"S-1":{"s1":"%s","last_prompt":{"origin":"%s","at_ms":%s}%s}}}}\n' "\$s1" "\$po" "\$pat" "\$lhp" ;;
   *) exit 4 ;;
 esac
 EOS
@@ -3976,6 +3978,16 @@ org_reset; out=$(RUNME_ORG_GO="$GO" run); x=$(s39 "$out")
 if echo "$x" | grep_all 'OK      010-termlink: claude-code switched to origin reporting and read back' && [ -f "$ORG/on" ] && [ "$(cat "$ORG/switched-at")" = 1000000 ]; then ok "39: go and ready => switched, read back, switch time recorded"; else bad "39 switch" "$x"; fi
 org_reset; out=$(RUNME_ORG_GO="$GO" FAKE_ORG_STUCK=1 run); rc=$?; x=$(s39 "$out")
 if [ "$rc" = 1 ] && echo "$x" | grep_all 'FAILED  010-termlink: the switch did not read back as on' && [ ! -f "$ORG/switched-at" ]; then ok "39: a switch that does not read back => FAILED"; else bad "39 readback" "rc=$rc: $x"; fi
+# T-3881 (run of 2026-11-28 12:14Z): the last prompt is the agent's own watch notification (automated),
+# but the sidecar remembers a checked human prompt minutes earlier => ready, switched.
+org_reset; out=$(RUNME_ORG_GO="$GO" FAKE_ORG_PO=automated FAKE_ORG_PAT=1000000 FAKE_ORG_SCLH=990000 run); x=$(s39 "$out")
+if echo "$x" | grep_all 'OK      010-termlink: claude-code switched to origin reporting and read back' && [ -f "$ORG/on" ]; then
+    ok "39: last prompt automated but a fresh last_human_prompt => ready, switched (T-3881)"
+else bad "39 last_human" "$x"; fi
+org_reset; out=$(RUNME_ORG_GO="$GO" FAKE_ORG_PO=automated FAKE_ORG_SCLH=1 RUNME_ORG_NOW_MS=999999999 run); rc=$?; x=$(s39 "$out")
+if [ "$rc" = 1 ] && echo "$x" | grep_all 'the lockout guard refuses: the last human prompt is older than 86400s' && [ ! -f "$ORG/on" ]; then
+    ok "39: a last_human_prompt older than 24 h => still refused (T-3881)"
+else bad "39 last_human stale" "rc=$rc: $x"; fi
 # on: the revert check
 org_reset; touch "$ORG/on"; out=$(run); x=$(s39 "$out")
 if echo "$x" | grep_all 'switched outside this action; the 3600s revert clock starts now' && [ "$(cat "$ORG/switched-at")" = 1000000 ] && [ -f "$ORG/on" ]; then ok "39: on without a switch record => clock starts, nothing reverted"; else bad "39 outside" "$x"; fi
