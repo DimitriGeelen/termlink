@@ -29,3 +29,4 @@ SIDECAR_DM_ADDRESS_KEYS: 6738c073bbcc587a
 HOST: 0.0.0.0
 SIDECAR_INBOX_ALIASES: termlink
 SIDECAR_W1_PROMPT_ORIGIN: 1
+TERMLINK_SIDECAR_SOCKET: /var/lib/termlink/sidecar/claude-termlink.send.sock
