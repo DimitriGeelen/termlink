@@ -56,6 +56,50 @@ while read -r sum path; do
 done < "$PINS"
 client="$tmp/client/$(basename "$client")"
 
+# --- node1 health gate (T-3885): ring20's node1-watch asks clients to hold submissions while node1 is not healthy
+# ("Hold new submissions until feed.health is healthy again"). Node1's own verdict is the newest pool:feed document
+# on its hub: health.state, generated_at, stale_after_s. Proceed only on a FRESH "healthy"; else re-read every
+# FEED_POLL_S up to FEED_WAIT_S, then exit 2 (could not run) with nothing submitted. Unreadable counts as not healthy.
+FEED_HUB="${POOL_RUN_FEED_HUB:-192.168.10.122:19100}"
+FEED_CMD="${POOL_RUN_FEED_CMD:-termlink channel subscribe pool:feed --hub $FEED_HUB --cursor 0 --limit 5 --json}"
+FEED_WAIT_S="${POOL_RUN_FEED_WAIT_S:-2700}"; FEED_POLL_S="${POOL_RUN_FEED_POLL_S:-300}"
+feed_verdict() {  # prints "healthy" or the reason it is not
+    timeout 60 $FEED_CMD 2>/dev/null | "$PY" -I -c '
+import base64, json, sys, time
+from datetime import datetime
+best = None
+for line in sys.stdin:
+    try: r = json.loads(line)
+    except ValueError: continue
+    if isinstance(r, dict) and r.get("payload_b64") and (best is None or r.get("offset", -1) > best.get("offset", -1)): best = r
+if best is None: print("no pool:feed document readable"); sys.exit()
+try: d = json.loads(base64.b64decode(best["payload_b64"]))
+except Exception: print("pool:feed document unparseable"); sys.exit()
+h = d.get("health") or {}
+try: age = time.time() - datetime.fromisoformat(str(d.get("generated_at")).replace("Z", "+00:00")).timestamp()
+except ValueError: print("pool:feed has no readable generated_at"); sys.exit()
+lim = 2 * int(d.get("stale_after_s") or 180)
+if age > lim: print(f"pool:feed is stale ({int(age)} s old, limit {lim} s)")
+elif h.get("state") != "healthy":
+    st = h.get("state") or "unknown"
+    print("node1 health is " + str(st) + ": " + ("; ".join(map(str, h.get("reasons") or [])) or "no reason given"))
+else: print("healthy")
+' 2>/dev/null || echo "pool:feed could not be read"
+}
+if [ "${POOL_RUN_NO_HEALTH_GATE:-0}" = 1 ]; then
+    echo "pool-run: node1 health gate skipped (POOL_RUN_NO_HEALTH_GATE=1)"
+else
+    waited=0
+    while v="$(feed_verdict)"; v="${v:-pool:feed could not be read}"; [ "$v" != healthy ]; do
+        if [ "$waited" -ge "$FEED_WAIT_S" ]; then
+            die "node1 not healthy after ${waited}s ($v); nothing submitted (ring20: hold submissions until feed.health is healthy)"
+        fi
+        echo "pool-run: waiting for node1: $v (re-check in ${FEED_POLL_S}s, waited ${waited}s of ${FEED_WAIT_S}s)"
+        sleep "$FEED_POLL_S"; waited=$((waited + FEED_POLL_S))
+    done
+    echo "pool-run: node1 health: healthy (pool:feed fresh)"
+fi
+
 out="$OUT_ROOT/$(date -u +%Y%m%dT%H%M%SZ)-$kind-${commit:0:12}"
 mkdir -p "$out" || die "cannot create $out"
 printf 'ADVISORY: pool result, not a gate (T-3858 risk 3, T-3859). Task closure and releases keep their local runs.\ncommit %s, kind %s\n' "$commit" "$kind" > "$out/ADVISORY.txt"

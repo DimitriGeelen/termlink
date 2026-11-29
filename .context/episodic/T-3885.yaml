@@ -1,0 +1,76 @@
+# ============================================================================
+# EPISODIC MEMORY - T-3885: pool-run.sh waits for node1's pool:feed health before submitting, and skips (exit 2) while node1 is unhealthy
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-11-29T13:10:19Z
+# ============================================================================
+
+task_id: T-3885
+task_name: "pool-run.sh waits for node1's pool:feed health before submitting, and skips (exit 2) while node1 is unhealthy"
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-11-29T13:08:08Z
+completed: 2026-11-29T13:09:59Z
+duration_days: 0
+updates_count: 2
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  ring20 asks clients to hold submissions while node1 is CANARY; pool-run.sh submitted regardless
+
+# Key outcomes
+outcomes:
+  - 'Before submitting, pool-run.sh reads the newest pool:feed document and proceeds only when `health.state` is `healthy` and `generated_at` is within 2 × `stale_after_s` of now'
+  - 'Not healthy, stale or unreadable: re-read every POOL_RUN_FEED_POLL_S (default 300) up to POOL_RUN_FEED_WAIT_S (default 2700); then exit 2 naming the last reason, nothing submitted; each wait line names the reason'
+  - '`POOL_RUN_NO_HEALTH_GATE=1` skips the gate (said in the output); seams POOL_RUN_FEED_CMD / POOL_RUN_FEED_HUB for fixtures'
+  - 'tests/pool-run-fixtures.sh: healthy runs; canary-then-healthy runs after one wait; never healthy, stale and unreadable each rc 2 with nothing submitted; bypass runs; all earlier cases still pass'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  # No challenges detected in commit messages
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  # No artifacts found in git
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  # No git timeline available
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 0 commit(s), 1 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 1
+  commits: 1
+  files_changed: 5
+  lines_added: 559
+  lines_removed: 2
+  footprint_refreshed_at: '2026-11-29T13:10:51Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-3885-pool-runsh-waits-for-node1s-poolfeed-hea.md
+generated_by: context-agent-hybrid
