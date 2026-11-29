@@ -32,6 +32,18 @@ run() { RUNME_CRON_DIR="$TMP/cron" bash "$RUNME" "$@" 2>&1; }
 
 mkdir -p "$TMP/cron"
 
+# T-3884: every run posts a start and a finish notice; the fake records them (FAKE_NOTICE_FAIL=1 refuses,
+# FAKE_NOTICE_HANG=1 hangs past RUNME_NOTICE_TIMEOUT_S).
+cat > "$TMP/notice" <<EOS
+#!/usr/bin/env bash
+[ "\${FAKE_NOTICE_HANG:-}" = 1 ] && sleep 30
+printf '%s\n' "\$*" >> "$TMP/notices.log"
+[ "\${FAKE_NOTICE_FAIL:-}" = 1 ] && exit 1
+exit 0
+EOS
+chmod +x "$TMP/notice"
+export RUNME_NOTICE_CMD="$TMP/notice" RUNME_NOTICE_TIMEOUT_S=2
+
 # T-3311 (action 21): fake `fleet governor-status --json`. $FAKE_SWEEP_FILE holds the
 # hub's interval; default 3600 = already on, so every other case skips action 21
 # without touching a real hub.
@@ -4083,6 +4095,27 @@ if [ "$rc" = 1 ] && echo "$x" | grep_all "FAILED  fw config set TERMLINK_SIDECAR
 mrl_reset; out=$(RUNME_ORG_SOCK_DIR="$MRL" run); rc=$?; x=$(s42 "$out")
 if [ "$rc" = 1 ] && echo "$x" | grep_all 'FAILED  the holder.s W1 sidecar socket .* is not a socket' && [ -d "$MRL/proc/100" ]; then ok "42: no sidecar socket => FAILED, nothing ended"; else bad "42 nosocket" "rc=$rc: $x"; fi
 rm -rf "$MRL/proc" "$MRL/inject.log"; mkdir -p "$MRL/proc"
+
+# T-3884 — every run posts a start and a finish notice to the main session; a failing one changes nothing.
+rm -f "$TMP/notices.log"; out=$(run); rc=$?
+n1="$(sed -n 1p "$TMP/notices.log" 2>/dev/null)"; n2="$(sed -n 2p "$TMP/notices.log" 2>/dev/null)"
+if echo "$n1" | grep_all -E '^--event start --run-id runme-[0-9TZ]+-[0-9]+ --log .*/runme-[0-9TZ]+-[0-9]+\.log$' \
+   && echo "$n2" | grep_all -E "^--event finish --run-id runme-[0-9TZ]+-[0-9]+ --log .*\.log --rc $rc\$" \
+   && [ "$(grep -c . "$TMP/notices.log")" = 2 ] && echo "$out" | grep_all 'notice: start posted to the main session' \
+   && echo "$out" | tail -1 | grep_all "finished rc=$rc"; then ok "notice: a run posts start then finish (with its rc and log); the finished line stays last (T-3884)"; else bad "notice posted" "rc=$rc n1=$n1 n2=$n2"; fi
+base_rc=$rc
+out=$(FAKE_NOTICE_FAIL=1 run); rc=$?
+if [ "$rc" = "$base_rc" ] && echo "$out" | grep_all 'notice: start NOT posted to the main session (the run is unaffected)' && echo "$out" | tail -1 | grep_all "finished rc=$rc"; then ok "notice: a refused notice leaves the rc and the finished line unchanged (T-3884)"; else bad "notice refused" "rc=$rc base=$base_rc"; fi
+t0=$(date +%s); out=$(FAKE_NOTICE_HANG=1 run); rc=$?; t1=$(date +%s)
+if [ "$rc" = "$base_rc" ] && echo "$out" | tail -1 | grep_all "finished rc=$rc" && [ $((t1 - t0)) -lt 25 ]; then ok "notice: a hanging notice is cut off by its timeout; rc and finished line unchanged (T-3884)"; else bad "notice hang" "rc=$rc base=$base_rc took $((t1 - t0))s"; fi
+# the helper itself, against the REAL vendored receiver and a temp project root
+NP="$TMP/t3884"; mkdir -p "$NP"; NH="$REPO_ROOT/scripts/lib/runme-notice.py"
+PROJECT_ROOT="$NP" python3 "$NH" --event finish --run-id runme-1-2 --log /x/runme-1-2.log --rc 1 >/dev/null 2>&1; r1=$?
+f="$(grep -rl 'runme.sh finish: run runme-1-2, exit code 1, log /x/runme-1-2.log' "$NP/.context" 2>/dev/null | head -1)"
+PROJECT_ROOT="$NP" python3 "$NH" --event finish --run-id runme-1-2 --log /x/runme-1-2.log --rc 1 >/dev/null 2>&1; r2=$?
+PROJECT_ROOT="$NP" python3 "$NH" --event finish --run-id runme-1-2 --log /x/runme-1-2.log --rc 0 >/dev/null 2>&1; r3=$?
+PROJECT_ROOT="$NP" python3 "$NH" --event finish --run-id 'bad id' --log /x --rc 0 >/dev/null 2>&1; r4=$?
+if [ "$r1" = 0 ] && [ -n "$f" ] && grep -q '"notice": true' "$f" && grep -q '010-termlink-runme' "$f" && [ "$r2" = 0 ] && [ "$r3" = 1 ] && [ "$r4" = 2 ]; then ok "runme-notice.py: stored as a notice from 010-termlink-runme; same again 0; same id other content refused 1; bad id 2 (T-3884)"; else bad "runme-notice.py" "r1=$r1 r2=$r2 r3=$r3 r4=$r4 f=$f"; fi
 
 echo ""
 echo "----------------------------------------"

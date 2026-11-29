@@ -135,7 +135,7 @@ if : > "$RUNME_LOG" 2>/dev/null; then
     exec > >(tee -a "$RUNME_LOG") 2>&1
     # The rc line is the reader's success/failure signal; print it on every exit path.
     echo "$RUNME_LOG" > "$RUNME_LOCK/log"
-    trap 'rc=$?; release_lock; printf "\n=== runme.sh finished rc=%s at %s — log: %s ===\n" "$rc" "$(date -u +%FT%TZ)" "$RUNME_LOG"' EXIT
+    trap 'rc=$?; release_lock; printf "\n=== runme.sh finished rc=%s at %s — log: %s ===\n" "$rc" "$(date -u +%FT%TZ)" "$RUNME_LOG"; runme_notice finish "$rc"' EXIT
 else
     LOG_NOTE="${LOG_NOTE:+$LOG_NOTE; }could not create any log file — output is terminal-only"
     RUNME_LOG=""
@@ -143,6 +143,24 @@ fi
 printf '=== runme.sh start %s  args=[%s]  uid=%s  head=%s ===\n' \
     "$(date -u +%FT%TZ)" "$RUNME_ARGS" "$(id -u)" "$(git -C "$PROJECT_ROOT" rev-parse --short HEAD 2>/dev/null || echo '?')"
 [ -n "$RUNME_LOG" ] && printf 'log: %s\n' "$RUNME_LOG"
+# T-3884: tell the main session a run started (and, from the EXIT trap, that it finished) through the
+# local sidecar receiver, which wakes an idle agent and survives a session restart; an agent-held watch
+# was the only trigger and missed two runs on 2026-11-29. Bounded, best effort: never changes the rc.
+# Seam (fixtures only): RUNME_NOTICE_CMD.
+seam NOTICE_CMD RUNME_NOTICE_CMD "python3 $PROJECT_ROOT/scripts/lib/runme-notice.py"
+NOTICE_TIMEOUT_S="${RUNME_NOTICE_TIMEOUT_S:-15}"
+RUNME_RUN_ID="$(basename "${RUNME_LOG:-none}" .log)"
+runme_notice() {  # <start|finish> [rc]
+    [ -n "$RUNME_LOG" ] || return 0
+    # finish: posted after the 'finished rc=' line and silent, so that line stays the log's last
+    if timeout "$NOTICE_TIMEOUT_S" $NOTICE_CMD --event "$1" --run-id "$RUNME_RUN_ID" --log "$RUNME_LOG" ${2:+--rc "$2"} </dev/null >/dev/null 2>&1; then
+        [ "$1" = finish ] || printf 'notice: %s posted to the main session (T-3884)\n' "$1"
+    else
+        [ "$1" = finish ] || printf 'notice: %s NOT posted to the main session (the run is unaffected) (T-3884)\n' "$1"
+    fi
+    return 0
+}
+runme_notice start
 [ -n "$LOG_NOTE" ] && printf 'note: %s\n' "$LOG_NOTE"
 
 # Refuse rather than half-apply. A partial application is worse than none: it

@@ -1,0 +1,21 @@
+id: scripts/lib/runme-notice.py
+name: runme-notice
+type: script
+subsystem: operations
+location: scripts/lib/runme-notice.py
+tags: []
+
+purpose: "runme-notice — runme.sh tells this project's main session that a run started or finished (T-3884)."
+purpose_source: docstring
+
+depends_on:
+  # Format: - target: <relative-path>
+  #          type: calls|reads|writes|triggers|renders
+  []
+
+depended_by:
+  # Same format as depends_on — filled by enrich.py or manually
+  []
+
+last_verified: 2026-11-29
+created_by: unknown
