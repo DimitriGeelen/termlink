@@ -4,10 +4,10 @@ name: "Sidecar status records each session's last CHECKED HUMAN prompt; runme ac
 description: >
   runme-20261128T121439Z: action 39's lockout guard refused the operator's go (ruling A) with 'no checked human prompt (last origin: automated)': it reads last_prompt, and the session's last prompt before action 39 is always a task-notification from the agent's own runme watch. Add last_human_prompt per session to sidecar status; guard reads it.
 
-status: started-work
+status: work-completed
 workflow_type: build
 owner: agent
-horizon: now
+horizon: null
 tags: []
 components: []
 related_tasks: []
@@ -38,8 +38,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-11-28T18:16:16Z
-last_update: 2026-11-28T18:16:16Z
-date_finished: null
+last_update: 2026-11-29T00:56:21Z
+date_finished: 2026-11-29T00:56:21Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -67,10 +67,10 @@ date_finished: null
 ## Acceptance Criteria
 
 ### Agent
-- [ ] `activity.sessions[s].last_human_prompt` is set by a prompt whose checked origin is human, survives later automated prompts, and is null until one arrives
-- [ ] It is persisted and restored with the session's state (same boot); a restored state without the field restores as null, never an error
-- [ ] runme action 39's readiness uses `last_human_prompt` (24 h freshness) and no longer refuses only because the last prompt was automated; fixtures cover it
-- [ ] termlink-sidecar tests pass (incl. a new test that fails without the change); clippy clean; runme fixtures pass
+- [x] `activity.sessions[s].last_human_prompt` is set by a prompt whose checked origin is human, survives later automated prompts, and is null until one arrives
+- [x] It is persisted and restored with the session's state (same boot); a restored state without the field restores as null, never an error
+- [x] runme action 39's readiness uses `last_human_prompt` (24 h freshness) and no longer refuses only because the last prompt was automated; fixtures cover it
+- [x] termlink-sidecar tests pass (incl. a new test that fails without the change); clippy clean; runme fixtures pass
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -274,6 +274,9 @@ date_finished: null
 # reports a FAIL ("Enforcement baseline CHANGED") that accumulates silently.
 # Origin: T-1849/T-1730/T-1731 each added a legitimate hook without refreshing
 # the baseline — FAIL sat for multiple sessions until T-1886 cleaned up.
+mkdir -p .context/working/t3881-rt && env -u PROJECT_ROOT TERMLINK_RUNTIME_DIR=.context/working/t3881-rt TERMLINK_BIN=$(command -v termlink) cargo test -p termlink-sidecar --test meter_tests t3881 > .context/working/.t3881.out 2>&1 && grep -q "test result: ok. 1 passed" .context/working/.t3881.out
+grep -q 'get("last_human_prompt")' runme.sh
+grep -q '"last_human_prompt"' crates/termlink-sidecar/src/meter.rs
 
 ## RCA
 
@@ -291,7 +294,17 @@ date_finished: null
      bug-class AND this section is empty/template-only. Use --skip-rca to bypass (logged).
 -->
 
+**Symptom:** runme action 39 refused a recorded operator go with "no checked human prompt (last origin: automated)" minutes after the operator typed a prompt.
+**Root cause:** the guard read `last_prompt`, the most recent prompt of any origin. The agent's own runme START watch delivers a task-notification (origin automated/harness-mark) when a run starts, so the newest prompt at action 39 is always automated; the sidecar kept no separate record of the last human one.
+**Why structurally allowed:** the fixtures for action 39 fed one prompt per case, never a human prompt followed by an automated one, so "last prompt" and "last human prompt" were indistinguishable in test.
+**Prevention:** meter test `t3881_last_human_prompt_survives_automated_prompts_and_restarts` and runme fixtures "39 last_human" / "39 last_human stale" (both killed by a mutant that drops the read, 485/2 on 2026-11-29).
+
 ## Evolution
+
+### 2026-11-29 — the first live run after the fix still refused, for a different reason
+- **What changed:** runme-20261129T002519Z installed the fixed binary (0.12.13+452.g5eb51d66c) and restarted the sidecars, then action 39 refused with "S1 not bound; no checked human prompt (last origin: none)". The cause is not this fix: the main session had been reopened at 2026-11-28 21:16Z with a bare `claude --resume`, which does not set `TERMLINK_SIDECAR_SOCKET`, so every W1 hook in it is a no-op (sidecar's last report from the session: 18:45Z, before the resume).
+- **Plan impact:** none to this task. Going live needs the session started through `scripts/tl-claude.sh --sidecar`, then a typed prompt, then a runme run.
+- **Triggered:** reported to the operator; T-3694 step 5 waits on the relaunch.
 
 <!-- REQUIRED for arc-tagged build tasks (tags include arc:*). Captures how
      understanding evolved during build — what was learned that wasn't known at
@@ -371,3 +384,16 @@ date_finished: null
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-3881-sidecar-status-records-each-sessions-las.md
 - **Context:** Initial task creation
+
+### 2026-11-29T00:56:21Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-ed1f9fa9
+- **Timestamp:** 2026-11-29T00:56:29Z
+- **Catalogue:** v1.3-seed
+- **Overall:** PASS
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** none

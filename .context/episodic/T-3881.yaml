@@ -1,0 +1,76 @@
+# ============================================================================
+# EPISODIC MEMORY - T-3881: Sidecar status records each session's last CHECKED HUMAN prompt; runme action 39 reads it (guard refused because the last prompt is always a watch notification)
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-11-29T00:56:39Z
+# ============================================================================
+
+task_id: T-3881
+task_name: "Sidecar status records each session's last CHECKED HUMAN prompt; runme action 39 reads it (guard refused because the last prompt is always a watch notification)"
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-11-28T18:16:16Z
+completed: 2026-11-29T00:56:21Z
+duration_days: 1
+updates_count: 2
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  runme-20261128T121439Z: action 39's lockout guard refused the operator's go (ruling A) with 'no checked human prompt (last origin: automated)': it reads last_prompt, and the session's last prompt before action 39 is always a task-notification from the agent's own runme watch. Add last_human_prompt per session to sidecar status; guard reads it.
+
+# Key outcomes
+outcomes:
+  - '`activity.sessions[s].last_human_prompt` is set by a prompt whose checked origin is human, survives later automated prompts, and is null until one arrives'
+  - 'It is persisted and restored with the session''s state (same boot); a restored state without the field restores as null, never an error'
+  - 'runme action 39''s readiness uses `last_human_prompt` (24 h freshness) and no longer refuses only because the last prompt was automated; fixtures cover it'
+  - 'termlink-sidecar tests pass (incl. a new test that fails without the change); clippy clean; runme fixtures pass'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  # No challenges detected in commit messages
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  # No artifacts found in git
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  # No git timeline available
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 0 commit(s), 400 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 400
+  commits: 1
+  files_changed: 3
+  lines_added: 128
+  lines_removed: 8
+  footprint_refreshed_at: '2026-11-29T00:56:52Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-3881-sidecar-status-records-each-sessions-las.md
+generated_by: context-agent-hybrid
