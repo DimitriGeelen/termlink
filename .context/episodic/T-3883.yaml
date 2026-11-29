@@ -1,0 +1,78 @@
+# ============================================================================
+# EPISODIC MEMORY - T-3883: Run AEF ontology agent measure_split_r3.py read-only and return summary counts only
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-11-29T13:06:06Z
+# ============================================================================
+
+task_id: T-3883
+task_name: "Run AEF ontology agent measure_split_r3.py read-only and return summary counts only"
+workflow_type: test
+enrichment_status: complete  # AC checked + decisions recorded
+
+# Timeline
+created: 2026-11-29T11:16:36Z
+completed: 2026-11-29T13:05:57Z
+duration_days: 0
+updates_count: 2
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  Operator ruling A 2026-11-29: run the pinned script once, read-only, send back only summary counts and rates
+
+# Key outcomes
+outcomes:
+  - 'Script received over TermLink and pinned: SHA-256 79daa0af21f21291ad5614a137b0091ee73c2211a9d1ff0a6b2410e90a9a1567 verified; read in full (git log/ls-tree/cat-file/rev-parse only; no writes, no network)'
+  - 'Run once with `python3 -I` against /opt/termlink from the scratch directory; full output stays in scratch, never committed or sent'
+  - 'The reply carries only the requested summary fields and exclusion counts by reason category; shown to the operator before sending (operator: "yes, send", 2026-11-29; delivered RECEIVED, client_msg_id 1fb517ad-3d49-40bb-aae7-91aefab2b52f)'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  # No challenges detected in commit messages
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  - decision: '2026-11-29 — run the ontology agent''s measure: A, run in full, summary only (operator ruling)'
+    chose: 'A — run measure_split_r3.py once in full, read-only, return only the summary counts/rates and exclusions by reason.'
+    rationale: 'pinned (sha256 79daa0af…), read in full, read-only and offline; only counts leave the project. Operator: "proceed as suggested" (2026-11-29) after the brief recommending A; reply approved with "yes, send".'
+    alternatives_rejected: ['B (limit; less representative), C (decline; the usual risk does not apply), D (defer; no reason). - **Left open:** any future script version needs a new ruling.']
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  # No artifacts found in git
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  # No git timeline available
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 1 commit(s), 109 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 109
+  commits: 2
+  files_changed: 9
+  lines_added: 1013
+  lines_removed: 16
+  footprint_refreshed_at: '2026-11-29T13:06:15Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-3883-run-aef-ontology-agent-measuresplitr3py-.md
+generated_by: context-agent-hybrid
