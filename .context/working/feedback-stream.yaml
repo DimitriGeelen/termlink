@@ -25893,3 +25893,21 @@ scan_id: R-ed1f9fa9
 task_id: T-3881
 payload:
   task_file: .tasks/active/T-3881-sidecar-status-records-each-sessions-las.md
+---
+kind: scan_emitted
+timestamp: '2026-11-29T11:17:31Z'
+scan_id: R-b2d89c52
+task_id: T-3882
+payload:
+  overall: PASS
+  finding_count: 0
+  suppressed_count: 0
+  auto_ticked_count: 0
+  catalogue_version: v1.3-seed
+---
+kind: verdict_recorded
+timestamp: '2026-11-29T11:17:31Z'
+scan_id: R-b2d89c52
+task_id: T-3882
+payload:
+  task_file: .tasks/active/T-3882-runme-relaunches-the-main-claude-session.md

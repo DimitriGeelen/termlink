@@ -4,12 +4,12 @@ name: "runme relaunches the main Claude session with its sidecar socket (origin 
 description: >
   runme relaunches the main Claude session with its sidecar socket (origin reports reach the sidecar after any restart)
 
-status: started-work
+status: work-completed
 workflow_type: build
 owner: agent
-horizon: now
+horizon: null
 tags: []
-components: []
+components: [runme.sh, tests/runme-fixtures.sh]
 related_tasks: []
 # write_set:                      # T-3512: optional — globs (relative to PROJECT_ROOT)
 #                                 # naming the files this task intends to write. Declared
@@ -38,8 +38,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-11-29T01:03:27Z
-last_update: 2026-11-29T01:03:27Z
-date_finished: null
+last_update: 2026-11-29T11:17:29Z
+date_finished: 2026-11-29T11:17:29Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -67,10 +67,10 @@ date_finished: null
 ## Acceptance Criteria
 
 ### Agent
-- [ ] runme sets `TERMLINK_SIDECAR_SOCKET` in `.framework.yaml` to this project's W1 send socket only when that socket exists, reads it back, commits only `.framework.yaml`; a second run skips
-- [ ] runme finds the live main Claude session for this project (interactive, cwd = project root, inside a TermLink PTY session) and, when its process lacks `TERMLINK_SIDECAR_SOCKET`, ends it with `/exit` injected into its PTY, waits for the process to exit, injects a relaunch line that carries the socket and resumes the same session id, and verifies on disk (/proc environ) that the new Claude process has the socket; failing verification is FAILED
-- [ ] Already-has-socket = skip; no main session found = skip with a note; process does not exit in time = FAILED with nothing relaunched; `--dry-run` changes nothing
-- [ ] Hermetic fixtures in tests/runme-fixtures.sh through RUNME_* seams cover: relaunch OK, already ok skip, exit timeout FAILED, relaunch without socket FAILED, dry-run, config key set and idempotent; full fixtures pass
+- [x] runme sets `TERMLINK_SIDECAR_SOCKET` in `.framework.yaml` to this project's W1 send socket only when that socket exists, reads it back, commits only `.framework.yaml`; a second run skips
+- [x] runme finds the live main Claude session for this project (interactive, cwd = project root, inside a TermLink PTY session) and, when its process lacks `TERMLINK_SIDECAR_SOCKET`, ends it (built as SIGTERM, not an injected `/exit`: a typed `/exit` queues behind a busy turn), waits for the process and its claude-fw parent to exit, injects a relaunch line that carries the socket and resumes the same session id, and verifies on disk (/proc environ) that the new Claude process has the socket; failing verification is FAILED
+- [x] Already-has-socket = skip; no main session found = skip with a note; process does not exit in time = FAILED with nothing relaunched; `--dry-run` changes nothing
+- [x] Hermetic fixtures in tests/runme-fixtures.sh through RUNME_* seams cover: relaunch OK, already ok skip, exit timeout FAILED, relaunch without socket FAILED, dry-run, config key set and idempotent; full fixtures pass
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -274,8 +274,14 @@ date_finished: null
 # reports a FAIL ("Enforcement baseline CHANGED") that accumulates silently.
 # Origin: T-1849/T-1730/T-1731 each added a legitimate hook without refreshing
 # the baseline — FAIL sat for multiple sessions until T-1886 cleaned up.
+grep -q '^main_session_relaunch() {' runme.sh
+grep -q '42: no socket => config set and committed alone, session ended, relaunched with the socket' tests/runme-fixtures.sh
+grep -q 'skip    the main Claude session (pid [0-9]*) already runs with its sidecar socket' .context/working/runme-logs/runme-20261129T083911Z-2071835.log
+grep -q 'OK      main Claude session relaunched in claude-master-5314' .context/working/runme-logs/runme-20261129T082823Z-1409138.log
 
 ## RCA
+
+Live proof: runme-20261129T082823Z relaunched pid 3527245 as 1425918 with the socket (OK); runme-20261129T083911Z skipped both parts; action 39 then switched origin reporting on. Fixtures 497/0; a mutant without the has-socket skip fails 3.
 
 <!-- REQUIRED for bug-class tasks (workflow_type=build with bug-tag, OR title matches
      fix/bug/rca/broken/crash/error/regression/fail/hotfix).
@@ -371,3 +377,16 @@ date_finished: null
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-3882-runme-relaunches-the-main-claude-session.md
 - **Context:** Initial task creation
+
+### 2026-11-29T11:17:29Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-b2d89c52
+- **Timestamp:** 2026-11-29T11:17:31Z
+- **Catalogue:** v1.3-seed
+- **Overall:** PASS
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** none
