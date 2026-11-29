@@ -20,7 +20,8 @@
 #
 # Fields: id, name, harness_class, cost_class (internal|paid), approval_required,
 # cost_estimate_method, description, and optional match: — regexes tried against a
-# Bash command by the hook, case-sensitive (default: the id as a whole word). A paid backend must
+# Bash command by the hook, case-sensitive (default, T-5446: an INVOCATION — the id, the binary's basename or path as a
+# command word, or `--worker-kind <kind>`; a mere mention in a path or message passes). A paid backend must
 # have approval_required: true.
 #
 # Optional vision: true|false (T-4944, operator "vision-gated" 2026-11-01): whether this kind's
@@ -114,7 +115,7 @@ backends:
     cost_class: "internal"
     approval_required: false
     cost_estimate_method: "unmetered"
-    description: "Antigravity 1.1.15 CLI on the operator's Google account; runs as user dimitri-mint-dev via sudo -n -u dimitri-mint-dev -H <binary> -p ... --mode plan --sandbox (operator approved 2026-09-30; the absolute path is needed because sudo's secure_path does not include ~/.local/bin). Third rung-5 panel seat: moved ahead of opencode by the operator 2026-11-23 (opencode votes were refused three times on citation format, T-5301)."
+    description: "Antigravity 1.5.x CLI (1.5.18 seen 2026-11-28) on the operator's Google account; runs as user dimitri-mint-dev via sudo -n -u dimitri-mint-dev -H <binary> -p ... --mode plan --sandbox (operator approved 2026-09-30; the absolute path is needed because sudo's secure_path does not include ~/.local/bin). Third rung-5 panel seat: moved ahead of opencode by the operator 2026-11-23 (opencode votes were refused three times on citation format, T-5301). Headless 1.5.x auto-denies run_command, so the judge's brief for this seat says to judge by reading files only (T-5442); no command allow-rule is granted."
     worker_kind: antigravity
     vision: true   # T-5175: probe 2026-11-16 (fw reviewer probe-vision, T-5176): 8 cards + exact title via read_file; set on the operator's yes (2026-11-16)
     vendor: google

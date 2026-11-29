@@ -425,17 +425,21 @@ font-family: 'Outfit';
   body.vc-focus header { display: none; }
   body.vc-focus main { grid-template-columns: 1fr; padding: 0; }
   body.vc-focus .palette, body.vc-focus .properties { display: none; }
-  #vc-exit {
+  /* T-1518: Focus mode's floating bar, top right: Fit whole diagram, then Exit focus (the header and its view controls
+     are hidden there). */
+  #vc-bar {
     display: none;
     position: fixed;
     top: 10px;
     right: 10px;
     z-index: 900;
-    opacity: 0.55;
-    transition: opacity 0.15s ease;
+    gap: 6px;
   }
-  #vc-exit:hover { opacity: 1; }
-  body.vc-focus #vc-exit { display: inline-flex; }
+  /* T-1518 review: the controls are opaque (the diagram must not show through them); only their text is dimmed until
+     hover, which keeps Exit focus's quiet look without lines running through it. */
+  #vc-bar .btn { background: var(--surface-2); color: var(--text-dim); transition: color 0.15s ease; }
+  #vc-bar .btn:hover, #vc-bar .btn:focus-visible { color: var(--text); }
+  body.vc-focus #vc-bar { display: inline-flex; }
   .btn-icon[aria-pressed="true"] {
     background: var(--accent-soft);
     color: var(--accent);
@@ -1986,7 +1990,9 @@ font-family: 'Outfit';
 
   <!-- T-245: the only visible chrome in focus mode — floating, semi-transparent
        until hovered so it never fights the diagram in a presentation. -->
-  <button class="btn" id="vc-exit" title="Exit focus mode (Esc)" type="button">⛶ Exit focus</button>
+  <!-- T-1518 (AEF): Focus mode hides the header, and with it every view control; Fit whole diagram could then only be
+       reached from script. The floating bar keeps Fit beside Exit focus. -->
+  <div id="vc-bar"><button class="btn" id="vc-fit" title="Fit whole diagram" type="button">⤢ Fit</button><button class="btn" id="vc-exit" title="Exit focus mode (Esc)" type="button">⛶ Exit focus</button></div>
 
   <!-- ============ T-962 (T-309 slice 3): validator findings ============ -->
   <!-- Every finding the validator returned, whether or not it could be placed on the map.
@@ -3614,6 +3620,9 @@ window.addEventListener('resize', () => applyPanelWidths());
 function setFocusMode(on) {
   focusMode = !!on;
   applyViewChrome();
+  // T-1518: the advisory dock moves below Focus mode's floating bar (and back). Here, not in applyViewChrome, which also
+  // runs while the page starts, before the dock's own state exists.
+  try { syncAdvisoryDock(); } catch (e) { aefRecordFault('focus-dock', e); }
   if (focusMode) {
     const el = document.documentElement;
     if (el.requestFullscreen) { try { el.requestFullscreen().catch(() => {}); } catch (_) {} }
@@ -3625,7 +3634,7 @@ function setFocusMode(on) {
 // fullscreen) must also restore the chrome, or the operator is left in a
 // windowed page with everything still hidden and no visible way back.
 document.addEventListener('fullscreenchange', () => {
-  if (!document.fullscreenElement && focusMode) { focusMode = false; applyViewChrome(); }
+  if (!document.fullscreenElement && focusMode) setFocusMode(false);   // T-1518: through setFocusMode, so the dock moves back too
 });
 // T-245: a hidden properties panel must not strand node editing — an explicit
 // click-selection un-hides it (persisted, so the reveal survives reload). NOT
@@ -10334,6 +10343,7 @@ $('btn-toggle-palette').onclick = () => setViewPref('paletteHidden', !viewPrefs.
 $('btn-toggle-props').onclick = () => setViewPref('propsHidden', !viewPrefs.propsHidden);
 $('btn-focus-mode').onclick = () => setFocusMode(true);
 $('vc-exit').onclick = () => setFocusMode(false);
+$('vc-fit').onclick = () => setZoom(null);   // T-1518: the header's Fit whole diagram, in Focus mode
 // T-1177: the panel tabs fold/unfold the same state as ◧ ◨; dragging a panel's inner edge sets its width (live while
 // dragging, persisted on release), double-click restores the default.
 $('tab-palette').onclick = () => setViewPref('paletteHidden', !viewPrefs.paletteHidden);
@@ -10631,7 +10641,7 @@ svg.addEventListener('mousemove', e => {
     // mouseup re-render detaches the pressed element before its click event
     // fires, so selection never happens (T-069).
     if (drag.moved || Math.hypot(pt.x - drag.startX, pt.y - drag.startY) > 3) {
-      if (!drag.moved) pushHistory();   // B5: one undo entry per drag, captured pre-move
+      if (!drag.moved) { pushHistory(); drag.phaseBefore = phaseMembership(); }   // B5: one undo entry per drag, captured pre-move; T-1514
       drag.moved = true;
       lastTidy = null; // manual move supersedes the pending tidy revert (T-079)
       const n = findNode(drag.id);
@@ -10654,7 +10664,7 @@ svg.addEventListener('mousemove', e => {
     const dy = pt.y - groupDrag.startY;
     // Same dead-zone as single-node drag (T-069)
     if (groupDrag.moved || Math.hypot(dx, dy) > 3) {
-      if (!groupDrag.moved) pushHistory();   // B5: one undo entry per group drag, captured pre-move
+      if (!groupDrag.moved) { pushHistory(); groupDrag.phaseBefore = phaseMembership(); }   // B5; T-1514
       groupDrag.moved = true;
       lastTidy = null; // manual move supersedes the pending tidy revert (T-079)
       for (const [id, orig] of groupDrag.originalPositions) {
@@ -10947,7 +10957,10 @@ window.addEventListener('mouseup', e => {
   // move — re-rendering on a stationary press swallows the click (T-069).
   if ((drag && drag.moved) || (groupDrag && groupDrag.moved)) {
     refreshDisplayIds();
-    renderNodes();
+    // T-1514: the dropped steps join the phase under them; the boundaries follow (same undo step as the drag)
+    const moved = drag ? new Set([drag.id]) : new Set(groupDrag.originalPositions.keys());
+    if (_phasesFollowSteps(drag ? drag.phaseBefore : groupDrag.phaseBefore, moved)) renderAll();
+    else renderNodes();
   }
   if (drag && drag.moved) gPreview.innerHTML = ''; // snap guides end with the drag (T-074)
   drag = null;
@@ -11529,6 +11542,7 @@ function compactLanesFit() {
 }
 
 function cleanLayout() {
+  const phaseBefore = phaseMembership();   // T-1514: the phases' steps before the layout moves them
   const beforeY = new Map(state.nodes.map(n => [n.id, n.y]));
   const beforeH = new Map(state.lanes.map(l => [l.id, l.height]));
   for (const l of state.lanes) {
@@ -11558,6 +11572,7 @@ function cleanLayout() {
   } else {
     lastTidy = null; // nothing changed — don't leave a stale per-lane record from the inner calls
   }
+  if (positions.length) _phasesFollowSteps(phaseBefore, null);   // T-1514: inside Clean's undo step (snapshot before)
   renderAll();
   return positions.length;
 }
@@ -11772,7 +11787,9 @@ function syncAdvisoryDock() {
   const w = Math.ceil(shown.reduce((m, e) => Math.max(m, e.getBoundingClientRect().width), 0));
   for (const e of shown) { const s = w + 'px'; if (e.style.width !== s) e.style.width = s; }
   for (const e of all) if (!shown.includes(e) && e.style.width) e.style.width = '';
-  let y = 12;
+  // T-1518: in Focus mode the floating bar (Fit, Exit focus; top 10px, ~29px tall) holds the top right, so the dock
+  // starts below it instead of under it
+  let y = focusMode ? 48 : 12;
   for (const e of shown) {
     const top = y + 'px';
     if (e.style.top !== top) e.style.top = top;
@@ -14357,8 +14374,13 @@ function buildExportSvg() {
   }
 }
 
+// T-1517 (AEF, msg 4064598f): "vN" everywhere else in the UI is the saved revision that is open (the 🕘 badge, the
+// Versions dialog, "saved · vN"), so an export of revision 3 is named v3. Before, the name used the hand-bumped contract
+// version ("Workflow version", usually 1) and said v1 for a picture of v3. A map with no saved revision open (a new map,
+// an imported file) is named after its workflow version, as before.
 function exportBaseName() {
-  return `${state.workflowMeta.id}.v${state.workflowMeta.version || '1'}`;
+  const v = _loadedSavedVersion != null ? _loadedSavedVersion : (state.workflowMeta.version || '1');
+  return `${state.workflowMeta.id}.v${v}`;
 }
 
 function downloadBlob(blob, name) {
@@ -14951,6 +14973,10 @@ function projectIdFromLoadSrc(src) {
     if (typeof _suppressDeepLink !== 'undefined' && _suppressDeepLink) { loadInstanceSnapshot(); settled = 'suppressed'; return; }
     const projectId = projectIdFromLoadSrc(src);   // T-1109
     adoptImportedXml(await res.text(), projectId ? { userImport: true, projectId } : { userImport: true });
+    // T-1517: a link to one saved revision (?load=/api/version?id=X&v=N) opens that revision, as Versions -> open does,
+    // so it shows the 🕘 vN badge and exports as vN. Without a v (the latest) the number is not known here: no badge.
+    if (projectId) { try { const lv = new URL(src, location.href).searchParams.get('v'); if (lv) setLoadedSavedVersion(lv); }
+      catch (e) { aefRecordFault('deeplink-version', e); } }
     openingZoom();             // T-1256: open readable
     _loadSrcKey = activeKey;   // T-234: remember which map identity this ?load adopted
     loadInstanceSnapshot();    // T-884: the overlay follows the loaded template
@@ -15466,7 +15492,7 @@ const BPMN_EXPORTER = 'aef-workflow-designer';
 //
 // KEEP IN STEP WITH ./VERSION. Not by remembering — tools/_t808-version-parity.sh is
 // wired into release-designer.sh ahead of every write to dist/.
-const APP_VERSION = '0.52.0';
+const APP_VERSION = '0.54.0';
 
 // A comment is the document's doc block only if it LEADS the document — appears
 // before any element child — and is not our own trailer. Position is the rule AEF's
@@ -15683,7 +15709,7 @@ function buildBpmnXml(s) {
   // reads as a defect (defaulted:empty-laneset), so it is never written.
   if (lanesToEmit.length) lines.push(`    <bpmn:laneSet id="LaneSet_1">`);
   for (const lane of lanesToEmit) {
-    lines.push(`      <bpmn:lane id="${escAttr(lane.id)}" name="${escAttr(lane.name)}">`);
+    lines.push(`      <bpmn:lane id="${escAttr(lane.id)}" name="${escAttr(lane.name)}"${lane.kept ? keptAttrsXml(lane.kept.attrs) : ''}>`);   // T-1507
     for (const d of (lane.documentation || [])) {   // T-1500: documentation first (tBaseElement order), as nodes (T-602)
       const attrs = (d.id ? ` id="${escAttr(d.id)}"` : '') + (d.textFormat ? ` textFormat="${escAttr(d.textFormat)}"` : '');
       lines.push(`        <bpmn:documentation${attrs}>${escText(d.text)}</bpmn:documentation>`);
@@ -15693,6 +15719,7 @@ function buildBpmnXml(s) {
     // that declares no authoring default exports byte-identically.
     const _ad = lane.authoringDefault ? ` authoringDefault="${escAttr(lane.authoringDefault)}"` : '';
     lines.push(`          <aef:laneMeta abbr="${escAttr(lane.abbr || '')}" authority="${escAttr(lane.authority)}"${_ad} height="${lane.height || 130}"/>`);
+    for (const x of (lane.kept && lane.kept.ext) || []) lines.push(`          ${x}`);   // T-1507: other tools' lane extensions
     lines.push(`        </bpmn:extensionElements>`);
     for (const n of s.nodes.filter(x => x.lane === lane.id)) {
       lines.push(`        <bpmn:flowNodeRef>${escText(displayIdOf(n))}</bpmn:flowNodeRef>`);
@@ -16292,6 +16319,7 @@ function dataKeptDiLines(s) {
 // designer wrote parses to exactly the state it always did.
 const ARTIFACT_TAGS = new Set(['textAnnotation', 'association', 'group']);
 const PROC_READ_ATTRS = new Set(['id', 'name', 'isExecutable']);
+const LANE_READ_ATTRS = new Set(['id', 'name']);   // T-1507: the rest of a lane's attributes is kept
 const ROOT_READ_ATTRS = new Set(['id', 'exporter', 'exporterVersion', 'targetNamespace']);
 const AEF_TARGET_NS = 'https://aef.anchorpoint.dev/workflows';
 // T-1262: the ids a save writes — the file's own where it had its own (state.fileIds), else derived from the workflow
@@ -17272,6 +17300,101 @@ function phaseBoundaryMove(leftId, rightId, x) {
   renderAll(); scheduleAutosave();
   return true;
 }
+// T-1514 (T-1491 IW-2): boundaries follow the steps. A phase is a range of steps (T-1461 F4), so an edit that moves steps
+// (a drag, Clean layout) recomputes each row's boundaries from the steps each phase held BEFORE the edit:
+// - membership: a step belongs to the phase of a row whose x range holds its centre; a DRAGGED step takes the phase under
+//   its centre where it is dropped (the old boundaries), the others keep theirs;
+// - a shared edge (two phases touching within 2 px) keeps its relative place in the gap between the left phase's
+//   rightmost step and the right phase's leftmost step (a boundary made by a split sits in the middle and stays there; an
+//   authored one off-centre keeps its proportion), so an edge whose two steps did not move does not move;
+// - an edge that is not shared keeps its distance to the phase's nearest step; an edge at the pool's edge stays there;
+// - nothing is guessed: a row whose steps are no longer in phase order, or whose result would overlap or leave a phase
+//   under 20 px, is left as it was, and so is a phase with no steps (and the edges it shares).
+// Only `dc:Bounds` x/width of the group shapes change, inside the edit's own undo step. Called only by the edits, never
+// by a render, so a map nobody edits is not changed.
+function phaseMembership() {
+  const pk = phaseKept(); if (!pk || !(pk.categories || []).length || !state) return null;
+  const rows = phasesParse(pk); if (!rows.length) return null;
+  const pos = new Map(), byRow = new Map();
+  for (const n of state.nodes || []) {
+    if (typeof n.x !== 'number') continue;
+    const d = dims(n) || { w: 120 };
+    pos.set(n.id, { x: n.x, w: d.w });
+  }
+  for (const r of rows) {
+    const m = new Map();
+    for (const [id, q] of pos) { const c = q.x + q.w / 2, p = r.phases.find(p => c >= p.x && c <= p.x + p.w); if (p) m.set(id, p.id); }
+    byRow.set(r.id, m);
+  }
+  return { pos, byRow };
+}
+function _phasesFollowSteps(before, dragged) {
+  const pk = phaseKept(); if (!before || !pk || !state) return false;
+  const rect = _phaseSpanRect(); if (!rect) return false;
+  const TOL = 2;
+  const now = new Map();
+  for (const n of state.nodes || []) { if (typeof n.x !== 'number') continue; const d = dims(n) || { w: 120 }; now.set(n.id, { x: n.x, w: d.w }); }
+  const setB = (xml, x, w) => {
+    const m = /<(?:[\w.-]+:)?Bounds\b[^>]*>/.exec(xml); if (!m) return null;
+    let tag = m[0];
+    for (const [k, v] of [['x', x], ['width', w]]) { const re = new RegExp(`(\\s${k}=")[^"]*(")`); if (!re.test(tag)) return null; tag = tag.replace(re, `$1${_r1(v)}$2`); }
+    return xml.slice(0, m.index) + tag + xml.slice(m.index + m[0].length);
+  };
+  let changed = false;
+  for (const r of phasesParse(pk)) {
+    const was = before.byRow.get(r.id); if (!was) continue;
+    const P = r.phases;   // sorted by x
+    // old extremes: the phase's steps before the edit, where they were; new: its steps after, where they are
+    const ext = P.map(() => ({ oldL: Infinity, oldR: -Infinity, newL: Infinity, newR: -Infinity, n: 0, o: 0 }));
+    for (const [id, o] of before.pos) {
+      const i = P.findIndex(p => p.id === was.get(id)); if (i < 0) continue;
+      const e = ext[i]; e.o++; e.oldL = Math.min(e.oldL, o.x); e.oldR = Math.max(e.oldR, o.x + o.w);
+    }
+    for (const [id, q] of now) {
+      let pid;
+      if (dragged && dragged.has(id)) { const c = q.x + q.w / 2, p = P.find(p => c >= p.x && c <= p.x + p.w); pid = p && p.id; }
+      else pid = was.get(id);
+      const i = P.findIndex(p => p.id === pid); if (i < 0) continue;
+      const e = ext[i]; e.n++; e.newL = Math.min(e.newL, q.x); e.newR = Math.max(e.newR, q.x + q.w);
+    }
+    // the steps must still be in phase order (only phases that hold steps are compared)
+    const held = P.map((p, i) => i).filter(i => ext[i].n);
+    if (held.some((i, k) => k > 0 && ext[held[k - 1]].newR > ext[i].newL)) continue;
+    const L = P.map(p => p.x), R = P.map(p => p.x + p.w);
+    for (let i = 0; i < P.length; i++) {
+      const e = ext[i]; if (!e.n || !e.o) continue;
+      const sharedL = i > 0 && Math.abs(P[i - 1].x + P[i - 1].w - P[i].x) <= TOL;
+      const sharedR = i < P.length - 1 && Math.abs(P[i].x + P[i].w - P[i + 1].x) <= TOL;
+      if (sharedL) {
+        const a = ext[i - 1];
+        if (a.n && a.o) {
+          const g0 = e.oldL - a.oldR, t = g0 > 0.5 ? (P[i].x - a.oldR) / g0 : 0.5;
+          const at = a.newR + Math.min(1, Math.max(0, t)) * (e.newL - a.newR);
+          L[i] = at; R[i - 1] = at;
+        }
+      }
+      else if (P[i].x > rect.left + TOL) {   // at the pool's left edge (or the lane headers) it stays there
+        L[i] = Math.max(rect.left, e.newL - (e.oldL - P[i].x));
+      }
+      if (!sharedR && P[i].x + P[i].w < rect.right - TOL) R[i] = Math.min(rect.right, e.newR + (P[i].x + P[i].w - e.oldR));
+    }
+    let ok = true;
+    for (let i = 0; i < P.length; i++) {
+      if (R[i] - L[i] < 20) ok = false;
+      if (i > 0 && L[i] < R[i - 1] - 0.05) ok = false;
+    }
+    if (!ok) continue;
+    for (let i = 0; i < P.length; i++) {
+      if (Math.abs(L[i] - P[i].x) < 0.05 && Math.abs(R[i] - (P[i].x + P[i].w)) < 0.05) continue;
+      const k = (pk.di || []).findIndex(d => d.ref === P[i].id); if (k < 0) continue;
+      const xml = setB(pk.di[k].xml, L[i], R[i] - L[i]); if (xml == null) continue;
+      pk.di[k] = { ...pk.di[k], xml };
+      changed = true;
+    }
+  }
+  if (changed) { _phasesChanged(pk); if (typeof scheduleAutosave === 'function') scheduleAutosave(); }
+  return changed;
+}
 let phaseBoundaryDrag = null;   // { left, right, from } while a boundary is dragged
 function _phaseBoundaryPreview(x) {
   gPreview.innerHTML = '';
@@ -17616,8 +17739,14 @@ function parseBpmnXml(text) {
         if (d.hasAttribute('textFormat')) entry.textFormat = d.getAttribute('textFormat');
         return entry;
       });
+      // T-1507: what another tool put on the lane (its attributes, its extensionElements children other than ours) is
+      // kept verbatim and written back in place, as T-1325/T-1326 do for nodes and the process. Before, every save
+      // dropped it (T-1506 census: every lane of Greenfield's sample and the kitchen-sink). Children the designer
+      // writes itself (flowNodeRef) or does not model (a nested childLaneSet) are not kept here.
+      const laneKept = elementKept(laneEl, LANE_READ_ATTRS, () => true);
       lanes.push({
         ...(laneDocs.length ? { documentation: laneDocs } : {}),
+        ...(laneKept && (laneKept.attrs.length || laneKept.ext.length) ? { kept: { attrs: laneKept.attrs, ext: laneKept.ext } } : {}),
         id: laneEl.getAttribute('id') || generateUid('l').slice(2),
         name: laneEl.getAttribute('name') || laneEl.getAttribute('id') || 'lane',
         abbr: laneMeta?.getAttribute('abbr') || deriveLaneAbbr(laneEl.getAttribute('name') || laneEl.getAttribute('id') || 'lane'),

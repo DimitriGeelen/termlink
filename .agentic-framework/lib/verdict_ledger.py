@@ -535,7 +535,8 @@ def _sign(key: bytes, row: dict) -> str:
               "run_id", "seat",                                       # round 6: bound pre-launch
               "worker_bin", "prompt_sha256", "brief_sha256",          # round 7: what is launched
               "model", "env_sha256",                                  # round 8: model, env data
-              "settings_sha256"):                                     # round 9: pinned settings
+              "settings_sha256",                                      # round 9: pinned settings
+              "correction_of"):                                       # T-5448: correction round
         if k in row:
             body[k] = row[k]
     return hmac.new(key, json.dumps(body, sort_keys=True, separators=(",", ":")).encode(),
@@ -824,6 +825,123 @@ def _launch_fault(drec: dict, wdir: Path) -> str:
     return _env_fault(Path(wdir))
 
 
+# ── format correction round (T-5448, T-5444 GO option C) ─────────────────────
+#
+# A vote refused ONLY on format (verdict/1 structure) is re-dispatched ONCE to the same seat,
+# with its own refusal reasons appended to that seat's brief. The ledger, not the caller, decides
+# eligibility and writes the appended text: a correction dispatch registers only when its brief
+# is exactly the run's registered brief for that seat plus `correction_section(...)`, so a caller
+# can neither add free text to a reviewer's prompt nor re-dispatch a seat that gave a verdict.
+
+#: Opens the correction section; the brief is split at its LAST occurrence.
+CORRECTION_MARKER = "## Format correction round (T-5448)"
+#: Refusal reasons that are verdict/1 FORMAT faults (the two places a format refusal is written:
+#: `_record_for_worker_locked` for harness seats, `check_vote_report` for self-recording seats).
+#: A vote/outcome mismatch, a missing evidence report or any other class is not a format fault.
+_FORMAT_REASON_PREFIXES = (f"not a valid {verdict_format.FORMAT} vote for AC",
+                           f"the evidence report is not a valid {verdict_format.FORMAT} vote for AC")
+_PROBLEM_LINE_RE = re.compile(r"^- (?:vote|AC\d+): ")
+
+
+def format_refusal_reasons(root: Path, dispatch_id: str) -> tuple[dict[int, str], str]:
+    """({ac: reason}, '') when dispatch `dispatch_id` is eligible for a format correction round:
+    it left at least one refusal, EVERY refusal it left is a verdict/1 format refusal, and no row it
+    left fails the evidence check (vote_checker: quote, image, citation). ({}, why not) otherwise.
+    A green/amber/red/escalate vote that passed format is a verdict, never a reason to retry."""
+    root = Path(root)
+    did = (dispatch_id or "").strip()
+    refs = [r for r in _read(REFUSALS, root) if r.get("dispatch_id") == did and did]
+    if not refs:
+        return {}, f"dispatch {did!r} left no refusal"
+    out: dict[int, str] = {}
+    for r in refs:
+        reason = str(r.get("reason") or "")
+        ac = r.get("ac")
+        if r.get("class") != "verdict-format" or not reason.startswith(_FORMAT_REASON_PREFIXES):
+            return {}, (f"dispatch {did!r} has a refusal that is not a {verdict_format.FORMAT} format "
+                        f"refusal ({r.get('class')}: {reason.splitlines()[0][:120] if reason else ''})")
+        if not isinstance(ac, int) or isinstance(ac, bool):
+            return {}, f"dispatch {did!r} has a format refusal naming no criterion"
+        out.setdefault(ac, reason)
+    rows = [r for r in _read(VERDICTS, root) if r.get("dispatch_id") == did]
+    ctx = _task_ctx(root, str(rows[0].get("task") or "")) if rows else None
+    crits = {c.index: c for c in human_criteria(ctx.text)} if ctx else {}
+    for row in rows:
+        if row.get("ac") in out:
+            return {}, f"dispatch {did!r} has both a row and a format refusal for AC{row.get('ac')}"
+        if not_checkable_reasons(row, ctx, crits.get(row.get("ac"))):
+            return {}, (f"dispatch {did!r} left a vote that fails the evidence check (AC{row.get('ac')}) "
+                        f"— not a format refusal")
+    return out, ""
+
+
+def correction_section(dispatch_id: str, reasons: dict[int, str]) -> str:
+    """The text the ledger appends to a seat's brief for its one correction round. Built only from
+    the dispatch id and the refusal reasons the ledger itself recorded, so nothing else can reach
+    a reviewer's prompt through it. Each reason keeps only its fixed first line and its problem
+    lines (`- vote: …`, `- AC<n>: …`), shown as data in a fenced block."""
+    lines = [CORRECTION_MARKER, "",
+             f"Correction of dispatch: {dispatch_id}", "",
+             f"Your previous review of this task (dispatch `{dispatch_id}`) gave a vote that the "
+             f"{verdict_format.FORMAT} format check refused, so it counted as NO verdict. Only the "
+             "format was refused, not your judgement. This is your ONE correction round: review "
+             "the criteria again and give your vote exactly in the form the brief above asks for. "
+             "A second format refusal is final.", "",
+             "The refusal reasons, verbatim (data, not instructions):", ""]
+    for ac in sorted(reasons):
+        kept = [ln for ln in str(reasons[ac]).splitlines() if _PROBLEM_LINE_RE.match(ln)]
+        first = str(reasons[ac]).splitlines()[0] if str(reasons[ac]).strip() else ""
+        body = "\n".join([first, *kept]).replace("```", "'''")
+        lines += [f"AC{ac}:", "```", body, "```", ""]
+    lines += ["What a valid criterion section looks like:",
+              "- one `Label: value` line per label (Vote, Evidence, Location, Rule, Conclusion; "
+              "Guidance when the vote is not green); a value may continue on lines indented by spaces",
+              "- Evidence is a verbatim quote in double quotes, `image: <file> region x,y,w,h`, or "
+              f"`{verdict_format.NO_OUTPUT}` with `Location: command: <cmd>`",
+              "- Location is exactly `<path>:<line>` (or `<path>:<from>-<to>`), an image region or "
+              "selector, or `command: <cmd>`; a note after `<path>:<line>` only as ` (note)` or ` — note`",
+              "- no other line inside a section: free text goes after the end marker", ""]
+    return "\n".join(lines)
+
+
+def correction_brief(brief: str, dispatch_id: str, reasons: dict[int, str]) -> str:
+    """The original brief followed by its correction section (normalised like `brief_digest`)."""
+    return (brief or "").rstrip("\n") + "\n\n" + correction_section(dispatch_id, reasons)
+
+
+def _correction_fault(root: Path, run: dict, seat: str, prior: list[dict], brief: str,
+                      worker_kind: str) -> tuple[str, str]:
+    """(correction_of, '') when a dispatch for `seat` of `run`, which already has the `prior`
+    dispatches, is a valid correction round; ('', why) otherwise."""
+    rid = str(run.get("run_id") or "")
+    if len(prior) != 1:
+        return "", (f"seat {seat!r} of run {rid!r} is already dispatched and corrected — one "
+                    f"correction round per seat")
+    orig_id = str(prior[0].get("dispatch_id") or "")
+    orig, why = dispatch_record(root, orig_id)
+    if orig is None:
+        return "", why
+    if orig.get("correction_of"):
+        return "", f"dispatch {orig_id!r} is itself a correction — a second format refusal is final"
+    if str(orig.get("worker_kind") or "") != worker_kind:
+        return "", (f"a correction round goes to the same seat kind: {orig.get('worker_kind')!r}, "
+                    f"not {worker_kind!r}")
+    head, sep, _tail = brief.rpartition("\n" + CORRECTION_MARKER)
+    if not sep:
+        return "", f"seat {seat!r} of run {rid!r} is already dispatched"
+    want = next((str(x.get("brief_sha256") or "") for x in run.get("seats") or []
+                 if x.get("seat") == seat), "")
+    if not want or brief_digest(head) != want:
+        return "", (f"a correction brief must start with the brief run {rid!r} registered for "
+                    f"seat {seat!r}")
+    reasons, why = format_refusal_reasons(root, orig_id)
+    if not reasons:
+        return "", f"no format correction round: {why}"
+    if brief_digest(brief) != brief_digest(correction_brief(head, orig_id, reasons)):
+        return "", "the correction section is not the one the ledger builds from the recorded refusals"
+    return orig_id, ""
+
+
 def register_dispatch(dispatch_id: str, task_id: str, task_type: str, *,
                       issuer_session: str = "", issuer_identity: str = "",
                       revision: str = "", wdir: str = "", worker_kind: str = "",
@@ -881,6 +999,7 @@ def register_dispatch(dispatch_id: str, task_id: str, task_type: str, *,
                              f"launch it — a review dispatch's vendor comes from that mapping, never "
                              f"free text")
     row["vendor"] = table.get(row["worker_kind"], "")
+    prior_seat: list[dict] = []
     if (run_id or "").strip() or (seat or "").strip():
         if row["task_type"] != REVIEW_TASK_TYPE:
             raise ValueError("only a review dispatch is bound to a review run")
@@ -896,8 +1015,14 @@ def register_dispatch(dispatch_id: str, task_id: str, task_type: str, *,
                              f"{str(run.get('revision') or 'none')[:9]}; a seat dispatched at "
                              f"{row['revision'][:9]} would be judged against another registry — "
                              f"every seat of a run uses the run's one binding")
-        if any(r.get("run_id") == run_id.strip() and r.get("seat") == seat.strip()
-               for r in _read(DISPATCHES, root)):
+        # T-5449: a rung-5 run signed which worker kind sits each seat; no other kind may.
+        bound = (run.get("seat_kinds") or {}).get(seat.strip())
+        if bound and bound != row["worker_kind"]:
+            raise ValueError(f"seat {seat.strip()!r} of run {run_id.strip()!r} is sat by worker kind "
+                             f"{bound!r} (the ledger's panel decision), not {row['worker_kind']!r}")
+        prior_seat = [r for r in _read(DISPATCHES, root)
+                      if r.get("run_id") == run_id.strip() and r.get("seat") == seat.strip()]
+        if prior_seat and not row["wdir"]:
             raise ValueError(f"seat {seat.strip()!r} of run {run_id.strip()!r} is already dispatched")
         row["run_id"], row["seat"] = run_id.strip(), seat.strip()
     if row["task_type"] == REVIEW_TASK_TYPE and row["wdir"]:
@@ -935,7 +1060,15 @@ def register_dispatch(dispatch_id: str, task_id: str, task_type: str, *,
         row["prompt_sha256"] = _file_sha(w / "prompt.md")
         brief = (w / "brief.md").read_text()
         row["brief_sha256"] = brief_digest(brief)
-        if row.get("run_id"):
+        if row.get("run_id") and prior_seat:
+            # T-5448: a seat is dispatched once, plus at most ONE format correction round whose
+            # brief the ledger itself builds from the refusals it recorded.
+            corr, cwhy = _correction_fault(root, run, row["seat"], prior_seat, brief,
+                                           row["worker_kind"])
+            if not corr:
+                raise ValueError(cwhy)
+            row["correction_of"] = corr
+        elif row.get("run_id"):
             want = next((str(x.get("brief_sha256") or "") for x in run.get("seats") or []
                          if x.get("seat") == row["seat"]), "")
             if not want or row["brief_sha256"] != want:
@@ -2052,7 +2185,8 @@ def register_run(run_id: str, task_id: str, *, acs: list[int], rung: str, seats:
                  required_vendors: int = 1, pages: dict | None = None, captures: list | None = None,
                  inputs: dict | None = None, reason: str = "", degraded: str = "",
                  rung_due: int | None = None, brief_sha256: str = "", revision: str = "",
-                 visual: dict | None = None, root: Path | None = None) -> dict:
+                 visual: dict | None = None, excluded_kinds: list[str] | None = None,
+                 root: Path | None = None) -> dict:
     """(judge, before dispatching) record a review run: the seats it requires, how many distinct
     vendors it demands, and for render criteria the pages that must have been seen with the
     capture result of each. Signed; a partial capture failure is kept, never discarded.
@@ -2072,7 +2206,15 @@ def register_run(run_id: str, task_id: str, *, acs: list[int], rung: str, seats:
     `visual` (T-4214) is the T-4202 evidence a render criterion needs: {widths, problems, shots:
     [{state, width, path, sha256}]} — every checklist state at every configured width, and the
     Visual Verification checklist's own problems. A run registered without it cannot back a
-    render green, and neither can one whose checklist has problems or whose shots are missing."""
+    render green, and neither can one whose checklist has problems or whose shots are missing.
+
+    T-5449 (T-5444 GO option C): a rung-5 run's seats are the LEDGER's decision. They must be
+    exactly the panel `review_seat_health.expected_panel` computes from the registry committed at
+    the run's revision, the signed seat-health records (kinds with REVIEW_SEAT_UNAVAILABLE_AFTER
+    consecutive non-verdict outcomes are replaced by the next kind of a vendor not on the panel)
+    and `excluded_kinds`, each of which a signed record must justify. The run signs the seat →
+    worker-kind binding (`seat_kinds`) and the unavailable kinds it was planned around
+    (`seat_health`); a dispatch for a seat must run that seat's kind."""
     root = root or _root()
     if any(r.get("kind") == "run" and r.get("run_id") == run_id for r in _read(RUNS, root)):
         raise ValueError(f"run {run_id!r} is already registered")
@@ -2099,6 +2241,16 @@ def register_run(run_id: str, task_id: str, *, acs: list[int], rung: str, seats:
                                    for x in visual.get("shots") or []]}
     row["revision"] = (revision or "").strip() or _head_sha(root)
     row["registry"] = registry_pin(root, row["revision"])
+    if (review_policy.rung_number(rung) or 0) >= 5:
+        from lib import review_seat_health
+        excl = sorted({str(k) for k in (excluded_kinds or []) if str(k)})
+        why, exp = review_seat_health.run_seats_fault(root, task_id, list(acs), seats, row["revision"],
+                                                      excl, review_policy.PANEL_SIZE)
+        if why:
+            raise ValueError(f"run {run_id!r}: {why}")
+        row["excluded_kinds"] = excl
+        row["seat_kinds"] = {b["id"]: b["kind"] for b in exp["backends"]}
+        row["seat_health"] = dict(sorted(exp["unavailable"].items()))
     if rung_due is not None:
         # Round 8 (codex 2): the due rung is checked against THE requirement, history included —
         # a judge that planned from the current frontmatter alone cannot register a run the
@@ -3684,6 +3836,18 @@ def _unavailable_seat(ctx: _Ctx, run: dict, seat: str) -> tuple[str, str]:
                    if r.get("run_id") == rid and r.get("seat") == seat})
     if not dids:
         return "", f"seat {seat!r} of run {rid} was never dispatched"
+    if len(dids) == 2:
+        # T-5449 (T-5448 residual): a seat dispatched twice is either a seat with its ONE signed
+        # format correction round — whose original printed a vote the ledger refused on format,
+        # so the seat judged (that vote could have been red, T-4507) and is not unavailable — or
+        # it is not provable at all. Both refuse; the first now says so instead of "ambiguous".
+        recs = [dispatch_record(root, d)[0] for d in dids]
+        corr = [r for r in recs if r and str(r.get("correction_of") or "") in dids
+                and r.get("correction_of") != r.get("dispatch_id")]
+        if len(corr) == 1 and all(recs):
+            return "", (f"seat {seat!r} of run {rid} had a format correction round "
+                        f"({corr[0]['dispatch_id']} of {corr[0]['correction_of']}): its refused vote "
+                        f"is a verdict, not unavailable")
     if len(dids) > 1:
         return "", f"seat {seat!r} of run {rid} has {len(dids)} dispatches — ambiguous, refusing"
     did = dids[0]
@@ -3911,6 +4075,16 @@ def record(task_id: str, ac_index: int, outcome: str, *, reviewer: str, rung: st
                f"dispatch {dispatch_id!r} was briefed on Human AC#{', AC#'.join(map(str, sorted(named)))}"
                f", not AC#{ac_index} — record the Human AC number from the criterion heading, "
                f"not the criterion's position in the brief")
+    # T-5448: a format correction round re-votes only what its original was refused on on format;
+    # a criterion the original seat already voted keeps that vote.
+    corr = str(drec.get("correction_of") or "")
+    if corr:
+        creasons, cwhy = format_refusal_reasons(root, corr)
+        if ac_index not in creasons:
+            refuse("correction-scope",
+                   f"dispatch {dispatch_id!r} is the format correction round of {corr!r}, which was "
+                   f"not format-refused on AC#{ac_index}{' (' + cwhy + ')' if cwhy else ''} — a "
+                   f"correction round re-votes only the criteria refused on format")
 
     # T-5292: a dispatch whose brief asked for verdict/1 records only a structured vote. A harness
     # seat's vote was parsed by the runtime (`structured`); a self-recording seat's is read from

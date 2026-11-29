@@ -63,6 +63,7 @@ from lib import evidence_need  # noqa: E402
 from lib import large_file_limit  # noqa: E402
 from lib import review_model_preflight  # noqa: E402
 from lib import review_policy  # noqa: E402
+from lib import review_seat_health  # noqa: E402
 from lib import task_commits  # noqa: E402
 from lib import verdict_ledger as vl  # noqa: E402
 from lib import verdict_format  # noqa: E402
@@ -260,15 +261,9 @@ def _backends(root: Path) -> tuple[list[dict], list[dict]]:
     (`--worker-kind[= ]<kind>`); it carries `kind`. A paid backend needs an approved proposal."""
     with _Env(root) as rc:
         reg = rc.load_registry()
-    seats, paid = [], []
-    for b in reg:
-        if b.get("cost_class") == "paid" or b.get("approval_required"):
-            paid.append(dict(b))
-            continue
-        kind = next((m.group(1) for pat in b.get("match") or [] for m in [_WORKER_KIND_RE.search(pat)] if m), "")
-        if kind:
-            seats.append({**b, "kind": kind})
-    return seats, paid
+    paid = [dict(b) for b in reg if b.get("cost_class") == "paid" or b.get("approval_required")]
+    # T-5449: the one seat rule, shared with the ledger's own panel check.
+    return review_seat_health.seat_backends(reg), paid
 
 
 def _dispatchable_kinds(root: Path) -> set[str]:
@@ -725,6 +720,23 @@ IMAGE_JUDGE_LINE = ("Judge the supplied images; do not re-run the harness, the a
                     "capture to reproduce them.")
 
 
+#: T-5442: the antigravity seat's replacement for the "scratch space" / "running project code"
+#: paragraphs. agy 1.5.x in headless plan mode cannot run commands (the "command" permission is
+#: auto-denied), so the seat is told to judge by reading only.
+ANTIGRAVITY_READ_ONLY_LINES = [
+    "Reading only: this seat cannot run commands. Judge by reading files, using only "
+    "`view_file`, `grep_search`, `list_dir` and `find_by_name`. Do not try `run_command` or any "
+    "other shell tool: it is unavailable here, and a denied tool call ends your run with no "
+    "verdict recorded.",
+    "",
+    "Where a criterion needs command output (a test run, a build, a live page) that is not "
+    "already in a file you can read, say so in your verdict: return `not-evaluated` and name "
+    "the command you would have needed, or judge on the recorded output you can read and say "
+    "that is what you judged. Never guess what a command would print.",
+    "",
+]
+
+
 def image_evidence_lines(imaged: list[dict]) -> list[str]:
     """T-5209: the brief's instruction for criteria whose evidence is images (832 T-893 AC1: a
     seat whose sandbox refused the harness returned not-evaluated on images it could see)."""
@@ -904,21 +916,32 @@ def _build_brief(task_id: str, criteria: list[dict], *, rung: int = 1, rung_reas
             "thirds of that time, stop investigating and print what you have, using "
             "`not-evaluated` (with the reason) for anything you could not finish checking.",
             "",
-            "Scratch space: `$TMPDIR` is a writable directory of your own for this run (a test "
-            "harness's temp files, a build cache). If what a criterion needs still cannot run, "
-            "return `not-evaluated` with the reason — never a verdict on what you could not check.",
-            "",
-            # T-4978 (ring20): a seat booted the app under TestClient; the app created its sqlite
-            # state file under its own code root, i.e. inside the export, and the seat was voided.
-            "Running project code: an app or test may write files next to its own code (a SQLite "
-            "database, a cache, a log). Never run it in place. Copy the export first and run the "
-            "copy: `cp -a . \"$TMPDIR/run\" && cd \"$TMPDIR/run\"`. "
-            # T-5008 (ring20-dashboard): a seat stopped its own test server with
-            # `pkill -f 'uvicorn main:app'` and took down the live service with the same line.
-            "Never stop or signal a process you did not start: no `pkill`, no `killall`, no "
-            "`kill $(pgrep …)`. Stop a server you started by the PID you started it with "
-            "(`server & pid=$!` … `kill \"$pid\"`).",
-            "",
+        ]
+        if kind == "antigravity":
+            # T-5442 (150 T-515): agy 1.5.x headless auto-denies run_command (permission class
+            # "command"); a seat told to run project code reached for it first, was denied and
+            # ended its one turn with no verdict. The seat stays read-only (no allow-rule): its
+            # brief says so instead of telling it to run code.
+            lines += ANTIGRAVITY_READ_ONLY_LINES
+        else:
+            lines += [
+                "Scratch space: `$TMPDIR` is a writable directory of your own for this run (a test "
+                "harness's temp files, a build cache). If what a criterion needs still cannot run, "
+                "return `not-evaluated` with the reason — never a verdict on what you could not check.",
+                "",
+                # T-4978 (ring20): a seat booted the app under TestClient; the app created its sqlite
+                # state file under its own code root, i.e. inside the export, and the seat was voided.
+                "Running project code: an app or test may write files next to its own code (a SQLite "
+                "database, a cache, a log). Never run it in place. Copy the export first and run the "
+                "copy: `cp -a . \"$TMPDIR/run\" && cd \"$TMPDIR/run\"`. "
+                # T-5008 (ring20-dashboard): a seat stopped its own test server with
+                # `pkill -f 'uvicorn main:app'` and took down the live service with the same line.
+                "Never stop or signal a process you did not start: no `pkill`, no `killall`, no "
+                "`kill $(pgrep …)`. Stop a server you started by the PID you started it with "
+                "(`server & pid=$!` … `kill \"$pid\"`).",
+                "",
+            ]
+        lines += [
             "When you finish, the dispatch runtime records the verdicts you PRINT, under your own "
             "reviewer identity, with your full output as the evidence report, and signs your "
             "completion. Only the vote format below is read (T-5292): print exactly ONE vote "
@@ -1288,8 +1311,10 @@ def _final(root: Path, task_id: str, judged: list[dict], dispatches: list[dict],
     crits = {c.index: c for c in human_criteria(ctx.text)} if ctx else {}
     outcomes, whys = {}, {}
     for c in judged:
-        seat_res = [r for d in dispatches if d.get("dispatch_id") for r in d["results"]
-                    if r["ac"] == c["ac_index"]]
+        # T-5448: a seat's format-refused dispatch is superseded by its correction round, whose
+        # entry carries the merged results.
+        seat_res = [r for d in dispatches if d.get("dispatch_id") and not d.get("corrected_by")
+                    for r in d["results"] if r["ac"] == c["ac_index"]]
         # T-3986: the last seat that EVALUATED decides; not-evaluated seats only report.
         evaluated = [r for r in seat_res if r["outcome"] not in (vl.NOT_EVALUATED, vl.NOT_CHECKABLE)
                      and not (degradable and r.get("unavailable"))]
@@ -1322,6 +1347,44 @@ def _final(root: Path, task_id: str, judged: list[dict], dispatches: list[dict],
 
 # ── orchestration ────────────────────────────────────────────────────────────
 
+def _correction_round(res: dict, entry: dict, *, task_id: str, root: Path, judged: list[dict],
+                      brief: str, reasons: dict[int, str], rung: int,
+                      dispatcher: "Dispatcher | None", revision: str, run_id: str, seat: dict,
+                      per_seat: float) -> list[dict]:
+    """T-5448: dispatch seat `seat`'s ONE format correction round and return the seat's merged
+    results (the correction's for the refused criteria, the original's for the rest). The
+    correction brief is `vl.correction_brief` — the ledger refuses to register any other — and goes
+    through the normal signed dispatch path (registration, start, completion checks unchanged)."""
+    did = entry["dispatch_id"]
+    cbrief = vl.correction_brief(brief, did, reasons)
+    name = (f"judge-{task_id.lower()}-r{rung}" + (f"-{seat['seat']}" if rung >= 5 else "") + "-fix")
+    corr = {"seat": seat["seat"], "backend": seat["backend"], "kind": seat["kind"],
+            "correction_of": did, "correction_reasons": sorted(reasons)}
+    try:
+        cdid = _dispatch_reviewer(task_id, cbrief, rung, False, root, dispatcher, name=name,
+                                  vendor=seat["kind"], revision=revision, run_id=run_id,
+                                  seat=seat["seat"])
+    except Exception as e:  # noqa: BLE001 - the original refusal stands
+        corr.update(error=f"format correction round not dispatched: {e}")
+        entry["correction_error"] = corr["error"]
+        res.setdefault("corrections", []).append(corr)
+        return entry["results"]
+    err = _log_seat_cost(root, task_id, seat["backend"],
+                         f"{COST_PURPOSE} {run_id} seat {seat['seat']} dispatch {cdid}", cdid, per_seat)
+    if err:
+        res["cost_log_errors"].append({"seat": seat["seat"], "error": err})
+    fixed = {r["ac"]: r for r in _collect(root, task_id, cdid, judged)}
+    merged = [fixed[r["ac"]] if r["ac"] in reasons and r["ac"] in fixed else r
+              for r in entry["results"]]
+    corr.update(dispatch_id=cdid, results=merged)
+    entry["corrected_by"] = cdid
+    res["dispatches"].append(corr)
+    res.setdefault("corrections", []).append(
+        {"seat": seat["seat"], "correction_of": did, "dispatch_id": cdid,
+         "criteria": sorted(reasons)})
+    return merged
+
+
 def vision_shortfall_message(vision_kinds: list[str], vendors: int) -> str:
     """T-5209: why an image-evidence panel cannot reach two vision vendors, and how to add one."""
     n = len(vision_kinds)
@@ -1335,17 +1398,24 @@ def vision_shortfall_message(vision_kinds: list[str], vendors: int) -> str:
 
 
 def _plan_seats(root: Path, rung: int, kinds: set[str], kind_vendors: dict | None = None,
-                exclude_kinds: set[str] | frozenset = frozenset()) -> dict:
+                exclude_kinds: set[str] | frozenset = frozenset(), revision: str = "") -> dict:
     """Which registry backends sit this run. {'seats': [...], 'required': N, 'dispatch': [...],
-    'unfilled': [...], 'paid': [...]} — seats are {'seat', 'vendor', 'backend', 'kind'}.
-    `exclude_kinds` (T-3986): worker kinds that could not evaluate this criterion in an earlier
-    run; the reassigned run seats other kinds."""
+    'unfilled': [...], 'paid': [...], 'unavailable': {kind: reason}} — seats are {'seat',
+    'vendor', 'backend', 'kind'}. `exclude_kinds` (T-3986): worker kinds that could not evaluate
+    this criterion in an earlier run; the reassigned run seats other kinds.
+
+    T-5449: a rung-5 panel is `review_seat_health.expected_panel` — the same function the ledger
+    recomputes at run registration — so a kind with REVIEW_SEAT_UNAVAILABLE_AFTER consecutive
+    non-verdict outcomes gives its seat to the next registry kind of a vendor not on the panel."""
     seat_backends, paid = _backends(root)
     seat_backends = [b for b in seat_backends if b["kind"] not in exclude_kinds]
     want = PANEL_SIZE if rung >= 5 else 1
     runnable = [b for b in seat_backends if b["kind"] in kinds]
+    unavailable: dict[str, str] = {}
     if rung >= 5:
-        chosen = seat_backends[:want]        # the panel's vendors, in registry order
+        exp = review_seat_health.expected_panel(root, revision, want, set(exclude_kinds),
+                                                backends=seat_backends)
+        chosen, unavailable = exp["backends"], exp["unavailable"]
     else:
         chosen = (runnable or seat_backends)[:1]
     kv = kind_vendors or {}
@@ -1360,7 +1430,7 @@ def _plan_seats(root: Path, rung: int, kinds: set[str], kind_vendors: dict | Non
     # registry aliases for one worker kind are one vendor, whatever their backend ids.
     vendors = {s["worker_vendor"] for s in dispatch if s["worker_vendor"]}
     return {"seats": seats, "required": want, "dispatch": dispatch, "unfilled": unfilled,
-            "paid": [b["id"] for b in paid], "vendors": sorted(vendors)}
+            "paid": [b["id"] for b in paid], "vendors": sorted(vendors), "unavailable": unavailable}
 
 
 def judge(task_id: str, root: Path, *, criterion_n: int | None = None, dry_run: bool = False,
@@ -1441,7 +1511,7 @@ def judge(task_id: str, root: Path, *, criterion_n: int | None = None, dry_run: 
     try:
         plan = _plan_seats(root, rung, kinds,
                            _kind_vendors(root) if kind_vendors is None else dict(kind_vendors),
-                           exclude_kinds=set(exclude_kinds) | blind)
+                           exclude_kinds=set(exclude_kinds) | blind, revision=revision)
     except Exception as e:  # noqa: BLE001 - an unreadable registry is a refusal, not a default
         res.update(error=f"review backend registry unavailable: {e}", code=1)
         return res
@@ -1456,7 +1526,8 @@ def judge(task_id: str, root: Path, *, criterion_n: int | None = None, dry_run: 
                                                          or len(plan["vendors"]) < required) else "")
     res.update(seats=[s["seat"] for s in seats], dispatchable=[s["seat"] for s in plan["dispatch"]],
                unfilled=[s["seat"] for s in plan["unfilled"]], required_vendors=required,
-               dispatch_vendors=plan["vendors"], degraded=degraded)
+               dispatch_vendors=plan["vendors"], degraded=degraded,
+               seat_health=plan.get("unavailable") or {})
     if image_run and rung >= 5 and len(plan["vendors"]) < vl.MIN_EVALUATING_SEATS:
         # T-5209 (IW-3 a): the bar stays; say exactly how to reach it.
         res["vision_shortfall"] = vision_shortfall_message(res["vision_kinds"], len(plan["vendors"]))
@@ -1508,7 +1579,8 @@ def judge(task_id: str, root: Path, *, criterion_n: int | None = None, dry_run: 
             pages={str(c["ac_index"]): evidence["pages"] for c in judged if needs_screenshots(c)},
             captures=evidence["captures"], visual=evidence.get("visual"),
             inputs=imp["inputs"], reason=reason + (f"; {note}" if note else ""),
-            degraded=degraded, rung_due=due, revision=revision, root=root)
+            degraded=degraded, rung_due=due, revision=revision,
+            excluded_kinds=sorted(set(exclude_kinds) | blind) if rung >= 5 else None, root=root)
     except Exception as e:  # noqa: BLE001
         res.update(error=f"could not register the review run: {e}", code=1)
         return res
@@ -1545,8 +1617,19 @@ def judge(task_id: str, root: Path, *, criterion_n: int | None = None, dry_run: 
         if err:
             res["cost_log_errors"].append({"seat": seat, "error": err})
         results = _collect(root, task_id, did, judged)
-        res["dispatches"].append({"seat": seat, "backend": s["backend"], "kind": s["kind"],
-                                  "dispatch_id": did, "results": results})
+        entry = {"seat": seat, "backend": s["backend"], "kind": s["kind"],
+                 "dispatch_id": did, "results": results}
+        res["dispatches"].append(entry)
+        # T-5448 (T-5444 GO option C): a vote refused ONLY on format gets ONE correction round —
+        # same seat, kind, revision and run (so the same registry blob and rung), its own refusal
+        # reasons appended to its brief by the ledger. Never when the seat also gave a vote that
+        # stops the panel (red/amber/escalate/unknown elsewhere) or one that failed the evidence check.
+        reasons, _nwhy = vl.format_refusal_reasons(root, did)
+        if reasons and not any(_stops(r) for r in results if r["ac"] not in reasons):
+            results = _correction_round(res, entry, task_id=task_id, root=root, judged=judged,
+                                        brief=briefs[seat], reasons=reasons, rung=rung,
+                                        dispatcher=dispatcher, revision=revision, run_id=run_id,
+                                        seat=s, per_seat=per_seat)
         # A panel is sequential and stops at the first seat that does not clear every criterion.
         # T-3986: a seat that could not evaluate does not stop it — the next seat may evaluate.
         if any(_stops(r) for r in results):
@@ -1554,7 +1637,7 @@ def judge(task_id: str, root: Path, *, criterion_n: int | None = None, dry_run: 
 
     # Seats no internal backend can fill: offer them to a paid backend, and WAIT. Never dispatched.
     stopped = any(d.get("error") or any(_stops(r) for r in d["results"])
-                  for d in res["dispatches"])
+                  for d in res["dispatches"] if not d.get("corrected_by"))
     for s in plan["unfilled"]:
         if stopped:
             break
@@ -1726,6 +1809,8 @@ def _print_result(res: dict) -> None:
     print(f"Rung: {res['rung']} ({res['rung_reason']})")
     if res.get("vision_shortfall"):
         print(f"  {res['vision_shortfall']}")
+    for k, why in sorted((res.get("seat_health") or {}).items()):
+        print(f"  seat kind {k} unavailable for rung-5 seating (T-5449): {why}")
     if res.get("degraded"):
         print(f"  {res['degraded']}: {', '.join(res.get('dispatchable') or []) or 'none'} of "
               f"{res['required_vendors']} vendors can be dispatched (T-3582); its verdict cannot "
@@ -1748,8 +1833,12 @@ def _print_result(res: dict) -> None:
         return
     for d in res.get("dispatches", []):
         print(f"Dispatch {d.get('dispatch_id', '-')}{' seat ' + d['seat'] if d.get('seat') else ''}"
+              + (f" (format correction of {d['correction_of']}, T-5448)" if d.get("correction_of") else "")
+              + (f" [refused on format; corrected by {d['corrected_by']}]" if d.get("corrected_by") else "")
               + (f" FAILED: {d['error']}" if d.get("error") else "")
               + (f" [{d['status']}]" if d.get("status") else ""))
+        if d.get("correction_error"):
+            print(f"  {d['correction_error']}")
         for r in d["results"]:
             out = (f"{vl.NOT_CHECKABLE} ({'; '.join(r['not_checkable'])}), voted {r.get('vote')}"
                    if r.get("not_checkable") else r["outcome"])
