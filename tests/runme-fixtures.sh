@@ -529,6 +529,40 @@ esac
 EOS
 chmod +x "$SWO/fw"
 export RUNME_SWO_PROJECT="$SWO/proj" RUNME_SWO_FW="$SWO/fw"
+# T-3882 action 42: a scratch project (git) with its own fake fw, a fake /proc, a fake kill and a fake inject.
+# The holder (fx-a / S-1) and its socket dir come from action 39's fake tl and $ORG; the send socket is a real
+# unix socket so `-S` holds. Default: an empty fake /proc -> ordinary runs skip (b).
+MRL="$TMP/t3882"; mkdir -p "$MRL/proj" "$MRL/proc"
+git -C "$MRL/proj" init -q && git -C "$MRL/proj" config user.email f@x && git -C "$MRL/proj" config user.name f
+echo "project_name: fx" > "$MRL/proj/.framework.yaml"; git -C "$MRL/proj" add -A && git -C "$MRL/proj" commit -qm "T-1: seed"
+python3 -c 'import socket,sys; s=socket.socket(socket.AF_UNIX); s.bind(sys.argv[1])' "$ORG/fx-a.send.sock"
+sed 's/FAKE_SWO_NOSET/FAKE_MRL_NOSET/' "$SWO/fw" > "$MRL/fw"; chmod +x "$MRL/fw"
+mrl_pid() {  # <pid> <ppid> <has socket 0|1> <argv...>: one fake /proc entry (cwd = the scratch project)
+    local p="$1" pp="$2" s="$3"; shift 3; mkdir -p "$MRL/proc/$p"
+    printf '%s\0' "$@" > "$MRL/proc/$p/cmdline"; printf 'Name:\tx\nPPid:\t%s\n' "$pp" > "$MRL/proc/$p/status"
+    ln -sfn "$MRL/proj" "$MRL/proc/$p/cwd"
+    if [ "$s" = 1 ]; then printf 'A=1\0TERMLINK_SIDECAR_SOCKET=%s\0' "$ORG/fx-a.send.sock"; else printf 'A=1\0'; fi > "$MRL/proc/$p/environ"
+}
+mrl_reset() {  # main session pid 100 under claude-fw 90 in TermLink PTY cm-1 (80); no socket
+    rm -rf "$MRL/proc" "$MRL/inject.log"; mkdir -p "$MRL/proc"
+    mrl_pid 80 1 0 termlink register --name cm-1; mrl_pid 90 80 0 /usr/bin/bash /x/claude-fw -c; mrl_pid 100 90 0 claude --resume S-1
+}
+cat > "$MRL/kill" <<EOS
+#!/usr/bin/env bash
+[ "\${FAKE_MRL_STUCK:-}" = 1 ] && exit 0
+rm -rf "$MRL/proc/\$1" "$MRL/proc/90"
+EOS
+cat > "$MRL/inject" <<EOS
+#!/usr/bin/env bash
+printf '%s\n' "\$*" >> "$MRL/inject.log"
+[ "\${FAKE_MRL_NOSPAWN:-}" = 1 ] && exit 0
+s=1; [ "\${FAKE_MRL_NOSOCK:-}" = 1 ] && s=0
+mkdir -p "$MRL/proc/101"; printf '%s\0' claude --resume S-1 > "$MRL/proc/101/cmdline"; printf 'PPid:\t80\n' > "$MRL/proc/101/status"
+ln -sfn "$MRL/proj" "$MRL/proc/101/cwd"
+if [ "\$s" = 1 ]; then printf 'TERMLINK_SIDECAR_SOCKET=%s\0' "$ORG/fx-a.send.sock"; else printf 'A=1\0'; fi > "$MRL/proc/101/environ"
+EOS
+chmod +x "$MRL/kill" "$MRL/inject"
+export RUNME_MRL_PROC="$MRL/proc" RUNME_MRL_PROJECT="$MRL/proj" RUNME_MRL_FW="$MRL/fw" RUNME_MRL_INJECT="$MRL/inject" RUNME_MRL_KILL="$MRL/kill" RUNME_MRL_WAIT_S=2
 export RUNME_ORG_TL="$ORG/tl" RUNME_ORG_PROJECT="010-termlink" RUNME_ORG_HARNESS="claude-code" RUNME_ORG_GO="" RUNME_ORG_STATE="$ORG/switched-at" RUNME_ORG_NOW_MS=1000000 RUNME_ORG_FRESH_S=86400 RUNME_ORG_GRACE_S=3600 RUNME_ORG_SOCK_DIR="$ORG"
 p3_seed() {  # fresh scratch state for one W1-like unit `termlink-sidecar@u-p31.service`, agent fx-p
     rm -rf "$P3/keys" "$P3/store" "$P3"/card.* "$P3/mode" "$P3/calls" "$P3/fx-p.json"*; mkdir -p "$P3/keys" "$P3/store"
@@ -1226,7 +1260,7 @@ kill "$OTHER" 2>/dev/null; wait "$OTHER" 2>/dev/null
 REAL_RUN=1
 # The summary's already-done count is derived from runme.sh itself, never a literal:
 # a literal went stale when T-3068 added a third crontab and failed on every host.
-EXPECT_N=$(( $(grep -c '^install_crontab ' "$RUNME") + $(printf '%s\n' "$RUNME_TEST_CLOSES" | grep -c '|') + $(printf '%s\n' "$RUNME_TEST_APPROVED_DECISIONS" | grep -c '|')  + 63 ))   # +2 Homebrew tap repo + secret already in place (T-3879 action 41); +1 W1 prompt origin waits for 11a (T-3852 action 40); +1 origin reporting off, no go (T-3850 action 39); +1 no W1 units for P-24 (T-3708 action 38); +1 no W1 units for P-12 (T-3700 action 37); +2 no W1 units for P-31 (T-3713 actions 35, 36); +1 no stray key-card store (T-3822 action 34); +1 no revocation ruled on (T-3703 action 33); +1 restatement accepted (T-3814 action 32); +1 per-project tmux switch (T-3806 action 31); +1 T-3800 widening (T-3812 action 30); +1 podman install (T-3811 action 29); +1 aef-meter restart request (T-3789 action 22f); +1 hub link (T-3781 action 22e); +1 vendored framework at be.49 (T-3778 action 11a); +1 stale user termlink moved aside (T-3758 action 22d); +1 local design user token (T-3756 action 22c); +1 release list-only (T-3698 action 4e); +1 testdev long-lived token (T-3685 action 28); +1 docker tcp 2375 closed (T-3664 action 27); +1 drop T-3656 waiting (T-3657 action 26); +1 ntfy cron lines (T-3618 action 25); +3 T-3615 (action 1b background-class resync, action 23 fleet rollup, action 22b fleet token); +2 operator tick records (T-3611: T-3006, T-3200); +1 hub flap ack (T-3587 action 5b); +1 watchtower onto current (T-3568 action 11c); +1 audit crontab sync (T-3554 action 11b); +1 ring20 pack (T-3477 action 22); +1 .122 retention sweeper (T-3311 action 21); +6 driver specs (T-3440 5c: arc-substrate-fitness 3, arc-011 3); +1 W1 drill (T-3426); +1 inbox cap (T-3443); +1 W1 readiness/wait (T-3438); +2 sidecar supervision: settings dir + unit template (T-3435); +1 claude-fw router (T-3421); +1 testdev claude (T-3416); +5 operator tick records (T-3351, T-3393: T-3349, T-3351, T-3388; T-3460: T-3291, T-3302); +1 sidecar sweep cron (T-3370); +1 stray-hub stop (T-3343); +1 reindex schedule (T-3336); +1 termlink install (T-3287); +1 hub unit (T-3299); +1 hub restart (T-3290); +1 fleet hub (T-3290 action 6); +1 zombie reap (T-3297); +1 identity env (T-3303); +1 fedprobe bound (T-2988); +1 sidecar restart (T-3325)
+EXPECT_N=$(( $(grep -c '^install_crontab ' "$RUNME") + $(printf '%s\n' "$RUNME_TEST_CLOSES" | grep -c '|') + $(printf '%s\n' "$RUNME_TEST_APPROVED_DECISIONS" | grep -c '|')  + 65 ))   # +2 main session socket: config key already set + no live main session (T-3882 action 42); +2 Homebrew tap repo + secret already in place (T-3879 action 41); +1 W1 prompt origin waits for 11a (T-3852 action 40); +1 origin reporting off, no go (T-3850 action 39); +1 no W1 units for P-24 (T-3708 action 38); +1 no W1 units for P-12 (T-3700 action 37); +2 no W1 units for P-31 (T-3713 actions 35, 36); +1 no stray key-card store (T-3822 action 34); +1 no revocation ruled on (T-3703 action 33); +1 restatement accepted (T-3814 action 32); +1 per-project tmux switch (T-3806 action 31); +1 T-3800 widening (T-3812 action 30); +1 podman install (T-3811 action 29); +1 aef-meter restart request (T-3789 action 22f); +1 hub link (T-3781 action 22e); +1 vendored framework at be.49 (T-3778 action 11a); +1 stale user termlink moved aside (T-3758 action 22d); +1 local design user token (T-3756 action 22c); +1 release list-only (T-3698 action 4e); +1 testdev long-lived token (T-3685 action 28); +1 docker tcp 2375 closed (T-3664 action 27); +1 drop T-3656 waiting (T-3657 action 26); +1 ntfy cron lines (T-3618 action 25); +3 T-3615 (action 1b background-class resync, action 23 fleet rollup, action 22b fleet token); +2 operator tick records (T-3611: T-3006, T-3200); +1 hub flap ack (T-3587 action 5b); +1 watchtower onto current (T-3568 action 11c); +1 audit crontab sync (T-3554 action 11b); +1 ring20 pack (T-3477 action 22); +1 .122 retention sweeper (T-3311 action 21); +6 driver specs (T-3440 5c: arc-substrate-fitness 3, arc-011 3); +1 W1 drill (T-3426); +1 inbox cap (T-3443); +1 W1 readiness/wait (T-3438); +2 sidecar supervision: settings dir + unit template (T-3435); +1 claude-fw router (T-3421); +1 testdev claude (T-3416); +5 operator tick records (T-3351, T-3393: T-3349, T-3351, T-3388; T-3460: T-3291, T-3302); +1 sidecar sweep cron (T-3370); +1 stray-hub stop (T-3343); +1 reindex schedule (T-3336); +1 termlink install (T-3287); +1 hub unit (T-3299); +1 hub restart (T-3290); +1 fleet hub (T-3290 action 6); +1 zombie reap (T-3297); +1 identity env (T-3303); +1 fedprobe bound (T-2988); +1 sidecar restart (T-3325)
 
 if [ "$REAL_RUN" = "1" ]; then
 # ---------------------------------------------------------------------------
@@ -4020,6 +4054,35 @@ if echo "$x" | grep_all 'OK      SIDECAR_W1_PROMPT_ORIGIN=1 in .framework.yaml (
 out=$(run); x=$(s40 "$out")
 if echo "$x" | grep_all 'skip    SIDECAR_W1_PROMPT_ORIGIN already 1 in .framework.yaml'; then ok "40: second run skips (idempotent)"; else bad "40 again" "$x"; fi
 echo "# adapter" > "$SWO/proj/.agentic-framework/lib/sidecar/adapter2.py"; sed -i '/^SIDECAR/d' "$SWO/proj/.framework.yaml"; git -C "$SWO/proj" commit -qam "T-1: reset"
+
+# T-3882 action 42 — the main Claude session runs with its sidecar socket.
+s42() { echo "$1" | awk '/42\. The main Claude session/{f=1;next} f&&/^[^ ]/{exit} f'; }
+mrl_cfg_reset() { sed -i '/^TERMLINK_SIDECAR_SOCKET/d' "$MRL/proj/.framework.yaml"; git -C "$MRL/proj" commit -qam "T-1: reset" >/dev/null 2>&1 || true; }
+mrl_cfg_reset; mrl_reset; h=$(git -C "$MRL/proj" rev-parse HEAD); out=$(run --dry-run); x=$(s42 "$out")
+if echo "$x" | grep_all '\[DRY\]   would set TERMLINK_SIDECAR_SOCKET' && echo "$x" | grep_all '\[DRY\]   would end the main Claude session (pid 100 in TermLink session cm-1' \
+   && [ -d "$MRL/proc/100" ] && [ ! -f "$MRL/inject.log" ] && [ "$(git -C "$MRL/proj" rev-parse HEAD)" = "$h" ]; then ok "42: --dry-run ends nothing, injects nothing, commits nothing"; else bad "42 dry" "$x"; fi
+mrl_reset; out=$(run); x=$(s42 "$out")
+if echo "$x" | grep_all 'OK      TERMLINK_SIDECAR_SOCKET=.*fx-a.send.sock in .framework.yaml (read back) and committed' \
+   && echo "$x" | grep_all 'OK      main Claude session relaunched in cm-1 (pid 101, conversation S-1) with its sidecar socket' \
+   && grep_all 'cm-1 cd .*TERMLINK_SIDECAR_SOCKET=.*fx-a.send.sock TERMLINK_SIDECAR_STATUS_SOCKET=.*fx-a.status.sock claude-fw --resume S-1 --enter' "$MRL/inject.log" \
+   && [ ! -d "$MRL/proc/100" ] && [ "$(git -C "$MRL/proj" log -1 --name-only --format=)" = ".framework.yaml" ]; then ok "42: no socket => config set and committed alone, session ended, relaunched with the socket (verified)"; else bad "42 relaunch" "$x"; fi
+out=$(run); x=$(s42 "$out")
+if echo "$x" | grep_all 'skip    TERMLINK_SIDECAR_SOCKET already' && echo "$x" | grep_all 'skip    the main Claude session (pid 101) already runs with its sidecar socket'; then ok "42: second run skips both (idempotent)"; else bad "42 again" "$x"; fi
+mrl_reset; out=$(FAKE_MRL_STUCK=1 run); rc=$?; x=$(s42 "$out")
+if [ "$rc" = 1 ] && echo "$x" | grep_all 'FAILED  the main Claude session (pid 100, claude-fw 90) did not exit within 2s; nothing relaunched' && [ ! -f "$MRL/inject.log" ]; then ok "42: a session that does not exit => FAILED, nothing injected"; else bad "42 stuck" "rc=$rc: $x"; fi
+mrl_reset; out=$(FAKE_MRL_NOSOCK=1 run); rc=$?; x=$(s42 "$out")
+if [ "$rc" = 1 ] && echo "$x" | grep_all 'FAILED  the main session was relaunched in cm-1 (pid 101) but its environment has no TERMLINK_SIDECAR_SOCKET'; then ok "42: relaunched without the socket => FAILED (control)"; else bad "42 nosock" "rc=$rc: $x"; fi
+mrl_reset; out=$(FAKE_MRL_NOSPAWN=1 run); rc=$?; x=$(s42 "$out")
+if [ "$rc" = 1 ] && echo "$x" | grep_all 'FAILED  relaunch injected into cm-1, but no new Claude process appeared there within 2s'; then ok "42: nothing starts after the inject => FAILED"; else bad "42 nospawn" "rc=$rc: $x"; fi
+mrl_reset; mrl_pid 81 1 0 termlink register --name cm-2; mrl_pid 110 81 0 claude; out=$(run); rc=$?; x=$(s42 "$out")
+if [ "$rc" = 1 ] && echo "$x" | grep_all 'FAILED  2 Claude sessions for this project run without the socket .*not guessing which is main, nothing done' && [ -d "$MRL/proc/100" ] && [ -d "$MRL/proc/110" ] && [ ! -f "$MRL/inject.log" ]; then ok "42: two candidates => FAILED, nothing ended"; else bad "42 two" "rc=$rc: $x"; fi
+mrl_reset; mrl_pid 120 90 0 claude -p hi; rm -rf "$MRL/proc/100"; out=$(run); x=$(s42 "$out")
+if echo "$x" | grep_all 'skip    no live main Claude session for this project in a TermLink PTY'; then ok "42: a claude -p worker is not the main session => skip"; else bad "42 print" "$x"; fi
+mrl_cfg_reset; mrl_reset; out=$(FAKE_MRL_NOSET=1 run); rc=$?; x=$(s42 "$out")
+if [ "$rc" = 1 ] && echo "$x" | grep_all "FAILED  fw config set TERMLINK_SIDECAR_SOCKET ran but .framework.yaml reads 'unset'"; then ok "42: a config set that does not read back => FAILED (control)"; else bad "42 noset" "rc=$rc: $x"; fi
+mrl_reset; out=$(RUNME_ORG_SOCK_DIR="$MRL" run); rc=$?; x=$(s42 "$out")
+if [ "$rc" = 1 ] && echo "$x" | grep_all 'FAILED  the holder.s W1 sidecar socket .* is not a socket' && [ -d "$MRL/proc/100" ]; then ok "42: no sidecar socket => FAILED, nothing ended"; else bad "42 nosocket" "rc=$rc: $x"; fi
+rm -rf "$MRL/proc" "$MRL/inject.log"; mkdir -p "$MRL/proc"
 
 echo ""
 echo "----------------------------------------"

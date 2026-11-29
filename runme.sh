@@ -2721,6 +2721,142 @@ head2 "40. AEF W1 prompt-origin report on for this project (T-3852; T-3694 step 
 w1_prompt_origin_on
 
 # ---------------------------------------------------------------------------
+# 42. The main Claude session runs with its sidecar socket (T-3882; operator 2026-11-29 "all commands in a runme")
+# The W1 hooks and AEF's prompt-origin send find the sidecar only through TERMLINK_SIDECAR_SOCKET. It is
+# launch-scoped: `claude-fw -c` typed into the TermLink PTY shell (the 2026-11-28 21:16Z restart) does not carry
+# it, so the main session went silent to its sidecar and action 39 could not see S1 or any human prompt.
+#   (a) AEF config key TERMLINK_SIDECAR_SOCKET = the holder's W1 send socket (adapter2 socket_path() falls back
+#       to it), so the origin report survives any launch. Set, read back, .framework.yaml alone committed.
+#   (b) the live main Claude process (cwd = project root, inside a `termlink register` PTY) without the socket
+#       in its environment: SIGTERM it (and wait for its claude-fw parent), then inject into its PTY shell
+#       `cd <root> && TERMLINK_SIDECAR_SOCKET=… TERMLINK_SIDECAR_STATUS_SOCKET=… claude-fw --resume <holder
+#       session>`, and verify in /proc that the new Claude process there carries the socket.
+#   has the socket -> skip; no such process -> skip (note); >1 without -> FAILED, nothing done; does not exit in
+#   time -> FAILED, nothing relaunched; relaunched without the socket -> FAILED.
+# Seams (fixtures only): RUNME_MRL_PROC, RUNME_MRL_PROJECT, RUNME_MRL_FW, RUNME_MRL_INJECT, RUNME_MRL_KILL,
+#   RUNME_MRL_WAIT_S; main status and the socket dir come from action 39's RUNME_ORG_TL / RUNME_ORG_SOCK_DIR.
+# ---------------------------------------------------------------------------
+seam MRL_PROC RUNME_MRL_PROC "/proc"
+seam MRL_PROJECT RUNME_MRL_PROJECT "$PROJECT_ROOT"
+seam MRL_FW RUNME_MRL_FW "$PROJECT_ROOT/.agentic-framework/bin/fw"
+seam MRL_INJECT RUNME_MRL_INJECT "$ORG_TL inject"
+seam MRL_KILL RUNME_MRL_KILL "kill -TERM"
+seam MRL_WAIT_S RUNME_MRL_WAIT_S 90
+MRL_KEY="TERMLINK_SIDECAR_SOCKET"
+mrl_scan() {  # prints "<pid>\t<has socket 0|1>\t<termlink session name>\t<claude-fw parent pid or ->" per main candidate
+    python3 - "$MRL_PROC" "$MRL_PROJECT" <<'PY'
+import os, sys
+proc, root = sys.argv[1], os.path.realpath(sys.argv[2])
+def rd(p, n):
+    try:
+        with open(os.path.join(proc, str(p), n), "rb") as f: return f.read()
+    except OSError: return b""
+def argv(p): return [a.decode("utf-8", "replace") for a in rd(p, "cmdline").split(b"\0") if a]
+def ppid(p):
+    for l in rd(p, "status").decode("utf-8", "replace").splitlines():
+        if l.startswith("PPid:"):
+            try: return int(l.split()[1])
+            except (IndexError, ValueError): return 0
+    return 0
+for d in sorted(os.listdir(proc)):
+    if not d.isdigit(): continue
+    a = argv(d)
+    if not a or os.path.basename(a[0]) != "claude" or "-p" in a or "--print" in a: continue
+    try:
+        if os.stat(os.path.join(proc, d)).st_uid != os.getuid(): continue  # another user's session (testdev) is not main
+    except OSError: continue
+    try: cwd = os.path.realpath(os.path.join(proc, d, "cwd"))
+    except OSError: continue
+    if cwd != root: continue
+    env = rd(d, "environ").split(b"\0")
+    sock = "1" if any(e.startswith(b"TERMLINK_SIDECAR_SOCKET=") and len(e) > 24 for e in env) else "0"
+    name, cfw, p = "", "-", ppid(d)
+    for _ in range(12):
+        if p <= 1: break
+        pa = argv(p)
+        if cfw == "-" and any(os.path.basename(x) == "claude-fw" for x in pa[:2]): cfw = str(p)
+        if pa and os.path.basename(pa[0]) == "termlink" and "register" in pa and "--name" in pa:
+            i = pa.index("--name")
+            if i + 1 < len(pa): name = pa[i + 1]
+            break
+        p = ppid(p)
+    if name: print(f"{d}\t{sock}\t{name}\t{cfw}")
+PY
+}
+mrl_alive() { [ -e "$MRL_PROC/$1/cmdline" ]; }
+main_session_relaunch() {
+    local st sess agent sock ssock cur lines n pid has name cfw i line new
+    st="$("$ORG_TL" main status --project "$ORG_PROJECT" --json 2>/dev/null)"
+    sess="$(p31_json "$st" 'v["holder"]["session"]')"; agent="$(p31_json "$st" 'v["holder"]["agent"]')"
+    if [ -z "$sess" ] || [ -z "$agent" ]; then
+        say "  skip    no main holder for $ORG_PROJECT to relaunch (nothing to bind)"; SKIPPED=$((SKIPPED+1)); return
+    fi
+    sock="$ORG_SOCK_DIR/$agent.send.sock"; ssock="$ORG_SOCK_DIR/$agent.status.sock"
+    if [ ! -S "$sock" ]; then
+        say "  FAILED  the holder's W1 sidecar socket $sock is not a socket (is its sidecar running? action 4b); nothing set, nothing relaunched"; FAILED=$((FAILED+1)); return
+    fi
+    # (a) the config fallback
+    cur="$(cd "$MRL_PROJECT" && "$MRL_FW" config get --file "$MRL_KEY" 2>/dev/null | tr -d '[:space:]')"
+    if [ "$cur" = "$sock" ]; then say "  skip    $MRL_KEY already $sock in .framework.yaml"; SKIPPED=$((SKIPPED+1))
+    elif [ "$DRY_RUN" = "1" ]; then say "  [DRY]   would set $MRL_KEY $sock in .framework.yaml (was '${cur:-unset}') and commit it"; DONE=$((DONE+1))
+    else
+        (cd "$MRL_PROJECT" && "$MRL_FW" config set "$MRL_KEY" "$sock") >/dev/null 2>&1
+        cur="$(cd "$MRL_PROJECT" && "$MRL_FW" config get --file "$MRL_KEY" 2>/dev/null | tr -d '[:space:]')"
+        if [ "$cur" != "$sock" ]; then
+            say "  FAILED  fw config set $MRL_KEY ran but .framework.yaml reads '${cur:-unset}'"; FAILED=$((FAILED+1))
+        elif git -C "$MRL_PROJECT" commit -q -m "T-3882: $MRL_KEY for this project's main session (runme 42)" -- .framework.yaml >/dev/null 2>&1; then
+            say "  OK      $MRL_KEY=$sock in .framework.yaml (read back) and committed: the prompt origin reaches the sidecar whatever the launch"; DONE=$((DONE+1))
+        else
+            say "  FAILED  $MRL_KEY is set (read back) but the commit of .framework.yaml failed: commit it by hand"; FAILED=$((FAILED+1))
+        fi
+    fi
+    # (b) the live main session
+    lines="$(mrl_scan)"
+    if [ -z "$lines" ]; then
+        say "  skip    no live main Claude session for this project in a TermLink PTY; it binds its sidecar at its next start"; SKIPPED=$((SKIPPED+1)); return
+    fi
+    if printf '%s\n' "$lines" | awk -F'\t' '$2=="1"' | grep -q .; then
+        say "  skip    the main Claude session (pid $(printf '%s\n' "$lines" | awk -F'\t' '$2=="1"{print $1; exit}')) already runs with its sidecar socket"; SKIPPED=$((SKIPPED+1)); return
+    fi
+    n="$(printf '%s\n' "$lines" | grep -c .)"
+    if [ "$n" -gt 1 ]; then
+        say "  FAILED  $n Claude sessions for this project run without the socket ($(printf '%s\n' "$lines" | awk -F'\t' '{printf "%s%s in %s", s, $1, $3; s=", "}')); not guessing which is main, nothing done"; FAILED=$((FAILED+1)); return
+    fi
+    IFS=$'\t' read -r pid has name cfw <<<"$lines"
+    line="cd $(printf '%q' "$MRL_PROJECT") && TERMLINK_SIDECAR_SOCKET=$(printf '%q' "$sock") TERMLINK_SIDECAR_STATUS_SOCKET=$(printf '%q' "$ssock") claude-fw --resume $(printf '%q' "$sess")"
+    if [ "$DRY_RUN" = "1" ]; then
+        say "  [DRY]   would end the main Claude session (pid $pid in TermLink session $name, no sidecar socket) and relaunch it there: $line"; DONE=$((DONE+1)); return
+    fi
+    say "  ...     ending the main Claude session (pid $pid in $name; the conversation is kept) to relaunch it with its sidecar socket"
+    $MRL_KILL "$pid" >/dev/null 2>&1
+    for ((i = 0; i < MRL_WAIT_S; i++)); do
+        mrl_alive "$pid" || { [ "$cfw" != "-" ] && mrl_alive "$cfw"; } || break
+        sleep 1
+    done
+    if mrl_alive "$pid" || { [ "$cfw" != "-" ] && mrl_alive "$cfw"; }; then
+        say "  FAILED  the main Claude session (pid $pid, claude-fw $cfw) did not exit within ${MRL_WAIT_S}s; nothing relaunched"; FAILED=$((FAILED+1)); return
+    fi
+    sleep 1
+    if ! $MRL_INJECT "$name" "$line" --enter >/dev/null 2>&1; then
+        say "  FAILED  the session ended, but injecting the relaunch into $name failed: start it there yourself with: $line"; FAILED=$((FAILED+1)); return
+    fi
+    for ((i = 0; i < MRL_WAIT_S; i++)); do
+        new="$(mrl_scan | awk -F'\t' -v n="$name" -v old="$pid" '$3==n && $1!=old {print $1 "\t" $2; exit}')"
+        [ -n "$new" ] && break
+        sleep 1
+    done
+    if [ -z "$new" ]; then
+        say "  FAILED  relaunch injected into $name, but no new Claude process appeared there within ${MRL_WAIT_S}s"; FAILED=$((FAILED+1))
+    elif [ "${new#*$'\t'}" != 1 ]; then
+        say "  FAILED  the main session was relaunched in $name (pid ${new%%$'\t'*}) but its environment has no $MRL_KEY"; FAILED=$((FAILED+1))
+    else
+        say "  OK      main Claude session relaunched in $name (pid ${new%%$'\t'*}, conversation $sess) with its sidecar socket (verified in its environment); type a message there, then run /opt/termlink/runme.sh again for action 39"; DONE=$((DONE+1))
+    fi
+}
+head2 "42. The main Claude session runs with its sidecar socket, relaunched if not — ENDS AND RESTARTS that session (T-3882)"
+main_session_relaunch
+
+# ---------------------------------------------------------------------------
 # ACTION 12 — stop the stray second hub at /tmp/termlink-0 (T-3343, ruling B)
 #
 # T-3340: an agent's `hub restart` without TERMLINK_RUNTIME_DIR left a second hub
