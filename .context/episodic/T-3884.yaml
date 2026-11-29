@@ -1,0 +1,84 @@
+# ============================================================================
+# EPISODIC MEMORY - T-3884: runme.sh posts its own start and finish notice to the main session through the sidecar (no agent-held watch as the only trigger)
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-11-29T13:42:59Z
+# ============================================================================
+
+task_id: T-3884
+task_name: "runme.sh posts its own start and finish notice to the main session through the sidecar (no agent-held watch as the only trigger)"
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-11-29T11:19:18Z
+completed: 2026-11-29T13:42:47Z
+duration_days: 0
+updates_count: 2
+first_commit: 2026-11-29T13:13:57+01:00
+last_commit: 2026-11-29T13:13:57+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  runme.sh posts a start and a finish notice to the main session through the local sidecar receiver (scripts/lib/runme-notice.py), bounded and never changing rc; fixtures 501/0 (4 new), mutant without the finish notice fails 1. T-3883: operator ruling A recorded
+
+# Key outcomes
+outcomes:
+  - '`scripts/lib/runme-notice.py --event start|finish --run-id ID --log PATH [--rc N]` stores one local notice (from `010-termlink-runme`, notice true, plain body: name, run id, event, exit code, log path, next step) through the vendored receiver''s store_message; exit 0 stored, 1 refused, 2 could not look'
+  - 'runme.sh calls it after the log header (start) and in the EXIT trap after the finished line (finish), bounded by a timeout, never changing the run''s rc; seam RUNME_NOTICE_CMD, and a fixture run that reaches the real default refuses'
+  - 'Fixtures: a run posts start then finish with the run''s rc and log path; a notice command that fails or hangs leaves rc and the finished line unchanged; the helper''s own fixtures cover stored / store refused; full runme fixtures pass'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  - description: 'runme.sh posts a start and a finish notice to the main session through the local sidecar receiver (scripts/lib/runme-notice.py), bounded and never changing rc; fixtures 501/0 (4 new), mutant without the finish notice fails 1. T-3883: operator ruling A recorded'
+    source: git-mined
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.fabric/components/scripts-lib-runme-notice.yaml'
+  - '.tasks/active/T-3883-run-aef-ontology-agent-measuresplitr3py-.md'
+  - '.tasks/active/T-3884-runmesh-posts-its-own-start-and-finish-n.md'
+  - 'runme.sh'
+  - 'scripts/lib/runme-notice.py'
+  - 'tests/runme-fixtures.sh'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-11-29T13:13:57'
+    action: 'T-3884: runme.sh posts a start and a finish notice to the main session through the local sidecar receiver (scripts/lib/runme-notice.py), bounded and never changing rc; fixtures 501/0 (4 new), mutant without the finish notice fails 1. T-3883: operator ruling A recorded'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 1 commit(s), 143 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 143
+  commits: 2
+  files_changed: 9
+  lines_added: 1020
+  lines_removed: 9
+  footprint_refreshed_at: '2026-11-29T13:43:16Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-3884-runmesh-posts-its-own-start-and-finish-n.md
+generated_by: context-agent-hybrid

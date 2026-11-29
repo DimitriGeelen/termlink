@@ -4,12 +4,12 @@ name: "runme.sh posts its own start and finish notice to the main session throug
 description: >
   Operator 2026-11-29: watches missed a run twice; AEF T-5452 does it for generated runme scripts only
 
-status: started-work
+status: work-completed
 workflow_type: build
 owner: agent
-horizon: now
+horizon: null
 tags: []
-components: []
+components: [runme.sh, scripts/lib/runme-notice.py, tests/runme-fixtures.sh]
 related_tasks: []
 # write_set:                      # T-3512: optional — globs (relative to PROJECT_ROOT)
 #                                 # naming the files this task intends to write. Declared
@@ -38,8 +38,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-11-29T11:19:18Z
-last_update: 2026-11-29T11:19:18Z
-date_finished: null
+last_update: 2026-11-29T13:42:47Z
+date_finished: 2026-11-29T13:42:47Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -64,9 +64,9 @@ date_finished: null
 ## Acceptance Criteria
 
 ### Agent
-- [ ] `scripts/lib/runme-notice.py --event start|finish --run-id ID --log PATH [--rc N]` stores one local notice (from `010-termlink-runme`, notice true, plain body: name, run id, event, exit code, log path, next step) through the vendored receiver's store_message; exit 0 stored, 1 refused, 2 could not look
-- [ ] runme.sh calls it after the log header (start) and in the EXIT trap after the finished line (finish), bounded by a timeout, never changing the run's rc; seam RUNME_NOTICE_CMD, and a fixture run that reaches the real default refuses
-- [ ] Fixtures: a run posts start then finish with the run's rc and log path; a notice command that fails or hangs leaves rc and the finished line unchanged; the helper's own fixtures cover stored / store refused; full runme fixtures pass
+- [x] `scripts/lib/runme-notice.py --event start|finish --run-id ID --log PATH [--rc N]` stores one local notice (from `010-termlink-runme`, notice true, plain body: name, run id, event, exit code, log path, next step) through the vendored receiver's store_message; exit 0 stored, 1 refused, 2 could not look
+- [x] runme.sh calls it after the log header (start) and in the EXIT trap after the finished line (finish), bounded by a timeout, never changing the run's rc; seam RUNME_NOTICE_CMD, and a fixture run that reaches the real default refuses
+- [x] Fixtures: a run posts start then finish with the run's rc and log path; a notice command that fails or hangs leaves rc and the finished line unchanged; the helper's own fixtures cover stored / store refused; full runme fixtures pass
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -118,6 +118,13 @@ date_finished: null
 
 ## Verification
 
+python3 -m py_compile scripts/lib/runme-notice.py
+grep -q '^runme_notice start$' runme.sh
+grep -q 'runme_notice finish "\$rc"' runme.sh
+grep -q 'notice: start posted to the main session (T-3884)' .context/working/runme-logs/runme-20261129T134144Z-2969021.log
+test -f .context/sidecar/receiver/messages/runme-finish-runme-20261129T134144Z-2969021.json
+# Live 2026-11-29: run runme-20261129T134144Z-2969021 posted both notices; they surfaced in the main session as a
+# "[sidecar] 2 peer messages waiting (runme-fi runme-st)" prompt while it was idle (idle wake proven).
 # Shell commands that MUST pass before work-completed. One per line.
 # Lines starting with # are comments (skipped). Empty lines ignored.
 # The completion gate runs each command — if any exits non-zero, completion is blocked.
@@ -367,3 +374,16 @@ date_finished: null
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-3884-runmesh-posts-its-own-start-and-finish-n.md
 - **Context:** Initial task creation
+
+### 2026-11-29T13:42:47Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-efd65b05
+- **Timestamp:** 2026-11-29T13:42:49Z
+- **Catalogue:** v1.3-seed
+- **Overall:** PASS
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** none

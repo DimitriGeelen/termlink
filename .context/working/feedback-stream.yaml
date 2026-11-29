@@ -25947,3 +25947,21 @@ scan_id: R-bbdd7f57
 task_id: T-3885
 payload:
   task_file: .tasks/active/T-3885-pool-runsh-waits-for-node1s-poolfeed-hea.md
+---
+kind: scan_emitted
+timestamp: '2026-11-29T13:42:49Z'
+scan_id: R-efd65b05
+task_id: T-3884
+payload:
+  overall: PASS
+  finding_count: 0
+  suppressed_count: 0
+  auto_ticked_count: 0
+  catalogue_version: v1.3-seed
+---
+kind: verdict_recorded
+timestamp: '2026-11-29T13:42:49Z'
+scan_id: R-efd65b05
+task_id: T-3884
+payload:
+  task_file: .tasks/active/T-3884-runmesh-posts-its-own-start-and-finish-n.md
