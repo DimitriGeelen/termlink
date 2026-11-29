@@ -2360,7 +2360,7 @@ seam AEFU_WORKROOT RUNME_AEFU_WORKROOT "/var/tmp"
 seam AEFU_DIVCHECK RUNME_AEFU_DIVCHECK "$PROJECT_ROOT/scripts/check-vendor-divergence.sh"
 seam AEFU_URL RUNME_AEFU_URL "http://192.168.10.107:3003"
 seam AEFU_CURL RUNME_AEFU_CURL "curl"
-seam AEFU_MERGES RUNME_AEFU_MERGES "$PROJECT_ROOT/.context/vendor-merges/T-3880"
+seam AEFU_MERGES RUNME_AEFU_MERGES "$PROJECT_ROOT/.context/vendor-merges/T-3886"
 # T-3794: retargeted be.49 -> be.51 (AEF T-5137, the send-guard fix from our T-3790). The tag,
 # the marker that proves the wanted fix landed, and the task the commit names are seams, so the
 # fixtures keep their be.49 scenario while a real run takes be.51.
@@ -2372,10 +2372,12 @@ seam AEFU_MERGES RUNME_AEFU_MERGES "$PROJECT_ROOT/.context/vendor-merges/T-3880"
 # (T-3694 ruling A step 3). Five preserved files changed be.59 -> be.61 (check-active-task.sh, handover.sh, bvp.sh,
 # sidecar/inject.py, sidecar_cli.py); all 3-way merged clean (base be.59) into .context/vendor-merges/T-3851, base and
 # theirs from the public mirror at the tags with blob ids checked against AEF's (msg 0bee0f32).
-seam AEFU_TAG RUNME_AEFU_TAG "v1.8.16-be.74"
-seam AEFU_MARK_FILE RUNME_AEFU_MARK_FILE "lib/sidecar/adapter2.py"
-seam AEFU_MARK RUNME_AEFU_MARK "TASK_NOTIFICATION_ENVELOPE"
-seam AEFU_TASK RUNME_AEFU_TASK "T-3880"
+# T-3886 retarget be.74 -> be.79 (71a2cb88c, 66 commits): AEF T-5452, generated runme scripts post sidecar notices
+# (from our 2026-11-29 report). No preserved file changed; .context/vendor-merges/T-3886 restates the T-3880 file.
+seam AEFU_TAG RUNME_AEFU_TAG "v1.8.16-be.79"
+seam AEFU_MARK_FILE RUNME_AEFU_MARK_FILE "lib/runme.sh"
+seam AEFU_MARK RUNME_AEFU_MARK "FW_AGENT_NOTICES"
+seam AEFU_TASK RUNME_AEFU_TASK "T-3886"
 AEFU_PATHS=".agentic-framework CLAUDE.md .framework.yaml .claude/settings.json"
 
 aefu_fw()  { (cd "$AEFU_PROJECT" && "$AEFU_PROJECT/.agentic-framework/bin/fw" "$@"); }
