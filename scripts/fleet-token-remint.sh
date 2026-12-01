@@ -85,6 +85,14 @@ command -v python3 >/dev/null || { echo "fleet-token-remint: python3 not found" 
 HUBS="${ONLY:-${FLEET_TOKEN_HUBS:-ring20-management ring20-dashboard greenfield}}"
 # --local-user alone targets only the local user(s); with --hub as well, both.
 [ -n "$LOCALS" ] && HUBS="${ONLY:+$ONLY }$LOCALS"
+# T-3887: a host on the fleet hold list is never contacted, even when named with --hub; one HELD line says why.
+HOLD_FILE="${FLEET_HOLD_FILE:-$ROOT/scripts/fleet-hold.list}"
+_kept=""
+for _h in $HUBS; do
+    _r="$(awk -F'\t' -v h="$_h" '$1==h {print $2; exit}' "$HOLD_FILE" 2>/dev/null)"
+    if [ -n "$_r" ]; then printf '  %-7s %s: %s (scripts/fleet-hold.list)\n' HELD "$_h" "$_r"; else _kept="$_kept $_h"; fi
+done
+HUBS="${_kept# }"
 ADDR="192.168.10.107:9100"
 LOCAL_ADDR="${FLEET_TOKEN_LOCAL_ADDR:-127.0.0.1:9100}"
 USER_TL="${FLEET_TOKEN_USER_TL:-/usr/local/bin/termlink}"

@@ -43,6 +43,9 @@ exit 0
 EOS
 chmod +x "$TMP/notice"
 export RUNME_NOTICE_CMD="$TMP/notice" RUNME_NOTICE_TIMEOUT_S=2
+# T-3887: the fleet hold list; empty by default, a case writes held-hub into it.
+printf '# fixture hold list\n' > "$TMP/fleet-hold.list"
+export RUNME_FLEET_HOLD_FILE="$TMP/fleet-hold.list"
 
 # T-3311 (action 21): fake `fleet governor-status --json`. $FAKE_SWEEP_FILE holds the
 # hub's interval; default 3600 = already on, so every other case skips action 21
@@ -4108,6 +4111,34 @@ out=$(FAKE_NOTICE_FAIL=1 run); rc=$?
 if [ "$rc" = "$base_rc" ] && echo "$out" | grep_all 'notice: start NOT posted to the main session (the run is unaffected)' && echo "$out" | tail -1 | grep_all "finished rc=$rc"; then ok "notice: a refused notice leaves the rc and the finished line unchanged (T-3884)"; else bad "notice refused" "rc=$rc base=$base_rc"; fi
 t0=$(date +%s); out=$(FAKE_NOTICE_HANG=1 run); rc=$?; t1=$(date +%s)
 if [ "$rc" = "$base_rc" ] && echo "$out" | tail -1 | grep_all "finished rc=$rc" && [ $((t1 - t0)) -lt 25 ]; then ok "notice: a hanging notice is cut off by its timeout; rc and finished line unchanged (T-3884)"; else bad "notice hang" "rc=$rc base=$base_rc took $((t1 - t0))s"; fi
+# T-3887 — a held host is never contacted by actions 6, 22b, 23, 24; one HELD line names the reason.
+printf 'held-hub\towner has not agreed (fixture)\n' >> "$TMP/fleet-hold.list"
+cat > "$F/remote-rec" <<EOS
+#!/usr/bin/env bash
+echo "\$1" >> "$F/hubs-contacted"
+exec "$F/remote" "\$@"
+EOS
+chmod +x "$F/remote-rec"; rm -f "$F/hubs-contacted" "$F/deploys"
+out=$(RUNME_FLEET_HUBS="fake-hub held-hub" RUNME_FLEET_REMOTE="$F/remote-rec" run); rc=$?
+if echo "$out" | grep_all 'HELD    held-hub: owner has not agreed (fixture) — nothing sent to it (scripts/fleet-hold.list, T-3887)' \
+   && [ "$(echo "$out" | grep -c 'HELD    held-hub')" = 1 ] && ! grep -qx held-hub "$F/hubs-contacted" 2>/dev/null \
+   && ! grep -q held-hub "$F/deploys" 2>/dev/null && ! echo "$out" | grep -v 'HELD    held-hub' | grep -q 'held-hub'; then
+    ok "fleet hold: a held host gets one HELD line and is never contacted by actions 6/22b/23/24 (T-3887)"; else bad "fleet hold runme" "rc=$rc: $(echo "$out" | grep held-hub | head -5)"; fi
+# the re-mint script on its own: a held host, even named with --hub, is never contacted
+cat > "$TMP/remint-remote" <<EOS
+#!/usr/bin/env bash
+echo "\$1" >> "$TMP/remint-contacted"
+exit 3
+EOS
+chmod +x "$TMP/remint-remote"; rm -f "$TMP/remint-contacted"
+rout=$(FLEET_HOLD_FILE="$TMP/fleet-hold.list" FLEET_TOKEN_HUBS="held-hub" FLEET_TOKEN_REMOTE="$TMP/remint-remote" FLEET_TOKEN_STATE_DIR="$TMP/remint-state" \
+       bash "$REPO_ROOT/scripts/fleet-token-remint.sh" --dry-run 2>&1); rrc=$?
+rout2=$(FLEET_HOLD_FILE="$TMP/fleet-hold.list" FLEET_TOKEN_REMOTE="$TMP/remint-remote" FLEET_TOKEN_STATE_DIR="$TMP/remint-state" \
+       bash "$REPO_ROOT/scripts/fleet-token-remint.sh" --dry-run --hub held-hub 2>&1); rrc2=$?
+if [ "$rrc" = 0 ] && [ "$rrc2" = 0 ] && echo "$rout" | grep_all 'HELD    held-hub: owner has not agreed (fixture) (scripts/fleet-hold.list)' \
+   && echo "$rout2" | grep_all 'HELD    held-hub' && [ ! -f "$TMP/remint-contacted" ]; then
+    ok "fleet hold: fleet-token-remint.sh never contacts a held host, even with --hub, and exits 0 for it (T-3887)"; else bad "fleet hold remint" "rc=$rrc/$rrc2: $rout | $rout2"; fi
+printf '# fixture hold list\n' > "$TMP/fleet-hold.list"
 # the helper itself, against the REAL vendored receiver and a temp project root
 NP="$TMP/t3884"; mkdir -p "$NP"; NH="$REPO_ROOT/scripts/lib/runme-notice.py"
 PROJECT_ROOT="$NP" python3 "$NH" --event finish --run-id runme-1-2 --log /x/runme-1-2.log --rc 1 >/dev/null 2>&1; r1=$?

@@ -1903,6 +1903,21 @@ ack_hub_flap
 # hub's real dir from its own environment, refuses to stop it when that cannot be
 # confirmed, and fails the deploy if the cert changes. Back in from 2026-10-14.
 FLEET_HUBS="${RUNME_FLEET_HUBS:-ring20-management ring20-dashboard greenfield}"
+# T-3887: hosts on scripts/fleet-hold.list are dropped here, so actions 6, 22b, 23 and 24 (and the re-mint they
+# install) never contact them; action 6 prints one HELD line per held host with the reason.
+seam FLEET_HOLD_FILE RUNME_FLEET_HOLD_FILE "$PROJECT_ROOT/scripts/fleet-hold.list"
+FLEET_HELD=""
+_fk=""
+for _h in $FLEET_HUBS; do
+    if awk -F'\t' -v h="$_h" '$1==h {f=1} END {exit !f}' "$FLEET_HOLD_FILE" 2>/dev/null; then FLEET_HELD="$FLEET_HELD $_h"; else _fk="$_fk $_h"; fi
+done
+FLEET_HUBS="${_fk# }"; FLEET_HELD="${FLEET_HELD# }"
+fleet_hold_report() {
+    local h
+    for h in $FLEET_HELD; do
+        say "  HELD    $h: $(awk -F'\t' -v h="$h" '$1==h {print $2; exit}' "$FLEET_HOLD_FILE") — nothing sent to it (scripts/fleet-hold.list, T-3887)"; HELD=$((HELD+1))
+    done
+}
 seam MUSL_SRC RUNME_MUSL_SRC "$PROJECT_ROOT/target/x86_64-unknown-linux-musl/local-fast/termlink"
 seam FLEET_DEPLOY RUNME_FLEET_DEPLOY "bash $PROJECT_ROOT/scripts/fleet-deploy-binary.sh"
 seam FLEET_DOCTOR RUNME_FLEET_DOCTOR "termlink fleet doctor --json"
@@ -2029,6 +2044,7 @@ upgrade_fleet_hubs() {
 }
 
 head2 "6. Fleet hubs reachable from here (T-3290; .121 added by T-3323, .132 on 2026-10-13)"
+fleet_hold_report
 upgrade_fleet_hubs
 
 # ---------------------------------------------------------------------------
@@ -3562,7 +3578,7 @@ seam TOKEN_REMOTE_OWNER RUNME_TOKEN_REMOTE_OWNER "root"
 seam TOKEN_REMOTE_TL RUNME_REMOTE_TL "termlink"
 
 token_remint() {  # [script args...] -> the script's lines; FLEET_TOKEN_* from the seams above
-    FLEET_TOKEN_HUBS="$FLEET_HUBS" FLEET_TOKEN_REMOTE="$FLEET_REMOTE" FLEET_TOKEN_MINT="$TOKEN_MINT" \
+    FLEET_HOLD_FILE="$FLEET_HOLD_FILE" FLEET_TOKEN_HUBS="$FLEET_HUBS" FLEET_TOKEN_REMOTE="$FLEET_REMOTE" FLEET_TOKEN_MINT="$TOKEN_MINT" \
     FLEET_TOKEN_LOCAL_TL="$TOKEN_LOCAL_TL" FLEET_TOKEN_RUNTIME_DIR="$HUB_RT" FLEET_TOKEN_STATE_DIR="$TOKEN_STATE_DIR" \
     FLEET_TOKEN_REMOTE_TOKEN="$TOKEN_REMOTE_TOKEN" FLEET_TOKEN_REMOTE_HOME="$TOKEN_REMOTE_HOME" \
     FLEET_TOKEN_REMOTE_HUBS="$TOKEN_REMOTE_HUBS" FLEET_TOKEN_REMOTE_ID="$TOKEN_REMOTE_ID" \
