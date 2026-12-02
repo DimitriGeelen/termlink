@@ -1,0 +1,4 @@
+# T-3889: be.79 -> be.82 (71a2cb88c -> 74b5189c9, 34 commits). One preserved file changed upstream: lib/sidecar/inject.py (AEF T-5459). 3-way merged with git merge-file (ours = vendored, base = be.79, theirs = be.82): 0 conflicts, compiles, T-3533 doorbell kept, T-5459 present. lib/sidecar_cli.py unchanged upstream: restated (T-3880 precedent).
+# path<TAB>ours<TAB>theirs(be.82)<TAB>merged
+lib/sidecar/inject.py	bd33545bdeb0ae8764b30339abeb74497e2c480dd15614b1e43a88f4627eede1	2438e35162bd752ca5ed5af4a9a0f6d204508f7cf0fab8d3d6c6e832581828b1	4c95add6992de49bdf939b57d3796de344bf0bec17a58828e45a305876d4d0b4
+lib/sidecar_cli.py	6401009f70b41c7793ea1bf31addf6dc1d6d5a2443c745458931a5331511e5aa	d3dcf072eab31fc97f471638dde980497a51a6f07f75534ca1f644e558b980f7	6401009f70b41c7793ea1bf31addf6dc1d6d5a2443c745458931a5331511e5aa
