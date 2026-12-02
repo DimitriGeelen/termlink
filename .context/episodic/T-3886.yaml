@@ -1,0 +1,108 @@
+# ============================================================================
+# EPISODIC MEMORY - T-3886: Re-vendor the framework to AEF v1.8.16-be.79 (T-5452 runme notices) through runme 11a
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-02T20:14:16Z
+# ============================================================================
+
+task_id: T-3886
+task_name: "Re-vendor the framework to AEF v1.8.16-be.79 (T-5452 runme notices) through runme 11a"
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-11-29T13:45:33Z
+completed: 2026-12-02T20:14:05Z
+duration_days: 3
+updates_count: 2
+first_commit: 2026-11-29T15:13:10+01:00
+last_commit: 2026-11-29T15:27:49+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  runme 11a retargeted be.74 -> be.79 (71a2cb88c, 66 commits; AEF T-5452 runme notices); no preserved file changed upstream (12/12 blob-identical), T-3880 merge restated in .context/vendor-merges/T-3886; dry run reads would-upgrade; fixtures 501/0. fw upgrade -> v1.8.16-be.79 (71a2cb88c, 66 commits; FW_AGENT_NOTICES; runme 11a)
+
+# Key outcomes
+outcomes:
+  - 'be.74 -> be.79 diff of every `.fwvendor-preserve.yaml` path measured on the public mirror (blob ids), and each changed one 3-way merged (base be.74, ours vendored, theirs be.79) into .context/vendor-merges/T-3886 with a MANIFEST.tsv whose ours hashes equal the vendored files; none changed -> the T-3880 file restated'
+  - 'runme 11a targets v1.8.16-be.79 with a marker that exists only from be.79 (T-5452) and AEFU_TASK T-3886; `runme.sh --dry-run` shows 11a would upgrade with no refusal; runme fixtures pass'
+  - 'Our runme.sh is not an `fw runme`-generated script, so the T-5452 notices do not apply to it (checked in be.79''s code, cited: lib/runme.sh lines 1-10 `fw runme new` writes .context/runme/<name>/runme.sh; _runme_notify_block lines 40-75 is emitted only into those)'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  - description: 'runme 11a retargeted be.74 -> be.79 (71a2cb88c, 66 commits; AEF T-5452 runme notices); no preserved file changed upstream (12/12 blob-identical), T-3880 merge restated in .context/vendor-merges/T-3886; dry run reads would-upgrade; fixtures 501/0'
+    source: git-mined
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.agentic-framework/.fw-vendor-stamp.json'
+  - '.agentic-framework/VERSION'
+  - '.agentic-framework/agents/context/check-paid-backend.sh'
+  - '.agentic-framework/bin/fw'
+  - '.agentic-framework/docs/generated/components/agents-context-check-paid-backend.md'
+  - '.agentic-framework/docs/generated/components/tests-unit-test_t5443_location_note.md'
+  - '.agentic-framework/docs/reports/T-5444-reviewer-seat-health.md'
+  - '.agentic-framework/docs/research/executable-workflow/contracts/v2/validator-refusal-mapping.md'
+  - '.agentic-framework/docs/research/executable-workflow/contracts/v2/validator-refusal-mapping.yaml'
+  - '.agentic-framework/lib/config.sh'
+  - '.agentic-framework/lib/review_cost.py'
+  - '.agentic-framework/lib/review_seat_doctor.py'
+  - '.agentic-framework/lib/review_seat_health.py'
+  - '.agentic-framework/lib/reviewer/judge_cli.py'
+  - '.agentic-framework/lib/runme.sh'
+  - '.agentic-framework/lib/verdict_format.py'
+  - '.agentic-framework/lib/verdict_ledger.py'
+  - '.agentic-framework/lib/vote_checker.py'
+  - '.agentic-framework/policy/designer-pin.yaml'
+  - '.agentic-framework/policy/review-backends.yaml'
+  - '.agentic-framework/vendor/designer/aef-workflow-designer-0.54.0.html'
+  - '.agentic-framework/vendor/designer/validate-workflow-0.54.0.py'
+  - '.agentic-framework/web/blueprints/config.py'
+  - '.context/vendor-merges/T-3886/MANIFEST.tsv'
+  - '.context/vendor-merges/T-3886/lib/sidecar_cli.py.merged'
+  - '.framework.yaml'
+  - '.tasks/active/T-3886-re-vendor-the-framework-to-aef-v1816-be7.md'
+  - 'runme.sh'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-11-29T15:13:10'
+    action: 'T-3886: runme 11a retargeted be.74 -> be.79 (71a2cb88c, 66 commits; AEF T-5452 runme notices); no preserved file changed upstream (12/12 blob-identical), T-3880 merge restated in .context/vendor-merges/T-3886; dry run reads would-upgrade; fixtures 501/0'
+  - time: '2026-11-29T15:27:49'
+    action: 'T-3886: fw upgrade -> v1.8.16-be.79 (71a2cb88c, 66 commits; FW_AGENT_NOTICES; runme 11a)'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 2 commit(s), 4708 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 4708
+  commits: 3
+  files_changed: 33
+  lines_added: 3942
+  lines_removed: 135
+  footprint_refreshed_at: '2026-12-02T20:14:36Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-3886-re-vendor-the-framework-to-aef-v1816-be7.md
+generated_by: context-agent-hybrid

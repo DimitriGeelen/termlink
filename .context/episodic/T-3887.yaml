@@ -1,0 +1,83 @@
+# ============================================================================
+# EPISODIC MEMORY - T-3887: Fleet hold list: runme fleet actions and the nightly token re-mint skip a held host (greenfield, owner not yet agreed to a live exec session)
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-02T20:14:28Z
+# ============================================================================
+
+task_id: T-3887
+task_name: "Fleet hold list: runme fleet actions and the nightly token re-mint skip a held host (greenfield, owner not yet agreed to a live exec session)"
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-12-01T18:56:35Z
+completed: 2026-12-02T20:14:16Z
+duration_days: 1
+updates_count: 2
+first_commit: 2026-12-01T20:22:29+01:00
+last_commit: 2026-12-01T20:22:29+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  fleet hold list (scripts/fleet-hold.list, greenfield held: owner has not agreed to a live exec session); runme drops held hosts from FLEET_HUBS (actions 6/22b/23/24) with one HELD line, fleet-token-remint.sh never contacts a held host even with --hub; fixtures 503/0 (2 new)
+
+# Key outcomes
+outcomes:
+  - '`scripts/fleet-hold.list` holds `greenfield` with its reason; runme drops held hosts from FLEET_HUBS (so 6, 22b, 23, 24 never touch them) and prints one HELD line per held host, counted HELD not FAILED'
+  - '`scripts/fleet-token-remint.sh` drops held hosts from HUBS (also an explicit --hub), says HELD with the reason, and its exit code ignores held hosts'
+  - 'Fixtures: runme with a held host -> HELD line, no action on it, others still run; remint with a held host -> HELD, host never contacted; full runme fixtures and the remint fixtures pass'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  - description: 'fleet hold list (scripts/fleet-hold.list, greenfield held: owner has not agreed to a live exec session); runme drops held hosts from FLEET_HUBS (actions 6/22b/23/24) with one HELD line, fleet-token-remint.sh never contacts a held host even with --hub; fixtures 503/0 (2 new)'
+    source: git-mined
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.tasks/active/T-3887-fleet-hold-list-runme-fleet-actions-and-.md'
+  - 'runme.sh'
+  - 'scripts/fleet-hold.list'
+  - 'scripts/fleet-token-remint.sh'
+  - 'tests/runme-fixtures.sh'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-12-01T20:22:29'
+    action: 'T-3887: fleet hold list (scripts/fleet-hold.list, greenfield held: owner has not agreed to a live exec session); runme drops held hosts from FLEET_HUBS (actions 6/22b/23/24) with one HELD line, fleet-token-remint.sh never contacts a held host even with --hub; fixtures 503/0 (2 new)'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 1 commit(s), 1517 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 1517
+  commits: 2
+  files_changed: 10
+  lines_added: 711
+  lines_removed: 17
+  footprint_refreshed_at: '2026-12-02T20:14:36Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-3887-fleet-hold-list-runme-fleet-actions-and-.md
+generated_by: context-agent-hybrid

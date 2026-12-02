@@ -25965,3 +25965,39 @@ scan_id: R-efd65b05
 task_id: T-3884
 payload:
   task_file: .tasks/active/T-3884-runmesh-posts-its-own-start-and-finish-n.md
+---
+kind: scan_emitted
+timestamp: '2026-12-02T20:14:07Z'
+scan_id: R-6a46dcdb
+task_id: T-3886
+payload:
+  overall: PASS
+  finding_count: 0
+  suppressed_count: 0
+  auto_ticked_count: 0
+  catalogue_version: v1.3-seed
+---
+kind: verdict_recorded
+timestamp: '2026-12-02T20:14:07Z'
+scan_id: R-6a46dcdb
+task_id: T-3886
+payload:
+  task_file: .tasks/active/T-3886-re-vendor-the-framework-to-aef-v1816-be7.md
+---
+kind: scan_emitted
+timestamp: '2026-12-02T20:14:18Z'
+scan_id: R-e15f6e53
+task_id: T-3887
+payload:
+  overall: PASS
+  finding_count: 0
+  suppressed_count: 0
+  auto_ticked_count: 0
+  catalogue_version: v1.3-seed
+---
+kind: verdict_recorded
+timestamp: '2026-12-02T20:14:18Z'
+scan_id: R-e15f6e53
+task_id: T-3887
+payload:
+  task_file: .tasks/active/T-3887-fleet-hold-list-runme-fleet-actions-and-.md

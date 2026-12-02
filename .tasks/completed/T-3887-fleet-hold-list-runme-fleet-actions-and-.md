@@ -1,15 +1,15 @@
 ---
-id: T-3886
-name: "Re-vendor the framework to AEF v1.8.16-be.79 (T-5452 runme notices) through runme 11a"
+id: T-3887
+name: "Fleet hold list: runme fleet actions and the nightly token re-mint skip a held host (greenfield, owner not yet agreed to a live exec session)"
 description: >
-  AEF T-5452 in be.79: generated runme scripts post sidecar notices; check no double-up with our T-3884
+  Promise to aef-greenfield-test 2026-12-01: no staging, token or telemetry actions against greenfield until its owner agrees
 
-status: started-work
+status: work-completed
 workflow_type: build
 owner: agent
-horizon: now
+horizon: null
 tags: []
-components: []
+components: [runme.sh, scripts/fleet-token-remint.sh, tests/runme-fixtures.sh]
 related_tasks: []
 # write_set:                      # T-3512: optional — globs (relative to PROJECT_ROOT)
 #                                 # naming the files this task intends to write. Declared
@@ -37,9 +37,9 @@ related_tasks: []
 #                                 # FW_I_AM_DEMO_ORCHESTRATOR=1 (env) is passed. Prevents the parent
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
-created: 2026-11-29T13:45:33Z
-last_update: 2026-11-29T13:45:33Z
-date_finished: null
+created: 2026-12-01T18:56:35Z
+last_update: 2026-12-02T20:14:16Z
+date_finished: 2026-12-02T20:14:16Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -52,21 +52,21 @@ date_finished: null
 #                                 # Q2 fallback: T-shirt S/M/L/XL mapped to 2/4/6/8 when blast_radius is not yet computable.
 ---
 
-# T-3886: Re-vendor the framework to AEF v1.8.16-be.79 (T-5452 runme notices) through runme 11a
+# T-3887: Fleet hold list: runme fleet actions and the nightly token re-mint skip a held host (greenfield, owner not yet agreed to a live exec session)
 
 ## Context
 
-**Background / trigger:** AEF T-5452 (filed from our 2026-11-29 report that runme watches missed two runs) landed in v1.8.16-be.79: generated runme scripts post a sidecar notice to the project's main session on start, exit and stopped. AEF asked us to upgrade and confirm the idle wake (msg acf69340). We are on be.74 (T-3880).
-**Problem / hypothesis:** runme action 11a re-vendors safely only when every preserved file that changed upstream has a stored 3-way merge whose ours/theirs hashes match; our hand-written runme.sh already posts its own notices (T-3884), so the new AEF notices must not double up.
-**Goal:** retarget 11a to be.79 with a correct merge set (or a restated one when no preserved file changed), so the operator's next runme run upgrades.
-**Expected outcome:** after the run, VERSION is at/after be.79, merges installed, Watchtower answering, fw doctor no new FAIL.
+**Background / trigger:** greenfield's stale `greenfield-exec` (tl-xy5boziz) was removed by its owner on 2026-11-29; a new one (tl-eptil6gl) re-registered by itself two seconds later. aef-greenfield-test (msg 797af9f2): "Please do NOT run your staging, token or telemetry actions against it yet: the owner has not agreed to a live exec session." I promised (reply d95f26ca, operator-approved thread) we will not until the owner agrees.
+**Problem / hypothesis:** runme actions 6, 22b, 23, 24 loop over FLEET_HUBS (greenfield included) and the nightly cron `scripts/fleet-token-remint.sh` (03:40Z) re-mints on greenfield too; with a live exec session they would now act there.
+**Goal:** one committed hold list (`scripts/fleet-hold.list`: host, reason) that runme's FLEET_HUBS and the re-mint script both honour; a held host gets one HELD line naming the reason, never an action.
+**Expected outcome:** greenfield receives nothing from us until the hold line is removed in a commit that cites the owner's agreement.
 
 ## Acceptance Criteria
 
 ### Agent
-- [ ] be.74 -> be.79 diff of every `.fwvendor-preserve.yaml` path measured on the public mirror (blob ids), and each changed one 3-way merged (base be.74, ours vendored, theirs be.79) into .context/vendor-merges/T-3886 with a MANIFEST.tsv whose ours hashes equal the vendored files; none changed -> the T-3880 file restated
-- [ ] runme 11a targets v1.8.16-be.79 with a marker that exists only from be.79 (T-5452) and AEFU_TASK T-3886; `runme.sh --dry-run` shows 11a would upgrade with no refusal; runme fixtures pass
-- [ ] Our runme.sh is not an `fw runme`-generated script, so the T-5452 notices do not apply to it (checked in be.79's code, cited)
+- [x] `scripts/fleet-hold.list` holds `greenfield` with its reason; runme drops held hosts from FLEET_HUBS (so 6, 22b, 23, 24 never touch them) and prints one HELD line per held host, counted HELD not FAILED
+- [x] `scripts/fleet-token-remint.sh` drops held hosts from HUBS (also an explicit --hub), says HELD with the reason, and its exit code ignores held hosts
+- [x] Fixtures: runme with a held host -> HELD line, no action on it, others still run; remint with a held host -> HELD, host never contacted; full runme fixtures and the remint fixtures pass
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -118,6 +118,12 @@ date_finished: null
 
 ## Verification
 
+grep -qP '^greenfield\t' scripts/fleet-hold.list
+bash -n runme.sh
+bash -n scripts/fleet-token-remint.sh
+grep -q 'HELD    greenfield: owner has not agreed' .context/working/runme-logs/runme-20261202T201318Z-1128633.log
+grep -q 'finished rc=0' .context/working/runme-logs/runme-20261202T201318Z-1128633.log
+# Live: runme-20261202T201318Z rc=0, greenfield HELD in action 6, nothing sent to it. Mutant ignoring the hold fails 1 (502/1).
 # Shell commands that MUST pass before work-completed. One per line.
 # Lines starting with # are comments (skipped). Empty lines ignored.
 # The completion gate runs each command — if any exits non-zero, completion is blocked.
@@ -363,7 +369,20 @@ date_finished: null
 
 ## Updates
 
-### 2026-11-29T13:45:33Z — task-created [task-create-agent]
+### 2026-12-01T18:56:35Z — task-created [task-create-agent]
 - **Action:** Created task via task-create agent
-- **Output:** /opt/termlink/.tasks/active/T-3886-re-vendor-the-framework-to-aef-v1816-be7.md
+- **Output:** /opt/termlink/.tasks/active/T-3887-fleet-hold-list-runme-fleet-actions-and-.md
 - **Context:** Initial task creation
+
+### 2026-12-02T20:14:16Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-e15f6e53
+- **Timestamp:** 2026-12-02T20:14:18Z
+- **Catalogue:** v1.3-seed
+- **Overall:** PASS
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** none
