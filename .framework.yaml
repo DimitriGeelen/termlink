@@ -1,17 +1,17 @@
 # Agentic Engineering Framework - Project Configuration
 # framework_path removed (T-498) — fw resolves from .agentic-framework/bin/fw location
 project_name: 010-termlink
-version: 1.8.15+3175.g71a2cb88c
+version: 1.8.15+3209.g74b5189c9
 provider: generic
 initialized_at: 2026-03-25T17:34:50Z
 
 upstream_repo: DimitriGeelen/agentic-engineering-framework
-upgraded_from: 1.8.15+3109.gd00fd79ab
-last_upgrade: 2026-11-29T14:27:14Z
+upgraded_from: 1.8.15+3175.g71a2cb88c
+last_upgrade: 2026-12-02T22:08:14Z
 # inception_commit_limit (lowercase) is never read: the gate reads INCEPTION_COMMIT_LIMIT
 # only (case-sensitive lookup; filed upstream framework:pickup offset 339). Set below.
 PORT: 3003
-version_sha: 71a2cb88c83652e36008fdd75f656a9028f6e190
+version_sha: 74b5189c99d3fa1f58676bca480d685780429cbb
 RAIL_PROJECT_LABEL: 010-termlink
 CONTEXT_WINDOW: 950000
 project_id: pid-4c0095875ce41e2f
