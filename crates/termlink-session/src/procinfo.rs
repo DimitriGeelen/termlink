@@ -27,6 +27,60 @@ pub fn ancestors_with(pid: u32, mut ppid: impl FnMut(u32) -> Option<u32>) -> Vec
     out
 }
 
+/// T-3888: the nearest ancestor of `pid` whose command name is `claude` — the harness a hook
+/// runs under — through `ppid` and `comm` lookups. `None` when no ancestor is one (the caller
+/// then keeps its old answer). Nearest wins: a claude daemon higher up never outranks the session.
+pub fn harness_ancestor_with(pid: u32, ppid: impl FnMut(u32) -> Option<u32>, mut comm: impl FnMut(u32) -> Option<String>) -> Option<u32> {
+    ancestors_with(pid, ppid).into_iter().find(|p| comm(*p).as_deref() == Some("claude"))
+}
+
+/// T-3888: the pid a main-lease claim records: an explicit `--pid`, else the harness (nearest
+/// `claude` ancestor), else the caller's parent (a manual call outside any harness).
+pub fn holder_pid(explicit: Option<u32>, harness: Option<u32>, parent: u32) -> u32 {
+    explicit.or(harness).unwrap_or(parent)
+}
+
+/// T-3888: [`harness_ancestor_with`] on this host (Linux `/proc/<pid>/stat`, macOS libproc).
+pub fn harness_ancestor(pid: u32) -> Option<u32> {
+    harness_ancestor_with(pid, ppid, comm)
+}
+
+/// Parent pid of `pid` on this host (`None` when unreadable).
+pub fn ppid(pid: u32) -> Option<u32> {
+    #[cfg(target_os = "linux")]
+    {
+        let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+        stat[stat.rfind(')')? + 1..].split_whitespace().nth(1)?.parse().ok()
+    }
+    #[cfg(target_os = "macos")]
+    {
+        macos::ppid(pid)
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    {
+        let _ = pid;
+        None
+    }
+}
+
+/// Short command name of `pid` on this host (`None` when unreadable).
+pub fn comm(pid: u32) -> Option<String> {
+    #[cfg(target_os = "linux")]
+    {
+        let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+        Some(stat[stat.find('(')? + 1..stat.rfind(')')?].to_string())
+    }
+    #[cfg(target_os = "macos")]
+    {
+        macos::comm(pid)
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    {
+        let _ = pid;
+        None
+    }
+}
+
 /// B-16 (04 17.4.a): the script an interpreter runs — the first non-empty,
 /// non-option argument after argv[0], resolved against `cwd` when relative and
 /// canonicalized. `None` for a native binary run without one, or when it cannot
@@ -231,6 +285,27 @@ mod tests {
         let deep = ancestors_with(10_000, |p| Some(p - 1));
         assert_eq!(deep.len(), MAX_ANCESTORS);
         assert_eq!(deep[0], 9_999);
+    }
+
+    #[test]
+    fn t3888_harness_ancestor_is_the_nearest_claude() {
+        // hook 90 <- bash 80 <- claude 70 (session) <- shell 60 <- claude 50 (daemon) <- 1
+        let t = table(&[(90, 80), (80, 70), (70, 60), (60, 50), (50, 1)]);
+        let names = |p: u32| Some(match p { 70 | 50 => "claude", 80 => "bash", _ => "sh" }.to_string());
+        assert_eq!(harness_ancestor_with(90, |p| t.get(&p).copied(), names), Some(70));
+        // no claude above: None, so the caller keeps its old answer
+        let t = table(&[(90, 80), (80, 1)]);
+        assert_eq!(harness_ancestor_with(90, |p| t.get(&p).copied(), |_| Some("bash".to_string())), None);
+        // a cycle never loops
+        let t = table(&[(90, 80), (80, 90)]);
+        assert_eq!(harness_ancestor_with(90, |p| t.get(&p).copied(), |_| Some("sh".to_string())), None);
+        // the pid a claim records: explicit, else the harness, else the parent
+        assert_eq!(holder_pid(Some(5), Some(70), 90), 5);
+        assert_eq!(holder_pid(None, Some(70), 90), 70, "the harness, never the hook's parent");
+        assert_eq!(holder_pid(None, None, 90), 90);
+        // this test process has a readable comm on Linux
+        #[cfg(target_os = "linux")]
+        assert!(comm(std::process::id()).is_some_and(|c| !c.is_empty()));
     }
 
     fn procargs(argc: i32, exec: &str, pad: usize, args: &[&str], env: &[&str]) -> Vec<u8> {

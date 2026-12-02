@@ -48,7 +48,7 @@ fn s1(client: Option<u64>, client_auto: Option<u64>, notify: Option<u64>) -> S1R
 
 /// The lease plan for session `S` (holder, human acquire 6 min ago) claiming with `origin`.
 fn plan_with(origin: &str, basis: &str) -> Plan {
-    let me = Holder { session: "S".into(), agent: A.into(), host: "h".into(), pid: 1 };
+    let me = Holder { session: "S".into(), agent: A.into(), host: "h".into(), pid: 1, start: 0 };
     let acq = Logged {
         offset: 1,
         event: Event::Acquire {

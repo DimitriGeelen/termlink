@@ -176,11 +176,22 @@ pub(crate) async fn cmd_main(verb: MainVerb, a: MainArgs) -> i32 {
         obligation_topics.extend(e.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()));
     }
     let client = LeaseClient { addr, auth, identity, timing, obligation_topics };
+    // T-3888: without --pid, the holder is the `claude` harness this claim runs under (its nearest
+    // `claude` ancestor), not the prompt hook that happens to call us, and its start time is
+    // recorded with it: `(pid, start)` lets a receiver check the last holder is alive while main
+    // is vacant (AEF T-5459). No claude above (a manual call): the parent pid, as before.
+    let holder_pid = termlink_session::procinfo::holder_pid(
+        a.pid,
+        termlink_session::procinfo::harness_ancestor(std::process::id()),
+        std::os::unix::process::parent_id(),
+    );
+    let holder_start = termlink_session::procinfo::start_time(holder_pid).unwrap_or(0);
     let me = |s: &str| Holder {
         session: s.to_string(),
         agent: a.agent.clone().or_else(|| env("TERMLINK_AGENT_ID")).unwrap_or_default(),
         host: hostname(),
-        pid: a.pid.unwrap_or_else(std::os::unix::process::parent_id),
+        pid: holder_pid,
+        start: holder_start,
     };
     let need_session = || "no session: pass --session or --session-from-stdin, or set CLAUDE_SESSION_ID / CLAUDE_CODE_SESSION_ID (TERMLINK_SESSION_ID is used only outside Claude Code)".to_string();
     let o = match verb {

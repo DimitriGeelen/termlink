@@ -628,7 +628,7 @@ mod tests {
     #[test]
     fn e28_reading_uses_the_hub_clock_when_stamped() {
         use termlink_session::main_lease::{Folded, Holder, Row, Timing, fold, view};
-        let h = Holder { session: "S-main".into(), agent: "a".into(), host: "h".into(), pid: 1 };
+        let h = Holder { session: "S-main".into(), agent: "a".into(), host: "h".into(), pid: 1, start: 0 };
         let f: Folded = fold(&[]);
         let row = Row { claim_id: "c".into(), claimer: h.claimer(), claimed_at: 0, claimed_until: i64::MAX };
         let mut v = view("p", &f, Some(&row), 100 * MIN, Timing::default());

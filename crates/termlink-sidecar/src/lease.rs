@@ -198,7 +198,7 @@ mod tests {
     use termlink_session::main_lease::{Folded, Holder, Row, fold, view};
 
     fn held_by(session: &str, agent: &str, generation: u64) -> View {
-        let h = Holder { session: session.into(), agent: agent.into(), host: "h".into(), pid: 1 };
+        let h = Holder { session: session.into(), agent: agent.into(), host: "h".into(), pid: 1, start: 0 };
         let mut f: Folded = fold(&[]);
         f.generation = generation;
         let row = Row { claim_id: "c".into(), claimer: h.claimer(), claimed_at: 0, claimed_until: i64::MAX };

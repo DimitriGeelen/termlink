@@ -127,6 +127,11 @@ pub struct Holder {
     pub agent: String,
     pub host: String,
     pub pid: u32,
+    /// T-3888: start time of `pid` ([`crate::procinfo::start_time`]); `(pid, start)` names the live
+    /// harness process, so a receiver can tell the last holder is alive while main is vacant (AEF
+    /// T-5459). 0 = unknown: a record or claimer written before T-3888, or an unreadable process.
+    #[serde(default)]
+    pub start: u64,
 }
 
 fn clean(s: &str) -> String {
@@ -134,15 +139,16 @@ fn clean(s: &str) -> String {
 }
 
 impl Holder {
-    /// The hub claim's `claimer` string: `main;s=<session>;a=<agent>;h=<host>;p=<pid>`.
+    /// The hub claim's `claimer` string: `main;s=<session>;a=<agent>;h=<host>;p=<pid>;t=<start>`
+    /// (`;t=` from T-3888; a claimer without it reads as start 0).
     pub fn claimer(&self) -> String {
-        format!("main;s={};a={};h={};p={}", clean(&self.session), clean(&self.agent), clean(&self.host), self.pid)
+        format!("main;s={};a={};h={};p={};t={}", clean(&self.session), clean(&self.agent), clean(&self.host), self.pid, self.start)
     }
 
     /// Parse a `claimer`; any other string (a raw claim on offset 0) becomes a holder whose
     /// session is the whole string, so it is still named and never mistaken for anyone else.
     pub fn from_claimer(c: &str) -> Holder {
-        let mut h = Holder { session: c.to_string(), agent: String::new(), host: String::new(), pid: 0 };
+        let mut h = Holder { session: c.to_string(), agent: String::new(), host: String::new(), pid: 0, start: 0 };
         let Some(rest) = c.strip_prefix("main;") else { return h };
         for kv in rest.split(';') {
             match kv.split_once('=') {
@@ -150,6 +156,7 @@ impl Holder {
                 Some(("a", v)) => h.agent = v.to_string(),
                 Some(("h", v)) => h.host = v.to_string(),
                 Some(("p", v)) => h.pid = v.parse().unwrap_or(0),
+                Some(("t", v)) => h.start = v.parse().unwrap_or(0),
                 _ => {}
             }
         }
@@ -1745,7 +1752,7 @@ mod tests {
     use super::*;
 
     fn h(s: &str) -> Holder {
-        Holder { session: s.into(), agent: "agent-x".into(), host: "host".into(), pid: 7 }
+        Holder { session: s.into(), agent: "agent-x".into(), host: "host".into(), pid: 7, start: 0 }
     }
     fn acq(off: u64, generation: u64, s: &str, at: u64) -> Logged {
         Logged { offset: off, event: Event::Acquire { generation, holder: h(s), claim_id: format!("c-{s}-{at}"), at_ms: at, reason: "first".into(), from: None, lapsed_at_ms: None, obligations: vec![], origin: None, basis: None, provisional: false, holder_human_age_s: None }, sender: Some(format!("key-{s}")), hub_rx_ms: None }
@@ -1793,12 +1800,21 @@ mod tests {
 
     #[test]
     fn claimer_round_trips_and_raw_claimers_keep_their_name() {
-        let x = Holder { session: "afce1d16;x".into(), agent: "ring20".into(), host: "h=1".into(), pid: 42 };
+        let x = Holder { session: "afce1d16;x".into(), agent: "ring20".into(), host: "h=1".into(), pid: 42, start: 987654 };
         let back = Holder::from_claimer(&x.claimer());
         assert_eq!(back.session, "afce1d16_x");
         assert_eq!(back.host, "h_1");
         assert_eq!(back.pid, 42);
+        assert_eq!(back.start, 987654, "T-3888: the harness start time round-trips through the claimer");
         assert_eq!(Holder::from_claimer("worker-7").session, "worker-7");
+    }
+
+    #[test]
+    fn t3888_legacy_claimer_and_record_without_start_read_as_unknown() {
+        let old = Holder::from_claimer("main;s=S;a=a;h=h;p=9");
+        assert_eq!((old.pid, old.start), (9, 0));
+        let rec: Holder = serde_json::from_str(r#"{"session":"S","agent":"a","host":"h","pid":9}"#).unwrap();
+        assert_eq!(rec.start, 0);
     }
 
     #[test]
@@ -2275,7 +2291,7 @@ mod tests {
                 seen.insert(format!("{}|{:?}|{}|{:?}", v.state, v.holder.as_ref().map(|h| h.session.clone()), v.generation, v.pinned));
                 let before = (v.holder.as_ref().map(|h| h.session.clone()), v.generation, row.as_ref().map(|r| r.claimed_until));
                 let who = sessions[rnd(3) as usize];
-                let me = Holder { session: who.into(), agent: if who == "s3" { "agent-y".into() } else { "agent-x".into() }, host: "host".into(), pid: 7 };
+                let me = Holder { session: who.into(), agent: if who == "s3" { "agent-y".into() } else { "agent-x".into() }, host: "host".into(), pid: 7, start: 0 };
                 let action = rnd(10);
                 let (origin, kind) = match action {
                     0..=3 => (Some(Origin::Human), ClaimKind::Prompt),

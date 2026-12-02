@@ -455,7 +455,7 @@ fn b25_e162_unpostable_touch_is_unknown_and_unpostable_ignored_is_unrecorded() {
         timing: Timing { lease_ms: LEASE_MS, quiet_ms: QUIET_MS, cooldown_ms: COOLDOWN_MS },
         obligation_topics: vec![],
     };
-    let me = Holder { session: "S-A".into(), agent: "agent-t3654".into(), host: String::new(), pid: 1 };
+    let me = Holder { session: "S-A".into(), agent: "agent-t3654".into(), host: String::new(), pid: 1, start: 0 };
     let human = ClaimRequest { kind: ClaimKind::Prompt, origin: Some(Origin::Human), ..ClaimRequest::default() };
     let before = hub.main(&["status"]).1["claimed_until_ms"].as_u64().unwrap();
     let o = rt.block_on(c.claim_with("t3654-proj", &me, &human));
