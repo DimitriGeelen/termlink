@@ -26037,3 +26037,21 @@ scan_id: R-dded53c0
 task_id: T-3890
 payload:
   task_file: .tasks/active/T-3890-ignore-vendordesigner-workflow-designer-.md
+---
+kind: scan_emitted
+timestamp: '2026-12-03T19:39:23Z'
+scan_id: R-dc6a86af
+task_id: T-3893
+payload:
+  overall: PASS
+  finding_count: 0
+  suppressed_count: 0
+  auto_ticked_count: 0
+  catalogue_version: v1.3-seed
+---
+kind: verdict_recorded
+timestamp: '2026-12-03T19:39:23Z'
+scan_id: R-dc6a86af
+task_id: T-3893
+payload:
+  task_file: .tasks/active/T-3893-origin-reporting-guard-runme-39-reverts-.md

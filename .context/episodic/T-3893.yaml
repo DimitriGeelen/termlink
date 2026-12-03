@@ -1,0 +1,81 @@
+# ============================================================================
+# EPISODIC MEMORY - T-3893: Origin-reporting guard (runme 39) reverts only on a READABLE stale human record; a missing/null last_human_at_ms is could-not-check, nothing reverted
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-03T19:39:31Z
+# ============================================================================
+
+task_id: T-3893
+task_name: "Origin-reporting guard (runme 39) reverts only on a READABLE stale human record; a missing/null last_human_at_ms is could-not-check, nothing reverted"
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-12-03T18:38:46Z
+completed: 2026-12-03T19:39:20Z
+duration_days: 0
+updates_count: 2
+first_commit: 2026-12-03T20:08:59+01:00
+last_commit: 2026-12-03T20:08:59+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  origin-reporting guard (runme 39) reverts only on a readable stale human record; null last_human_at_ms falls back to holder_human_age_s, neither readable = FAILED could-not-check with nothing reverted (runme-20261203T183322Z reverted 80 min after the operator typed); fixtures 505/0 (2 new)
+
+# Key outcomes
+outcomes:
+  - 'Action 39 on-branch: non-numeric last_human_at_ms falls back to holder_human_age_s (now - age); neither readable and past the grace -> `FAILED … could not read the human record … nothing reverted`, origin reporting left on, switch record kept'
+  - 'A readable record older than the switch past the grace still REVERTs (existing case); readable via holder_human_age_s and newer than the switch -> skip'
+  - 'Fixtures: null last_human + null age past grace -> could-not-check, still on (fails on the old code); null last_human + fresh age -> skip; dry-run and stuck-revert cases use a readable stale record; full runme fixtures pass'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  - description: 'origin-reporting guard (runme 39) reverts only on a readable stale human record; null last_human_at_ms falls back to holder_human_age_s, neither readable = FAILED could-not-check with nothing reverted (runme-20261203T183322Z reverted 80 min after the operator typed); fixtures 505/0 (2 new)'
+    source: git-mined
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.tasks/active/T-3893-origin-reporting-guard-runme-39-reverts-.md'
+  - 'runme.sh'
+  - 'tests/runme-fixtures.sh'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-12-03T20:08:59'
+    action: 'T-3893: origin-reporting guard (runme 39) reverts only on a readable stale human record; null last_human_at_ms falls back to holder_human_age_s, neither readable = FAILED could-not-check with nothing reverted (runme-20261203T183322Z reverted 80 min after the operator typed); fixtures 505/0 (2 new)'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 1 commit(s), 60 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 60
+  commits: 2
+  files_changed: 6
+  lines_added: 512
+  lines_removed: 11
+  footprint_refreshed_at: '2026-12-03T19:39:40Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-3893-origin-reporting-guard-runme-39-reverts-.md
+generated_by: context-agent-hybrid
