@@ -26019,3 +26019,21 @@ scan_id: R-d0615f7f
 task_id: T-3888
 payload:
   task_file: .tasks/active/T-3888-main-lease-claim-records-the-holders-har.md
+---
+kind: scan_emitted
+timestamp: '2026-12-03T07:56:24Z'
+scan_id: R-dded53c0
+task_id: T-3890
+payload:
+  overall: PASS
+  finding_count: 0
+  suppressed_count: 0
+  auto_ticked_count: 0
+  catalogue_version: v1.3-seed
+---
+kind: verdict_recorded
+timestamp: '2026-12-03T07:56:24Z'
+scan_id: R-dded53c0
+task_id: T-3890
+payload:
+  task_file: .tasks/active/T-3890-ignore-vendordesigner-workflow-designer-.md

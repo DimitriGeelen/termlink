@@ -1,0 +1,79 @@
+# ============================================================================
+# EPISODIC MEMORY - T-3890: Ignore vendor/designer/ (Workflow Designer builds fw upgrade installs at the project root) and report the missed prune to AEF (operator ruling A)
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-03T07:56:37Z
+# ============================================================================
+
+task_id: T-3890
+task_name: "Ignore vendor/designer/ (Workflow Designer builds fw upgrade installs at the project root) and report the missed prune to AEF (operator ruling A)"
+workflow_type: build
+enrichment_status: complete  # AC checked + decisions recorded
+
+# Timeline
+created: 2026-12-03T07:55:12Z
+completed: 2026-12-03T07:56:23Z
+duration_days: 0
+updates_count: 2
+first_commit: 2026-12-03T08:56:03+01:00
+last_commit: 2026-12-03T08:56:03+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  gitignore /vendor/designer/ (Workflow Designer builds fw upgrade installs at the root; operator ruling A); nothing deleted; prune miss reported to AEF
+
+# Key outcomes
+outcomes:
+  - '`.gitignore` carries `/vendor/designer/` with a comment naming T-3890 and AEF T-4736; `git check-ignore` confirms it and `git status --short vendor/` is empty; no file under vendor/ is deleted'
+  - 'AEF told (TermLink) that the root prune kept five superseded builds here (0.41.0-0.52.0 beside 0.54.0) (msg ee63bc06)'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  # No challenges detected in commit messages
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  - decision: '2026-12-03 — vendor/designer/: A, ignore it and report the prune miss (operator ruling)'
+    chose: 'A. **Why:** the project does not use the Workflow Designer; nothing lost. **Rejected:** B commit the builds (1.2 MB per bump, not ours), C leave untracked (noise, accidental-commit risk).'
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.gitignore'
+  - '.tasks/active/T-3890-ignore-vendordesigner-workflow-designer-.md'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-12-03T08:56:03'
+    action: 'T-3890: gitignore /vendor/designer/ (Workflow Designer builds fw upgrade installs at the root; operator ruling A); nothing deleted; prune miss reported to AEF'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 1 commit(s), 1 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 1
+  commits: 2
+  files_changed: 5
+  lines_added: 497
+  lines_removed: 10
+  footprint_refreshed_at: '2026-12-03T07:56:48Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-3890-ignore-vendordesigner-workflow-designer-.md
+generated_by: context-agent-hybrid

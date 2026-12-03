@@ -4,10 +4,10 @@ name: "Ignore vendor/designer/ (Workflow Designer builds fw upgrade installs at 
 description: >
   Six untracked builds 0.41-0.54 accumulated; this project does not use the Workflow Designer
 
-status: started-work
+status: work-completed
 workflow_type: build
 owner: agent
-horizon: now
+horizon: null
 tags: []
 components: []
 related_tasks: []
@@ -38,8 +38,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-03T07:55:12Z
-last_update: 2026-12-03T07:55:12Z
-date_finished: null
+last_update: 2026-12-03T07:56:23Z
+date_finished: 2026-12-03T07:56:23Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -66,12 +66,6 @@ date_finished: null
 ### Agent
 - [x] `.gitignore` carries `/vendor/designer/` with a comment naming T-3890 and AEF T-4736; `git check-ignore` confirms it and `git status --short vendor/` is empty; no file under vendor/ is deleted
 - [x] AEF told (TermLink) that the root prune kept five superseded builds here (0.41.0-0.52.0 beside 0.54.0) (msg ee63bc06)
-
-## Decisions
-
-### 2026-12-03 — vendor/designer/: A, ignore it and report the prune miss (operator ruling)
-- **Chose:** A. **Why:** the project does not use the Workflow Designer; nothing lost. **Rejected:** B commit the builds (1.2 MB per bump, not ours), C leave untracked (noise, accidental-commit risk).
-
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
      Remove this section if all criteria are agent-verifiable.
@@ -358,6 +352,9 @@ grep -q '^/vendor/designer/$' .gitignore
      - **Rejected:** [alternatives and why not]
 -->
 
+### 2026-12-03 — vendor/designer/: A, ignore it and report the prune miss (operator ruling)
+- **Chose:** A. **Why:** the project does not use the Workflow Designer; nothing lost. **Rejected:** B commit the builds (1.2 MB per bump, not ours), C leave untracked (noise, accidental-commit risk).
+
 ## Decision
 
 <!-- Filled at completion of inception tasks via:
@@ -374,3 +371,16 @@ grep -q '^/vendor/designer/$' .gitignore
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-3890-ignore-vendordesigner-workflow-designer-.md
 - **Context:** Initial task creation
+
+### 2026-12-03T07:56:23Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-dded53c0
+- **Timestamp:** 2026-12-03T07:56:24Z
+- **Catalogue:** v1.3-seed
+- **Overall:** PASS
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** none
