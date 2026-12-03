@@ -88,6 +88,8 @@ Only a criterion the classifier routes to REVIEWER-JUDGES (lib/delegation.py —
 place routing is defined; this module does not re-derive it). A criterion that is
 tier0-or-bypass, act-in-the-world or a sovereignty field is operator-only, so a record
 against it is refused outright — not merely ignored at apply time.
+(T-5482: an act whose outcome a read-only command can observe is `act-outcome-observable`,
+reviewer-judged; its brief demands read-only command evidence of the outcome.)
 
 ── DIGEST ──────────────────────────────────────────────────────────────────────
 
@@ -135,6 +137,7 @@ from lib.delegation import (  # noqa: E402
     human_criteria,
     owner_handback,
     set_owner,
+    strip_html_comments,
 )
 
 VERDICTS = Path(".context/reviews/verdicts.jsonl")
@@ -216,6 +219,8 @@ MIN_EVALUATING_SEATS = 2
 #: the criterion, WARNed by `audit` and counted per ISO week.
 GREEN_DEGRADED_KEY = "REVIEW_GREEN_DEGRADED"
 GREEN_DEGRADED = "GREEN-DEGRADED"
+#: T-5482: reviewer-judged classes that still never close green-degraded.
+NEVER_DEGRADED_CLASSES = ("act-outcome-observable",)
 #: outcome → judge_verdict contract state. Escalate = "could not conclude".
 _STATE = {GREEN: judge_verdict.GREEN, AMBER: judge_verdict.AMBER,
           RED: judge_verdict.RED, ESCALATE: judge_verdict.UNKNOWN,
@@ -475,6 +480,17 @@ def criterion_body(crit) -> str:
     return "\n".join(lines)
 
 
+def criterion_text(crit) -> str:
+    """`criterion_body` without HTML comments (T-5484): what the reviewer is shown and what the
+    image/page/render tests read. NOT the digest input — `criterion_body` keeps the raw lines so
+    every recorded verdict, ruling and mention mark stays bound to the digest it was given."""
+    title = (strip_html_comments([crit.title]) or [""])[0]
+    lines = [title.strip()]
+    lines += [ln.rstrip() for ln in crit.text_lines[1:]
+              if ln.strip() and not _GENERATED_RE.match(ln)]
+    return "\n".join(lines)
+
+
 def criterion_digest(crit) -> str:
     """sha256[:12] of the canonical criterion body — the digest a reviewer must submit."""
     return hashlib.sha256(criterion_body(crit).encode()).hexdigest()[:12]
@@ -726,6 +742,14 @@ WORKTREE_CONFIG: dict[str, tuple[str, ...]] = {
 #: harness itself cannot run `fw reviewer verdict record` and commit. Mirrored by the case
 #: statement in run.sh (agents/termlink/termlink.sh; a test pins the two equal).
 HARNESS_KINDS = ("codex", "opencode", "antigravity", "vibe")
+#: T-5485: kinds whose PINNED launch cannot run commands. agy 1.5.x headless (`--mode plan`, the
+#: launch run.sh pins) auto-denies run_command (T-5442), and no allow-rule is granted. This is a
+#: fact about how the RUNTIME launches the kind, like HARNESS_KINDS, not an operator registry
+#: setting, so it lives here: the ONE decision point for "this kind cannot run commands". The
+#: judge's read-only brief keys on it, the judge leaves these kinds off an act-outcome-observable
+#: run (green there needs read-only command evidence, T-5482), and the ledger accepts that
+#: exclusion only for such a run (review_seat_health.exclusion_fault).
+NO_SHELL_KINDS = ("antigravity",)
 
 
 def _worker_settings(root: Path, revision: str) -> str:
@@ -3134,7 +3158,7 @@ def _row_fault(base: _Base, row: dict, intro: dict | None, *, need_commit: bool 
 
 def _is_render_review(ctx: "_Ctx", crit) -> bool:
     return (ctx.classify(crit).cls == "render-surface"
-            and bool(_RENDER_REVIEW_RE.search(criterion_body(crit))))
+            and bool(_RENDER_REVIEW_RE.search(criterion_text(crit))))
 
 
 def _needs_view(ctx: "_Ctx", crit) -> bool:
@@ -3142,7 +3166,7 @@ def _needs_view(ctx: "_Ctx", crit) -> bool:
     judge's own test (`evidence_need.needs_view`: render, or names a page whatever its class), so
     the judge, `_run_fault` and the vote checker never disagree on which criteria it covers."""
     root = getattr(ctx, "root", None)   # T-5367: only this project's Watchtower URLs are pages
-    return evidence_need.needs_view(_is_render_review(ctx, crit), crit.title, criterion_body(crit),
+    return evidence_need.needs_view(_is_render_review(ctx, crit), crit.title, criterion_text(crit),
                                     evidence_need.own_origin(root))
 
 
@@ -3994,7 +4018,9 @@ def _panel_state(ctx: _Ctx, crit, last: dict, mine: list[dict]) -> tuple[str, di
                     f"green-degraded close needs every missing seat UNAVAILABLE, never a "
                     f"not-evaluated"), {}
         cls = ctx.classify(crit)
-        if cls.delegation_class != REVIEWER_JUDGES:
+        # T-5482: an act-outcome-observable criterion was act-in-the-world, which never closed
+        # degraded; splitting the class does not loosen that.
+        if cls.delegation_class != REVIEWER_JUDGES or cls.cls in NEVER_DEGRADED_CLASSES:
             return (f"panel-incomplete: seat(s) {seats} of run {run['run_id']} unavailable — a "
                     f"{cls.cls} criterion never closes green-degraded"), {}
         if evaluating < MIN_EVALUATING_SEATS or len(vendors) < MIN_EVALUATING_SEATS:
@@ -4453,7 +4479,8 @@ def apply(task_id: str, root: Path | None = None) -> dict:
             wnote = delegation_widening.widened_note(wide) if wide else ""
             if r["id"] != ann[1] or (f"{GREEN_DEGRADED}:" in lines[ann[0]]) != bool(deg) \
                     or bool(wnote) != ("; widened by SD-" in lines[ann[0]]
-                                       or "; ruling recorded (RL-" in lines[ann[0]]) \
+                                       or "; ruling recorded (RL-" in lines[ann[0]]
+                                       or "; mention mark (MM-" in lines[ann[0]]) \
                     or (wnote and wnote not in lines[ann[0]]):
                 lines[ann[0]] = _cite(r, root, deg, wide)
                 result["recited"].append({"ac": c.index, "verdict_id": r["id"],

@@ -11,7 +11,8 @@ row under its own identity. The reviewer's printed text is parsed for REPORTING 
 authoritative record is the ledger row. A missing or malformed row is `unknown`, never green.
 
 Hard human classes (tier0-or-bypass, act-in-the-world, sovereignty-field) are never dispatched;
-they are reported as operator-only.
+they are reported as operator-only. T-5482: an act whose outcome a read-only command can observe
+(`act-outcome-observable`) IS dispatched, with OUTCOME_EVIDENCE_INSTRUCTION in its brief.
 
 Rung follows IW-7 (docs/reports/T-3557-agent-reviewer-default.md): impact = max(cost_if_wrong,
 value_at_stake) over reversibility, blast radius, audience, value and uncertainty picks rung 1
@@ -200,8 +201,11 @@ def _partition(task_data: dict, root: Path, task_id: str,
             continue
         cl = ctx.classify(crit)
         item = {"index": len(judged) + 1, "ac_index": crit.index, "text": crit.title.strip(),
-                "body": vl.criterion_body(crit), "class": cl.cls,
-                "render": cl.cls == "render-surface" and bool(vl._RENDER_REVIEW_RE.search(vl.criterion_body(crit)))}
+                # T-5484: `body` is what the reviewer is shown and what the image/page/render tests
+                # read, so it carries no HTML comment; `raw_body` (the digest input) feeds the IW-7
+                # rung exactly as the ledger computes it, so dropping a comment never lowers a rung.
+                "body": vl.criterion_text(crit), "raw_body": vl.criterion_body(crit), "class": cl.cls,
+                "render": cl.cls == "render-surface" and bool(vl._RENDER_REVIEW_RE.search(vl.criterion_text(crit)))}
         item["page"] = item["render"] or names_page(f"{crit.title}\n{item['body']}", origin)
         item["image"] = item["page"] or names_image(f"{crit.title}\n{item['body']}")
         if cl.delegation_class == REVIEWER_JUDGES:
@@ -214,6 +218,9 @@ def _partition(task_data: dict, root: Path, task_id: str,
                 item["widened"] = {"id": wide["id"], "ruling": str(wide.get("ruling") or "")}
                 if wide.get("kind") == "ruling":   # T-5235: a recorded operator ruling
                     item["widened"].update(kind="ruling", ref=str(wide.get("ref") or ""))
+                elif wide.get("kind") == "mention":   # T-5480: an operator's mention mark
+                    item["widened"].update(kind="mention", keyword=str(wide.get("keyword") or ""),
+                                           note=str(wide.get("note") or ""))
                 judged.append(item)
                 continue
             item["reason"] = cl.reason + (f" [widening: {why}]" if why else "")
@@ -323,13 +330,13 @@ def _propose_paid(root: Path, task_id: str, backend: str, why: str, estimate: fl
 def _impact(task_data: dict, criteria: list[dict] | None = None) -> dict:
     """IW-7 impact over the task's frontmatter and the criteria under review (review_policy)."""
     return review_policy.impact(task_data.get("frontmatter") or {},
-                                [c.get("body", "") for c in (criteria or [])])
+                                [c.get("raw_body", c.get("body", "")) for c in (criteria or [])])
 
 
 def _calculate_rung(task_data: dict, criteria: list[dict] | None = None) -> tuple[int, str]:
     """IW-7: low -> rung 1, medium -> rung 3, high -> rung 5. Returns (rung, reason)."""
     return review_policy.required_rung(task_data.get("frontmatter") or {},
-                                       [c.get("body", "") for c in (criteria or [])])
+                                       [c.get("raw_body", c.get("body", "")) for c in (criteria or [])])
 
 
 _config_value = review_policy.config_value
@@ -755,6 +762,21 @@ def image_evidence_lines(imaged: list[dict]) -> list[str]:
     ]
 
 
+#: T-5482: the class of a criterion that names an act whose outcome is observable read-only.
+OUTCOME_CLASS = "act-outcome-observable"
+
+#: T-5482 (T-5481 GO, option B): the fixed instruction for an act-outcome-observable criterion.
+OUTCOME_EVIDENCE_INSTRUCTION = (
+    "**Outcome check (act-outcome-observable, T-5482).** This criterion names an act outside the "
+    "repository (an install, a publish, a deploy, a push, a release, a change on a live system). "
+    "Do NOT perform the act, and do not run anything that changes state: you judge only whether "
+    "its OUTCOME is already there. Vote green ONLY with read-only command evidence that observes "
+    "the outcome: `Location: command: <the read-only command>` and its output quoted verbatim as "
+    "Evidence. When the outcome cannot be observed read-only, or the command shows it absent, "
+    "vote amber and name exactly what is missing. A criterion that turns out to need a login, a "
+    "credential, a payment or an account at another service is not yours: escalate.")
+
+
 def _build_brief(task_id: str, criteria: list[dict], *, rung: int = 1, rung_reason: str = "",
                  ceiling_note: str = "", evidence: dict | None = None, seat: str = "",
                  operator_only: list[dict] | None = None, run_id: str = "",
@@ -770,7 +792,8 @@ def _build_brief(task_id: str, criteria: list[dict], *, rung: int = 1, rung_reas
         "",
         "The operator has ruled that a human is needed only for RISK:",
         "- Tier 0 / consequential actions;",
-        "- irreversible actions (publishing, deploying, paying, credentials);",
+        "- irreversible actions bound to a secret or an account (logging in, credentials, "
+        "paying, accounts at another service);",
         "- sovereignty and project-direction calls.",
         "",
         "Everything else goes to you. For each criterion return exactly one verdict:",
@@ -818,6 +841,8 @@ def _build_brief(task_id: str, criteria: list[dict], *, rung: int = 1, rung_reas
     lines += ["", "## The criteria", "", f"Task: {task_id}", ""]
     for c in criteria:
         lines += [f"### Criterion {c['index']} (Human AC#{c['ac_index']})", "", c["body"], ""]
+        if c.get("class") == OUTCOME_CLASS:
+            lines += [OUTCOME_EVIDENCE_INSTRUCTION, ""]
         if c.get("widened", {}).get("kind") == "ruling":
             lines += [
                 f"**Recorded operator ruling** — {c['widened']['id']} (given: "
@@ -831,6 +856,14 @@ def _build_brief(task_id: str, criteria: list[dict], *, rung: int = 1, rung_reas
                 "and that what the task records under the criterion matches the ruling. Return "
                 "green only if it does; if the ruling answers a different question, or the task "
                 "records something else, return red or escalate.",
+                ""]
+        elif c.get("widened", {}).get("kind") == "mention":   # T-5480
+            lines += [
+                f"**Mention mark** — {c['widened']['id']}. The operator recorded that the word "
+                f"{c['widened'].get('keyword', '')!r} in this criterion is only mentioned "
+                f"({c['widened'].get('note', '')}); it does not ask anyone to perform or approve "
+                "that act. Judge the criterion as the check it describes. If you find it does ask "
+                "for that act after all, escalate.",
                 ""]
         elif c.get("widened"):
             lines += [
@@ -917,7 +950,7 @@ def _build_brief(task_id: str, criteria: list[dict], *, rung: int = 1, rung_reas
             "`not-evaluated` (with the reason) for anything you could not finish checking.",
             "",
         ]
-        if kind == "antigravity":
+        if kind in vl.NO_SHELL_KINDS:
             # T-5442 (150 T-515): agy 1.5.x headless auto-denies run_command (permission class
             # "command"); a seat told to run project code reached for it first, was denied and
             # ended its one turn with no verdict. The seat stays read-only (no allow-rule): its
@@ -1465,7 +1498,7 @@ def judge(task_id: str, root: Path, *, criterion_n: int | None = None, dry_run: 
     # will review) — not the current frontmatter alone.
     revision = vl._head_sha(root)
     try:
-        due, reason = vl.task_required_strength(root, task_id, [c.get("body", "") for c in judged],
+        due, reason = vl.task_required_strength(root, task_id, [c.get("raw_body", c.get("body", "")) for c in judged],
                                                 task_data.get("text") or "", revision)
     except vl.HistoryUnreadable as e:
         res.update(error=str(e), code=1)
@@ -1508,10 +1541,18 @@ def judge(task_id: str, root: Path, *, criterion_n: int | None = None, dry_run: 
         blind = {k for k in candidates if vision.get(k) is not True}
         res["blind_kinds"] = sorted(blind)
         res["vision_kinds"] = sorted(k for k in candidates if vision.get(k) is True and k in kinds)
+    # T-5485: an act-outcome-observable criterion goes green only on read-only COMMAND evidence
+    # (T-5482), so a kind whose launch cannot run commands (vl.NO_SHELL_KINDS) can only return
+    # not-evaluated there. It does not sit that run; the next registry kind of a vendor not on the
+    # panel takes the seat. Render and plain criteria keep it.
+    shellless = set()
+    if any(c.get("class") == OUTCOME_CLASS for c in judged):
+        shellless = {k for k in vl.NO_SHELL_KINDS}
+        res["no_shell_kinds"] = sorted(shellless)
     try:
         plan = _plan_seats(root, rung, kinds,
                            _kind_vendors(root) if kind_vendors is None else dict(kind_vendors),
-                           exclude_kinds=set(exclude_kinds) | blind, revision=revision)
+                           exclude_kinds=set(exclude_kinds) | blind | shellless, revision=revision)
     except Exception as e:  # noqa: BLE001 - an unreadable registry is a refusal, not a default
         res.update(error=f"review backend registry unavailable: {e}", code=1)
         return res
@@ -1580,7 +1621,8 @@ def judge(task_id: str, root: Path, *, criterion_n: int | None = None, dry_run: 
             captures=evidence["captures"], visual=evidence.get("visual"),
             inputs=imp["inputs"], reason=reason + (f"; {note}" if note else ""),
             degraded=degraded, rung_due=due, revision=revision,
-            excluded_kinds=sorted(set(exclude_kinds) | blind) if rung >= 5 else None, root=root)
+            excluded_kinds=sorted(set(exclude_kinds) | blind | shellless) if rung >= 5 else None,
+            root=root)
     except Exception as e:  # noqa: BLE001
         res.update(error=f"could not register the review run: {e}", code=1)
         return res
