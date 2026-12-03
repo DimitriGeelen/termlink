@@ -513,8 +513,9 @@ case "\$1 \$2" in
     [ "\${FAKE_ORG_STATUS:-}" = broken ] && { echo 'not json'; exit 2; }
     rep='[]'; [ -f "\$D/on" ] && rep='["claude-code"]'
     lh=null; [ -n "\${FAKE_ORG_LH:-}" ] && lh="\$FAKE_ORG_LH"
+    hage=null; [ -n "\${FAKE_ORG_HAGE:-}" ] && hage="\$FAKE_ORG_HAGE"   # T-3893: holder_human_age_s
     hold='{"agent":"fx-a","session":"S-1","host":"h","pid":2}'; [ "\${FAKE_ORG_HOLDER:-}" = none ] && hold=null
-    printf '{"origin_reporting":%s,"holder":%s,"last_human_at_ms":%s}\n' "\$rep" "\$hold" "\$lh" ;;
+    printf '{"origin_reporting":%s,"holder":%s,"last_human_at_ms":%s,"holder_human_age_s":%s}\n' "\$rep" "\$hold" "\$lh" "\$hage" ;;
   "main origin-reporting")
     [ "\${FAKE_ORG_STUCK:-}" = 1 ] && { echo '{"action":"none"}'; exit 0; }
     case " \$* " in *" --off "*) rm -f "\$D/on" ;; *) touch "\$D/on" ;; esac; echo '{"ok":true}' ;;
@@ -4046,9 +4047,14 @@ org_reset; touch "$ORG/on"; echo 1000000 > "$ORG/switched-at"; out=$(RUNME_ORG_N
 if echo "$x" | grep_all 'inside the 3600s grace, no human-counted record yet' && [ -f "$ORG/on" ]; then ok "39: on, inside the grace => kept"; else bad "39 grace" "$x"; fi
 org_reset; touch "$ORG/on"; echo 1000000 > "$ORG/switched-at"; out=$(FAKE_ORG_LH=999000 RUNME_ORG_NOW_MS=9000000 run); rc=$?; x=$(s39 "$out")
 if [ "$rc" = 1 ] && echo "$x" | grep_all 'FAILED  REVERTED 010-termlink: origin reporting switched OFF' && [ ! -f "$ORG/on" ] && [ ! -f "$ORG/switched-at" ]; then ok "39: past the grace, no human record since the switch => REVERTED (off, read back)"; else bad "39 revert" "rc=$rc: $x"; fi
-org_reset; touch "$ORG/on"; echo 1000000 > "$ORG/switched-at"; out=$(RUNME_ORG_NOW_MS=9000000 run --dry-run); x=$(s39 "$out")
+org_reset; touch "$ORG/on"; echo 1000000 > "$ORG/switched-at"; out=$(FAKE_ORG_LH=999000 RUNME_ORG_NOW_MS=9000000 run --dry-run); x=$(s39 "$out")
 if echo "$x" | grep_all '\[DRY\]   would switch claude-code origin reporting OFF' && [ -f "$ORG/on" ]; then ok "39: --dry-run never reverts"; else bad "39 dry revert" "$x"; fi
-org_reset; touch "$ORG/on"; echo 1000000 > "$ORG/switched-at"; out=$(FAKE_ORG_STUCK=1 RUNME_ORG_NOW_MS=9000000 run); rc=$?; x=$(s39 "$out")
+# T-3893: an unreadable human record is could-not-check, never a revert (runme-20261203T183322Z)
+org_reset; touch "$ORG/on"; echo 1000000 > "$ORG/switched-at"; out=$(RUNME_ORG_NOW_MS=9000000 run); rc=$?; x=$(s39 "$out")
+if [ "$rc" = 1 ] && echo "$x" | grep_all 'FAILED  010-termlink: origin reporting on (claude-code); could not read the human record .* nothing reverted' && [ -f "$ORG/on" ] && [ -f "$ORG/switched-at" ]; then ok "39: no readable human record past the grace => could-not-check FAILED, still on (T-3893)"; else bad "39 unreadable human" "rc=$rc: $x"; fi
+org_reset; touch "$ORG/on"; echo 1000000 > "$ORG/switched-at"; out=$(FAKE_ORG_HAGE=60 RUNME_ORG_NOW_MS=9000000 run); x=$(s39 "$out")
+if echo "$x" | grep_all 'a human-counted record since the switch (last_human_at_ms 8940000)' && [ -f "$ORG/on" ]; then ok "39: last_human_at_ms null, holder_human_age_s fresh => live from the age (T-3893)"; else bad "39 age fallback" "$x"; fi
+org_reset; touch "$ORG/on"; echo 1000000 > "$ORG/switched-at"; out=$(FAKE_ORG_LH=999000 FAKE_ORG_STUCK=1 RUNME_ORG_NOW_MS=9000000 run); rc=$?; x=$(s39 "$out")
 if [ "$rc" = 1 ] && echo "$x" | grep_all 'switching it off did not read back .* switch it off by hand'; then ok "39: a revert that does not read back => FAILED, says so"; else bad "39 revert stuck" "rc=$rc: $x"; fi
 org_reset; out=$(FAKE_ORG_STATUS=broken RUNME_ORG_GO="$GO" run); rc=$?; x=$(s39 "$out")
 if [ "$rc" = 1 ] && echo "$x" | grep_all 'main status unreadable .* nothing switched' && [ ! -f "$ORG/on" ]; then ok "39: unreadable main status => FAILED, nothing switched"; else bad "39 unreadable" "rc=$rc: $x"; fi

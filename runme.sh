@@ -1766,11 +1766,21 @@ origin_reporting_guard() {
             [ "$DRY_RUN" = "1" ] || echo "$now" > "$ORG_STATE"
             say "  skip    $ORG_PROJECT: origin reporting on ($ORG_HARNESS), switched outside this action; the ${ORG_GRACE_S}s revert clock starts now"; SKIPPED=$((SKIPPED+1)); return
         fi
+        # T-3893: the hub leaves last_human_at_ms null when it cannot tie touches to the current claim
+        # (main lapsed, a restart). Fall back to holder_human_age_s; neither readable is could-not-check,
+        # never "no human" (runme-20261203T183322Z reverted 80 min after the operator typed).
+        if ! [[ "$lh" =~ ^[0-9]+$ ]]; then
+            local hage; hage="$(p31_json "$st" 'v["holder_human_age_s"]')"
+            [[ "$hage" =~ ^[0-9]+$ ]] && lh=$(( now - hage * 1000 ))
+        fi
         if [[ "$lh" =~ ^[0-9]+$ ]] && [ "$lh" -ge "$since" ] && [ "$since" -gt 0 ]; then
             say "  skip    $ORG_PROJECT: origin reporting on ($ORG_HARNESS); a human-counted record since the switch (last_human_at_ms $lh)"; SKIPPED=$((SKIPPED+1)); return
         fi
         if [ "$since" -gt 0 ] && [ $(( now - since )) -le $(( ORG_GRACE_S * 1000 )) ]; then
             say "  skip    $ORG_PROJECT: origin reporting on ($ORG_HARNESS); inside the ${ORG_GRACE_S}s grace, no human-counted record yet"; SKIPPED=$((SKIPPED+1)); return
+        fi
+        if ! [[ "$lh" =~ ^[0-9]+$ ]]; then
+            say "  FAILED  $ORG_PROJECT: origin reporting on ($ORG_HARNESS); could not read the human record (last_human_at_ms and holder_human_age_s both missing) — nothing reverted; T-3893"; FAILED=$((FAILED+1)); return
         fi
         if [ "$DRY_RUN" = "1" ]; then say "  [DRY]   would switch $ORG_HARNESS origin reporting OFF for $ORG_PROJECT (no human-counted record since the switch)"; DONE=$((DONE+1)); return; fi
         if org_switch off; then
