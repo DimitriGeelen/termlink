@@ -1,0 +1,6 @@
+# T-3894: be.90 -> be.93 (41d2ea387 -> ad4e430a3, 41 commits). Two preserved files changed upstream, 3-way merged with git merge-file (ours = vendored, base = be.90, theirs = be.93), 0 conflicts, all local lines kept (estimator.py 201/201, bvp.sh 88/88); inject.py and sidecar_cli.py unchanged upstream, restated.
+# path<TAB>ours<TAB>theirs(be.93)<TAB>merged
+agents/termlink/bvp-estimator/estimator.py	ff249e2e4b56274d2f6c48df49dfaeb78be6f34bae138d450c06cb36a7dff64a	18bad34e67012e0837232201a6e2313fe708d237d5162d2caa0bc0ff49e3f3c8	704def8663cf5e9eaf4a740ae075f654aaa2677032e541be6fc680b5166e9887
+lib/bvp.sh	2bfb304dd958b89afbe0f6bf5d7a1b318dd3b0ecc143605bc10fa52d99168c92	077937f120adf659294d0f1b34166f6085a312c1286b8d1b0125bab8f2cc8a8c	f7e3453c4eef0fa8829851ec36824ebd004d6b401a6474a1267c5719fcddc823
+lib/sidecar/inject.py	4c95add6992de49bdf939b57d3796de344bf0bec17a58828e45a305876d4d0b4	2438e35162bd752ca5ed5af4a9a0f6d204508f7cf0fab8d3d6c6e832581828b1	4c95add6992de49bdf939b57d3796de344bf0bec17a58828e45a305876d4d0b4
+lib/sidecar_cli.py	6401009f70b41c7793ea1bf31addf6dc1d6d5a2443c745458931a5331511e5aa	d3dcf072eab31fc97f471638dde980497a51a6f07f75534ca1f644e558b980f7	6401009f70b41c7793ea1bf31addf6dc1d6d5a2443c745458931a5331511e5aa
