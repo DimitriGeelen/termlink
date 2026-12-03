@@ -4,12 +4,12 @@ name: "Main lease claim records the holder's harness pid + start time, so a rece
 description: >
   Vacant main blocks delivery to an idle session; AEF T-5459 delivers to a live idle last holder; the lease's holder.pid is the claiming hook's pid, useless for liveness
 
-status: started-work
+status: work-completed
 workflow_type: build
 owner: agent
-horizon: now
+horizon: null
 tags: []
-components: []
+components: [crates/termlink-cli/src/commands/main_lease.rs, crates/termlink-cli/tests/main_lease_integration.rs, crates/termlink-session/src/main_lease.rs, crates/termlink-session/src/procinfo.rs, crates/termlink-sidecar/src/lease.rs, crates/termlink-sidecar/src/mail_waiting.rs, crates/termlink-sidecar/tests/e153_origin_check.rs, crates/termlink-sidecar/tests/p5_withhold.rs]
 related_tasks: []
 # write_set:                      # T-3512: optional — globs (relative to PROJECT_ROOT)
 #                                 # naming the files this task intends to write. Declared
@@ -38,8 +38,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-02T20:28:43Z
-last_update: 2026-12-02T20:28:43Z
-date_finished: null
+last_update: 2026-12-03T07:48:09Z
+date_finished: 2026-12-03T07:48:09Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -64,9 +64,9 @@ date_finished: null
 ## Acceptance Criteria
 
 ### Agent
-- [ ] `Holder` gains `start: u64` (`#[serde(default)]`); the claimer string carries `;t=<start>` and `from_claimer` parses it; a claimer or record without it reads as start 0 (unit tests: round-trip, legacy claimer, legacy JSON record)
-- [ ] Without `--pid`, `main claim/renew/release` records the nearest ancestor whose command name is `claude` (falling back to the parent pid as before when none) and that process's start time; a pure helper `harness_ancestor_with(pid, ppid, comm)` is unit-tested (nearest claude wins, none -> None, cycle-safe)
-- [ ] termlink-session and termlink-cli tests pass, clippy clean; a mutant recording the parent pid again fails a test
+- [x] `Holder` gains `start: u64` (`#[serde(default)]`); the claimer string carries `;t=<start>` and `from_claimer` parses it; a claimer or record without it reads as start 0 (unit tests: round-trip, legacy claimer, legacy JSON record)
+- [x] Without `--pid`, `main claim/renew/release` records the nearest ancestor whose command name is `claude` (falling back to the parent pid as before when none) and that process's start time; a pure helper `harness_ancestor_with(pid, ppid, comm)` is unit-tested (nearest claude wins, none -> None, cycle-safe)
+- [x] termlink-session and termlink-cli tests pass, clippy clean; a mutant recording the parent pid again fails a test
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -118,6 +118,10 @@ date_finished: null
 
 ## Verification
 
+mkdir -p .context/working/t3888-rt && env -u PROJECT_ROOT TERMLINK_RUNTIME_DIR=.context/working/t3888-rt cargo test -p termlink-session --lib t3888 > .context/working/.t3888.out 2>&1 && grep -q "test result: ok. 2 passed" .context/working/.t3888.out
+grep -q 'pub fn holder_pid' crates/termlink-session/src/procinfo.rs
+grep -q 'procinfo::holder_pid' crates/termlink-cli/src/commands/main_lease.rs
+# Live 2026-12-03: termlink 0.12.13+465.gee065fa89; main status holder {pid: 1425918, start: 24275121} == the live claude's /proc stat field 22. Reported to AEF (msg b0386381).
 # Shell commands that MUST pass before work-completed. One per line.
 # Lines starting with # are comments (skipped). Empty lines ignored.
 # The completion gate runs each command — if any exits non-zero, completion is blocked.
@@ -373,3 +377,16 @@ date_finished: null
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-3888-main-lease-claim-records-the-holders-har.md
 - **Context:** Initial task creation
+
+### 2026-12-03T07:48:09Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-d0615f7f
+- **Timestamp:** 2026-12-03T07:48:30Z
+- **Catalogue:** v1.3-seed
+- **Overall:** PASS
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** none

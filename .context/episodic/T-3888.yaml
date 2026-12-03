@@ -1,0 +1,89 @@
+# ============================================================================
+# EPISODIC MEMORY - T-3888: Main lease claim records the holder's harness pid + start time, so a receiver can check the last holder is alive while main is vacant (operator ruling A, AEF T-5459)
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-03T07:48:51Z
+# ============================================================================
+
+task_id: T-3888
+task_name: "Main lease claim records the holder's harness pid + start time, so a receiver can check the last holder is alive while main is vacant (operator ruling A, AEF T-5459)"
+workflow_type: build
+enrichment_status: complete  # AC checked + decisions recorded
+
+# Timeline
+created: 2026-12-02T20:28:43Z
+completed: 2026-12-03T07:48:09Z
+duration_days: 1
+updates_count: 2
+first_commit: 2026-12-02T21:42:00+01:00
+last_commit: 2026-12-02T21:42:00+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  main lease claim records the harness: Holder gains start (serde default 0), claimer carries ;t=<start>; without --pid the claim records the nearest claude ancestor (procinfo::harness_ancestor) and its start time instead of the hook parent. Tests: session+sidecar 1152/0, CLI lease integration 10/0, clippy clean; parent-pid mutant fails t3888 test (operator ruling A, AEF T-5459)
+
+# Key outcomes
+outcomes:
+  - '`Holder` gains `start: u64` (`#[serde(default)]`); the claimer string carries `;t=<start>` and `from_claimer` parses it; a claimer or record without it reads as start 0 (unit tests: round-trip, legacy claimer, legacy JSON record)'
+  - 'Without `--pid`, `main claim/renew/release` records the nearest ancestor whose command name is `claude` (falling back to the parent pid as before when none) and that process''s start time; a pure helper `harness_ancestor_with(pid, ppid, comm)` is unit-tested (nearest claude wins, none -> None, cycle-safe)'
+  - 'termlink-session and termlink-cli tests pass, clippy clean; a mutant recording the parent pid again fails a test'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  # No challenges detected in commit messages
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  - decision: '2026-12-02 — keeping an idle main session wakeable: A (operator ruling)'
+    chose: 'A — AEF T-5459''s receiver delivers to a live, idle last holder while main is vacant (checked via the holder''s W1 sidecar: ended=false, s1=known, idle), AND the main lease claim records the holder''s harness pid + start time so liveness can later be checked from the lease alone.'
+    rationale: 'operator "A, proceed as suggested" (2026-12-02) after the brief (A +50, B +28, D +12, C +5); keeps origin reporting''s protection (a woken turn is automated and never claims or renews main) while ending the 15-minute deafness.'
+    alternatives_rejected: ['B (receiver only; ties AEF to our sidecar status format), C (longer lease; an abandoned session holds main for hours), D (automated prompts renew; weakens what origin reporting protects). - **Left open:** the 900 s lease length is unchanged.']
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.tasks/active/T-3888-main-lease-claim-records-the-holders-har.md'
+  - 'crates/termlink-cli/src/commands/main_lease.rs'
+  - 'crates/termlink-cli/tests/main_lease_integration.rs'
+  - 'crates/termlink-session/src/main_lease.rs'
+  - 'crates/termlink-session/src/procinfo.rs'
+  - 'crates/termlink-sidecar/src/lease.rs'
+  - 'crates/termlink-sidecar/src/mail_waiting.rs'
+  - 'crates/termlink-sidecar/tests/e153_origin_check.rs'
+  - 'crates/termlink-sidecar/tests/p5_withhold.rs'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-12-02T21:42:00'
+    action: 'T-3888: main lease claim records the harness: Holder gains start (serde default 0), claimer carries ;t=<start>; without --pid the claim records the nearest `claude` ancestor (procinfo::harness_ancestor) and its start time instead of the hook parent. Tests: session+sidecar 1152/0, CLI lease integration 10/0, clippy clean; parent-pid mutant fails t3888 test (operator ruling A, AEF T-5459)'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 1 commit(s), 679 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 679
+  commits: 2
+  files_changed: 12
+  lines_added: 621
+  lines_removed: 20
+  footprint_refreshed_at: '2026-12-03T07:49:05Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-3888-main-lease-claim-records-the-holders-har.md
+generated_by: context-agent-hybrid
