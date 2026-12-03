@@ -394,20 +394,35 @@ def _own_page(url: str, own_netloc: str, own_port: str) -> str | None:
 def _criterion_pages(root: Path, body: str) -> list[str]:
     own_netloc, own_port = evidence_need.own_origin(root)
     pages: list[str] = []
+    consumed = []
     for span in _BACKTICK_RE.findall(body):
-        span = span.strip()
+        raw, span = span, span.strip()
         if _PATH_QUERY_RE.fullmatch(span):
             path, _, query = span.partition("?")
             pages.append(_page_of(path, query))
+            consumed.append(raw)
         elif re.match(r"https?://", span):
             p = _own_page(span, own_netloc, own_port)
             if p:
                 pages.append(p)
+            consumed.append(raw)
     for url in _FULL_URL_RE.findall(_BACKTICK_RE.sub(" ", body)):
         p = _own_page(url.rstrip(".,;:!?"), own_netloc, own_port)
         if p:
             pages.append(p)
+    # T-5493: the bare routes `names_page` counts (`/approvals looks as before`, `<url>/approvals`).
+    # Without them a criterion the judge classes as a page criterion had no page to capture, and
+    # every seat returned not-evaluated (T-4394). Spans already read above are left out.
+    rest = body
+    for raw in consumed:
+        rest = rest.replace(f"`{raw}`", " ")
+    pages += evidence_need.page_routes(rest)
     return pages
+
+
+def _named_text(c: dict) -> str:
+    """The text a criterion names its pages in: title and body, as `names_page` reads it."""
+    return f"{c.get('text') or ''}\n{c.get('body') or ''}"
 
 
 def _changed_web_files(root: Path, task_id: str, text: str) -> list[str]:
@@ -426,7 +441,7 @@ def _pages_for(root: Path, task_id: str, task_text: str, criteria: list[dict]) -
     changed blueprints and of the blueprints rendering the changed templates."""
     pages: list[str] = []
     for c in criteria:
-        pages += _criterion_pages(root, c["body"])
+        pages += _criterion_pages(root, _named_text(c))
     changed = _changed_web_files(root, task_id, task_text)
     bp_dir = root / "web" / "blueprints"
     if bp_dir.is_dir():
@@ -638,6 +653,44 @@ def _bare_get_refusals(base_url: str, pages: list[str]) -> dict[str, str]:
     return out
 
 
+NOT_DISPATCHED = "not dispatched: no screenshots for a render criterion"
+
+
+def _no_checklist_render(task_data: dict, criteria: list[dict]) -> dict[int, str]:
+    """T-5493: {ac: reason} for render criteria (the ledger's `_is_render_review`, mirrored in
+    `render`) on a task with NO Visual Verification section. The ledger refuses every render green
+    without that checklist (`_visual_fault`, T-4214), and a seat cannot write it, so a seat could
+    only return not-evaluated: such a criterion is not dispatched."""
+    if visual_checklist.section_body(task_data.get("text") or "") is not None:
+        return {}
+    return {c["ac_index"]: ("render-surface criterion: the verdict ledger needs the task's "
+                            "'## Visual Verification' checklist and its fw ux shots (T-4214), "
+                            "and the task has none — add them, then judge again")
+            for c in criteria if c.get("render")}
+
+
+def _never_capture(base_url: str, pages: list[str], outdir: Path) -> tuple[list[Path], str]:
+    raise AssertionError("re-planning evidence after dropping criteria never captures")
+
+
+def _unseeable(ev: dict, criteria: list[dict], *, dry_run: bool) -> dict[int, str]:
+    """T-5493: {ac: reason} for screenshot criteria the judge holds no usable screenshot for: no
+    page could be derived, or (after a real capture) not one page was captured. A seat given none
+    can only return not-evaluated, so these are not dispatched. A partial capture still goes out:
+    the brief names the pages not seen and the ledger refuses a green that depends on them."""
+    screened = [c for c in criteria if needs_screenshots(c)]
+    if not screened:
+        return {}
+    why = ""
+    if not ev.get("pages"):
+        why = "no page of this project's Watchtower is named by the criterion or rendered by the task's web/ changes"
+        if ev.get("not_pages"):
+            why += " (left out, not pages on their own: " + ", ".join(sorted(ev["not_pages"])) + ")"
+    elif not dry_run and not ev.get("shots"):
+        why = f"screenshot capture failed: {ev.get('error') or 'no screenshot captured'}"
+    return {c["ac_index"]: why for c in screened} if why else {}
+
+
 def _oversized_evidence(root: Path, evidence: dict) -> list[tuple[str, int]]:
     """T-5173: [(path, size)] for evidence the verdict commit would carry that is over the
     large-file limit: the judge's own page captures and the task's Visual Verification shots."""
@@ -672,7 +725,7 @@ def _gather_evidence(root: Path, task_id: str, task_data: dict, criteria: list[d
     # criterion) that answers a bare GET with 4xx needs a query or a body (/ask, /ask/stream,
     # /search/load-conversation): it is not a page on its own. Requiring a screenshot of it made
     # every seat return not-evaluated on T-3786. Pages the criterion names stay required.
-    named = {p for c in screened for p in _criterion_pages(root, c.get("body") or "")}
+    named = {p for c in screened for p in _criterion_pages(root, _named_text(c))}
     ev["not_pages"] = _bare_get_refusals(_watchtower_url(root), [p for p in ev["pages"] if p not in named])
     ev["pages"] = [p for p in ev["pages"] if p not in ev["not_pages"]]
     ev["visual"] = _gather_visual(root, task_id, task_data)
@@ -911,7 +964,21 @@ def _build_brief(task_id: str, criteria: list[dict], *, rung: int = 1, rung_reas
                          "answers a bare request with an error; the criterion does not name it): "
                          + ", ".join(f"`{p}` ({why})" for p, why in sorted(ev["not_pages"].items())))
         vis = ev.get("visual") or {}
-        if vis:
+        # T-5493: the checklist is a render-criterion requirement (the ledger's `_visual_fault`
+        # applies only to `_is_render_review`). Telling a seat judging a page criterion that the
+        # checklist "does NOT pass … MUST NOT return green" made every T-2026 seat return
+        # not-evaluated on a green the ledger would have accepted from the page screenshots. A
+        # page criterion still gets the task's own checklist shots that exist, as extra evidence.
+        render_any = any(c.get("render") for c in criteria)
+        if vis and not render_any:
+            extra = [s for s in vis.get("shots") or [] if s.get("sha256")]
+            if extra:
+                lines += ["", "### The task's own Visual Verification shots (extra evidence)", ""]
+                lines += [f"- `{s['path']}`" for s in extra]
+                lines.append("The checklist is not a requirement for these criteria (none is a "
+                             "render-surface criterion); judge them on the page screenshots, and use "
+                             "these where they show what the criterion asks about.")
+        if vis and render_any:
             # T-4214: the T-4202 evidence — every checklist state at every width, and the checklist.
             lines += ["", "### Visual evidence (every checklist state at every configured width)", ""]
             shots = vis.get("shots") or []
@@ -1346,7 +1413,8 @@ def _final(root: Path, task_id: str, judged: list[dict], dispatches: list[dict],
     for c in judged:
         # T-5448: a seat's format-refused dispatch is superseded by its correction round, whose
         # entry carries the merged results.
-        seat_res = [r for d in dispatches if d.get("dispatch_id") and not d.get("corrected_by")
+        seat_res = [r for d in dispatches if (d.get("dispatch_id") or d.get("reused_from"))
+                    and not d.get("corrected_by")
                     for r in d["results"] if r["ac"] == c["ac_index"]]
         # T-3986: the last seat that EVALUATED decides; not-evaluated seats only report.
         evaluated = [r for r in seat_res if r["outcome"] not in (vl.NOT_EVALUATED, vl.NOT_CHECKABLE)
@@ -1489,6 +1557,29 @@ def judge(task_id: str, root: Path, *, criterion_n: int | None = None, dry_run: 
         res.update(error=f"No REVIEWER_JUDGES criteria found for {task_id}", code=1)
         return res
 
+    # T-5493: a criterion judged on screenshots goes out only with screenshots a seat can judge it
+    # on. A render criterion with no Visual Verification checklist (the ledger refuses its green),
+    # or a screenshot criterion with no page derived or none captured, is NOT dispatched: 5 seats
+    # on T-2026 each returned not-evaluated for want of evidence the judge could have checked for.
+    # Evidence is gathered here, before seats are planned, so the plan sees the final set.
+    skipped = _no_checklist_render(task_data, judged)
+    judged = [c for c in judged if c["ac_index"] not in skipped]
+    evidence = _gather_evidence(root, task_id, task_data, judged, capture or _capture_playwright,
+                                dry_run=dry_run)
+    unseen = _unseeable(evidence, judged, dry_run=dry_run)
+    if unseen:
+        skipped.update(unseen)
+        judged = [c for c in judged if c["ac_index"] not in unseen]
+        evidence = _gather_evidence(root, task_id, task_data, judged, _never_capture, dry_run=True)
+    if skipped:
+        res["not_dispatched"] = [{"ac": ac, "reason": f"{NOT_DISPATCHED} ({why})"}
+                                 for ac, why in sorted(skipped.items())]
+        res["criteria"] = [c for c in res["criteria"] if c["ac"] not in skipped]
+    if not judged:
+        res.update(evidence=evidence, code=1, error="nothing dispatched — " + "; ".join(
+            f"AC#{x['ac']}: {x['reason']}" for x in res["not_dispatched"]))
+        return res
+
     # The SAME policy the ledger enforces at record and apply (round 6): the due rung, and — when
     # the weekly ceiling steps it down — the decision. This is a PREVIEW: the ledger computes the
     # binding decision itself when it registers the run (round 7) and refuses a mismatch.
@@ -1576,8 +1667,6 @@ def judge(task_id: str, root: Path, *, criterion_n: int | None = None, dry_run: 
     # The revision under review is captured above, before any worker exists, and handed to the
     # dispatcher, which registers it with the dispatch (round 3).
     res["revision"] = revision
-    evidence = _gather_evidence(root, task_id, task_data, judged, capture or _capture_playwright,
-                                dry_run=dry_run)
     res["evidence"] = evidence
     too_big = _oversized_evidence(root, evidence)
     if too_big:
@@ -1600,6 +1689,13 @@ def judge(task_id: str, root: Path, *, criterion_n: int | None = None, dry_run: 
               for s in seats}
     res["brief"] = briefs[(plan["dispatch"] or seats)[0]["seat"]]
     if dry_run:
+        if rung >= 5 and revision:
+            # T-5486: preview what the ledger would let an earlier run's votes fill.
+            _note_reuse(res, root, task_id, {
+                "run_id": "(planned)", "task": task_id, "acs": [c["ac_index"] for c in judged],
+                "rung": _rung_label(rung), "revision": revision,
+                "registry": vl.registry_pin(root, revision),
+                "seat_kinds": {s["seat"]: s["kind"] for s in seats if s.get("kind")}}, judged)
         res["code"] = 0
         return res
     if not revision:
@@ -1612,7 +1708,7 @@ def judge(task_id: str, root: Path, *, criterion_n: int | None = None, dry_run: 
     # Register the run BEFORE any dispatch: what it requires (every seat, its vendors, the pages
     # each render criterion needs and how each capture went) is what the ledger later enforces.
     try:
-        vl.register_run(
+        run_row = vl.register_run(
             run_id, task_id, acs=[c["ac_index"] for c in judged], rung=_rung_label(rung),
             seats=[{"seat": s["seat"], "vendor": s["vendor"],
                     "brief_sha256": vl.brief_digest(briefs[s["seat"]])} for s in seats],
@@ -1629,6 +1725,22 @@ def judge(task_id: str, root: Path, *, criterion_n: int | None = None, dry_run: 
     res["run_id"] = run_id
 
     res["dispatches"], res["cost_log_errors"], res["proposals"] = [], [], []
+    # T-5486: seats an earlier run's counted vote fills (the ledger's choice, re-derived at apply)
+    # are not dispatched; a reusable vote that is not green stands, so nothing is dispatched.
+    reuse = _note_reuse(res, root, task_id, run_row, judged) if rung >= 5 else {}
+    if res.get("reuse_blocked"):
+        for seat in sorted({x["seat"] for x in res["reused"]}):
+            res["dispatches"].append(_reused_entry(seat, reuse, judged, plan))
+        res["outcomes"], res["why"] = _final(root, task_id, judged, res["dispatches"], False)
+        for c in judged:
+            if res["outcomes"].get(c["ac_index"]) != vl.GREEN:
+                res["why"].setdefault(c["ac_index"], res["reuse_blocked"])
+        res["code"] = 0
+        return res
+    filled = {seat for seat in {s["seat"] for s in seats}
+              if judged and all(seat in reuse.get(c["ac_index"], {}) for c in judged)}
+    for seat in sorted(filled):
+        res["dispatches"].append(_reused_entry(seat, reuse, judged, plan))
     # T-4490: with green-degraded on, an UNAVAILABLE seat (no ledger row at all) does not stop a
     # panel — it never dissents — so the remaining seats still sit and the ledger can judge whether
     # the panel closes green-degraded. Amber, red, escalate and unknown rows still stop it.
@@ -1643,6 +1755,8 @@ def judge(task_id: str, root: Path, *, criterion_n: int | None = None, dry_run: 
     per_seat = RUNG_COST.get(rung, 2.0) / (PANEL_SIZE if rung >= 5 else 1)
     for s in plan["dispatch"]:
         seat = s["seat"]
+        if seat in filled:
+            continue
         try:
             # Round 6: the dispatch is bound to its run and seat AT REGISTRATION, before the
             # worker launches — the dispatcher registers run + seat with the signed dispatch.
@@ -1683,6 +1797,8 @@ def judge(task_id: str, root: Path, *, criterion_n: int | None = None, dry_run: 
     for s in plan["unfilled"]:
         if stopped:
             break
+        if s["seat"] in filled:
+            continue
         entry = {"seat": s["seat"], "results": [
             {"ac": c["ac_index"], "outcome": UNKNOWN, "source": "not-dispatched"} for c in judged]}
         if plan["paid"]:
@@ -1723,6 +1839,44 @@ def judge(task_id: str, root: Path, *, criterion_n: int | None = None, dry_run: 
         res["code"] = 3
     _flag_uncommitted(res)
     return res
+
+
+def _note_reuse(res: dict, root: Path, task_id: str, run: dict, judged: list[dict]) -> dict:
+    """T-5486: ask the LEDGER which seats of `run` earlier counted votes fill (vl.reuse_plan) and
+    record it in `res`: `reused` (one line per seat and criterion, "reused vote V-… from run …")
+    and `reuse_blocked` when a reusable vote is not green (it stands, so the panel cannot close)."""
+    try:
+        plan = vl.reuse_plan(root, task_id, run)
+    except Exception as e:  # noqa: BLE001 - no reuse is the safe answer; say why
+        res["reuse_error"] = str(e)
+        return {}
+    res["reused"] = []
+    blocked = []
+    for c in judged:
+        per = plan.get(c["ac_index"]) or {}
+        for seat, v in sorted((k, v) for k, v in per.items() if k != "*"):
+            res["reused"].append({"ac": c["ac_index"], "seat": seat, **v})
+        for kind, v in sorted((per.get("*") or {}).items()):
+            blocked.append(f"AC#{c['ac_index']}: kind {kind}'s vote {v['verdict_id']} from run "
+                           f"{v['run_id']} is {v['outcome']}")
+    if blocked:
+        res["reuse_blocked"] = ("an earlier counted vote that is not green stands for this "
+                                "revision (T-5486): " + "; ".join(blocked)
+                                + " — change the work or the criterion, then judge again")
+    return plan
+
+
+def _reused_entry(seat: str, reuse: dict, judged: list[dict], plan: dict) -> dict:
+    kind = next((s["kind"] for s in plan["seats"] if s["seat"] == seat), "")
+    first = next((reuse[c["ac_index"]][seat] for c in judged if seat in reuse.get(c["ac_index"], {})), {})
+    entry = {"seat": seat, "kind": kind, "reused_from": first.get("run_id", ""), "results": []}
+    for c in judged:
+        v = reuse.get(c["ac_index"], {}).get(seat)
+        entry["results"].append(
+            {"ac": c["ac_index"], "outcome": v["outcome"], "source": "ledger-reused",
+             "verdict_id": v["verdict_id"], "from_run": v["run_id"]} if v else
+            {"ac": c["ac_index"], "outcome": UNKNOWN, "source": "not-dispatched"})
+    return entry
 
 
 def _flag_uncommitted(res: dict) -> None:
@@ -1848,6 +2002,8 @@ def _print_result(res: dict) -> None:
     print(f"Criteria: {len(res['criteria'])} REVIEWER_JUDGES")
     for o in res["operator_only"]:
         print(f"  operator-only (never dispatched): AC#{o['ac']} [{o['class']}]")
+    for x in res.get("not_dispatched") or []:   # T-5493
+        print(f"  AC#{x['ac']}: {x['reason']}")
     print(f"Rung: {res['rung']} ({res['rung_reason']})")
     if res.get("vision_shortfall"):
         print(f"  {res['vision_shortfall']}")
@@ -1870,11 +2026,18 @@ def _print_result(res: dict) -> None:
     if ev.get("needed"):
         print(f"Screenshots: {len(ev['shots'])} (pages: {', '.join(ev['pages']) or 'none'})"
               + (f"; capture: {ev['error']}" if ev["error"] else ""))
+    for u in res.get("reused") or []:
+        print(f"  AC#{u['ac']} seat {u['seat']}: reused vote {u['verdict_id']} from run {u['run_id']} "
+              f"({u['outcome']}) - not dispatched (T-5486)")
+    if res.get("reuse_blocked"):
+        print(f"  {res['reuse_blocked']}")
     if res["dry_run"]:
         print("\n--- brief ---\n" + res["brief"])
         return
     for d in res.get("dispatches", []):
-        print(f"Dispatch {d.get('dispatch_id', '-')}{' seat ' + d['seat'] if d.get('seat') else ''}"
+        print((f"Reused seat {d['seat']} (votes from run {d['reused_from']}, not dispatched)"
+               if d.get("reused_from") else
+               f"Dispatch {d.get('dispatch_id', '-')}{' seat ' + d['seat'] if d.get('seat') else ''}")
               + (f" (format correction of {d['correction_of']}, T-5448)" if d.get("correction_of") else "")
               + (f" [refused on format; corrected by {d['corrected_by']}]" if d.get("corrected_by") else "")
               + (f" FAILED: {d['error']}" if d.get("error") else "")
