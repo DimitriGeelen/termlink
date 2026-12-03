@@ -2376,7 +2376,7 @@ seam AEFU_WORKROOT RUNME_AEFU_WORKROOT "/var/tmp"
 seam AEFU_DIVCHECK RUNME_AEFU_DIVCHECK "$PROJECT_ROOT/scripts/check-vendor-divergence.sh"
 seam AEFU_URL RUNME_AEFU_URL "http://192.168.10.107:3003"
 seam AEFU_CURL RUNME_AEFU_CURL "curl"
-seam AEFU_MERGES RUNME_AEFU_MERGES "$PROJECT_ROOT/.context/vendor-merges/T-3889"
+seam AEFU_MERGES RUNME_AEFU_MERGES "$PROJECT_ROOT/.context/vendor-merges/T-3891"
 # T-3794: retargeted be.49 -> be.51 (AEF T-5137, the send-guard fix from our T-3790). The tag,
 # the marker that proves the wanted fix landed, and the task the commit names are seams, so the
 # fixtures keep their be.49 scenario while a real run takes be.51.
@@ -2393,10 +2393,13 @@ seam AEFU_MERGES RUNME_AEFU_MERGES "$PROJECT_ROOT/.context/vendor-merges/T-3889"
 # T-3889 retarget be.79 -> be.82 (74b5189c9, 34 commits): AEF T-5459, vacant-main delivery to a live idle last
 # holder (operator ruling A, T-3888). lib/sidecar/inject.py changed upstream: 3-way merged clean (base be.79, T-3533
 # doorbell kept) into .context/vendor-merges/T-3889, which also restates sidecar_cli.py.
-seam AEFU_TAG RUNME_AEFU_TAG "v1.8.16-be.82"
-seam AEFU_MARK_FILE RUNME_AEFU_MARK_FILE "lib/sidecar/inject.py"
-seam AEFU_MARK RUNME_AEFU_MARK "T-5459"
-seam AEFU_TASK RUNME_AEFU_TASK "T-3889"
+# T-3891 retarget be.82 -> be.85 (9a51e7b70, 25 commits): AEF T-5473 (vacancy from `main am-i --json`; be.82's
+# text regex never matched) and T-5474 (last-holder liveness from our T-3888 lease pid+start). No preserved file
+# changed; .context/vendor-merges/T-3891 restates the two installed merges.
+seam AEFU_TAG RUNME_AEFU_TAG "v1.8.16-be.85"
+seam AEFU_MARK_FILE RUNME_AEFU_MARK_FILE "lib/sidecar/main_session.py"
+seam AEFU_MARK RUNME_AEFU_MARK "T-5474"
+seam AEFU_TASK RUNME_AEFU_TASK "T-3891"
 AEFU_PATHS=".agentic-framework CLAUDE.md .framework.yaml .claude/settings.json"
 
 aefu_fw()  { (cd "$AEFU_PROJECT" && "$AEFU_PROJECT/.agentic-framework/bin/fw" "$@"); }
