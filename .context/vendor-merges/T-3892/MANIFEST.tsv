@@ -1,0 +1,4 @@
+# T-3892: be.85 -> be.90 (9a51e7b70 -> 41d2ea387, 55 commits). NO preserved file changed upstream; this set restates the two installed merged files (ours == merged == the vendored copy; theirs = be.90, unchanged since be.85).
+# path<TAB>ours<TAB>theirs(be.90)<TAB>merged
+lib/sidecar/inject.py	4c95add6992de49bdf939b57d3796de344bf0bec17a58828e45a305876d4d0b4	2438e35162bd752ca5ed5af4a9a0f6d204508f7cf0fab8d3d6c6e832581828b1	4c95add6992de49bdf939b57d3796de344bf0bec17a58828e45a305876d4d0b4
+lib/sidecar_cli.py	6401009f70b41c7793ea1bf31addf6dc1d6d5a2443c745458931a5331511e5aa	d3dcf072eab31fc97f471638dde980497a51a6f07f75534ca1f644e558b980f7	6401009f70b41c7793ea1bf31addf6dc1d6d5a2443c745458931a5331511e5aa
