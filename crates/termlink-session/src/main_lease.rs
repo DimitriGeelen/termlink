@@ -790,12 +790,17 @@ pub fn view(project: &str, f: &Folded, row: Option<&Row>, now: u64, t: Timing) -
 }
 
 /// B-25: fill the origin fields of a view from the side topics.
+///
+/// T-3900: filled from the fold's last holding (`f.current`), not only while a live holder row
+/// exists. A LAPSED or vacated lease still has a last holder whose human record is known; hiding
+/// it made every status read while the operator was idle "could not check". A never-held lease
+/// has no `f.current`, so [`last_human`] gives `None` there. Claim decisions are unchanged:
+/// [`plan_reporting`] reads these fields only when `v.holder` is set, and the sidecar's
+/// `reading()` only for `state == "held"`.
 pub fn with_origin(mut v: View, f: &Folded, touches: Option<&[Logged]>, reporting: Option<Vec<String>>) -> View {
-    if v.holder.is_some() {
-        v.last_human_at_ms = last_human(f, touches);
-        v.last_human_rx_ms = last_human_rx(f, touches);
-        v.holder_human_age_s = holder_human_age_ms(&v).map(|a| a / 1000);
-    }
+    v.last_human_at_ms = last_human(f, touches);
+    v.last_human_rx_ms = last_human_rx(f, touches);
+    v.holder_human_age_s = holder_human_age_ms(&v).map(|a| a / 1000);
     v.origin_reporting = reporting;
     v
 }
@@ -2247,6 +2252,31 @@ mod tests {
         // A holder whose harness never reported origin has no human record: never fast-taken (NID).
         let fa = fold(&[acq_full(1, 1, "s1", 0, "absent", false, "c1")]);
         assert_eq!(last_human(&fa, Some(&[])), None);
+    }
+
+    // T-3900: a LAPSED lease (the live row is gone) still reports its last holder's human record,
+    // so status read while the operator is idle is evidence, not "could not check". A never-held
+    // lease still reads null, and the lapsed view still takes over by lapse, never by fast takeover.
+    #[test]
+    fn t3900_lapsed_lease_keeps_the_last_holders_human_record() {
+        let f = fold(&[acq_full(1, 1, "s1", 0, "human", false, "c1")]);
+        let touches = [touch(1, 1, "s1", "c1", 200_000, "key-s1")];
+        let now = 200_000 + LEASE_MS + 10 * MIN;
+        let v = with_origin(view("p", &f, None, now, P), &f, Some(&touches), None);
+        assert!(v.holder.is_none(), "no live row: no holder");
+        assert_eq!(v.state, "lapsed");
+        assert_eq!(v.last_human_at_ms, Some(200_000), "the last holding's touch");
+        assert_eq!(v.holder_human_age_s, Some((now - 200_000) / 1000));
+        // Same view through the evicted-row path (row present but expired).
+        let row = live("s1", "c1", 0, 1_000);
+        let v2 = with_origin(view("p", &f, Some(&row), now, P), &f, Some(&touches), None);
+        assert_eq!(v2.last_human_at_ms, Some(200_000));
+        // The decision for another session is unchanged: a lapse takeover, not a fast takeover.
+        assert!(matches!(plan_reporting(&v, &f, &h("s2"), &human(), v.last_human_at_ms), Plan::Take { reason: "takeover-after-lapse" }));
+        // Never held: nothing to report.
+        let f0 = fold(&[]);
+        let v0 = with_origin(view("p", &f0, None, now, P), &f0, Some(&[]), None);
+        assert_eq!((v0.last_human_at_ms, v0.holder_human_age_s, v0.last_human_rx_ms), (None, None, None));
     }
 
     // E-25: bounded model check of the lease state machine (D-4 (b), 6.13) over the plan

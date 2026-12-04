@@ -40,7 +40,7 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-04T13:00:32Z
-last_update: '2026-12-04T13:00:49Z'
+last_update: 2026-12-04T13:48:46Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -79,8 +79,8 @@ bvp_scores_proposed:
 ## Acceptance Criteria
 
 ### Agent
-- [ ] A lapsed lease view (no live holder row, fold has the last holding) carries last_human_at_ms / holder_human_age_s computed from that holding; a never-held lease still reads null
-- [ ] No claim/takeover decision changes for lapsed views (readers checked and listed in Decisions); unit test with a mutant that fails on the old condition; termlink-session tests pass, clippy clean
+- [x] A lapsed lease view (no live holder row, fold has the last holding) carries last_human_at_ms / holder_human_age_s computed from that holding; a never-held lease still reads null
+- [x] No claim/takeover decision changes for lapsed views (readers checked and listed in Decisions); unit test with a mutant that fails on the old condition; termlink-session tests pass, clippy clean
 - [ ] Live: after install, a runme run made while the operator is idle shows action 39 "skip … a human-counted record since the switch" (not could-not-check)
 
 ### Human
@@ -132,6 +132,10 @@ bvp_scores_proposed:
 -->
 
 ## Verification
+
+cargo test -p termlink-session --lib t3900_lapsed_lease_keeps_the_last_holders_human_record > .context/working/.t3900-test.out 2>&1 && grep -q 'test result: ok. 1 passed' .context/working/.t3900-test.out
+grep -q 'T-3900: filled from the fold' crates/termlink-session/src/main_lease.rs
+# Live AC (action 39 skip while idle) is read from the runme log after install, not re-run here.
 
 # Shell commands that MUST pass before work-completed. One per line.
 # Lines starting with # are comments (skipped). Empty lines ignored.
@@ -356,6 +360,11 @@ bvp_scores_proposed:
 -->
 
 ## Decisions
+
+### 2026-12-04 — remove the holder gate in with_origin rather than widen it
+- **Chose:** fill last_human_at_ms / last_human_rx_ms / holder_human_age_s unconditionally. `last_human` / `last_human_rx` already return None when the fold has no holding (never held), so `holder.is_some() || f.current.is_some()` would be equivalent to no gate.
+- **Why:** smallest change. Readers checked: (1) `plan_reporting` reads last_human / last_human_rx_ms only inside `if let Some(h) = &v.holder`; (2) the claim_reporting FastTakeover re-check goes through plan_reporting; (3) sidecar `mail_waiting::reading()` requires `state == "held"`; (4) sidecar `describe()` prints the age only with a holder session; (5) CLI status text and sidecar status JSON are display only; (6) runme 39 is the intended consumer. Unit test t3900_* asserts a lapsed view still takes over by lapse, not fast takeover.
+- **Mutant:** restoring `if v.holder.is_some()` fails t3900_* at the last_human_at_ms assertion (rc 101). Suites: termlink-session + termlink-sidecar 1153 passed / 0 failed; termlink main_lease_integration 10/0; clippy -D warnings clean (session, sidecar, termlink).
 
 <!-- Record decisions ONLY when choosing between alternatives.
      Skip for tasks with no meaningful choices.
