@@ -1,0 +1,84 @@
+# ============================================================================
+# EPISODIC MEMORY - T-3900: main status: last_human_at_ms and holder_human_age_s go null once the lease lapses, so runme 39 reports could-not-check on every run made while the operator is idle
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-04T16:19:01Z
+# ============================================================================
+
+task_id: T-3900
+task_name: "main status: last_human_at_ms and holder_human_age_s go null once the lease lapses, so runme 39 reports could-not-check on every run made while the operator is idle"
+workflow_type: build
+enrichment_status: complete  # AC checked + decisions recorded
+
+# Timeline
+created: 2026-12-04T13:00:32Z
+completed: 2026-12-04T16:18:41Z
+duration_days: 0
+updates_count: 3
+first_commit: 2026-12-04T14:01:29+01:00
+last_commit: 2026-12-04T14:48:46+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  filed with root cause (with_origin fills the human record only for a live holder, so a lapsed lease reads null) and the next-session plan. with_origin fills the human record from the fold's last holding, so a lapsed lease keeps last_human_at_ms (unit test + mutant; session/sidecar 1153/0, clippy clean)
+
+# Key outcomes
+outcomes:
+  - 'A lapsed lease view (no live holder row, fold has the last holding) carries last_human_at_ms / holder_human_age_s computed from that holding; a never-held lease still reads null'
+  - 'No claim/takeover decision changes for lapsed views (readers checked and listed in Decisions); unit test with a mutant that fails on the old condition; termlink-session tests pass, clippy clean'
+  - 'Live: after install, a runme run made while the operator is idle shows action 39 "skip … a human-counted record since the switch" (not could-not-check)'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  # No challenges detected in commit messages
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  - decision: '2026-12-04 — remove the holder gate in with_origin rather than widen it'
+    chose: 'fill last_human_at_ms / last_human_rx_ms / holder_human_age_s unconditionally. `last_human` / `last_human_rx` already return None when the fold has no holding (never held), so `holder.is_some() || f.current.is_some()` would be equivalent to no gate.'
+    rationale: 'smallest change. Readers checked: (1) `plan_reporting` reads last_human / last_human_rx_ms only inside `if let Some(h) = &v.holder`; (2) the claim_reporting FastTakeover re-check goes through plan_reporting; (3) sidecar `mail_waiting::reading()` requires `state == "held"`; (4) sidecar `describe()` prints the age only with a holder session; (5) CLI status text and sidecar status JSON are display only; (6) runme 39 is the intended consumer. Unit test t3900_* asserts a lapsed view still takes over by lapse, not fast takeover. - **Live (2026-12-04):** runme-20261204T160536Z-256661 rc=0 installed 0.12.13+494.gf83f91fc9 (host copies, hub, W1 sidecars, 3 fleet hubs); action 39 "skip … a human-counted record since the switch (last_human_at_ms 1796391506533)". `termlink main status` at the time: state lapsed, holder None, last_human_at_ms 1796391506533 (13:38:26Z), holder_human_age_s 9605 — the case that read null before.'
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.context/handovers/S-2026-1204-1401.md'
+  - '.tasks/active/T-3900-main-status-lasthumanatms-and-holderhuma.md'
+  - 'crates/termlink-session/src/main_lease.rs'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-12-04T14:01:29'
+    action: 'T-3900: filed with root cause (with_origin fills the human record only for a live holder, so a lapsed lease reads null) and the next-session plan'
+  - time: '2026-12-04T14:48:46'
+    action: 'T-3900: with_origin fills the human record from the fold''s last holding, so a lapsed lease keeps last_human_at_ms (unit test + mutant; session/sidecar 1153/0, clippy clean)'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 2 commit(s), 198 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 198
+  commits: 3
+  files_changed: 8
+  lines_added: 1029
+  lines_removed: 15
+  footprint_refreshed_at: '2026-12-04T16:19:03Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-3900-main-status-lasthumanatms-and-holderhuma.md
+generated_by: context-agent-hybrid

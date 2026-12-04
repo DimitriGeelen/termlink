@@ -6,12 +6,12 @@ name: "main status: last_human_at_ms and holder_human_age_s go null once the lea
 description: >
   Follow-up of T-3893; seen 2026-12-03 18:33Z and every idle runme run since
 
-status: started-work
+status: work-completed
 workflow_type: build
 owner: agent
-horizon: now
+horizon: null
 tags: []
-components: []
+components: [crates/termlink-session/src/main_lease.rs]
 related_tasks: []
 # write_set:                      # T-3512: optional — globs (relative to PROJECT_ROOT)
 #                                 # naming the files this task intends to write. Declared
@@ -40,8 +40,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-04T13:00:32Z
-last_update: 2026-12-04T13:48:46Z
-date_finished:
+last_update: 2026-12-04T16:18:41Z
+date_finished: 2026-12-04T16:18:41Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -81,7 +81,7 @@ bvp_scores_proposed:
 ### Agent
 - [x] A lapsed lease view (no live holder row, fold has the last holding) carries last_human_at_ms / holder_human_age_s computed from that holding; a never-held lease still reads null
 - [x] No claim/takeover decision changes for lapsed views (readers checked and listed in Decisions); unit test with a mutant that fails on the old condition; termlink-session tests pass, clippy clean
-- [ ] Live: after install, a runme run made while the operator is idle shows action 39 "skip … a human-counted record since the switch" (not could-not-check)
+- [x] Live: after install, a runme run made while the operator is idle shows action 39 "skip … a human-counted record since the switch" (not could-not-check)
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -364,6 +364,7 @@ grep -q 'T-3900: filled from the fold' crates/termlink-session/src/main_lease.rs
 ### 2026-12-04 — remove the holder gate in with_origin rather than widen it
 - **Chose:** fill last_human_at_ms / last_human_rx_ms / holder_human_age_s unconditionally. `last_human` / `last_human_rx` already return None when the fold has no holding (never held), so `holder.is_some() || f.current.is_some()` would be equivalent to no gate.
 - **Why:** smallest change. Readers checked: (1) `plan_reporting` reads last_human / last_human_rx_ms only inside `if let Some(h) = &v.holder`; (2) the claim_reporting FastTakeover re-check goes through plan_reporting; (3) sidecar `mail_waiting::reading()` requires `state == "held"`; (4) sidecar `describe()` prints the age only with a holder session; (5) CLI status text and sidecar status JSON are display only; (6) runme 39 is the intended consumer. Unit test t3900_* asserts a lapsed view still takes over by lapse, not fast takeover.
+- **Live (2026-12-04):** runme-20261204T160536Z-256661 rc=0 installed 0.12.13+494.gf83f91fc9 (host copies, hub, W1 sidecars, 3 fleet hubs); action 39 "skip … a human-counted record since the switch (last_human_at_ms 1796391506533)". `termlink main status` at the time: state lapsed, holder None, last_human_at_ms 1796391506533 (13:38:26Z), holder_human_age_s 9605 — the case that read null before.
 - **Mutant:** restoring `if v.holder.is_some()` fails t3900_* at the last_human_at_ms assertion (rc 101). Suites: termlink-session + termlink-sidecar 1153 passed / 0 failed; termlink main_lease_integration 10/0; clippy -D warnings clean (session, sidecar, termlink).
 
 <!-- Record decisions ONLY when choosing between alternatives.
@@ -394,3 +395,16 @@ grep -q 'T-3900: filled from the fold' crates/termlink-session/src/main_lease.rs
 
 ### 2026-12-04T13:00:48Z — status-update [task-update-agent]
 - **Change:** status: captured → started-work
+
+### 2026-12-04T16:18:41Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-f333feac
+- **Timestamp:** 2026-12-04T16:18:52Z
+- **Catalogue:** v1.3-seed
+- **Overall:** PASS
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** none
