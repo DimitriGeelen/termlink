@@ -38,7 +38,7 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-04T21:54:31Z
-last_update: 2026-12-04T21:58:58Z
+last_update: 2026-12-04T21:59:11Z
 date_finished: null
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -56,7 +56,10 @@ date_finished: null
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+**Background / trigger:** 150-skills-manager (msg e61f83d4, 2026-12-04): after fixing auth for local-122, the fleet chat-arc read returns 0 posts for it over 720h although offsets 3763-3767 (11-12..11-19) exist.
+**Problem / hypothesis:** (1) CONFIRMED on .107 and .122: `termlink channel info --json` drops `latest_offset`, which the hub serves in channel.list (.107 agent-chat-arc: list 4062, info null; .122: list 3767, info null), because the CLI copies a fixed key list (crates/termlink-cli/src/commands/channel.rs:4657-4678). The script's seek-to-tail then falls back to count-1 and receipts, and on .107 flags the read degraded. (2) NOT reproduced: probed from .107 on 2026-12-04, `subscribe --hub .122 --cursor 3267 --limit 500` rc 0, 500 records, next_cursor 3767; our current script against .122 returns the 11-12..11-19 posts, read_complete true. 150's zero is most likely an old script copy under TERMLINK_SCRIPTS_DIR on .122 (sent them sha 9146fbff74d4ecd5 to compare, msg dadf6a8b). Still worth hardening: a failed drain read after a good info is accepted as scanned-empty (scripts/agent-chat-arc-recent.sh:363-370).
+**Goal:** `channel info --json` carries latest_offset; the script reports a failed drain read instead of a silent empty.
+**Expected outcome:** script output against .107 and .122 has no tail_unknown/degraded entry; a forced failing drain read shows in failed_hubs; regression tests for both.
 
 ## Acceptance Criteria
 
