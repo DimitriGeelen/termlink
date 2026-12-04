@@ -1,15 +1,15 @@
 ---
-id: T-3892
-name: "Re-vendor the framework to AEF v1.8.16-be.90 (T-5487 lapsed counts as no live holder) and run the fourth idle-wake test"
+id: T-3889
+name: "Re-vendor the framework to AEF v1.8.16-be.82 (T-5459 vacant-main delivery to a live idle last holder) through runme 11a"
 description: >
-  be.85 treated only state vacant as free; a lease that runs out is lapsed
+  AEF T-5459 in be.82; one preserved file (lib/sidecar/inject.py) 3-way merged clean, base be.79
 
-status: started-work
+status: work-completed
 workflow_type: build
 owner: agent
-horizon: now
+horizon: null
 tags: []
-components: []
+components: [runme.sh]
 related_tasks: []
 # write_set:                      # T-3512: optional — globs (relative to PROJECT_ROOT)
 #                                 # naming the files this task intends to write. Declared
@@ -37,9 +37,9 @@ related_tasks: []
 #                                 # FW_I_AM_DEMO_ORCHESTRATOR=1 (env) is passed. Prevents the parent
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
-created: 2026-12-03T17:20:00Z
-last_update: 2026-12-03T17:20:00Z
-date_finished: null
+created: 2026-12-02T21:30:06Z
+last_update: 2026-12-04T10:47:28Z
+date_finished: 2026-12-04T10:47:28Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -52,21 +52,20 @@ date_finished: null
 #                                 # Q2 fallback: T-shirt S/M/L/XL mapped to 2/4/6/8 when blast_radius is not yet computable.
 ---
 
-# T-3892: Re-vendor the framework to AEF v1.8.16-be.90 (T-5487 lapsed counts as no live holder) and run the fourth idle-wake test
+# T-3889: Re-vendor the framework to AEF v1.8.16-be.82 (T-5459 vacant-main delivery to a live idle last holder) through runme 11a
 
 ## Context
 
-**Background / trigger:** the third idle-wake test (T-3891, probe 2026-12-03 11:59:01Z) was INJECT_BLOCKED: be.85 counted only lease state "vacant" as free, while termlink reports "lapsed" for a lease that simply ran out (main_lease.rs:781/787), i.e. the operator-went-quiet case. AEF fixed it as T-5487 in v1.8.16-be.90 (NO_LIVE_HOLDER_STATES = vacant, lapsed; msg 842a89ec).
-**Problem / hypothesis:** with be.90 vendored, a probe fired >15 min after the operator's last typed prompt wakes the idle main session through the lapsed lease, and the T-5474 pid+start check confirms the holder alive.
-**Goal:** retarget runme 11a to be.90; operator runs it; fourth idle-wake test.
-**Expected outcome:** receiver events show HANDED_OVER for both probe notices while main is lapsed; reported to AEF; T-3889/T-3891 can close on it.
+**Background / trigger:** operator ruling A (T-3888, 2026-12-02): AEF T-5459's receiver delivers to a live, idle last holder while main is vacant. AEF shipped it in v1.8.16-be.82 (74b5189c9, 34 commits after be.79; msg ec578c4b).
+**Problem / hypothesis:** one preserved file changed upstream, `lib/sidecar/inject.py` (T-5459 lives there); our copy carries T-3533 (doorbell), so it needs a stored 3-way merge (base be.79) for runme 11a.
+**Goal:** retarget 11a to be.82 with that merge, so the operator's next run upgrades; then re-run the idle-wake probe while the operator has not typed for >15 min.
+**Expected outcome:** after the run, VERSION at be.82, merged inject.py installed (T-3533 and T-5459 both present), Watchtower answering, no new doctor FAIL; a `fw runme` probe wakes the idle session through a vacant main.
 
 ## Acceptance Criteria
 
 ### Agent
-- [ ] be.85 -> be.90 preserved-file diff measured on the public mirror; merge set restated (or re-merged) in .context/vendor-merges/T-3892 with ours == the vendored copies
-- [ ] runme 11a targets v1.8.16-be.90, marker NO_LIVE_HOLDER_STATES in lib/sidecar/main_session.py, AEFU_TASK T-3892; dry run reads would-upgrade; runme fixtures pass
-- [ ] After the operator run, a probe fired >15 min after the operator's last typed prompt is HANDED_OVER to the idle main session (receiver events), reported to AEF
+- [x] be.79 -> be.82 preserved-file diff measured on the public mirror; only lib/sidecar/inject.py changed; merged with `git merge-file` (ours vendored, base be.79, theirs be.82), 0 conflicts, compiles, T-3533 and T-5459 markers present; stored in .context/vendor-merges/T-3889 with MANIFEST.tsv (ours = vendored sha, theirs = be.82 sha, merged sha)
+- [x] runme 11a targets v1.8.16-be.82, marker T-5459 in lib/sidecar/inject.py, AEFU_TASK T-3889; `runme.sh --dry-run` shows 11a would upgrade with 1 merged file; runme fixtures pass
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -118,6 +117,9 @@ date_finished: null
 
 ## Verification
 
+test -f .context/vendor-merges/T-3889/MANIFEST.tsv
+git merge-base --is-ancestor 5a0ecd9eb HEAD
+# be.82 vendored 5a0ecd9eb (runme-20261202T220635Z); its idle-wake failed on AEF's text regex -> superseded through be.95 (T-3895), where the live test passed.
 # Shell commands that MUST pass before work-completed. One per line.
 # Lines starting with # are comments (skipped). Empty lines ignored.
 # The completion gate runs each command — if any exits non-zero, completion is blocked.
@@ -363,7 +365,27 @@ date_finished: null
 
 ## Updates
 
-### 2026-12-03T17:20:00Z — task-created [task-create-agent]
+### 2026-12-02T21:30:06Z — task-created [task-create-agent]
 - **Action:** Created task via task-create agent
-- **Output:** /opt/termlink/.tasks/active/T-3892-re-vendor-the-framework-to-aef-v1816-be9.md
+- **Output:** /opt/termlink/.tasks/active/T-3889-re-vendor-the-framework-to-aef-v1816-be8.md
 - **Context:** Initial task creation
+
+### 2026-12-04T10:47:28Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-ec8a3938
+- **Timestamp:** 2026-12-04T10:47:33Z
+- **Catalogue:** v1.3-seed
+- **Overall:** CONCERN
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** 2
+
+**Per-AC findings:**
+
+- **AC#1 (Agent)** — be.79 -> be.82 preserved-file diff measured on the public mirror; only lib/sidecar/inject.py changed; merged with `git merge-file` (ours vendored, base be.79, theirs be.82), 0 conflicts, compiles, T-3
+  - **AC-verify-mismatch** (narrow, heuristic) — `path=lib/sidecar/inject.py in: be.79 -> be.82 preserved-file diff measured on the public mirror; only lib/sidecar/inject.py changed; merged with `git merge-file` (ours vendored, bas`
+- **AC#2 (Agent)** — runme 11a targets v1.8.16-be.82, marker T-5459 in lib/sidecar/inject.py, AEFU_TASK T-3889; `runme.sh --dry-run` shows 11a would upgrade with 1 merged file; runme fixtures pass
+  - **AC-verify-mismatch** (narrow, heuristic) — `path=lib/sidecar/inject.py in: runme 11a targets v1.8.16-be.82, marker T-5459 in lib/sidecar/inject.py, AEFU_TASK T-3889; `runme.sh --dry-run` shows 11a would upgrade with 1 merged `

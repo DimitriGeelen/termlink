@@ -1,0 +1,104 @@
+# ============================================================================
+# EPISODIC MEMORY - T-3894: Re-vendor the framework to AEF v1.8.16-be.93 (T-5496 main status rc 0/1 readable) and run the fifth idle-wake test
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-04T10:48:19Z
+# ============================================================================
+
+task_id: T-3894
+task_name: "Re-vendor the framework to AEF v1.8.16-be.93 (T-5496 main status rc 0/1 readable) and run the fifth idle-wake test"
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-12-03T23:18:32Z
+completed: 2026-12-04T10:48:08Z
+duration_days: 1
+updates_count: 2
+first_commit: 2026-12-04T00:39:45+01:00
+last_commit: 2026-12-04T00:50:39+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  fw upgrade -> v1.8.16-be.93 (ad4e430a3, 41 commits; T-5496; runme 11a). runme 11a retargeted be.90 -> be.93 (ad4e430a3; AEF T-5496 main status rc 0/1 readable); estimator.py + bvp.sh 3-way merged clean (all local lines kept); fixtures 505/0; already run by the operator (23:37Z, 11a OK, 4826411d1)
+
+# Key outcomes
+outcomes:
+  - 'be.90 -> be.93 preserved-file diff measured; merge set restated (or re-merged) in .context/vendor-merges/T-3894 with ours == the vendored copies (estimator.py + bvp.sh re-merged, all local lines kept)'
+  - 'runme 11a targets v1.8.16-be.93, marker T-5496 in lib/sidecar/main_session.py, AEFU_TASK T-3894; dry run reads would-upgrade; runme fixtures pass'
+  - '(met cumulatively at be.95, T-3895: probe 2026-12-04 10:46:14Z HANDED_OVER; be.93''s own probe failed on the vendored project root -> T-3895) After the operator run, a probe fired >15 min after the operator''s last typed prompt is HANDED_OVER to the idle main session (receiver events), reported to AEF'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  - description: 'runme 11a retargeted be.90 -> be.93 (ad4e430a3; AEF T-5496 main status rc 0/1 readable); estimator.py + bvp.sh 3-way merged clean (all local lines kept); fixtures 505/0; already run by the operator (23:37Z, 11a OK, 4826411d1)'
+    source: git-mined
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.agentic-framework/.fw-vendor-stamp.json'
+  - '.agentic-framework/VERSION'
+  - '.agentic-framework/agents/audit/audit.sh'
+  - '.agentic-framework/agents/termlink/bvp-estimator/estimator.py'
+  - '.agentic-framework/bin/fw'
+  - '.agentic-framework/docs/reports/T-5489-bvp-cost-without-components.md'
+  - '.agentic-framework/lib/bvp.sh'
+  - '.agentic-framework/lib/bvp_cost_health.py'
+  - '.agentic-framework/lib/evidence_need.py'
+  - '.agentic-framework/lib/mention_mark.py'
+  - '.agentic-framework/lib/reviewer/judge_cli.py'
+  - '.agentic-framework/lib/sidecar/main_session.py'
+  - '.agentic-framework/lib/verdict_ledger.py'
+  - '.agentic-framework/lib/working-gitignore.sh'
+  - '.agentic-framework/web/blueprints/bvp.py'
+  - '.agentic-framework/web/templates/bvp.html'
+  - '.context/vendor-merges/T-3894/MANIFEST.tsv'
+  - '.context/vendor-merges/T-3894/agents/termlink/bvp-estimator/estimator.py.merged'
+  - '.context/vendor-merges/T-3894/lib/bvp.sh.merged'
+  - '.context/vendor-merges/T-3894/lib/sidecar/inject.py.merged'
+  - '.context/vendor-merges/T-3894/lib/sidecar_cli.py.merged'
+  - '.framework.yaml'
+  - '.tasks/active/T-3894-re-vendor-the-framework-to-aef-v1816-be9.md'
+  - 'runme.sh'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-12-04T00:39:45'
+    action: 'T-3894: fw upgrade -> v1.8.16-be.93 (ad4e430a3, 41 commits; T-5496; runme 11a)'
+  - time: '2026-12-04T00:50:39'
+    action: 'T-3894: runme 11a retargeted be.90 -> be.93 (ad4e430a3; AEF T-5496 main status rc 0/1 readable); estimator.py + bvp.sh 3-way merged clean (all local lines kept); fixtures 505/0; already run by the operator (23:37Z, 11a OK, 4826411d1)'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 2 commit(s), 689 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 689
+  commits: 3
+  files_changed: 35
+  lines_added: 12402
+  lines_removed: 132
+  footprint_refreshed_at: '2026-12-04T10:48:46Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-3894-re-vendor-the-framework-to-aef-v1816-be9.md
+generated_by: context-agent-hybrid

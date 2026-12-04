@@ -1,15 +1,15 @@
 ---
-id: T-3889
-name: "Re-vendor the framework to AEF v1.8.16-be.82 (T-5459 vacant-main delivery to a live idle last holder) through runme 11a"
+id: T-3894
+name: "Re-vendor the framework to AEF v1.8.16-be.93 (T-5496 main status rc 0/1 readable) and run the fifth idle-wake test"
 description: >
-  AEF T-5459 in be.82; one preserved file (lib/sidecar/inject.py) 3-way merged clean, base be.79
+  be.90 treated main status exit 1 (not-main, complete JSON) as unreadable
 
-status: started-work
+status: work-completed
 workflow_type: build
 owner: agent
-horizon: now
+horizon: null
 tags: []
-components: []
+components: [runme.sh]
 related_tasks: []
 # write_set:                      # T-3512: optional — globs (relative to PROJECT_ROOT)
 #                                 # naming the files this task intends to write. Declared
@@ -37,9 +37,9 @@ related_tasks: []
 #                                 # FW_I_AM_DEMO_ORCHESTRATOR=1 (env) is passed. Prevents the parent
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
-created: 2026-12-02T21:30:06Z
-last_update: 2026-12-02T21:30:06Z
-date_finished: null
+created: 2026-12-03T23:18:32Z
+last_update: 2026-12-04T10:48:08Z
+date_finished: 2026-12-04T10:48:08Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -52,20 +52,21 @@ date_finished: null
 #                                 # Q2 fallback: T-shirt S/M/L/XL mapped to 2/4/6/8 when blast_radius is not yet computable.
 ---
 
-# T-3889: Re-vendor the framework to AEF v1.8.16-be.82 (T-5459 vacant-main delivery to a live idle last holder) through runme 11a
+# T-3894: Re-vendor the framework to AEF v1.8.16-be.93 (T-5496 main status rc 0/1 readable) and run the fifth idle-wake test
 
 ## Context
 
-**Background / trigger:** operator ruling A (T-3888, 2026-12-02): AEF T-5459's receiver delivers to a live, idle last holder while main is vacant. AEF shipped it in v1.8.16-be.82 (74b5189c9, 34 commits after be.79; msg ec578c4b).
-**Problem / hypothesis:** one preserved file changed upstream, `lib/sidecar/inject.py` (T-5459 lives there); our copy carries T-3533 (doorbell), so it needs a stored 3-way merge (base be.79) for runme 11a.
-**Goal:** retarget 11a to be.82 with that merge, so the operator's next run upgrades; then re-run the idle-wake probe while the operator has not typed for >15 min.
-**Expected outcome:** after the run, VERSION at be.82, merged inject.py installed (T-3533 and T-5459 both present), Watchtower answering, no new doctor FAIL; a `fw runme` probe wakes the idle session through a vacant main.
+**Background / trigger:** the fourth idle-wake test (T-3892, probe 2026-12-03 19:38:16Z) reached the vacant/lapsed branch and then refused "termlink main status unreadable": AEF's lease_status() required exit 0, while `termlink main status --json` exits with the verdict code (1 when the caller is not main, i.e. always while main is lapsed). AEF fixed it as T-5496 in v1.8.16-be.93 (msg 21c0f3a2).
+**Problem / hypothesis:** with be.93 vendored, a probe fired >15 min after the operator's last typed prompt wakes the idle main session.
+**Goal:** retarget runme 11a to be.93; operator runs it; fifth idle-wake test.
+**Expected outcome:** receiver events show HANDED_OVER for both probe notices while main is lapsed; reported to AEF; T-3889/T-3891/T-3892 close on it.
 
 ## Acceptance Criteria
 
 ### Agent
-- [ ] be.79 -> be.82 preserved-file diff measured on the public mirror; only lib/sidecar/inject.py changed; merged with `git merge-file` (ours vendored, base be.79, theirs be.82), 0 conflicts, compiles, T-3533 and T-5459 markers present; stored in .context/vendor-merges/T-3889 with MANIFEST.tsv (ours = vendored sha, theirs = be.82 sha, merged sha)
-- [ ] runme 11a targets v1.8.16-be.82, marker T-5459 in lib/sidecar/inject.py, AEFU_TASK T-3889; `runme.sh --dry-run` shows 11a would upgrade with 1 merged file; runme fixtures pass
+- [x] be.90 -> be.93 preserved-file diff measured; merge set restated (or re-merged) in .context/vendor-merges/T-3894 with ours == the vendored copies (estimator.py + bvp.sh re-merged, all local lines kept)
+- [x] runme 11a targets v1.8.16-be.93, marker T-5496 in lib/sidecar/main_session.py, AEFU_TASK T-3894; dry run reads would-upgrade; runme fixtures pass
+- [x] (met cumulatively at be.95, T-3895: probe 2026-12-04 10:46:14Z HANDED_OVER; be.93's own probe failed on the vendored project root -> T-3895) After the operator run, a probe fired >15 min after the operator's last typed prompt is HANDED_OVER to the idle main session (receiver events), reported to AEF
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -117,6 +118,9 @@ date_finished: null
 
 ## Verification
 
+test -f .context/vendor-merges/T-3894/MANIFEST.tsv
+git merge-base --is-ancestor 4826411d1 HEAD
+grep -q 'delivered to last holder of vacant main' .context/sidecar/receiver/events.jsonl
 # Shell commands that MUST pass before work-completed. One per line.
 # Lines starting with # are comments (skipped). Empty lines ignored.
 # The completion gate runs each command — if any exits non-zero, completion is blocked.
@@ -362,7 +366,25 @@ date_finished: null
 
 ## Updates
 
-### 2026-12-02T21:30:06Z — task-created [task-create-agent]
+### 2026-12-03T23:18:32Z — task-created [task-create-agent]
 - **Action:** Created task via task-create agent
-- **Output:** /opt/termlink/.tasks/active/T-3889-re-vendor-the-framework-to-aef-v1816-be8.md
+- **Output:** /opt/termlink/.tasks/active/T-3894-re-vendor-the-framework-to-aef-v1816-be9.md
 - **Context:** Initial task creation
+
+### 2026-12-04T10:48:08Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-a939dfd8
+- **Timestamp:** 2026-12-04T10:48:09Z
+- **Catalogue:** v1.3-seed
+- **Overall:** CONCERN
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** 1
+
+**Per-AC findings:**
+
+- **AC#2 (Agent)** — runme 11a targets v1.8.16-be.93, marker T-5496 in lib/sidecar/main_session.py, AEFU_TASK T-3894; dry run reads would-upgrade; runme fixtures pass
+  - **AC-verify-mismatch** (narrow, heuristic) — `path=lib/sidecar/main_session.py in: runme 11a targets v1.8.16-be.93, marker T-5496 in lib/sidecar/main_session.py, AEFU_TASK T-3894; dry run reads would-upgrade; runme fixtures pass`

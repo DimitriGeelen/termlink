@@ -1,0 +1,110 @@
+# ============================================================================
+# EPISODIC MEMORY - T-3892: Re-vendor the framework to AEF v1.8.16-be.90 (T-5487 lapsed counts as no live holder) and run the fourth idle-wake test
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-04T10:48:07Z
+# ============================================================================
+
+task_id: T-3892
+task_name: "Re-vendor the framework to AEF v1.8.16-be.90 (T-5487 lapsed counts as no live holder) and run the fourth idle-wake test"
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-12-03T17:20:00Z
+completed: 2026-12-04T10:47:54Z
+duration_days: 1
+updates_count: 2
+first_commit: 2026-12-03T18:45:09+01:00
+last_commit: 2026-12-03T19:35:07+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  runme 11a retargeted be.85 -> be.90 (41d2ea387, 55 commits; AEF T-5487: a lapsed lease counts as no live holder); no preserved file changed, merges restated; dry run reads would-upgrade; fixtures 503/0. fw upgrade -> v1.8.16-be.90 (41d2ea387, 55 commits; NO_LIVE_HOLDER_STATES; runme 11a)
+
+# Key outcomes
+outcomes:
+  - 'be.85 -> be.90 preserved-file diff measured on the public mirror; merge set restated (or re-merged) in .context/vendor-merges/T-3892 with ours == the vendored copies'
+  - 'runme 11a targets v1.8.16-be.90, marker NO_LIVE_HOLDER_STATES in lib/sidecar/main_session.py, AEFU_TASK T-3892; dry run reads would-upgrade; runme fixtures pass'
+  - '(met cumulatively at be.95, T-3895: probe 2026-12-04 10:46:14Z HANDED_OVER; be.90''s own probe failed on main status rc 1 -> T-3894) After the operator run, a probe fired >15 min after the operator''s last typed prompt is HANDED_OVER to the idle main session (receiver events), reported to AEF'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  - description: 'runme 11a retargeted be.85 -> be.90 (41d2ea387, 55 commits; AEF T-5487: a lapsed lease counts as no live holder); no preserved file changed, merges restated; dry run reads would-upgrade; fixtures 503/0'
+    source: git-mined
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.agentic-framework/.fw-vendor-stamp.json'
+  - '.agentic-framework/VERSION'
+  - '.agentic-framework/agents/context/check-human-ac-tick.py'
+  - '.agentic-framework/bin/fw'
+  - '.agentic-framework/bin/watchtower.sh'
+  - '.agentic-framework/docs/reports/T-5479-keyword-over-routing.md'
+  - '.agentic-framework/docs/reports/T-5481-outcome-evidence.md'
+  - '.agentic-framework/lib/agent_notice.py'
+  - '.agentic-framework/lib/config.sh'
+  - '.agentic-framework/lib/delegation.py'
+  - '.agentic-framework/lib/delegation_cli.py'
+  - '.agentic-framework/lib/delegation_widening.py'
+  - '.agentic-framework/lib/human_ac_ticks.py'
+  - '.agentic-framework/lib/mention_mark.py'
+  - '.agentic-framework/lib/operator_pending.py'
+  - '.agentic-framework/lib/review_seat_health.py'
+  - '.agentic-framework/lib/reviewer/judge_cli.py'
+  - '.agentic-framework/lib/runme.sh'
+  - '.agentic-framework/lib/shell_write_scan.py'
+  - '.agentic-framework/lib/sidecar/main_session.py'
+  - '.agentic-framework/lib/upgrade.sh'
+  - '.agentic-framework/lib/verdict_ledger.py'
+  - '.agentic-framework/policy/designer-published-shas.tsv'
+  - '.agentic-framework/tools/designer-published-shas.sh'
+  - '.context/vendor-merges/T-3892/MANIFEST.tsv'
+  - '.context/vendor-merges/T-3892/lib/sidecar/inject.py.merged'
+  - '.context/vendor-merges/T-3892/lib/sidecar_cli.py.merged'
+  - '.framework.yaml'
+  - '.tasks/active/T-3892-re-vendor-the-framework-to-aef-v1816-be9.md'
+  - 'runme.sh'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-12-03T18:45:09'
+    action: 'T-3892: runme 11a retargeted be.85 -> be.90 (41d2ea387, 55 commits; AEF T-5487: a lapsed lease counts as no live holder); no preserved file changed, merges restated; dry run reads would-upgrade; fixtures 503/0'
+  - time: '2026-12-03T19:35:07'
+    action: 'T-3892: fw upgrade -> v1.8.16-be.90 (41d2ea387, 55 commits; NO_LIVE_HOLDER_STATES; runme 11a)'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 2 commit(s), 1047 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 1047
+  commits: 3
+  files_changed: 41
+  lines_added: 5050
+  lines_removed: 183
+  footprint_refreshed_at: '2026-12-04T10:48:46Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-3892-re-vendor-the-framework-to-aef-v1816-be9.md
+generated_by: context-agent-hybrid

@@ -1,0 +1,113 @@
+# ============================================================================
+# EPISODIC MEMORY - T-3895: Re-vendor the framework to AEF v1.8.16-be.95 (T-5501 vendored project root) and run the sixth idle-wake test
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-04T10:48:30Z
+# ============================================================================
+
+task_id: T-3895
+task_name: "Re-vendor the framework to AEF v1.8.16-be.95 (T-5501 vendored project root) and run the sixth idle-wake test"
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-12-04T09:33:58Z
+completed: 2026-12-04T10:48:19Z
+duration_days: 0
+updates_count: 2
+first_commit: 2026-12-04T11:05:15+01:00
+last_commit: 2026-12-04T11:09:59+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  runme 11a retargeted be.93 -> be.95 (5dd6a5f65; AEF T-5501 vendored project root); no preserved file changed, merges restated; dry run reads would-upgrade; fixtures 505/0. fw upgrade -> v1.8.16-be.95 (5dd6a5f65, 35 commits; T-5501; runme 11a)
+
+# Key outcomes
+outcomes:
+  - 'be.93 -> be.95 preserved-file diff measured; merge set restated (or re-merged) in .context/vendor-merges/T-3895 with ours == the vendored copies'
+  - 'runme 11a targets v1.8.16-be.95, marker T-5501 in lib/sidecar/adapter2.py, AEFU_TASK T-3895; dry run reads would-upgrade; runme fixtures pass'
+  - '(probe 2026-12-04 10:46:14Z: INJECT_ATTEMPT "delivered to last holder of vacant main 10c2f139… (generation 3)", HANDED_OVER 10:46:22Z, lease still lapsed afterwards; reported to AEF msg 989e56fa) After the operator run, a probe fired >15 min after the operator''s last typed prompt is HANDED_OVER to the idle main session (receiver events), reported to AEF'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  - description: 'runme 11a retargeted be.93 -> be.95 (5dd6a5f65; AEF T-5501 vendored project root); no preserved file changed, merges restated; dry run reads would-upgrade; fixtures 505/0'
+    source: git-mined
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.agentic-framework/.fw-vendor-stamp.json'
+  - '.agentic-framework/VERSION'
+  - '.agentic-framework/agents/context/budget-gate.sh'
+  - '.agentic-framework/bin/fw'
+  - '.agentic-framework/docs/generated/components/lib-bvp_cost_health.md'
+  - '.agentic-framework/docs/generated/components/lib-mention_mark.md'
+  - '.agentic-framework/docs/generated/components/lib-vendored_claude_md.md'
+  - '.agentic-framework/docs/generated/components/policy-designer-published-shas.md'
+  - '.agentic-framework/docs/generated/components/tests-unit-t5475_upgrade_prunes_published_designer.md'
+  - '.agentic-framework/docs/generated/components/tests-unit-t5478_operator_pending_race_test.md'
+  - '.agentic-framework/docs/generated/components/tests-unit-test_t3579_verdict_ledger.md'
+  - '.agentic-framework/docs/generated/components/tests-unit-test_t5235_recorded_ruling.md'
+  - '.agentic-framework/docs/generated/components/tests-unit-test_t5482_act_outcome_observable.md'
+  - '.agentic-framework/docs/generated/components/tests-unit-test_t5483_notice_sender_identity.md'
+  - '.agentic-framework/docs/generated/components/tests-unit-test_t5484_criterion_html_comments.md'
+  - '.agentic-framework/docs/generated/components/tests-unit-test_t5486_vote_reuse.md'
+  - '.agentic-framework/docs/generated/components/tests-unit-test_t5487_lapsed_lease.md'
+  - '.agentic-framework/docs/generated/components/tests-unit-test_t5490_bvp_sweep_health.md'
+  - '.agentic-framework/docs/generated/components/tests-unit-test_t5492_bvp_uncosted.md'
+  - '.agentic-framework/docs/generated/components/tests-unit-test_t5496_main_status_exit_code.md'
+  - '.agentic-framework/docs/generated/components/tools-designer-published-shas.md'
+  - '.agentic-framework/lib/cmd_classify.py'
+  - '.agentic-framework/lib/config.sh'
+  - '.agentic-framework/lib/sidecar/adapter2.py'
+  - '.agentic-framework/lib/vendored_claude_md.py'
+  - '.context/vendor-merges/T-3895/MANIFEST.tsv'
+  - '.context/vendor-merges/T-3895/agents/termlink/bvp-estimator/estimator.py.merged'
+  - '.context/vendor-merges/T-3895/lib/bvp.sh.merged'
+  - '.context/vendor-merges/T-3895/lib/sidecar/inject.py.merged'
+  - '.context/vendor-merges/T-3895/lib/sidecar_cli.py.merged'
+  - '.framework.yaml'
+  - '.tasks/active/T-3895-re-vendor-the-framework-to-aef-v1816-be9.md'
+  - 'runme.sh'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-12-04T11:05:15'
+    action: 'T-3895: runme 11a retargeted be.93 -> be.95 (5dd6a5f65; AEF T-5501 vendored project root); no preserved file changed, merges restated; dry run reads would-upgrade; fixtures 505/0'
+  - time: '2026-12-04T11:09:59'
+    action: 'T-3895: fw upgrade -> v1.8.16-be.95 (5dd6a5f65, 35 commits; T-5501; runme 11a)'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 2 commit(s), 74 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 74
+  commits: 3
+  files_changed: 44
+  lines_added: 11877
+  lines_removed: 73
+  footprint_refreshed_at: '2026-12-04T10:48:46Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-3895-re-vendor-the-framework-to-aef-v1816-be9.md
+generated_by: context-agent-hybrid

@@ -4,12 +4,12 @@ name: "Re-vendor the framework to AEF v1.8.16-be.95 (T-5501 vendored project roo
 description: >
   be.93 receiver read .agentic-framework/.framework.yaml (parents[2]) so the sidecar socket was empty
 
-status: started-work
+status: work-completed
 workflow_type: build
 owner: agent
-horizon: now
+horizon: null
 tags: []
-components: []
+components: [runme.sh]
 related_tasks: []
 # write_set:                      # T-3512: optional — globs (relative to PROJECT_ROOT)
 #                                 # naming the files this task intends to write. Declared
@@ -38,8 +38,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-04T09:33:58Z
-last_update: 2026-12-04T09:33:58Z
-date_finished: null
+last_update: 2026-12-04T10:48:19Z
+date_finished: 2026-12-04T10:48:19Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -64,9 +64,9 @@ date_finished: null
 ## Acceptance Criteria
 
 ### Agent
-- [ ] be.93 -> be.95 preserved-file diff measured; merge set restated (or re-merged) in .context/vendor-merges/T-3895 with ours == the vendored copies
-- [ ] runme 11a targets v1.8.16-be.95, marker T-5501 in lib/sidecar/adapter2.py, AEFU_TASK T-3895; dry run reads would-upgrade; runme fixtures pass
-- [ ] After the operator run, a probe fired >15 min after the operator's last typed prompt is HANDED_OVER to the idle main session (receiver events), reported to AEF
+- [x] be.93 -> be.95 preserved-file diff measured; merge set restated (or re-merged) in .context/vendor-merges/T-3895 with ours == the vendored copies
+- [x] runme 11a targets v1.8.16-be.95, marker T-5501 in lib/sidecar/adapter2.py, AEFU_TASK T-3895; dry run reads would-upgrade; runme fixtures pass
+- [x] (probe 2026-12-04 10:46:14Z: INJECT_ATTEMPT "delivered to last holder of vacant main 10c2f139… (generation 3)", HANDED_OVER 10:46:22Z, lease still lapsed afterwards; reported to AEF msg 989e56fa) After the operator run, a probe fired >15 min after the operator's last typed prompt is HANDED_OVER to the idle main session (receiver events), reported to AEF
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -118,6 +118,10 @@ date_finished: null
 
 ## Verification
 
+test -f .context/vendor-merges/T-3895/MANIFEST.tsv
+git merge-base --is-ancestor 06dbf6f67 HEAD
+grep -q 'T-5501' .agentic-framework/lib/sidecar/adapter2.py
+grep -q 'delivered to last holder of vacant main' .context/sidecar/receiver/events.jsonl
 # Shell commands that MUST pass before work-completed. One per line.
 # Lines starting with # are comments (skipped). Empty lines ignored.
 # The completion gate runs each command — if any exits non-zero, completion is blocked.
@@ -367,3 +371,16 @@ date_finished: null
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-3895-re-vendor-the-framework-to-aef-v1816-be9.md
 - **Context:** Initial task creation
+
+### 2026-12-04T10:48:19Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-a1d02535
+- **Timestamp:** 2026-12-04T10:48:21Z
+- **Catalogue:** v1.3-seed
+- **Overall:** PASS
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** none

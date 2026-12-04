@@ -1,0 +1,99 @@
+# ============================================================================
+# EPISODIC MEMORY - T-3891: Re-vendor the framework to AEF v1.8.16-be.85 (T-5473 am-i --json vacancy, T-5474 lease pid+start liveness) and rerun the idle-wake test
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-04T10:47:54Z
+# ============================================================================
+
+task_id: T-3891
+task_name: "Re-vendor the framework to AEF v1.8.16-be.85 (T-5473 am-i --json vacancy, T-5474 lease pid+start liveness) and rerun the idle-wake test"
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-12-03T10:52:19Z
+completed: 2026-12-04T10:47:43Z
+duration_days: 1
+updates_count: 2
+first_commit: 2026-12-03T12:20:28+01:00
+last_commit: 2026-12-03T12:23:00+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  fw upgrade -> v1.8.16-be.85 (9a51e7b70, 25 commits; T-5474; runme 11a). runme 11a retargeted be.82 -> be.85 (9a51e7b70; AEF T-5473 am-i --json vacancy, T-5474 lease pid+start liveness); no preserved file changed, merge set restated; fixtures 503/0; already run by the operator (11:17Z, 11a OK, 4e2bb35a0)
+
+# Key outcomes
+outcomes:
+  - 'be.82 -> be.85 preserved-file diff measured (none changed); merge set restated in .context/vendor-merges/T-3891 with ours == the currently vendored copies'
+  - 'runme 11a targets v1.8.16-be.85, marker T-5474 in lib/sidecar/main_session.py, AEFU_TASK T-3891; dry run reads would-upgrade; runme fixtures pass'
+  - '(met cumulatively at be.95, T-3895: probe 2026-12-04 10:46:14Z HANDED_OVER via "delivered to last holder of vacant main"; be.85''s own probe failed on "lapsed" -> T-3892) After the operator run, a probe fired after >15 min of operator silence is HANDED_OVER to the idle main session while main is vacant (receiver events), and the result is reported to AEF'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  - description: 'runme 11a retargeted be.82 -> be.85 (9a51e7b70; AEF T-5473 am-i --json vacancy, T-5474 lease pid+start liveness); no preserved file changed, merge set restated; fixtures 503/0; already run by the operator (11:17Z, 11a OK, 4e2bb35a0)'
+    source: git-mined
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.agentic-framework/.fw-vendor-stamp.json'
+  - '.agentic-framework/VERSION'
+  - '.agentic-framework/bin/claude-fw'
+  - '.agentic-framework/bin/fw'
+  - '.agentic-framework/docs/generated/components/tests-unit-test_t5464_awk_portability.md'
+  - '.agentic-framework/docs/reports/T-5476-operator-queue-triage.md'
+  - '.agentic-framework/lib/arc.sh'
+  - '.agentic-framework/lib/config.sh'
+  - '.agentic-framework/lib/inception-readiness.sh'
+  - '.agentic-framework/lib/sidecar/main_session.py'
+  - '.agentic-framework/lib/task-audit.sh'
+  - '.agentic-framework/web/blueprints/config.py'
+  - '.agentic-framework/web/shared.py'
+  - '.context/vendor-merges/T-3891/MANIFEST.tsv'
+  - '.context/vendor-merges/T-3891/lib/sidecar/inject.py.merged'
+  - '.context/vendor-merges/T-3891/lib/sidecar_cli.py.merged'
+  - '.framework.yaml'
+  - '.tasks/active/T-3891-re-vendor-the-framework-to-aef-v1816-be8.md'
+  - 'runme.sh'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-12-03T12:20:28'
+    action: 'T-3891: fw upgrade -> v1.8.16-be.85 (9a51e7b70, 25 commits; T-5474; runme 11a)'
+  - time: '2026-12-03T12:23:00'
+    action: 'T-3891: runme 11a retargeted be.82 -> be.85 (9a51e7b70; AEF T-5473 am-i --json vacancy, T-5474 lease pid+start liveness); no preserved file changed, merge set restated; fixtures 503/0; already run by the operator (11:17Z, 11a OK, 4e2bb35a0)'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 2 commit(s), 1435 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 1435
+  commits: 3
+  files_changed: 30
+  lines_added: 4325
+  lines_removed: 92
+  footprint_refreshed_at: '2026-12-04T10:48:46Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-3891-re-vendor-the-framework-to-aef-v1816-be8.md
+generated_by: context-agent-hybrid
