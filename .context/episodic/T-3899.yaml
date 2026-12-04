@@ -1,0 +1,79 @@
+# ============================================================================
+# EPISODIC MEMORY - T-3899: Lift the greenfield fleet hold: owner ruled 2026-12-04 the exec endpoint stays (aef-greenfield-test msg 89db1f4f)
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-04T12:43:14Z
+# ============================================================================
+
+task_id: T-3899
+task_name: "Lift the greenfield fleet hold: owner ruled 2026-12-04 the exec endpoint stays (aef-greenfield-test msg 89db1f4f)"
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-12-04T12:16:31Z
+completed: 2026-12-04T12:42:54Z
+duration_days: 0
+updates_count: 2
+first_commit: 2026-12-04T13:42:52+01:00
+last_commit: 2026-12-04T13:42:52+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  lift the greenfield fleet hold — owner ruled 2026-12-04 the exec endpoint stays and withdrew the request (aef-greenfield-test msg 89db1f4f); runme 6/22b/23/24 and the nightly re-mint include greenfield again; fixtures 505/0
+
+# Key outcomes
+outcomes:
+  - 'scripts/fleet-hold.list holds no `greenfield` line (comments kept); the commit message cites msg 89db1f4f'
+  - 'runme fixtures still pass (the hold mechanism itself is unchanged) — 505/0'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  - description: 'lift the greenfield fleet hold — owner ruled 2026-12-04 the exec endpoint stays and withdrew the request (aef-greenfield-test msg 89db1f4f); runme 6/22b/23/24 and the nightly re-mint include greenfield again; fixtures 505/0'
+    source: git-mined
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.tasks/active/T-3899-lift-the-greenfield-fleet-hold-owner-rul.md'
+  - 'scripts/fleet-hold.list'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-12-04T13:42:52'
+    action: 'T-3899: lift the greenfield fleet hold — owner ruled 2026-12-04 the exec endpoint stays and withdrew the request (aef-greenfield-test msg 89db1f4f); runme 6/22b/23/24 and the nightly re-mint include greenfield again; fixtures 505/0'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 1 commit(s), 26 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 26
+  commits: 2
+  files_changed: 5
+  lines_added: 485
+  lines_removed: 5
+  footprint_refreshed_at: '2026-12-04T12:43:22Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-3899-lift-the-greenfield-fleet-hold-owner-rul.md
+generated_by: context-agent-hybrid
