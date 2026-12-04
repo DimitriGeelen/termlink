@@ -1,0 +1,81 @@
+# ============================================================================
+# EPISODIC MEMORY - T-3897: agent-chat-arc-recent.sh keeps the real subscribe error (auth / tls-pin / network) instead of labelling every failure network (T-3896 ruling A)
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-04T11:07:08Z
+# ============================================================================
+
+task_id: T-3897
+task_name: "agent-chat-arc-recent.sh keeps the real subscribe error (auth / tls-pin / network) instead of labelling every failure network (T-3896 ruling A)"
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-12-04T11:04:30Z
+completed: 2026-12-04T11:06:52Z
+duration_days: 0
+updates_count: 3
+first_commit: 2026-12-04T12:06:31+01:00
+last_commit: 2026-12-04T12:06:31+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  agent-chat-arc-recent.sh keeps the real subscribe error: failed_hubs entries carry reason auth / tls-pin / network / timeout from the error text and the first error line as detail (was: every non-timeout failure "network", stderr dropped; 150-skills-manager T-449); fixtures ALL PASS (3 new), mutant fails 2
+
+# Key outcomes
+outcomes:
+  - 'A failing hub whose subscribe error mentions a bad signature/token is reported `reason: auth` with the error line in `detail`; a TOFU/fingerprint/TLS error -> `tls-pin`; anything else -> `network`; exit 124 -> `timeout`'
+  - 'JSON keeps `hub` and `reason` (consumers unchanged) and adds `detail`; the text summary shows `name (reason: detail)`'
+  - 'tests/chat-arc-recent-fixtures.sh: new cases for auth, tls-pin and network with detail; all existing cases pass'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  - description: 'agent-chat-arc-recent.sh keeps the real subscribe error: failed_hubs entries carry reason auth / tls-pin / network / timeout from the error text and the first error line as detail (was: every non-timeout failure "network", stderr dropped; 150-skills-manager T-449); fixtures ALL PASS (3 new), mutant fails 2'
+    source: git-mined
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.tasks/active/T-3897-agent-chat-arc-recentsh-keeps-the-real-s.md'
+  - 'scripts/agent-chat-arc-recent.sh'
+  - 'tests/chat-arc-recent-fixtures.sh'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-12-04T12:06:31'
+    action: 'T-3897: agent-chat-arc-recent.sh keeps the real subscribe error: failed_hubs entries carry reason auth / tls-pin / network / timeout from the error text and the first error line as detail (was: every non-timeout failure "network", stderr dropped; 150-skills-manager T-449); fixtures ALL PASS (3 new), mutant fails 2'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 1 commit(s), 2 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 2
+  commits: 2
+  files_changed: 6
+  lines_added: 544
+  lines_removed: 9
+  footprint_refreshed_at: '2026-12-04T11:07:14Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-3897-agent-chat-arc-recentsh-keeps-the-real-s.md
+generated_by: context-agent-hybrid

@@ -5,12 +5,12 @@ name: "agent-chat-arc-recent.sh keeps the real subscribe error (auth / tls-pin /
 description: >
   From T-3896 (150-skills-manager T-449), operator ruling A 2026-12-04
 
-status: started-work
+status: work-completed
 workflow_type: build
 owner: agent
-horizon: now
+horizon: null
 tags: []
-components: []
+components: [scripts/agent-chat-arc-recent.sh, tests/chat-arc-recent-fixtures.sh]
 related_tasks: []
 # write_set:                      # T-3512: optional — globs (relative to PROJECT_ROOT)
 #                                 # naming the files this task intends to write. Declared
@@ -39,8 +39,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-04T11:04:30Z
-last_update: '2026-12-04T11:05:14Z'
-date_finished:
+last_update: 2026-12-04T11:06:52Z
+date_finished: 2026-12-04T11:06:52Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -303,6 +303,11 @@ grep -q "T-3897: 'auth' error" .context/working/.t3897v.out
      bug-class AND this section is empty/template-only. Use --skip-rca to bypass (logged).
 -->
 
+**Symptom:** 150-skills-manager's fleet chat-arc read reported its local hub as failed with reason "network", though the hub was listening and the same entry works here.
+**Root cause:** scripts/agent-chat-arc-recent.sh mapped every non-timeout `channel subscribe` failure to the literal reason "network" and deleted the stderr file, so auth and TLS-pin errors were indistinguishable from routing faults.
+**Why structurally allowed:** the fixtures only modelled a failing hub with an empty-stderr `exit 1`, so the reason text was never checked against a real error message.
+**Prevention:** fixtures 7b feed real error lines (auth, TOFU, refused) and assert reason + detail; a mutant collapsing the classification fails them.
+
 ## Evolution
 
 <!-- REQUIRED for arc-tagged build tasks (tags include arc:*). Captures how
@@ -386,3 +391,16 @@ grep -q "T-3897: 'auth' error" .context/working/.t3897v.out
 
 ### 2026-12-04T11:05:13Z — status-update [task-update-agent]
 - **Change:** status: captured → started-work
+
+### 2026-12-04T11:06:52Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-e378251e
+- **Timestamp:** 2026-12-04T11:06:55Z
+- **Catalogue:** v1.3-seed
+- **Overall:** PASS
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** none
