@@ -384,10 +384,14 @@ pub async fn run_doctor(opts: &DoctorOptions) -> DoctorReport {
                     let p = dir.join("hub.secret");
                     std::fs::metadata(&p).ok().and_then(|m| m.modified().ok()).map(|t| (p, t))
                 });
-            let issues = audit_secret_cache(
+            // T-3898: caches that hubs.toml names for another hub are not compared with ours.
+            let home = std::env::var_os("HOME").map(PathBuf::from);
+            let foreign = foreign_secret_caches(&crate::hubs_config::load_hubs_config(), home.as_deref());
+            let issues = audit_secret_cache_except(
                 &secrets_dir,
                 local_hub_secret.as_ref().map(|(p, t)| (p.as_path(), *t)),
                 fix,
+                &foreign,
             );
             if issues.is_empty() {
                 r.push("secret_cache", Pass, "all cached secrets look healthy");
@@ -575,6 +579,48 @@ pub fn audit_secret_cache(
     local_hub: Option<(&std::path::Path, std::time::SystemTime)>,
     fix: bool,
 ) -> Vec<String> {
+    audit_secret_cache_except(secrets_dir, local_hub, fix, &std::collections::HashSet::new())
+}
+
+/// T-3898: the port a local hub serves on (the hub's default TCP port).
+pub const LOCAL_HUB_PORT: &str = "9100";
+
+/// T-3898: is `address` this host's hub? Loopback or localhost on the local hub port. An ssh
+/// tunnel (127.0.0.2:19100, 127.0.0.3:19132) or any other host is another hub.
+pub fn is_local_hub_address(address: &str) -> bool {
+    let (host, port) = match address.rsplit_once(':') {
+        Some((h, p)) => (h.trim_matches(|c| c == '[' || c == ']'), p),
+        None => return false,
+    };
+    port == LOCAL_HUB_PORT && (host == "localhost" || host == "::1" || host == "127.0.0.1")
+}
+
+/// T-3898: the cache files that hubs.toml profiles name for a hub OTHER than this host's. Their
+/// value is that hub's secret, so comparing them with the local hub.secret says nothing.
+pub fn foreign_secret_caches(cfg: &crate::hubs_config::HubsConfig, home: Option<&std::path::Path>) -> std::collections::HashSet<PathBuf> {
+    let mut out = std::collections::HashSet::new();
+    for entry in cfg.hubs.values() {
+        let Some(sf) = entry.secret_file.as_deref() else { continue };
+        if is_local_hub_address(&entry.address) {
+            continue;
+        }
+        let p = match (sf.strip_prefix("~/"), home) {
+            (Some(rest), Some(h)) => h.join(rest),
+            _ => PathBuf::from(sf),
+        };
+        out.insert(std::fs::canonicalize(&p).unwrap_or(p));
+    }
+    out
+}
+
+/// [`audit_secret_cache`], skipping the drift/staleness checks (never the permission check) for
+/// the caches in `foreign` (T-3898: a tunnel profile's cache always diverges from the local hub).
+pub fn audit_secret_cache_except(
+    secrets_dir: &std::path::Path,
+    local_hub: Option<(&std::path::Path, std::time::SystemTime)>,
+    fix: bool,
+    foreign: &std::collections::HashSet<PathBuf>,
+) -> Vec<String> {
     use std::os::unix::fs::PermissionsExt;
     let mut issues = Vec::new();
     let entries = match std::fs::read_dir(secrets_dir) {
@@ -641,7 +687,8 @@ pub fn audit_secret_cache(
                 ));
             }
         }
-        if let Some((hub_path, hub_mtime)) = local_hub {
+        let is_foreign = foreign.contains(&std::fs::canonicalize(&path).unwrap_or_else(|_| path.clone()));
+        if let Some((hub_path, hub_mtime)) = local_hub.filter(|_| !is_foreign) {
             // Try value comparison first — definitive when readable.
             let cache_value = std::fs::read_to_string(&path)
                 .ok()
@@ -793,6 +840,80 @@ pub fn sum_inbox_counts(topics: &[serde_json::Value]) -> (u64, Vec<String>) {
     (total, dropped)
 }
 
+
+#[cfg(test)]
+mod t3898_tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    fn dir(tag: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("t3898-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+    /// A cache with `value`, mode `mode`, last modified an hour ago (older than the hub secret).
+    fn stale(d: &std::path::Path, name: &str, value: &str, mode: u32) -> PathBuf {
+        let p = d.join(name);
+        std::fs::write(&p, value).unwrap();
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(mode)).unwrap();
+        let past = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
+        std::fs::File::options().write(true).open(&p).unwrap().set_modified(past).unwrap();
+        p
+    }
+    fn cfg(entries: &[(&str, &str, &std::path::Path)]) -> crate::hubs_config::HubsConfig {
+        let mut c = crate::hubs_config::HubsConfig::default();
+        for (name, addr, sf) in entries {
+            c.hubs.insert(name.to_string(), crate::hubs_config::HubEntry {
+                address: addr.to_string(), secret_file: Some(sf.display().to_string()), secret: None,
+                scope: None, bootstrap_from: None, token_file: None,
+            });
+        }
+        c
+    }
+
+    #[test]
+    fn local_hub_address_is_loopback_on_the_hub_port_only() {
+        assert!(is_local_hub_address("127.0.0.1:9100"));
+        assert!(is_local_hub_address("localhost:9100"));
+        assert!(is_local_hub_address("[::1]:9100"));
+        assert!(!is_local_hub_address("127.0.0.2:19100"), "an ssh tunnel is another hub");
+        assert!(!is_local_hub_address("127.0.0.3:19132"));
+        assert!(!is_local_hub_address("192.168.10.122:9100"));
+        assert!(!is_local_hub_address("no-port"));
+    }
+
+    #[test]
+    fn foreign_cache_gets_no_drift_warning_but_local_and_unreferenced_still_do() {
+        let d = dir("drift");
+        let hub = d.join("hub.secret");
+        std::fs::write(&hub, "cafebabe").unwrap();
+        let tunnel = stale(&d, "node1.hex", "deadbeef", 0o600);
+        let local = stale(&d, "local.hex", "0badf00d", 0o600);
+        let _orphan = stale(&d, "orphan.hex", "feedface", 0o600);
+        let c = cfg(&[("node1", "127.0.0.2:19100", &tunnel), ("me", "127.0.0.1:9100", &local)]);
+        let foreign = foreign_secret_caches(&c, None);
+        let issues = audit_secret_cache_except(&d, Some((hub.as_path(), std::time::SystemTime::now())), false, &foreign);
+        let names = issues.join("\n");
+        assert!(!names.contains("node1.hex"), "a tunnel profile's cache is not the local hub's: {names}");
+        assert!(names.contains("local.hex"), "the local hub's own stale cache still warns: {names}");
+        assert!(names.contains("orphan.hex"), "an unreferenced cache still warns: {names}");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn foreign_cache_still_gets_the_permission_check() {
+        let d = dir("perms");
+        let hub = d.join("hub.secret");
+        std::fs::write(&hub, "cafebabe").unwrap();
+        let tunnel = stale(&d, "node1.hex", "deadbeef", 0o644);
+        let c = cfg(&[("node1", "127.0.0.2:19100", &tunnel)]);
+        let issues = audit_secret_cache_except(&d, Some((hub.as_path(), std::time::SystemTime::now())), false, &foreign_secret_caches(&c, None));
+        assert_eq!(issues.len(), 1, "{issues:?}");
+        assert!(issues[0].contains("mode 644"), "{issues:?}");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+}
 
 #[cfg(test)]
 mod tests {
