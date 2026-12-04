@@ -17,7 +17,7 @@ related_tasks: []
 waiting_on: agent
 revisit_at: 2026-12-11
 created: 2026-12-04T10:10:28Z
-last_update: '2026-12-04T10:56:10Z'
+last_update: 2026-12-04T21:18:29Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -171,6 +171,7 @@ bvp_scores_proposed:
 
 <!-- Auto-populated by git mining at task completion.
      Manual entries optional during execution. -->
+- 2026-12-04 ~21:30Z: 150 reports our answers (777deb86) and the fixes follow-up never reached it: both went to inbox:cacc73ea32b121dd/150-skills-manager on .107, which 150 does not read (the T-3903 gap). Resent both verbatim to its .122 home inbox (cfd75f17, landed at inbox:22c19fedafd73da2/150-skills-manager offset 106) with answers to its two follow-ups: (1) the real error shows once its termlink is 0.12.13+494+ (.122 hub upgraded today, T-3897 included); (2) TERMLINK_SCRIPTS_DIR goes in the .122 MCP server's environment, which is 150's/its operator's config, not ours.
 
 ### 2026-12-04T10:56:09Z — status-update [task-update-agent]
 - **Change:** status: captured → started-work
