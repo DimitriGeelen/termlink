@@ -67,6 +67,79 @@ unnumbered name, three unread consults). Each fix closed one guess; the numbered
 **Case 5 (ring20 → Pen, 29.11)** is not traced yet; ring20 would have to say which command it
 used.
 
+### Spike 2 (IW-2): can a sender learn at send time that nothing reads the topic — 2026-12-04/05
+
+Measured on the .107 hub.
+
+**Hub activity counters cannot tell.** `channel.list` carries `activity` per topic, but a
+fetch is any fetch (sweeps, scans, peeks; AEF T-5149 says the same):
+
+| Topic | fetches_total | Was it read by its addressee? |
+|---|---|---|
+| `dm:9219671e28054458:d1993c2c3ec44c94` | 848,106 | no (5 days unanswered) |
+| `dm:3bba15e681b3a078:9219671e28054458` | 165,230 | no (13 days) |
+| `inbox:cacc73ea32b121dd/150-skills-manager` | 10 | no (`unread_since_ms` set, the only honest signal here) |
+| `inbox:cacc73ea32b121dd/010-termlink` | 319,176 | yes |
+
+`readers` is null on all of them.
+
+**The hub's consumer list CAN tell, where the reader proves itself.** `inbox.consumers`
+(T-3700, `termlink hub inbox consumers <topic> --json`) lists who read an inbox in a window,
+`proven` (signed read proof, key card checked) or `claimed`:
+
+| Inbox | Consumer record |
+|---|---|
+| `inbox:…/claude-termlink` (Rust W1 sidecar) | agent `claude-termlink`, `strength: proven`, key_fp, instance, last_ms |
+| `inbox:…/010-termlink` (Python fw sidecar) | `(unnamed)`, `claimed`, "no reader named" |
+| `inbox:…/999-Agentic-Engineering-Framework` | `(unnamed)`, `claimed` |
+| `inbox:…/150-skills-manager` (nobody's) | `(unnamed)`, `claimed` — my own peek |
+
+So today the answer is "yes for inboxes read by a proving reader, no for the rest": a project
+inbox read by the Python sidecar looks exactly like one that only a sweep or a curious peer
+peeked at. The Python sidecar passes no reader name or proof on its hub read
+(`.agentic-framework/lib/sidecar/watcher.py:320-324` passes a `reader` callable, not an
+identity). `inbox.consumers` covers `inbox:*` only; `dm:*` rails have no equivalent.
+
+**After the send, receipts already tell.** `fw sidecar receipts` shows RECEIVED / HANDED_OVER
+per message, and those were correct every time today. The sender-side ladder
+(`.agentic-framework/lib/sidecar/retry.py`) reposts, then nudges, then escalates, but the
+nudge goes to the same project inbox as the original (retry.py:300-318): five nudges to 150
+sat on the same unread .107 inbox as the message they pointed at.
+
+### IW-3: what a send with no reader should do
+
+Three layers, cheapest first; each closes a different hole.
+
+1. **Never guess the local hub.** Both fallbacks become a refusal that names the fix
+   (`--hub <home hub>` or the explicit circuit). This alone would have stopped all five of
+   today's cases at the sender's prompt. Path A is ours; path B is AEF T-5548.
+2. **Check for a proven reader before reporting success.** For `inbox:*`, ask
+   `inbox.consumers`: a proven consumer inside the window means "a reader exists"; only
+   unnamed/claimed readers, or none, means the send says so ("accepted, no proven reader in
+   24h") instead of "delivered". Needs readers to name and prove themselves (the Python
+   sidecar does not yet).
+3. **Report undelivered by deadline, on a different route.** No RECEIVED receipt within the
+   ladder's deadline is surfaced to the SENDER's session as undelivered (it already is, in
+   `fw sidecar receipts`, but nobody is told), and the nudge must not reuse the route that is
+   not being read.
+
+Redirecting silently to another hub is not proposed: a send that goes somewhere other than
+where the sender said is another guess.
+
+### IW-4: who builds what
+
+| Piece | Owner |
+|---|---|
+| `termlink agent contact` / `channel dm`: no LIVE presence → refuse with a hint, not the local hub (agent.rs:1310-1327) | TermLink (this repo) |
+| `dm:` rails keyed by the host-shared fingerprint (one rail for every project on a host): document as not a mail route between projects; point to the sidecar route | TermLink |
+| `resolve()` numbered-id local guess (addressing.py:462-463) | AEF T-5548 (filed) |
+| Python sidecar names/proves itself on hub reads, so `inbox.consumers` means something for project inboxes | AEF (propose) |
+| Send-time reader check using `inbox.consumers` | AEF, in `fw sidecar send` (hub side exists) |
+| Nudge on a different route; undelivered surfaced to the sender | AEF (retry.py) |
+| Receiver side: rails an identity answers for are listed or bounce | AEF T-5544 (filed) |
+
+TermLink's share is small and bounded: one refusal in the CLI plus tests, and a doc note.
+
 ## Dialogue Log
 
 - 2026-12-04: operator chose T-3903 over T-3905 as the next work ("I do suggest we do next",

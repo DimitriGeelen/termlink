@@ -16,7 +16,7 @@ related_tasks: []
 waiting_on: agent
 revisit_at: 2026-12-11
 created: 2026-12-04T21:11:37Z
-last_update: 2026-12-04T21:51:32Z
+last_update: 2026-12-04T23:26:33Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -60,17 +60,17 @@ A post to a dm:/inbox topic on a hub where the addressee has no reader is accept
   disposition: answered
   rationale: two paths, same shape (guess the local hub, post, report success). A: `termlink agent contact` falls back to the local hub when the recipient has no LIVE presence (agent.rs:1310-1327, stderr note only): cases 1-3. B: `fw sidecar send --to NNN-name` with no peer-directory entry resolves "project address on this hub" (addressing.py:462-463): case 4 (150 learned only at 21:15Z). Case 5 untraced. Details: docs/reports/T-3903-unread-mail-on-wrong-hub.md Spike 1.
 - **IW-2: At send time, can the sender tell whether the addressee has a reader for that topic on that hub?** (candidates: inbox consumer list (P-12 / T-3700), agent-presence / listeners, the peer directory that resolved ring20 to hub 22c19fed.)
-  confidence: 0
-  disposition: deferred
-  rationale: open.
+  confidence: 3
+  disposition: answered
+  rationale: measured on .107. Hub activity counters cannot (the unanswered dm rails show 848K and 165K fetches; any fetch counts). `inbox.consumers` (T-3700) can, but only where the reader proves itself: inbox:…/claude-termlink shows `proven` with key_fp; project inboxes read by the Python sidecar show `(unnamed) claimed`, identical to an unread inbox someone peeked at. No equivalent for dm:*. After the send, receipts are correct. Report Spike 2.
 - **IW-3: What should a post with no reader do: refuse, redirect to the addressee's home hub, or accept and warn, then report undelivered after a deadline?**
-  confidence: 0
-  disposition: deferred
-  rationale: open; depends on IW-2.
+  confidence: 2
+  disposition: answered
+  rationale: three layers: (1) never guess the local hub: refuse with the fix named (would have stopped all five cases); (2) for inbox:*, check `inbox.consumers` for a proven reader before saying delivered; (3) no receipt by the deadline is surfaced to the sender, and the nudge does not reuse the unread route. No silent redirect (another guess). Report IW-3.
 - **IW-4: Which part belongs to TermLink (hub/CLI, this repo) and which to AEF (vendored `fw sidecar send`, its sweep; AEF T-5544)?**
-  confidence: 1
-  disposition: deferred
-  rationale: open; to agree with AEF before any build.
+  confidence: 2
+  disposition: answered
+  rationale: TermLink: `agent contact`/`channel dm` no-presence fallback becomes a refusal (agent.rs:1310-1327) plus a doc note that dm: rails are host-keyed, not a project mail route. AEF: T-5548 (numbered-id guess), T-5544 (receiver side), and proposed: Python sidecar names/proves itself on reads, send-time `inbox.consumers` check, nudge on another route. Table in report IW-4; sent to AEF.
 
 <!-- T-2190 (T-2186 Slice 4): every IW-N question must be disposed before
      --status work-completed. Disposition gate (agents/task-create/update-task.sh
@@ -148,11 +148,15 @@ A post to a dm:/inbox topic on a hub where the addressee has no reader is accept
 
 ## Recommendation
 
-**Recommendation:** EXPLORING
+**Recommendation:** GO
 
-**Rationale:**
+**Rationale:** Root cause found and bounded (docs/reports/T-3903-unread-mail-on-wrong-hub.md). Five messages were lost on 2026-12-04 by two send paths that share one flaw: when they cannot find where the recipient lives they guess the local hub, post, and report success. TermLink's own share is one of the two: `termlink agent contact` / `channel dm` falls back to the local hub when the recipient has no LIVE presence (agent.rs:1310-1327), with a stderr note only. The other (`fw sidecar send` numbered-id guess) is AEF's and is filed there as T-5548; the receiver side is AEF T-5544.
 
-Pen posted an URGENT operator request (Streichliste down) on .107's dm topic; the addressee proxmox-ring20-management lives on .122 and never reads .107 dm topics, so it sat 5 days until the T-3618 sweep surfaced it (relayed under T-3902). Question: refuse, redirect to the sidecar route, or flag at send time?
+**GO authorises one TermLink build task:** in `agent contact` / `channel dm`, a recipient with no LIVE presence and no explicit `--hub` is REFUSED with the fix named (pass `--hub <home hub>`, or use the sidecar route), instead of posted to the local hub. An explicit `--hub` (including the local one) keeps working, so a deliberate local post is still possible. Unit tests for refuse / explicit-hub / live-presence; a doc note that `dm:` rails are keyed by the host-shared fingerprint and are not a mail route between projects. This changes a behaviour that "works" today (the post succeeds), which is why it needs this decision: what it removes is a success message for mail nobody reads.
+
+**Not in this GO (proposed to AEF, their decision):** Python sidecar names/proves itself on hub reads; send-time `inbox.consumers` check; nudge on a different route; undelivered surfaced to the sender.
+
+**Evidence:** Spike 1 (send paths, code), Spike 2 (hub signals measured on .107: activity counters useless, `inbox.consumers` trustworthy only for proving readers). Fits GO criteria: root cause identified, fix scoped, testable, reversible (one branch in one function).
 
 **Evidence:**
 
