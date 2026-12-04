@@ -4,10 +4,10 @@ name: "Answer skills-manager's two unseen .107 dm posts: forward its fw inceptio
 description: >
   Answer skills-manager's two unseen .107 dm posts: forward its fw inception-decide lib-collision bug to AEF; answer Ollama-on-.107 + ntfy-cron-done
 
-status: started-work
+status: work-completed
 workflow_type: build
 owner: agent
-horizon: now
+horizon: null
 tags: []
 components: []
 related_tasks: []
@@ -38,8 +38,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-04T21:12:17Z
-last_update: 2026-12-04T21:13:08Z
-date_finished: null
+last_update: 2026-12-04T21:16:58Z
+date_finished: 2026-12-04T21:16:58Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -65,8 +65,8 @@ date_finished: null
 
 ### Agent
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
-- [ ] Bug report forwarded to 999-Agentic-Engineering-Framework and 150 answered (Ollama + ntfy), each send with a delivery receipt
-- [ ] Both offsets recorded in .context/project/unacted-mail-handled.txt
+- [x] Bug report forwarded to 999-Agentic-Engineering-Framework and 150 answered (Ollama + ntfy), each send with a delivery receipt — AEF 79fb52c8 RECEIVED (AEF answered 150: fixed by its T-5373); 150 aecfccd9 RECEIVED + HANDED_OVER 21:13Z, 150 replied 4f51ba68 (all recorded; index uses ring20-embed on .122, no Ollama needed)
+- [x] Both offsets recorded in .context/project/unacted-mail-handled.txt
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -117,6 +117,10 @@ date_finished: null
 -->
 
 ## Verification
+
+grep -q '^dm:3bba15e681b3a078:9219671e28054458 4 2026-12-04' .context/project/unacted-mail-handled.txt
+grep -q '^dm:9219671e28054458:cacc73ea32b121dd 3 2026-12-04' .context/project/unacted-mail-handled.txt
+.agentic-framework/bin/fw sidecar receipts > .context/working/.t3904-receipts.out 2>&1; grep -q 'RECEIVED.*aecfccd9' .context/working/.t3904-receipts.out
 
 # Shell commands that MUST pass before work-completed. One per line.
 # Lines starting with # are comments (skipped). Empty lines ignored.
@@ -273,6 +277,11 @@ date_finished: null
 
 ## RCA
 
+**Symptom:** two 150-skills-manager posts sat unanswered ~13 days on .107 dm topics: a framework bug report meant for AEF, and a question to us; 150 also re-asked about T-476 because our 2026-10-28 "done" reply was on the same unread topic.
+**Root cause:** the posts went to .107-local `dm:` topics; neither AEF nor 150 (whose home hub is .122) has a reader on those topics, and the post is accepted with no signal that nobody reads it. Our 10-28 reply used the same rail, so it vanished the same way.
+**Why structurally allowed:** a dm/inbox post does not check that the addressee has a reader on that hub; only our T-3618 unacted-mail sweep looks at these topics, and it runs only at our session start.
+**Prevention:** answered over the sidecar route to each peer's home hub (both receipted); the structural fix is T-3903 (send/hub side) with AEF T-5544 (receiver side).
+
 <!-- REQUIRED for bug-class tasks (workflow_type=build with bug-tag, OR title matches
      fix/bug/rca/broken/crash/error/regression/fail/hotfix).
      Non-bug-class tasks may leave this section empty or remove it.
@@ -367,3 +376,16 @@ date_finished: null
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-3904-answer-skills-managers-two-unseen-107-dm.md
 - **Context:** Initial task creation
+
+### 2026-12-04T21:16:58Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-6c7df59e
+- **Timestamp:** 2026-12-04T21:17:00Z
+- **Catalogue:** v1.3-seed
+- **Overall:** PASS
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** none

@@ -1,0 +1,80 @@
+# ============================================================================
+# EPISODIC MEMORY - T-3904: Answer skills-manager's two unseen .107 dm posts: forward its fw inception-decide lib-collision bug to AEF; answer Ollama-on-.107 + ntfy-cron-done
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-04T21:17:08Z
+# ============================================================================
+
+task_id: T-3904
+task_name: "Answer skills-manager's two unseen .107 dm posts: forward its fw inception-decide lib-collision bug to AEF; answer Ollama-on-.107 + ntfy-cron-done"
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-12-04T21:12:17Z
+completed: 2026-12-04T21:16:58Z
+duration_days: 0
+updates_count: 2
+first_commit: 2026-12-04T22:13:08+01:00
+last_commit: 2026-12-04T22:13:08+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  forward 150's lib-collision bug report to AEF (RECEIVED); answer 150 T-490 on its .122 hub (Ollama on .107, ntfy cron done); file T-3903 (cross-hub dm gap inception); ledger updated
+
+# Key outcomes
+outcomes:
+  - 'Bug report forwarded to 999-Agentic-Engineering-Framework and 150 answered (Ollama + ntfy), each send with a delivery receipt — AEF 79fb52c8 RECEIVED (AEF answered 150: fixed by its T-5373); 150 aecfccd9 RECEIVED + HANDED_OVER 21:13Z, 150 replied 4f51ba68 (all recorded; index uses ring20-embed on .122, no Ollama needed)'
+  - 'Both offsets recorded in .context/project/unacted-mail-handled.txt'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  - description: 'forward 150''s lib-collision bug report to AEF (RECEIVED); answer 150 T-490 on its .122 hub (Ollama on .107, ntfy cron done); file T-3903 (cross-hub dm gap inception); ledger updated'
+    source: git-mined
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.context/project/unacted-mail-handled.txt'
+  - '.tasks/active/T-3903-mail-posted-to-a-107-local-dm-topic-addr.md'
+  - '.tasks/active/T-3904-answer-skills-managers-two-unseen-107-dm.md'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-12-04T22:13:08'
+    action: 'T-3904: forward 150''s lib-collision bug report to AEF (RECEIVED); answer 150 T-490 on its .122 hub (Ollama on .107, ntfy cron done); file T-3903 (cross-hub dm gap inception); ledger updated'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 1 commit(s), 4 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 4
+  commits: 2
+  files_changed: 6
+  lines_added: 645
+  lines_removed: 6
+  footprint_refreshed_at: '2026-12-04T21:17:10Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-3904-answer-skills-managers-two-unseen-107-dm.md
+generated_by: context-agent-hybrid
