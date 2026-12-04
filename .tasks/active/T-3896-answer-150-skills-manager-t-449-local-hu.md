@@ -17,7 +17,7 @@ related_tasks: []
 waiting_on: agent
 revisit_at: 2026-12-11
 created: 2026-12-04T10:10:28Z
-last_update: 2026-12-04T21:18:29Z
+last_update: 2026-12-04T21:19:47Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -146,6 +146,7 @@ bvp_scores_proposed:
 **Recommendation:** GO
 
 **Rationale:** All three questions answered and 150 unblocked (msg 777deb86). Two are real TermLink defects that send people down the wrong path: agent-chat-arc-recent.sh:379 reports every non-timeout failure as "network" and drops the error; doctor's secret_cache check warns about every tunnel profile's cache. Each is one small, tested change. Evidence: docs/reports/T-3896-150-termlink-tooling-questions.md.
+**Update 2026-12-04:** both GO builds are DONE: T-3897 (chat-arc read names auth|tls-pin|network|timeout with the error line) and T-3898 (doctor skips caches hubs.toml assigns to other hubs); live on .122 since runme 2026-12-04T16:05Z (0.12.13+494). With the T-3897 error text 150 found the real cause of IW-1: `--hubs-file` lists hubs from the override but `termlink --hub` authenticates only through $HOME/.termlink/hubs.toml, so a hub only in the override never authenticates. Filed as T-3905 (build, next). IW-2 (TERMLINK_SCRIPTS_DIR) is 150's/its operator's MCP config, accepted by 150. Our first answers had sat unread on 150's .107 inbox; resent to .122 and received (the T-3903 gap).
 
 ## Decisions
 
