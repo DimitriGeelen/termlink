@@ -1,10 +1,12 @@
 ---
 id: T-3903
-name: "Mail posted to a .107-local dm: topic addressed to a peer on another hub is accepted and never read (Pen to ring20, 2026-11-29, 5 days unseen)"
+name: "Mail posted to a .107-local dm: topic addressed to a peer on another hub is
+  accepted and never read (Pen to ring20, 2026-11-29, 5 days unseen)"
 description: >
-  Inception: Mail posted to a .107-local dm: topic addressed to a peer on another hub is accepted and never read (Pen to ring20, 2026-11-29, 5 days unseen)
+  Inception: Mail posted to a .107-local dm: topic addressed to a peer on another
+  hub is accepted and never read (Pen to ring20, 2026-11-29, 5 days unseen)
 
-status: captured
+status: started-work
 workflow_type: inception
 owner: human
 horizon: now
@@ -14,8 +16,8 @@ related_tasks: []
 waiting_on: agent
 revisit_at: 2026-12-11
 created: 2026-12-04T21:11:37Z
-last_update: 2026-12-04T21:15:53Z
-date_finished: null
+last_update: 2026-12-04T21:51:32Z
+date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── Inception scoring exception (T-2186 Slice 2 / T-2188). See 050-Inceptions.md §Scoring Exception. ──
@@ -25,6 +27,18 @@ target_blast_radius: 5            # int 0..9. Anticipated component count of the
 voi_score: 0.8                    # float 0..1. (T-3903: 3 real silent losses on 2026-12-04, one URGENT operator request; the answer decides hub vs sender vs sweep for arc-011, shared with AEF T-5544) Value of Information — expected value of resolving this question,
                                   # independent of build cost. Higher when answer affects many tasks or unblocks a strategic decision. Required.
                                   # T-3172: deliberately EMPTY — set a considered value. 0.5 (and 0.3/0.4) score 2, the same as "not assessed".
+bvp_scores_proposed:
+  - ts: '2026-12-04T21:50:00Z'
+    estimator: bvp-estimator-v1-heuristic
+    scores:
+      D1: 4
+      D2: 4
+      D3: 4
+      D4: 4
+      F-RECALL: 4
+    rationale: D1=4 (no-signal); D2=4 (no-signal); D3=4 (no-signal); D4=4 
+      (no-signal); F-RECALL=4 (no-signal)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3903: Mail posted to a .107-local dm: topic addressed to a peer on another hub is accepted and never read (Pen to ring20, 2026-11-29, 5 days unseen)
@@ -32,7 +46,7 @@ voi_score: 0.8                    # float 0..1. (T-3903: 3 real silent losses on
 ## Problem Statement
 
 <!-- What problem are we exploring? For whom? Why now? -->
-A post to a dm:/inbox topic on a hub where the addressee has no reader is accepted and never read, with no signal to the sender. Cases found 2026-12-04 by the T-3618 unacted-mail sweep: (1) Pen to proxmox-ring20-management, URGENT Streichliste down, 5 days unseen (relayed T-3902); (2) 150-skills-manager to AEF, framework bug report, 13 days (forwarded T-3904); (3) our own 2026-10-28 reply to 150 on a .107 dm topic, never seen; plus 150's inbox on .107 holding unread nudges.
+A post to a dm:/inbox topic on a hub where the addressee has no reader is accepted and never read, with no signal to the sender. Cases found 2026-12-04 by the T-3618 unacted-mail sweep: (1) Pen to proxmox-ring20-management, URGENT Streichliste down, 5 days unseen (relayed T-3902); (2) 150-skills-manager to AEF, framework bug report, 13 days (forwarded T-3904); (3) our own 2026-10-28 reply to 150 on a .107 dm topic, never seen; plus 150's inbox on .107 holding unread nudges. Later the same day: (4) our T-449 answers to 150 (777deb86 and the fixes follow-up) went by `fw sidecar send --to 150-skills-manager` with no --hub, which resolved "project address on this hub" = inbox:cacc73ea32b121dd/150-skills-manager on .107, which 150 never reads; (5) ring20's 29.11 answer to Pen (session 17115074) never reached us or, evidently, Pen. Cost of (5): an URGENT false alarm relayed to the operator as a 5-day outage (learning recorded under T-3902).
 **Linked:** AEF T-5544 (2026-12-04, msg 98ee0b54) covers the receiver side: which identity dm:3bba15e681b3a078 is, why AEF's inbox/alerts never list that rail, making mail to any identity it answers for surface or bounce. This task covers the hub/send side. Agreed to exchange findings so the fix lands once, in the right place.
 
 ## Assumptions
@@ -40,6 +54,23 @@ A post to a dm:/inbox topic on a hub where the addressee has no reader is accept
 <!-- Key assumptions to test. Register with: fw assumption add "Statement" --task T-XXX -->
 
 ## Open Questions
+
+- **IW-1: Exactly which send paths produced today's five losses, and what topic did each land on?** (dm: topics via `termlink agent contact` / `channel dm`; `fw sidecar send` resolving "project address on this hub"; anything else.)
+  confidence: 2
+  disposition: answered
+  rationale: two paths, same shape (guess the local hub, post, report success). A: `termlink agent contact` falls back to the local hub when the recipient has no LIVE presence (agent.rs:1310-1327, stderr note only): cases 1-3. B: `fw sidecar send --to NNN-name` with no peer-directory entry resolves "project address on this hub" (addressing.py:462-463): case 4 (150 learned only at 21:15Z). Case 5 untraced. Details: docs/reports/T-3903-unread-mail-on-wrong-hub.md Spike 1.
+- **IW-2: At send time, can the sender tell whether the addressee has a reader for that topic on that hub?** (candidates: inbox consumer list (P-12 / T-3700), agent-presence / listeners, the peer directory that resolved ring20 to hub 22c19fed.)
+  confidence: 0
+  disposition: deferred
+  rationale: open.
+- **IW-3: What should a post with no reader do: refuse, redirect to the addressee's home hub, or accept and warn, then report undelivered after a deadline?**
+  confidence: 0
+  disposition: deferred
+  rationale: open; depends on IW-2.
+- **IW-4: Which part belongs to TermLink (hub/CLI, this repo) and which to AEF (vendored `fw sidecar send`, its sweep; AEF T-5544)?**
+  confidence: 1
+  disposition: deferred
+  rationale: open; to agree with AEF before any build.
 
 <!-- T-2190 (T-2186 Slice 4): every IW-N question must be disposed before
      --status work-completed. Disposition gate (agents/task-create/update-task.sh
@@ -148,3 +179,6 @@ Pen posted an URGENT operator request (Streichliste down) on .107's dm topic; th
 
 <!-- Auto-populated by git mining at task completion.
      Manual entries optional during execution. -->
+
+### 2026-12-04T21:49:59Z — status-update [task-update-agent]
+- **Change:** status: captured → started-work
