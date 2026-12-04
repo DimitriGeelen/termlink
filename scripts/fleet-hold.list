@@ -2,4 +2,4 @@
 # A held host is dropped from runme's FLEET_HUBS (actions 6, 22b, 23, 24) and from scripts/fleet-token-remint.sh:
 # it gets one HELD line naming the reason and is never contacted. Remove a line only in a commit that cites the
 # agreement that lifts it.
-greenfield	owner has not agreed to a live exec session (aef-greenfield-test msg 797af9f2, 2026-11-29; our promise d95f26ca): no staging, token or telemetry actions
+# History: greenfield held 2026-11-29 (msg 797af9f2); lifted 2026-12-04 — owner ruled the exec endpoint stays (msg 89db1f4f, T-3899).
