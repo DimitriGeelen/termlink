@@ -143,11 +143,16 @@ bvp_scores_proposed:
 
 ## Recommendation
 
-**Recommendation:** EXPLORING
+**Recommendation:** GO
 
-**Rationale:** 150 reports three TermLink tooling defects on .122 with concrete evidence (hub pid, profile, error text); each needs a code read to find the cause before any fix, so explore first and answer 150 per question
+**Rationale:** All three questions answered and 150 unblocked (msg 777deb86). Two are real TermLink defects that send people down the wrong path: agent-chat-arc-recent.sh:379 reports every non-timeout failure as "network" and drops the error; doctor's secret_cache check warns about every tunnel profile's cache. Each is one small, tested change. Evidence: docs/reports/T-3896-150-termlink-tooling-questions.md.
 
 ## Decisions
+
+### 2026-12-04 — fix the tooling flaws 150 hit: A (operator ruling)
+- **Chose:** A — fix the two real defects: the chat-arc read keeps the real subscribe error (auth / tls-pin / network); doctor's secret_cache checks only caches that belong to this host's hub. Built as separate build tasks.
+- **Why:** operator "A, proceed as suggested" (2026-12-04) after the brief.
+- **Rejected:** B (also reword the script-not-found error; little value now 150 knows TERMLINK_SCRIPTS_DIR), C (defer).
 
 <!-- Record decisions ONLY when choosing between alternatives.
      Skip for tasks with no meaningful choices.
