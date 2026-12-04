@@ -108,15 +108,15 @@ A post to a dm:/inbox topic on a hub where the addressee has no reader is accept
 
 ### Agent
 <!-- @auto-tick-on-decide -->
-- [ ] Problem statement validated
+- [x] Problem statement validated
 <!-- @auto-tick-on-decide -->
-- [ ] Assumptions tested
+- [x] Assumptions tested
 <!-- @auto-tick-on-decide -->
-- [ ] Recommendation written with rationale
+- [x] Recommendation written with rationale
 
 ### Human
 <!-- @auto-tick-on-decide -->
-- [ ] [REVIEW] Review exploration findings and approve go/no-go decision
+- [x] [REVIEW] Review exploration findings and approve go/no-go decision
   **Steps:**
   1. Run: `fw task review T-XXX` (opens Watchtower with recommendation, assumptions, research artifacts)
   2. Review the Agent Recommendation section and go/no-go criteria evaluation
@@ -177,7 +177,11 @@ A post to a dm:/inbox topic on a hub where the addressee has no reader is accept
 
 ## Decision
 
-<!-- Filled at completion via: fw inception decide T-XXX go|no-go --rationale "..." -->
+**Decision**: GO
+
+**Rationale**: Root cause found and bounded (docs/reports/T-3903-unread-mail-on-wrong-hub.md). Five messages were lost on 2026-12-04 by two send paths that share one flaw: when they cannot find where the recipient lives they guess the local hub, post, and report success. TermLink's own share is one of the two: `termlink agent contact` / `channel dm` falls back to the local hub when the recipient has no LIVE presence (agent.rs:1310-1327), with a stderr note only. The other (`fw sidecar send` numbered-id guess) is AEF's and is filed there as T-5548; the receiver side is AEF T-5544.
+
+**Date**: 2026-12-04T23:36:57Z
 
 ## Updates
 
@@ -186,3 +190,8 @@ A post to a dm:/inbox topic on a hub where the addressee has no reader is accept
 
 ### 2026-12-04T21:49:59Z — status-update [task-update-agent]
 - **Change:** status: captured → started-work
+
+### 2026-12-04T23:36:57Z — inception-decision [inception-workflow]
+- **Action:** Recorded inception decision
+- **Decision:** GO
+- **Rationale:** Root cause found and bounded (docs/reports/T-3903-unread-mail-on-wrong-hub.md). Five messages were lost on 2026-12-04 by two send paths that share one flaw: when they cannot find where the recipient lives they guess the local hub, post, and report success. TermLink's own share is one of the two: `termlink agent contact` / `channel dm` falls back to the local hub when the recipient has no LIVE presence (agent.rs:1310-1327), with a stderr note only. The other (`fw sidecar send` numbered-id guess) is AEF's and is filed there as T-5548; the receiver side is AEF T-5544.
