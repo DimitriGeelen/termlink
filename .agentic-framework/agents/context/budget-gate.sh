@@ -183,7 +183,10 @@ _budget_json_field() {
 }
 _budget_cmd_wrapup() {
     case "$1" in *\\*|*\;*|*\&*|*\|*|*\`*|*\$*|*\<*|*\>*) return 1 ;; esac
-    grep -qE '^[[:space:]]*(git[[:space:]]+(commit|add|push)|([[:alnum:]_./-]*/)?fw[[:space:]]+(handover|context[[:space:]]+focus))([[:space:]]|$)' <<<"$1"  # T-4921
+    grep -qE '^[[:space:]]*(git[[:space:]]+(commit|add|push)|([[:alnum:]_./-]*/)?fw[[:space:]]+(handover|context[[:space:]]+focus))([[:space:]]|$)' <<<"$1" && return 0  # T-4921
+    # T-5498: read-only config reads (get KEY / list), nothing after them. `fw config set`
+    # stays refused at critical: the window is the operator's setting, not the agent's.
+    grep -qE '^[[:space:]]*([[:alnum:]_./-]*/)?fw[[:space:]]+config[[:space:]]+(get[[:space:]]+[A-Za-z_][A-Za-z0-9_]*|list)[[:space:]]*$' <<<"$1"
 }
 _budget_path_wrapup() {
     case "$1" in ""|*..*) return 1 ;; *.context/*|*.tasks/*|*.claude/*) return 0 ;; esac
@@ -214,7 +217,7 @@ _budget_parser_dead_gate() {
     echo "  the transcript without python3, so it trusts the last reading and blocks new work." >&2
     echo "" >&2
     echo "  ALLOWED: git commit/add/push, $(_fw_cmd) handover, $(_fw_cmd) context focus," >&2
-    echo "           Read/Glob/Grep, Write/Edit to .context/ .tasks/ .claude/" >&2
+    echo "           $(_fw_cmd) config get|list, Read/Glob/Grep, Write/Edit to .context/ .tasks/ .claude/" >&2
     echo "  BLOCKED: everything else (this call: ${tool:-unknown tool})" >&2
     echo "" >&2
     echo "  Action: restore python3 (python3 -c 'print(1)'), commit your work, then run '$(_fw_cmd) handover'" >&2
@@ -232,6 +235,29 @@ _budget_parser_dead_gate() {
 # hard limit approaching, when it is a policy dial at its configured value, and the
 # two license opposite actions.
 CONTEXT_WINDOW=$(fw_config_int "CONTEXT_WINDOW" 800000)
+
+# T-5499: the critical block names WHERE the cap came from and hands the operator
+# the command to change it. Same resolution as the line above (lib/config.sh
+# _fw_config_resolve); only computed when the block actually prints.
+_cap_source_notice() {
+    local src raw where
+    src=$(fw_config_source "CONTEXT_WINDOW" 800000)
+    raw=$(fw_config "CONTEXT_WINDOW" 800000)
+    case "$src" in
+        env)  where="the FW_CONTEXT_WINDOW environment variable (overrides .framework.yaml)" ;;
+        file) where="${PROJECT_ROOT}/.framework.yaml (fw config)" ;;
+        *)    where="the default 800000 (no FW_CONTEXT_WINDOW, no .framework.yaml entry)" ;;
+    esac
+    if [ "$raw" != "$CONTEXT_WINDOW" ]; then
+        where="the default 800000 (the value '${raw}' from ${where} is not an integer and was ignored)"
+    fi
+    echo "  Cap: ${CONTEXT_WINDOW} tokens, from ${where}." >&2
+    echo "  Operator: to change the cap, run: $(_emit_user_command "config set CONTEXT_WINDOW <n>")" >&2
+    if [ "$src" = "env" ]; then
+        echo "            and unset FW_CONTEXT_WINDOW where the session is launched, or it still wins." >&2
+    fi
+    echo "  (The agent may read the cap with '$(_fw_cmd) config get CONTEXT_WINDOW' but not change it.)" >&2
+}
 
 # Token thresholds (autoCompact disabled — D-027). T-4226: one ladder, computed by
 # lib/budget_ladder.py from the spawn reserve R. Amber/Red/Stop map to warn/urgent/critical.
@@ -350,7 +376,7 @@ except Exception as _e:
     # wider, and reported rather than silent — a verdict must not print without
     # saying what it was based on (L-class, T-2916).
     _classifier = 'degraded'
-    is_allowed_cmd = bool(re.match(r'\s*(git\s+(commit|add|push)|(?:[\w./-]*/)?fw\s+(handover|context\s+focus))\b', command)) if command else False
+    is_allowed_cmd = bool(re.match(r'\s*(git\s+(commit|add|push)|(?:[\w./-]*/)?fw\s+(handover|context\s+focus))\b', command) or re.match(r'\s*(?:[\w./-]*/)?fw\s+config\s+(?:get\s+[A-Za-z_]\w*|list)\s*\Z', command)) if command else False  # T-5498: config get/list, never set
     _reason = 'classifier unavailable (' + type(_e).__name__ + ')'
 is_read_tool = tool_name in ('Read', 'Glob', 'Grep')
 
@@ -459,9 +485,10 @@ if [ "$CACHE_OWNER" != "foreign" ] && [ "${STATUS_AGE}" -lt "$STATUS_MAX_AGE" ];
             echo "══════════════════════════════════════════════════════════" >&2
             echo "" >&2
             echo "  Context is at ~$((STATUS_TOKENS * 100 / CONTEXT_WINDOW))% of the ${CONTEXT_WINDOW}-token budget cap." >&2
+            _cap_source_notice
             echo "  Task files already have all essential state. Time to wrap up." >&2
             echo "" >&2
-            echo "  ALLOWED: git commit/push, $(_fw_cmd) handover, reading files," >&2
+            echo "  ALLOWED: git commit/push, $(_fw_cmd) handover, $(_fw_cmd) config get|list, reading files," >&2
             echo "           Write/Edit to .context/ .tasks/ .claude/" >&2
             echo "  BLOCKED: Write/Edit to source files, Bash (except commit/push/handover)" >&2
             if [ -n "${CMD_REASON// /}" ]; then
@@ -698,9 +725,10 @@ case "$LEVEL" in
         echo "══════════════════════════════════════════════════════════" >&2
         echo "" >&2
         echo "  Context is at ~$((TOKENS * 100 / CONTEXT_WINDOW))% of the ${CONTEXT_WINDOW}-token budget cap." >&2
+        _cap_source_notice
         echo "  Task files already have all essential state. Time to wrap up." >&2
         echo "" >&2
-        echo "  ALLOWED: git commit/push, $(_fw_cmd) handover, reading files," >&2
+        echo "  ALLOWED: git commit/push, $(_fw_cmd) handover, $(_fw_cmd) config get|list, reading files," >&2
         echo "           Write/Edit to .context/ .tasks/ .claude/" >&2
         echo "  BLOCKED: Write/Edit to source files, Bash (except commit/push/handover)" >&2
         if [ -n "${CMD_REASON// /}" ]; then
