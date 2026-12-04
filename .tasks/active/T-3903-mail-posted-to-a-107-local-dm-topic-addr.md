@@ -14,15 +14,15 @@ related_tasks: []
 waiting_on: agent
 revisit_at: 2026-12-11
 created: 2026-12-04T21:11:37Z
-last_update: 2026-12-04T21:11:37Z
+last_update: 2026-12-04T21:15:53Z
 date_finished: null
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── Inception scoring exception (T-2186 Slice 2 / T-2188). See 050-Inceptions.md §Scoring Exception. ──
-target_blast_radius: 3            # int 0..9. Anticipated component count of the build work this inception would authorise on GO.
+target_blast_radius: 5            # int 0..9. Anticipated component count of the build work this inception would authorise on GO.
                                   # Substitutes for the absent components: list in the F8 cost formula (040). Required.
                                   # Guide: 0=docs only, 1=single file, 3=small subsystem (S), 5=cross-subsystem (M), 7=multi-arc (L), 9=framework-wide (XL).
-voi_score:                        # float 0..1. Value of Information — expected value of resolving this question,
+voi_score: 0.8                    # float 0..1. (T-3903: 3 real silent losses on 2026-12-04, one URGENT operator request; the answer decides hub vs sender vs sweep for arc-011, shared with AEF T-5544) Value of Information — expected value of resolving this question,
                                   # independent of build cost. Higher when answer affects many tasks or unblocks a strategic decision. Required.
                                   # T-3172: deliberately EMPTY — set a considered value. 0.5 (and 0.3/0.4) score 2, the same as "not assessed".
 ---
@@ -32,6 +32,8 @@ voi_score:                        # float 0..1. Value of Information — expecte
 ## Problem Statement
 
 <!-- What problem are we exploring? For whom? Why now? -->
+A post to a dm:/inbox topic on a hub where the addressee has no reader is accepted and never read, with no signal to the sender. Cases found 2026-12-04 by the T-3618 unacted-mail sweep: (1) Pen to proxmox-ring20-management, URGENT Streichliste down, 5 days unseen (relayed T-3902); (2) 150-skills-manager to AEF, framework bug report, 13 days (forwarded T-3904); (3) our own 2026-10-28 reply to 150 on a .107 dm topic, never seen; plus 150's inbox on .107 holding unread nudges.
+**Linked:** AEF T-5544 (2026-12-04, msg 98ee0b54) covers the receiver side: which identity dm:3bba15e681b3a078 is, why AEF's inbox/alerts never list that rail, making mail to any identity it answers for surface or bounce. This task covers the hub/send side. Agreed to exchange findings so the fix lands once, in the right place.
 
 ## Assumptions
 
