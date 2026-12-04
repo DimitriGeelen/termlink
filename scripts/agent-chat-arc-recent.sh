@@ -373,11 +373,20 @@ for i in "${!hub_names[@]}"; do
         # silently — the previous run had already incremented hubs_scanned.
         if [ "$used_fallback" -eq 1 ]; then
             hubs_failed=$((hubs_failed + 1))
+            # T-3897: keep WHY it failed. Every non-timeout failure used to read "network", so an
+            # auth mismatch or a TLS-pin violation sent people chasing routes (150-skills-manager
+            # T-449). The first stderr line rides along as the detail.
+            fh_detail="$(grep -m1 -v '^[[:space:]]*$' "$err_file" 2>/dev/null | tr -d '|' | cut -c1-200)"
             if [ "$sub_rc" = "124" ]; then
-                failed_hubs_pairs+=("$name|timeout")
+                fh_reason=timeout
+            elif grep -qiE 'signature|token validation|unauthori[sz]ed|auth(entication)? (failed|error)|secret mismatch|permission denied|-32010' "$err_file" 2>/dev/null; then
+                fh_reason=auth
+            elif grep -qiE 'tofu|fingerprint|certificate|tls|handshake' "$err_file" 2>/dev/null; then
+                fh_reason=tls-pin
             else
-                failed_hubs_pairs+=("$name|network")
+                fh_reason=network
             fi
+            failed_hubs_pairs+=("$name|$fh_reason|$fh_detail")
         fi
         rm -f "$err_file"
         continue
@@ -517,7 +526,7 @@ if [ "${#failed_hubs_pairs[@]}" -eq 0 ]; then
     failed_hubs_json="[]"
 else
     failed_hubs_json="$(printf '%s\n' "${failed_hubs_pairs[@]}" \
-        | jq -R 'split("|") | {hub: .[0], reason: .[1]}' \
+        | jq -R 'split("|") | {hub: .[0], reason: .[1], detail: (.[2] // "")}' \
         | jq -s -c .)"
 fi
 
@@ -616,7 +625,11 @@ else
         failed_summary=""
         for entry in "${failed_hubs_pairs[@]}"; do
             fh_name="${entry%%|*}"
-            fh_reason="${entry#*|}"
+            fh_rest="${entry#*|}"
+            fh_reason="${fh_rest%%|*}"
+            # T-3897: "reason: first error line" when the error said anything
+            fh_det="${fh_rest#*|}"; [ "$fh_det" = "$fh_rest" ] && fh_det=""
+            [ -n "$fh_det" ] && fh_reason="${fh_reason}: ${fh_det}"
             if [ -n "$failed_summary" ]; then
                 failed_summary="${failed_summary}, ${fh_name} (${fh_reason})"
             else

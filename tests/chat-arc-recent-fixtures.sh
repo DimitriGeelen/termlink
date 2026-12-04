@@ -138,6 +138,23 @@ else
   printf '  summary: %s\n' "$(printf '%s' "$out_fail" | jq -c '.summary' 2>/dev/null)"
 fi
 
+# ---- Test 7b (T-3897): the failure reason comes from the error text, with the first line as detail.
+# Every non-timeout failure used to read "network" (150-skills-manager T-449: an auth error looked like routing).
+t3897_case() {  # <label> <stderr line> <expected reason>
+  local mock="$WORK/termlink-fail-$1"
+  printf '#!/usr/bin/env bash\necho %q >&2\nexit 1\n' "$2" > "$mock"; chmod +x "$mock"
+  local out; out="$(TERMLINK_BIN="$mock" bash "$SCRIPT" --hub "$HUB" --json 2>/dev/null)"
+  if printf '%s' "$out" | jq -e --arg r "$3" --arg d "$2" '.summary.failed_hubs[0].reason == $r and .summary.failed_hubs[0].detail == $d' >/dev/null 2>&1; then
+    pass "T-3897: '$1' error → reason $3, detail = the error line"
+  else
+    bad "T-3897: '$1' error → expected reason $3 with detail"
+    printf '  failed_hubs: %s\n' "$(printf '%s' "$out" | jq -c '.summary.failed_hubs' 2>/dev/null)"
+  fi
+}
+t3897_case auth "Error: Token validation failed: invalid signature" auth
+t3897_case tls "Error: TOFU violation: fingerprint changed for 127.0.0.1:9100" tls-pin
+t3897_case refused "Error: Connection refused (os error 111)" network
+
 # ---- Test 8: human mode refuses to assert absence on a degraded read ---------
 # The failure this prevents is a reader skimming past the `failed:` line and
 # taking "(no posts matched filters)" as the verdict.
