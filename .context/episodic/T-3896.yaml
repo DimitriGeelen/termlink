@@ -1,0 +1,97 @@
+# ============================================================================
+# EPISODIC MEMORY - T-3896: Answer 150-skills-manager T-449: local-hub hubs.toml entry fails with network; chat_arc_broadcast hardcodes /opt/termlink/scripts; doctor mislabels ssh-tunnel profiles as local hub
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-04T21:42:55Z
+# ============================================================================
+
+task_id: T-3896
+task_name: "Answer 150-skills-manager T-449: local-hub hubs.toml entry fails with network; chat_arc_broadcast hardcodes /opt/termlink/scripts; doctor mislabels ssh-tunnel profiles as local hub"
+workflow_type: inception
+enrichment_status: complete  # AC checked + decisions recorded
+
+# Timeline
+created: 2026-12-04T10:10:28Z
+completed: 2026-12-04T21:42:40Z
+duration_days: 0
+updates_count: 3
+first_commit: 2026-12-04T11:59:17+01:00
+last_commit: 2026-12-04T22:42:43+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  answered 150-skills-manager T-449 (local-hub entry reproduced working, "network" masks the real error; scripts dir env; doctor secret_cache false warning on tunnel profiles); research report, IW-1..3 answered. recommendation GO; operator ruling A recorded in Decisions (formal inception decide is the operator's, in Watchtower). answers + fixes follow-up resent to 150's .122 inbox (originals sat unread on .107); 150's two follow-ups answered. recommendation updated (GO builds T-3897/T-3898 done and live; IW-1 real cause found by 150 -> T-3905 filed). inception decision GO (via Watchtower)
+
+# Key outcomes
+outcomes:
+  - 'Problem statement validated'
+  - 'Assumptions tested'
+  - 'Recommendation written with rationale'
+  - '[REVIEW] Review exploration findings and approve go/no-go decision'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  - description: 'answers + fixes follow-up resent to 150''s .122 inbox (originals sat unread on .107); 150''s two follow-ups answered'
+    source: git-mined
+  - description: 'answered 150-skills-manager T-449 (local-hub entry reproduced working, "network" masks the real error; scripts dir env; doctor secret_cache false warning on tunnel profiles); research report, IW-1..3 answered'
+    source: git-mined
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  - decision: '2026-12-04 — fix the tooling flaws 150 hit: A (operator ruling)'
+    chose: 'A — fix the two real defects: the chat-arc read keeps the real subscribe error (auth / tls-pin / network); doctor''s secret_cache checks only caches that belong to this host''s hub. Built as separate build tasks.'
+    rationale: 'operator "A, proceed as suggested" (2026-12-04) after the brief.'
+    alternatives_rejected: ['B (also reword the script-not-found error; little value now 150 knows TERMLINK_SCRIPTS_DIR), C (defer).']
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.context/reviews/human-ac-ticks.jsonl'
+  - 'docs/reports/T-3896-150-termlink-tooling-questions.md'
+  - '.tasks/active/T-3896-answer-150-skills-manager-t-449-local-hu.md'
+  - '.tasks/active/T-3905-agent-chat-arc-recentsh---hubs-file-and-.md'
+  - '.tasks/completed/T-3896-answer-150-skills-manager-t-449-local-hu.md'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-12-04T11:59:17'
+    action: 'T-3896: answered 150-skills-manager T-449 (local-hub entry reproduced working, "network" masks the real error; scripts dir env; doctor secret_cache false warning on tunnel profiles); research report, IW-1..3 answered'
+  - time: '2026-12-04T12:03:39'
+    action: 'T-3896: recommendation GO; operator ruling A recorded in Decisions (formal inception decide is the operator''s, in Watchtower)'
+  - time: '2026-12-04T22:18:29'
+    action: 'T-3896: answers + fixes follow-up resent to 150''s .122 inbox (originals sat unread on .107); 150''s two follow-ups answered'
+  - time: '2026-12-04T22:19:47'
+    action: 'T-3896: recommendation updated (GO builds T-3897/T-3898 done and live; IW-1 real cause found by 150 -> T-3905 filed)'
+  - time: '2026-12-04T22:42:43'
+    action: 'T-3896: inception decision GO (via Watchtower)'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 5 commit(s), 692 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 692
+  commits: 6
+  files_changed: 7
+  lines_added: 760
+  lines_removed: 13
+  footprint_refreshed_at: '2026-12-04T21:43:00Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-3896-answer-150-skills-manager-t-449-local-hu.md
+generated_by: context-agent-hybrid
