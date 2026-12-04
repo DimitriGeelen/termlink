@@ -2,12 +2,14 @@
 id: T-3671
 name: "Canary fleet-token-remint-canary is FIRING — investigate and fix"
 description: >
-  The fleet-token-remint-canary canary reports FIRING on /canaries. Filed automatically by scripts/canary-escalation-file.sh (T-2985, value review C-19) so a firing canary always has a task naming it.
+  The fleet-token-remint-canary canary reports FIRING on /canaries. Filed automatically
+  by scripts/canary-escalation-file.sh (T-2985, value review C-19) so a firing canary
+  always has a task naming it.
 
-status: captured
+status: work-completed
 workflow_type: build
 owner: agent
-horizon: now
+horizon: null
 tags: [canary-escalation]
 components: []
 related_tasks: []
@@ -38,8 +40,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-11-04T08:15:03Z
-last_update: 2026-11-04T08:15:03Z
-date_finished: null
+last_update: 2026-12-04T16:22:20Z
+date_finished: 2026-12-04T16:22:20Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -50,6 +52,18 @@ date_finished: null
 #                                 # from bvp_scores: on any driver (M3 v2-delta). Shape: list of timestamped entries.
 # cost_estimate:                  # F8 composite: 0.6×blast_radius + 0.3×tier + 0.1×effort.
 #                                 # Q2 fallback: T-shirt S/M/L/XL mapped to 2/4/6/8 when blast_radius is not yet computable.
+bvp_scores_proposed:
+  - ts: '2026-12-04T16:21:10Z'
+    estimator: bvp-estimator-v1-heuristic
+    scores:
+      D1: 0
+      D2: 0
+      D3: 0
+      D4: 0
+      F-RECALL: 0
+    rationale: D1=0 (no-signal); D2=0 (no-signal); D3=0 (no-signal); D4=0 
+      (no-signal); F-RECALL=0 (no-signal)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3671: Canary fleet-token-remint-canary is FIRING — investigate and fix
@@ -57,6 +71,12 @@ date_finished: null
 ## Context
 
 <!-- canary-escalation: canary=fleet-token-remint-canary -->
+**Background / trigger:** session-start-alerts on 2026-12-04 lists "6 x token-remint: 1 fleet token re-mint(s) failed". The findings log shows daily `FAILED greenfield: no answer over remote exec` from 2026-11-04 to 2026-11-29 (plus `local:dimitri-mint-dev` on 11-13/11-14), then only `HELD greenfield` lines while greenfield was on scripts/fleet-hold.list. T-3899 lifted that hold on 2026-12-04 (owner ruling: the exec endpoint stays, termlink-exec.service on greenfield).
+**Problem / hypothesis:** the failures were greenfield having no live exec session (the stale registration tl-xy5boziz, removed 2026-11-29); now the endpoint is kept alive by systemd and the hold is gone, so a re-mint should succeed. The canary keeps firing on old lines until a successful run is recorded.
+**Goal:** prove with a dry-run, then a real run, that greenfield (and the local user) re-mint and verify; get the canary to HEALTHY on real evidence.
+**Expected outcome:** `scripts/fleet-token-remint.sh` reports greenfield OK/skip, the findings log has a fresh non-FAILED line, `bash scripts/canary-status.sh` shows fleet-token-remint-canary HEALTHY.
+**Finding (2026-12-04):** cause confirmed and gone, no code change needed. `fleet-token-remint.sh --dry-run`: ring20-management and ring20-dashboard skip (verified token, 106h left), greenfield skip (verified token, 164h left: re-minted by runme 22b today once T-3899 lifted the hold), `--local-user dimitri-mint-dev` skip (161h left); 0 failed, rc 0. `canary-status.sh` reports the canary HEALTHY; the 2026-11-29 FAILED line it prints is history. The local-user failures (11-13/11-14) have not recurred since. The "6 x token-remint" session-start alerts were queued notices from those days.
+
 Filed automatically by scripts/canary-escalation-file.sh (T-2985) from the daily canary cron.
 
 - **Canary:** `fleet-token-remint-canary` — status **FIRING** (`bash scripts/canary-status.sh`)
@@ -75,7 +95,7 @@ Closing this task while the canary is still bad files a new one 24h after the cl
 
 ### Agent
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
-- [ ] `fleet-token-remint-canary` reports HEALTHY on `bash scripts/canary-status.sh` (cause fixed, or the canary corrected if the finding was false)
+- [x] `fleet-token-remint-canary` reports HEALTHY on `bash scripts/canary-status.sh` (cause fixed, or the canary corrected if the finding was false)
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -126,6 +146,9 @@ Closing this task while the canary is still bad files a new one 24h after the cl
 -->
 
 ## Verification
+
+bash scripts/canary-status.sh > .context/working/.t3671-canary.out 2>&1; grep -E 'HEALTHY.*fleet-token-remint-canary' .context/working/.t3671-canary.out
+TERMLINK_RUNTIME_DIR=/var/lib/termlink timeout 180 bash scripts/fleet-token-remint.sh --dry-run --hub greenfield > .context/working/.t3671-dry.out 2>&1 && grep -q '0 failed' .context/working/.t3671-dry.out
 
 # Shell commands that MUST pass before work-completed. One per line.
 # Lines starting with # are comments (skipped). Empty lines ignored.
@@ -282,6 +305,11 @@ Closing this task while the canary is still bad files a new one 24h after the cl
 
 ## RCA
 
+**Symptom:** the nightly fleet token re-mint logged `FAILED greenfield: no answer over remote exec` every day from 2026-11-04 to 2026-11-29 (and `local:dimitri-mint-dev` on 11-13/11-14); the canary fired and session start showed "6 x token-remint".
+**Root cause:** greenfield had no live exec session for the script to reach (the registration it pointed at, tl-xy5boziz, was stale and was removed 2026-11-29). From 11-29 greenfield was deliberately held (scripts/fleet-hold.list) at its owner's request. The owner then kept the endpoint alive under systemd (termlink-exec.service, Restart=always) and withdrew the request; T-3899 lifted the hold on 2026-12-04 and runme 22b re-minted greenfield the same day (verified token, 164h left). Not a script defect.
+**Why structurally allowed:** a host-side dependency (a live exec session on a peer host we do not administer) had no keeper until the owner installed the systemd unit; the canary did detect it on the first day, so detection worked. What lagged was the response: the alert stayed open for a month while the fix depended on the other host's owner.
+**Prevention:** greenfield's exec endpoint is now held up by systemd on that host. The daily canary keeps catching any recurrence, and fleet-hold.list (T-3887) turns an agreed-to pause into HELD rather than FAILED. No new guard added (DP-3 guard cap).
+
 <!-- REQUIRED for bug-class tasks (workflow_type=build with bug-tag, OR title matches
      fix/bug/rca/broken/crash/error/regression/fail/hotfix).
      Non-bug-class tasks may leave this section empty or remove it.
@@ -376,3 +404,19 @@ Closing this task while the canary is still bad files a new one 24h after the cl
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-3671-canary-fleet-token-remint-canary-is-firi.md
 - **Context:** Initial task creation
+
+### 2026-12-04T16:21:09Z — status-update [task-update-agent]
+- **Change:** status: captured → started-work
+
+### 2026-12-04T16:22:20Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-29f438f8
+- **Timestamp:** 2026-12-04T16:22:23Z
+- **Catalogue:** v1.3-seed
+- **Overall:** PASS
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** none

@@ -26217,3 +26217,21 @@ scan_id: R-f333feac
 task_id: T-3900
 payload:
   task_file: .tasks/active/T-3900-main-status-lasthumanatms-and-holderhuma.md
+---
+kind: scan_emitted
+timestamp: '2026-12-04T16:22:23Z'
+scan_id: R-29f438f8
+task_id: T-3671
+payload:
+  overall: PASS
+  finding_count: 0
+  suppressed_count: 0
+  auto_ticked_count: 0
+  catalogue_version: v1.3-seed
+---
+kind: verdict_recorded
+timestamp: '2026-12-04T16:22:23Z'
+scan_id: R-29f438f8
+task_id: T-3671
+payload:
+  task_file: .tasks/active/T-3671-canary-fleet-token-remint-canary-is-firi.md
