@@ -2386,7 +2386,7 @@ seam AEFU_WORKROOT RUNME_AEFU_WORKROOT "/var/tmp"
 seam AEFU_DIVCHECK RUNME_AEFU_DIVCHECK "$PROJECT_ROOT/scripts/check-vendor-divergence.sh"
 seam AEFU_URL RUNME_AEFU_URL "http://192.168.10.107:3003"
 seam AEFU_CURL RUNME_AEFU_CURL "curl"
-seam AEFU_MERGES RUNME_AEFU_MERGES "$PROJECT_ROOT/.context/vendor-merges/T-3894"
+seam AEFU_MERGES RUNME_AEFU_MERGES "$PROJECT_ROOT/.context/vendor-merges/T-3895"
 # T-3794: retargeted be.49 -> be.51 (AEF T-5137, the send-guard fix from our T-3790). The tag,
 # the marker that proves the wanted fix landed, and the task the commit names are seams, so the
 # fixtures keep their be.49 scenario while a real run takes be.51.
@@ -2411,10 +2411,12 @@ seam AEFU_MERGES RUNME_AEFU_MERGES "$PROJECT_ROOT/.context/vendor-merges/T-3894"
 # T-3894 retarget be.90 -> be.93 (ad4e430a3, 41 commits): AEF T-5496, main status exit 0 or 1 with a JSON body is
 # readable (exit 1 = caller not main, always the case while main is lapsed). estimator.py and bvp.sh changed upstream:
 # 3-way merged clean (base be.90, all local lines kept) into .context/vendor-merges/T-3894.
-seam AEFU_TAG RUNME_AEFU_TAG "v1.8.16-be.93"
-seam AEFU_MARK_FILE RUNME_AEFU_MARK_FILE "lib/sidecar/main_session.py"
-seam AEFU_MARK RUNME_AEFU_MARK "T-5496"
-seam AEFU_TASK RUNME_AEFU_TASK "T-3894"
+# T-3895 retarget be.93 -> be.95 (5dd6a5f65, 35 commits): AEF T-5501, adapter2's project root in a vendored project
+# (the receiver read .agentic-framework/.framework.yaml and found no sidecar socket). No preserved file changed.
+seam AEFU_TAG RUNME_AEFU_TAG "v1.8.16-be.95"
+seam AEFU_MARK_FILE RUNME_AEFU_MARK_FILE "lib/sidecar/adapter2.py"
+seam AEFU_MARK RUNME_AEFU_MARK "T-5501"
+seam AEFU_TASK RUNME_AEFU_TASK "T-3895"
 AEFU_PATHS=".agentic-framework CLAUDE.md .framework.yaml .claude/settings.json"
 
 aefu_fw()  { (cd "$AEFU_PROJECT" && "$AEFU_PROJECT/.agentic-framework/bin/fw" "$@"); }

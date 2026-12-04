@@ -1,0 +1,6 @@
+# T-3895: be.93 -> be.95 (ad4e430a3 -> 5dd6a5f65, 35 commits). NO preserved file changed upstream; this set restates the four installed merged files (ours == merged == the vendored copy; theirs = be.95, unchanged since be.93).
+# path<TAB>ours<TAB>theirs(be.95)<TAB>merged
+agents/termlink/bvp-estimator/estimator.py	704def8663cf5e9eaf4a740ae075f654aaa2677032e541be6fc680b5166e9887	18bad34e67012e0837232201a6e2313fe708d237d5162d2caa0bc0ff49e3f3c8	704def8663cf5e9eaf4a740ae075f654aaa2677032e541be6fc680b5166e9887
+lib/bvp.sh	f7e3453c4eef0fa8829851ec36824ebd004d6b401a6474a1267c5719fcddc823	077937f120adf659294d0f1b34166f6085a312c1286b8d1b0125bab8f2cc8a8c	f7e3453c4eef0fa8829851ec36824ebd004d6b401a6474a1267c5719fcddc823
+lib/sidecar/inject.py	4c95add6992de49bdf939b57d3796de344bf0bec17a58828e45a305876d4d0b4	2438e35162bd752ca5ed5af4a9a0f6d204508f7cf0fab8d3d6c6e832581828b1	4c95add6992de49bdf939b57d3796de344bf0bec17a58828e45a305876d4d0b4
+lib/sidecar_cli.py	6401009f70b41c7793ea1bf31addf6dc1d6d5a2443c745458931a5331511e5aa	d3dcf072eab31fc97f471638dde980497a51a6f07f75534ca1f644e558b980f7	6401009f70b41c7793ea1bf31addf6dc1d6d5a2443c745458931a5331511e5aa
