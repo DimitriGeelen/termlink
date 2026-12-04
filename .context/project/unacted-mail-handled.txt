@@ -18,3 +18,4 @@ inbox:22c19fedafd73da2/010-termlink@192.168.10.122:9100 26 2026-11-13 T-3750 liv
 inbox:22c19fedafd73da2/010-termlink@192.168.10.122:9100 27 2026-11-13 ring20 Mac-delivery third report, fixed under T-3749/T-3750; ring20 re-test PASSED (local @1771)
 dm:8e6fd77ec6f74b37:d1993c2c3ec44c94 21 2026-11-17 1409 'TLS handshake failed' to ring20-management: handled under T-3797 (closed; AEF probe_hub mislabel, posts were delivered on .122; misaddressed 'termlink' inbox)
 inbox:cacc73ea32b121dd/claude-termlink 8 2026-11-19 T-3823 live forge test (msg 1017e248, from_agent fx-forged), refused at the sidecar by design; no action
+dm:9219671e28054458:d1993c2c3ec44c94 155 2026-12-04 Pen's URGENT Streichliste-down (29.11) was on .107's dm topic, unread by ring20 on .122; site still 404 on 12-04; relayed verbatim to proxmox-ring20-management over sidecar (669c5963, RECEIVED), Pen told (2992a14f, RECEIVED), operator told in session; T-3902
