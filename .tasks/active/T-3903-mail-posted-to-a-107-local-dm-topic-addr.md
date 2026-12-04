@@ -16,7 +16,7 @@ related_tasks: []
 waiting_on: agent
 revisit_at: 2026-12-11
 created: 2026-12-04T21:11:37Z
-last_update: 2026-12-04T23:26:33Z
+last_update: 2026-12-04T23:37:41Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -46,7 +46,7 @@ bvp_scores_proposed:
 ## Problem Statement
 
 <!-- What problem are we exploring? For whom? Why now? -->
-A post to a dm:/inbox topic on a hub where the addressee has no reader is accepted and never read, with no signal to the sender. Cases found 2026-12-04 by the T-3618 unacted-mail sweep: (1) Pen to proxmox-ring20-management, URGENT Streichliste down, 5 days unseen (relayed T-3902); (2) 150-skills-manager to AEF, framework bug report, 13 days (forwarded T-3904); (3) our own 2026-10-28 reply to 150 on a .107 dm topic, never seen; plus 150's inbox on .107 holding unread nudges. Later the same day: (4) our T-449 answers to 150 (777deb86 and the fixes follow-up) went by `fw sidecar send --to 150-skills-manager` with no --hub, which resolved "project address on this hub" = inbox:cacc73ea32b121dd/150-skills-manager on .107, which 150 never reads; (5) ring20's 29.11 answer to Pen (session 17115074) never reached us or, evidently, Pen. Cost of (5): an URGENT false alarm relayed to the operator as a 5-day outage (learning recorded under T-3902).
+A post to a dm:/inbox topic on a hub where the addressee has no reader is accepted and never read, with no signal to the sender. Cases found 2026-12-04 by the T-3618 unacted-mail sweep: (1) Pen to proxmox-ring20-management, URGENT Streichliste down, 5 days unseen (relayed T-3902); (2) 150-skills-manager to AEF, framework bug report, 13 days (forwarded T-3904); (3) our own 2026-10-28 reply to 150 on a .107 dm topic, never seen; plus 150's inbox on .107 holding unread nudges. Later the same day: (4) our answers to 150-skills-manager#T-449 (777deb86 and the fixes follow-up) went by `fw sidecar send --to 150-skills-manager` with no --hub, which resolved "project address on this hub" = inbox:cacc73ea32b121dd/150-skills-manager on .107, which 150 never reads; (5) ring20's 29.11 answer to Pen (session 17115074) never reached us or, evidently, Pen. Cost of (5): an URGENT false alarm relayed to the operator as a 5-day outage (learning recorded under T-3902).
 **Linked:** AEF T-5544 (2026-12-04, msg 98ee0b54) covers the receiver side: which identity dm:3bba15e681b3a078 is, why AEF's inbox/alerts never list that rail, making mail to any identity it answers for surface or bounce. This task covers the hub/send side. Agreed to exchange findings so the fix lands once, in the right place. AEF T-5548 (2026-12-04, msg 4df01117) takes path B (addressing.py numbered-id local guess: resolve properly or refuse with a hint); it wants our IW-2 answer so it can check for a reader instead of only refusing.
 
 ## Assumptions
@@ -136,6 +136,9 @@ A post to a dm:/inbox topic on a hub where the addressee has no reader is accept
 - Fix cost exceeds benefit given current evidence
 
 ## Verification
+
+grep -q '### Spike 2 (IW-2)' docs/reports/T-3903-unread-mail-on-wrong-hub.md
+test -n "$(ls .tasks/active/T-3908-*.md .tasks/completed/T-3908-*.md 2>/dev/null)"
 
 # Shell commands that MUST pass before work-completed. One per line.
 # Lines starting with # are comments (skipped). Empty lines ignored.
