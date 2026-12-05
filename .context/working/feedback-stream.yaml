@@ -26413,3 +26413,21 @@ scan_id: R-c39eb837
 task_id: T-3913
 payload:
   task_file: .tasks/active/T-3913-termlink-hub-inbox-consumers---hub-profi.md
+---
+kind: scan_emitted
+timestamp: '2026-12-05T22:37:25Z'
+scan_id: R-bc2d7c06
+task_id: T-3912
+payload:
+  overall: PASS
+  finding_count: 0
+  suppressed_count: 0
+  auto_ticked_count: 0
+  catalogue_version: v1.3-seed
+---
+kind: verdict_recorded
+timestamp: '2026-12-05T22:37:25Z'
+scan_id: R-bc2d7c06
+task_id: T-3912
+payload:
+  task_file: .tasks/active/T-3912-check-pipefail-grep-q-ratchet-is-firing-.md

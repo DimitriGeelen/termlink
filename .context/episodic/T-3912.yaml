@@ -1,0 +1,84 @@
+# ============================================================================
+# EPISODIC MEMORY - T-3912: check-pipefail-grep-q ratchet is FIRING: 9 new '| grep -q' sites under pipefail since T-3631 (runme.sh 6, hub-link-provision.sh 1, runme-fixtures.sh 2)
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-05T22:37:34Z
+# ============================================================================
+
+task_id: T-3912
+task_name: "check-pipefail-grep-q ratchet is FIRING: 9 new '| grep -q' sites under pipefail since T-3631 (runme.sh 6, hub-link-provision.sh 1, runme-fixtures.sh 2)"
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-12-05T15:16:29Z
+completed: 2026-12-05T22:37:23Z
+duration_days: 0
+updates_count: 3
+first_commit: 2026-12-05T16:16:51+01:00
+last_commit: 2026-12-05T23:37:22+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  filed — pipefail grep-q ratchet firing on 9 sites added 11-17..12-01. the nine '| grep -q' sites under pipefail read all their input (grep_all in runme.sh x6 and runme-fixtures x2, a here-string in hub-link-provision has()); ratchet clean, baseline unchanged; runme fixtures 510/0
+
+# Key outcomes
+outcomes:
+  - 'All nine sites converted (runme.sh 6, scripts/hub-link-provision.sh 1, tests/runme-fixtures.sh 2) with the match semantics unchanged (`-x`, `-F`, `--` kept); `bash scripts/check-pipefail-grep-q.sh` exits 0 without raising the baseline — runme + fixtures use `grep_all`, hub-link-provision''s `has()` a here-string; ratchet "clean — no new or grown site; 13 remaining in 6 file(s)"'
+  - '`bash -n` clean on the three files; the full runme fixture suite passes; hub-link-provision fixtures (if any) pass — runme fixtures 510 passed / 0 failed; hub-link-provision.sh has NO fixture suite, so `has()` was checked directly under pipefail: exact line match, partial no match, empty no match, 200000-line input with an early match rc 0'
+  - 'Why it went unseen is answered in the RCA (is the ratchet in the scheduled guard layer, and at what tier?) and, if nothing surfaces a red ratchet, that gap is filed or fixed'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  - description: 'the nine ''| grep -q'' sites under pipefail read all their input (grep_all in runme.sh x6 and runme-fixtures x2, a here-string in hub-link-provision has()); ratchet clean, baseline unchanged; runme fixtures 510/0'
+    source: git-mined
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.tasks/active/T-3912-check-pipefail-grep-q-ratchet-is-firing-.md'
+  - 'runme.sh'
+  - 'scripts/hub-link-provision.sh'
+  - 'tests/runme-fixtures.sh'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-12-05T16:16:51'
+    action: 'T-3912: filed — pipefail grep-q ratchet firing on 9 sites added 11-17..12-01'
+  - time: '2026-12-05T23:37:22'
+    action: 'T-3912: the nine ''| grep -q'' sites under pipefail read all their input (grep_all in runme.sh x6 and runme-fixtures x2, a here-string in hub-link-provision has()); ratchet clean, baseline unchanged; runme fixtures 510/0'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 2 commit(s), 440 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 440
+  commits: 3
+  files_changed: 7
+  lines_added: 543
+  lines_removed: 23
+  footprint_refreshed_at: '2026-12-05T22:37:41Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-3912-check-pipefail-grep-q-ratchet-is-firing-.md
+generated_by: context-agent-hybrid
