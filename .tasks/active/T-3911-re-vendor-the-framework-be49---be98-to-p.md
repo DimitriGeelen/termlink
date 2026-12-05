@@ -38,7 +38,7 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-05T11:19:33Z
-last_update: 2026-12-05T11:19:39Z
+last_update: 2026-12-05T15:22:15Z
 date_finished: null
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -56,7 +56,33 @@ date_finished: null
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+**Background / trigger:** AEF released v1.8.16-be.98 (msg 22c05a0c, 2026-12-05) with its share of T-3903: T-5548, T-5544, T-5553, T-5554 (plus T-5509 from be.97). We are on be.49 (vendored 2026-11-13, T-3778).
+**Problem / hypothesis:** a re-vendor replaces the vendored tree; .vendor-divergence.yaml registers 14 filed-upstream and 11 local-only changes that it can delete. Which of the 14 are safe to drop was unknown until AEF checked them (its T-5571).
+**Goal:** re-vendor to the be-tag that carries AEF T-5572 (see below), keeping every local change that upstream does not carry, with an operator ruling recorded, installed through runme (T-3778 pattern, action 11a).
+**Expected outcome:** vendored framework at the new be-tag; register updated (landed entries marked, kept ones re-applied with their fixtures green); the four lost-mail fixes verified against T-3903's cases and reported to AEF.
+
+**AEF's T-5571 result on our 14 filed-upstream entries (msg 7c01bbac, 2026-12-05; their table: docs/reports/T-5571-010-divergences.md in the next be-tag). Items 1-11 arrived there as pickup offsets 341-350.**
+
+| # | Our task, file | AEF verdict | At pickup |
+|---|---|---|---|
+| 1 | T-2687 lib/pickup.sh | landed as-is, v1.8.15-be.1/be.2 | DROP local, mark landed-upstream |
+| 3 | T-3176 lib/bvp.sh (confirm telemetry) | landed as-is | DROP |
+| 6 | T-3185 lib/bvp.sh (all-no-signal excluded) | landed as-is | DROP |
+| 10 | T-3464 bin/claude-fw (sidecar sockets) | landed as-is | DROP |
+| 11 | T-3472 lib/arc.sh (scoring inline) | landed as-is | DROP |
+| 2 | T-2882 handover.sh (constants) | landed DIFFERENTLY | compare before dropping; run our fixtures against theirs |
+| 4 | T-3178 safe-commands.sh (redirect rule) | landed DIFFERENTLY | compare before dropping; 44 write-pattern fixtures |
+| 5 | T-3184 lib/bvp.sh (BVP_HUMAN_APPROVAL, five verbs) | DECLINED upstream, decision recorded | KEEP local (operator ruling here), re-apply |
+| 8 | T-3269 handover.sh (commit-pending) | DECLINED | KEEP local, re-apply |
+| 9 | T-3270 check-active-task.sh (helper exception) | DECLINED | KEEP local, re-apply |
+| 7 | T-3189 estimator.py (blast radius from body) | OPEN: never decided there, now AEF T-5576 | KEEP local until T-5576 lands |
+| 12 | T-3533 lib/sidecar/inject.py (pty notify doorbell) | NEVER RECEIVED (offset 355); now AEF T-5573 | KEEP local until landed |
+| 13 | T-3536 lib/sidecar/inject.py (failure reason) | NEVER RECEIVED; AEF T-5574 (live there too) | KEEP local until landed |
+| 14 | T-3533 lib/sidecar_cli.py (doorbell_warning) | NEVER RECEIVED; AEF T-5575 | KEEP local until landed |
+
+Entries 5, 8, 9 should become status `local-only` with "declined upstream (AEF T-5571)" so they stop reading as merely awaiting upstream.
+
+**Gate bypass found by AEF on item 4, CONFIRMED on our vendored copy 2026-12-05:** `has_bash_write_pattern` (.agentic-framework/agents/context/lib/safe-commands.sh) does not treat `cmd >& file` or `cmd 1>&file` as a write (`echo x >& f` → pass, `echo x > f` and `echo x 2> f` → WRITE). With no task in focus such a command gets through the P-002 task gate. AEF fix: T-5572 (being built). The re-vendor target must be a be-tag that includes T-5572; until then the bypass is live here.
 
 ## Acceptance Criteria
 
