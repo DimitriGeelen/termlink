@@ -26359,3 +26359,21 @@ scan_id: R-10fcc068
 task_id: T-3908
 payload:
   task_file: .tasks/active/T-3908-agent-contact--channel-dm-refuse-instead.md
+---
+kind: scan_emitted
+timestamp: '2026-12-05T15:32:12Z'
+scan_id: R-f0984a3f
+task_id: T-3906
+payload:
+  overall: CONCERN
+  finding_count: 1
+  suppressed_count: 0
+  auto_ticked_count: 0
+  catalogue_version: v1.3-seed
+---
+kind: verdict_recorded
+timestamp: '2026-12-05T15:32:12Z'
+scan_id: R-f0984a3f
+task_id: T-3906
+payload:
+  task_file: .tasks/active/T-3906-agent-chat-arc-recentsh-shows-0-recent-p.md

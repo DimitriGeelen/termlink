@@ -1,0 +1,90 @@
+# ============================================================================
+# EPISODIC MEMORY - T-3906: agent-chat-arc-recent.sh shows 0 recent posts on a hub with long history: channel info --json drops latest_offset, and a failed drain read is counted as scanned-empty
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-05T15:32:20Z
+# ============================================================================
+
+task_id: T-3906
+task_name: "agent-chat-arc-recent.sh shows 0 recent posts on a hub with long history: channel info --json drops latest_offset, and a failed drain read is counted as scanned-empty"
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-12-04T21:54:31Z
+completed: 2026-12-05T15:31:45Z
+duration_days: 1
+updates_count: 3
+first_commit: 2026-12-04T22:54:45+01:00
+last_commit: 2026-12-05T16:16:50+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  filed — chat-arc read shows 0 recent posts on long-history hubs (channel info drops latest_offset; failed drain read counted as scanned-empty); found with 150. context — info drops latest_offset confirmed on .107 and .122; zero-posts not reproduced from .107 (likely old script copy on .122). channel info --json carries latest_offset (one shared field list, unit test + mutant); chat-arc read reports a failed first read as a failed hub with reason (new: deadline) instead of scanned-empty; fixtures 19/19, CLI 1541/0, clippy clean
+
+# Key outcomes
+outcomes:
+  - '`termlink channel info <topic> --json` carries `latest_offset` when the hub''s channel.list serves it (both JSON shapes: the full view and the inbox not-read view); absent, not null, on a hub that does not serve it; unit test with a mutant — one shared list INFO_LIST_FIELDS + info_copy_list_fields (channel.rs); test t3906_info_passes_latest_offset_through; mutant (field renamed in the list) rc 101'
+  - 'scripts/agent-chat-arc-recent.sh: a drain read that exits non-zero after a successful `channel info` is reported in failed_hubs with reason and detail (not counted as scanned-empty); a fixture proves it and fails against the old behaviour — fixture 7c (new reason `deadline` for the hub read deadline); FAIL against the stashed old script. Not covered: a LATER drain round that fails still ends the drain with what it has, without a degraded mark.'
+  - 'Script against .107 with the new binary: no tail_unknown_hubs / degraded_reasons entry for a retention-trimmed topic; existing agent-chat-arc fixtures pass; termlink (CLI) tests pass; clippy clean — target/debug: .107 latest_offset 4086, .122 3767, inbox not-read view 2120; script read_complete true, tail_unknown_hubs []; fixtures 19/19; cargo test -p termlink 1541 passed / 0 failed; clippy -D warnings clean. The grep-q ratchet fires on 9 sites that predate this task (filed T-3912).'
+  - 'Live after the operator''s runme install: installed `termlink channel info agent-chat-arc --json` shows latest_offset on .107 and with --hub 192.168.10.122:9100 — runme-20261205T151927Z-478077 rc=0 installed 0.12.13+520.g547aba09c (3 host copies, hub, 2 W1 sidecars, 3 fleet hubs); installed binary: .107 latest_offset 4087, .122 3767; fleet chat-arc read over all 7 hubs: hubs_failed 0, tail_unknown_hubs [], read_complete true'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  - description: 'channel info --json carries latest_offset (one shared field list, unit test + mutant); chat-arc read reports a failed first read as a failed hub with reason (new: deadline) instead of scanned-empty; fixtures 19/19, CLI 1541/0, clippy clean'
+    source: git-mined
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.tasks/active/T-3903-mail-posted-to-a-107-local-dm-topic-addr.md'
+  - '.tasks/active/T-3906-agent-chat-arc-recentsh-shows-0-recent-p.md'
+  - 'crates/termlink-cli/src/commands/channel.rs'
+  - 'scripts/agent-chat-arc-recent.sh'
+  - 'tests/chat-arc-recent-fixtures.sh'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-12-04T22:54:45'
+    action: 'T-3906: filed — chat-arc read shows 0 recent posts on long-history hubs (channel info drops latest_offset; failed drain read counted as scanned-empty); found with 150'
+  - time: '2026-12-04T22:58:59'
+    action: 'T-3906: context — info drops latest_offset confirmed on .107 and .122; zero-posts not reproduced from .107 (likely old script copy on .122)'
+  - time: '2026-12-04T22:59:11'
+    action: 'T-3906: context — info drops latest_offset confirmed on .107 and .122; zero-posts not reproduced from .107 (likely old script copy on .122)'
+  - time: '2026-12-05T16:16:50'
+    action: 'T-3906: channel info --json carries latest_offset (one shared field list, unit test + mutant); chat-arc read reports a failed first read as a failed hub with reason (new: deadline) instead of scanned-empty; fixtures 19/19, CLI 1541/0, clippy clean'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 4 commit(s), 1057 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 1057
+  commits: 5
+  files_changed: 8
+  lines_added: 635
+  lines_removed: 53
+  footprint_refreshed_at: '2026-12-05T15:32:27Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-3906-agent-chat-arc-recentsh-shows-0-recent-p.md
+generated_by: context-agent-hybrid

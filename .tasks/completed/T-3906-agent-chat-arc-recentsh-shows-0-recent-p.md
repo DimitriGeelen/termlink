@@ -12,12 +12,12 @@ description: >
   partial page) after info succeeded is accepted as scanned-empty with no error (scripts/agent-chat-arc-recent.sh:363-370);
   and the loop stops on batch size, not on end_reason/next_cursor.
 
-status: started-work
+status: work-completed
 workflow_type: build
 owner: agent
-horizon: now
+horizon: null
 tags: []
-components: []
+components: [crates/termlink-cli/src/commands/channel.rs, scripts/agent-chat-arc-recent.sh, tests/chat-arc-recent-fixtures.sh]
 related_tasks: []
 # write_set:                      # T-3512: optional — globs (relative to PROJECT_ROOT)
 #                                 # naming the files this task intends to write. Declared
@@ -46,8 +46,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-04T21:54:31Z
-last_update: 2026-12-05T15:16:50Z
-date_finished:
+last_update: 2026-12-05T15:31:45Z
+date_finished: 2026-12-05T15:31:45Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -88,7 +88,7 @@ bvp_scores_proposed:
 - [x] `termlink channel info <topic> --json` carries `latest_offset` when the hub's channel.list serves it (both JSON shapes: the full view and the inbox not-read view); absent, not null, on a hub that does not serve it; unit test with a mutant — one shared list INFO_LIST_FIELDS + info_copy_list_fields (channel.rs); test t3906_info_passes_latest_offset_through; mutant (field renamed in the list) rc 101
 - [x] scripts/agent-chat-arc-recent.sh: a drain read that exits non-zero after a successful `channel info` is reported in failed_hubs with reason and detail (not counted as scanned-empty); a fixture proves it and fails against the old behaviour — fixture 7c (new reason `deadline` for the hub read deadline); FAIL against the stashed old script. Not covered: a LATER drain round that fails still ends the drain with what it has, without a degraded mark.
 - [x] Script against .107 with the new binary: no tail_unknown_hubs / degraded_reasons entry for a retention-trimmed topic; existing agent-chat-arc fixtures pass; termlink (CLI) tests pass; clippy clean — target/debug: .107 latest_offset 4086, .122 3767, inbox not-read view 2120; script read_complete true, tail_unknown_hubs []; fixtures 19/19; cargo test -p termlink 1541 passed / 0 failed; clippy -D warnings clean. The grep-q ratchet fires on 9 sites that predate this task (filed T-3912).
-- [ ] Live after the operator's runme install: installed `termlink channel info agent-chat-arc --json` shows latest_offset on .107 and with --hub 192.168.10.122:9100
+- [x] Live after the operator's runme install: installed `termlink channel info agent-chat-arc --json` shows latest_offset on .107 and with --hub 192.168.10.122:9100 — runme-20261205T151927Z-478077 rc=0 installed 0.12.13+520.g547aba09c (3 host copies, hub, 2 W1 sidecars, 3 fleet hubs); installed binary: .107 latest_offset 4087, .122 3767; fleet chat-arc read over all 7 hubs: hubs_failed 0, tail_unknown_hubs [], read_complete true
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -397,3 +397,21 @@ grep -q 'PASS: T-3906: info ok + first read fails' .context/working/.t3906-v2.ou
 
 ### 2026-12-05T15:08:28Z — status-update [task-update-agent]
 - **Change:** status: captured → started-work
+
+### 2026-12-05T15:31:45Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-f0984a3f
+- **Timestamp:** 2026-12-05T15:32:12Z
+- **Catalogue:** v1.3-seed
+- **Overall:** CONCERN
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** 1
+
+**Per-AC findings:**
+
+- **AC#2 (Agent)** — scripts/agent-chat-arc-recent.sh: a drain read that exits non-zero after a successful `channel info` is reported in failed_hubs with reason and detail (not counted as scanned-empty); a fixture proves 
+  - **AC-verify-mismatch** (narrow, heuristic) — `path=scripts/agent-chat-arc-recent.sh in: scripts/agent-chat-arc-recent.sh: a drain read that exits non-zero after a successful `channel info` is reported in failed_hubs with reason and detail`
