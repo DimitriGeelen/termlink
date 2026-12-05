@@ -299,10 +299,75 @@ pub fn select_recipient_presence(
     resolve_agent_presence(msgs, &agent_id, now_ms)
 }
 
+/// T-3908 (T-3903 GO): where a fingerprint-addressed contact goes when the caller named no hub.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FpRoute {
+    /// A LIVE presence heartbeat names the hub the recipient reads.
+    Fleet(String),
+    /// No presence, but the fingerprint is provably on THIS host (our own identity, or a
+    /// locally registered session): the local hub is its home hub.
+    Local,
+    /// No presence and no local evidence: the recipient's hub is unknown. Posting to the
+    /// local hub here is the guess that left mail unread for days (T-3903 cases 1-3).
+    Refuse,
+}
+
+/// T-3908: decide the route for `--target-fp` / `target_fp` with no explicit hub. Pure, so the
+/// CLI (`agent contact`) and the MCP tool (`termlink_agent_contact`) cannot drift apart.
+/// An explicit hub never reaches this function: it always wins.
+pub fn fp_contact_route(
+    peer_fp: &str,
+    fleet_hub: Option<String>,
+    own_fp: &str,
+    local_session_fps: &[String],
+) -> FpRoute {
+    if let Some(h) = fleet_hub {
+        return FpRoute::Fleet(h);
+    }
+    let same = |a: &str| !a.is_empty() && a.eq_ignore_ascii_case(peer_fp);
+    if same(own_fp) || local_session_fps.iter().any(|f| same(f)) {
+        return FpRoute::Local;
+    }
+    FpRoute::Refuse
+}
+
+/// T-3908: the refusal text for [`FpRoute::Refuse`]. Names the two fixes.
+pub fn fp_no_home_hub_refusal(peer_fp: &str) -> String {
+    format!(
+        "not sent: no LIVE presence for fp={peer_fp} on any hub in hubs.toml, and it is not an \
+         identity on this host, so the hub this recipient reads is unknown. A post to the local \
+         hub would be accepted and never read (T-3903). Either name the recipient's home hub \
+         (--hub <profile or host:port>; for a peer on this host, this hub's own address), or \
+         send over the sidecar route (`fw sidecar send --to <project> --hub <its hub>`)."
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
+
+    // T-3908: no presence + not local => Refuse; a mutant that returns Local there fails this.
+    #[test]
+    fn t3908_fp_route_refuses_an_unknown_home_hub() {
+        let none: [String; 0] = [];
+        assert_eq!(fp_contact_route("9219671e28054458", None, "d1993c2c3ec44c94", &none), FpRoute::Refuse);
+        // LIVE presence wins, whatever else is true.
+        assert_eq!(
+            fp_contact_route("9219671e28054458", Some("192.168.10.122:9100".into()), "d1993c2c3ec44c94", &none),
+            FpRoute::Fleet("192.168.10.122:9100".into())
+        );
+        // Our own (host-shared) identity: the local hub is home (dm:<a>:<a> between local projects).
+        assert_eq!(fp_contact_route("D1993C2C3EC44C94", None, "d1993c2c3ec44c94", &none), FpRoute::Local);
+        // A locally registered session with a per-agent key.
+        let local = ["6738c073bbcc587a".to_string()];
+        assert_eq!(fp_contact_route("6738c073bbcc587a", None, "d1993c2c3ec44c94", &local), FpRoute::Local);
+        assert_eq!(fp_contact_route("9219671e28054458", None, "d1993c2c3ec44c94", &local), FpRoute::Refuse);
+        // An unreadable own identity (empty) is never a match.
+        assert_eq!(fp_contact_route("", None, "", &none), FpRoute::Refuse);
+        let msg = fp_no_home_hub_refusal("9219671e28054458");
+        assert!(msg.contains("not sent") && msg.contains("--hub") && msg.contains("fw sidecar send"), "{msg}");
+    }
 
     fn hb(agent_id: &str, sender: &str, pty: &str, ts_ms: i64, interval: i64) -> Value {
         json!({

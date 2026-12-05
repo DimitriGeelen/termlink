@@ -1309,20 +1309,37 @@ pub(crate) async fn cmd_agent_contact(
         }
         // T-2386: home-hub-route the fp-only path too — an fp with a LIVE
         // presence heartbeat somewhere in the fleet gets its dm posted to the
-        // hub it actually reads. Presence-absent falls back to today's
-        // behavior (local/explicit hub) with a loud degradation note.
+        // hub it actually reads.
+        // T-3908 (T-3903 GO): presence-absent no longer falls back to the local
+        // hub. That guess was accepted by the hub and never read (three messages,
+        // up to 37 days). It is refused unless the fp is provably on THIS host
+        // (our own identity, or a locally registered session). An explicit --hub
+        // always wins and never reaches this branch.
         if hub.is_none() {
-            match resolve_contact_fp_via_fleet(fp).await {
-                Some(r) => fleet_hub = Some(r.hub_address),
-                None => {
-                    // T-3749: stderr in BOTH modes (stderr is json-safe). A
-                    // json-gated note let an fp-addressed send land on the
-                    // local hub with no trace of the reroute.
-                    eprintln!(
-                        "note: no LIVE presence for fp={fp} on any hub in hubs.toml — \
-                         posting to the local/default hub (pass --hub to target the \
-                         recipient's home hub explicitly)"
-                    );
+            use termlink_session::fleet_presence::{fp_contact_route, fp_no_home_hub_refusal, FpRoute};
+            let fleet = resolve_contact_fp_via_fleet(fp).await.map(|r| r.hub_address);
+            let own_fp = super::channel::load_identity_or_create()
+                .map(|i| i.fingerprint().to_string())
+                .unwrap_or_default();
+            let local_fps: Vec<String> = manager::list_sessions(false)
+                .unwrap_or_default()
+                .into_iter()
+                .filter_map(|r| r.metadata.identity_fingerprint)
+                .collect();
+            match fp_contact_route(fp, fleet, &own_fp, &local_fps) {
+                FpRoute::Fleet(h) => fleet_hub = Some(h),
+                FpRoute::Local => {}
+                FpRoute::Refuse => {
+                    let msg = fp_no_home_hub_refusal(fp);
+                    if json {
+                        super::json_error_exit(serde_json::json!({
+                            "ok": false,
+                            "target_fp": fp,
+                            "error": msg,
+                            "reason": "no_home_hub",
+                        }));
+                    }
+                    anyhow::bail!(msg);
                 }
             }
         }

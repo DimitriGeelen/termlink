@@ -2479,12 +2479,28 @@ async fn test_agent_contact_reachability_preflight() {
 
     let client = mcp_client().await;
     let fp = "abcdef0123456789";
+    // T-3908: an explicit hub (nothing listens there; the presence read is best-effort and
+    // yields ABSENT). Without it this foreign fingerprint is refused, asserted first.
+    let hub = "127.0.0.1:9";
+
+    // T-3908 (T-3903 GO): no hub, no LIVE presence, not an identity on this host => refused,
+    // even as a dry run. Before T-3908 this previewed (and then posted to) the local hub.
+    let text = call(
+        &client,
+        "termlink_agent_contact",
+        json!({"target_fp": fp, "message": "hi", "dry_run": true}),
+    )
+    .await;
+    let v: serde_json::Value = serde_json::from_str(&text).expect("json");
+    assert_eq!(v["ok"], false, "a foreign fp with no home hub must be refused: {text}");
+    let err = v["error"].as_str().unwrap();
+    assert!(err.starts_with("not sent: ") && err.contains("`hub` param") && err.contains("fw sidecar send"), "{text}");
 
     // dry_run carries the reachability report (same shape as the CLI preview).
     let text = call(
         &client,
         "termlink_agent_contact",
-        json!({"target_fp": fp, "message": "hi", "dry_run": true}),
+        json!({"target_fp": fp, "message": "hi", "dry_run": true, "hub": hub}),
     )
     .await;
     let v: serde_json::Value = serde_json::from_str(&text).expect("json");
@@ -2503,7 +2519,7 @@ async fn test_agent_contact_reachability_preflight() {
     let text = call(
         &client,
         "termlink_agent_contact",
-        json!({"target_fp": fp, "message": "hi", "require_reachable": true}),
+        json!({"target_fp": fp, "message": "hi", "require_reachable": true, "hub": hub}),
     )
     .await;
     let v: serde_json::Value = serde_json::from_str(&text).expect("json");

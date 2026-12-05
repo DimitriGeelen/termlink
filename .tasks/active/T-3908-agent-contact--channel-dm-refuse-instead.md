@@ -1,10 +1,17 @@
 ---
 id: T-3908
-name: "agent contact / channel dm: refuse instead of posting to the local hub when the recipient has no LIVE presence and no --hub was given (T-3903 GO)"
+name: "agent contact / channel dm: refuse instead of posting to the local hub when
+  the recipient has no LIVE presence and no --hub was given (T-3903 GO)"
 description: >
-  T-3903 GO (operator, 2026-12-04T23:36Z): termlink agent contact with no LIVE presence for the recipient and no explicit --hub posts the dm to the local/default hub with a stderr note only (crates/termlink-cli/src/commands/agent.rs:1310-1327 and the name path below it); three messages were lost that way (Pen to ring20 5 days, 150 to AEF 13 days, ours to 150 37 days). Build: refuse with the fix named (--hub <home hub>, or the sidecar route); explicit --hub keeps working; unit tests; doc note that dm: rails are host-keyed.
+  T-3903 GO (operator, 2026-12-04T23:36Z): termlink agent contact with no LIVE presence
+  for the recipient and no explicit --hub posts the dm to the local/default hub with
+  a stderr note only (crates/termlink-cli/src/commands/agent.rs:1310-1327 and the
+  name path below it); three messages were lost that way (Pen to ring20 5 days, 150
+  to AEF 13 days, ours to 150 37 days). Build: refuse with the fix named (--hub <home
+  hub>, or the sidecar route); explicit --hub keeps working; unit tests; doc note
+  that dm: rails are host-keyed.
 
-status: captured
+status: started-work
 workflow_type: build
 owner: agent
 horizon: now
@@ -38,8 +45,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-04T23:37:14Z
-last_update: 2026-12-04T23:37:14Z
-date_finished: null
+last_update: 2026-12-05T00:38:45Z
+date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -50,20 +57,38 @@ date_finished: null
 #                                 # from bvp_scores: on any driver (M3 v2-delta). Shape: list of timestamped entries.
 # cost_estimate:                  # F8 composite: 0.6×blast_radius + 0.3×tier + 0.1×effort.
 #                                 # Q2 fallback: T-shirt S/M/L/XL mapped to 2/4/6/8 when blast_radius is not yet computable.
+bvp_scores_proposed:
+  - ts: '2026-12-05T00:25:31Z'
+    estimator: bvp-estimator-v1-heuristic
+    scores:
+      D1: 0
+      D2: 0
+      D3: 0
+      D4: 0
+      F-RECALL: 0
+    rationale: D1=0 (no-signal); D2=0 (no-signal); D3=0 (no-signal); D4=0 
+      (no-signal); F-RECALL=0 (no-signal)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3908: agent contact / channel dm: refuse instead of posting to the local hub when the recipient has no LIVE presence and no --hub was given (T-3903 GO)
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+**Background / trigger:** T-3903 (inception, operator GO 2026-12-04T23:36Z, closed 2026-12-05): three messages were lost on .107-local `dm:` rails (Pen to ring20 5 days, 150 to AEF 13 days, ours to 150 37 days). Report: docs/reports/T-3903-unread-mail-on-wrong-hub.md.
+**Problem / hypothesis:** a fingerprint-addressed contact with no explicit hub and no LIVE presence for that fingerprint posts to the local hub and reports success. CLI: `cmd_agent_contact` (crates/termlink-cli/src/commands/agent.rs:1310-1327, one stderr note). MCP: `termlink_agent_contact` (crates/termlink-mcp/src/tools.rs ~19526, "No LIVE match → local hub, as before", silent). The name-addressed paths are already safe (not local and no presence = refused; a locally registered name is on this host). `channel dm` is the low-level primitive that both call with an already-resolved hub; it stays as is.
+**Goal:** that one guess becomes a refusal naming the fix, in both the CLI and the MCP tool, from one shared decision function. An explicit hub always wins; a fingerprint that is provably on this host (our own identity, or a locally registered session) still goes to the local hub.
+**Expected outcome:** `termlink agent contact --target-fp <fp of a peer on another hub with no presence>` with no `--hub` exits non-zero with "not sent: ... --hub ... fw sidecar send"; with `--hub` it posts as before; a same-host fingerprint posts locally as before.
 
 ## Acceptance Criteria
 
 ### Agent
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
-- [ ] [First criterion]
-- [ ] [Second criterion]
+- [x] One pure decision function in termlink-session (`fleet_presence::fp_contact_route`: Fleet / Local / Refuse) with a unit test covering: no presence + foreign fp = Refuse, LIVE presence = Fleet, own fp = Local, locally registered fp = Local; a mutant returning Local for the unknown case fails the test (mutant rc 101 at fleet_presence.rs:354)
+- [x] CLI `agent contact --target-fp` and MCP `termlink_agent_contact` (target_fp) both use it: Refuse exits non-zero / returns an error with the fix named and posts nothing (dry-run included); explicit hub unchanged. Probed with target/debug/termlink on .107: foreign fp no hub rc 1 "not sent: …"; --json error object; `--hub 192.168.10.122:9100` dry-run ok; own host fp dry-run ok. MCP: mcp_integration test_agent_contact_reachability_preflight asserts the refusal, then the preflight with an explicit hub.
+- [x] termlink-session, termlink (CLI) and termlink-mcp tests pass (3349 passed, 0 failed after the one MCP test that relied on the old fallback was updated); clippy -D warnings clean on the three crates
+- [x] Doc note: `dm:` rails are keyed by the host-shared fingerprint and are not a mail route between projects on different hubs (docs/operations/termlink-skills-reference.md or the agent-contact section it points to)
+- [ ] Live after the operator's runme install: on .107, `termlink agent contact --target-fp 9219671e28054458 --dry-run` style probe with no --hub is refused; the same with `--hub ring20-management` is accepted (dry-run, nothing posted)
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -114,6 +139,12 @@ date_finished: null
 -->
 
 ## Verification
+
+cargo test -p termlink-session --lib t3908_fp_route_refuses_an_unknown_home_hub > .context/working/.t3908-v1.out 2>&1 && grep -q 'test result: ok. 1 passed' .context/working/.t3908-v1.out
+grep -q 'fp_contact_route(fp, fleet, &own_fp, &local_fps)' crates/termlink-cli/src/commands/agent.rs
+grep -q 'fp_contact_route(&peer_fp, None, &my_fp, &local_fps)' crates/termlink-mcp/src/tools.rs
+grep -q 'T-3903 / T-3908' docs/operations/termlink-skills-reference.md
+# Live AC (installed binary refuses on .107) is read after the operator's runme install.
 
 # Shell commands that MUST pass before work-completed. One per line.
 # Lines starting with # are comments (skipped). Empty lines ignored.
@@ -364,3 +395,6 @@ date_finished: null
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-3908-agent-contact--channel-dm-refuse-instead.md
 - **Context:** Initial task creation
+
+### 2026-12-05T00:25:30Z — status-update [task-update-agent]
+- **Change:** status: captured → started-work

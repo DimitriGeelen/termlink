@@ -19516,6 +19516,8 @@ impl TermLinkTools {
         // T-2274: set when the peer was resolved via cross-hub fleet presence —
         // routes the post to that hub when the caller did not pass `hub`.
         let mut fleet_hub: Option<String> = None;
+        // T-3908: a target_fp with no hub and no LIVE presence; settled after identity load.
+        let mut fp_needs_home = false;
         // Resolve peer_fp: trust target_fp directly (after hex validation), look
         // up via session.discover (local), or — on a local miss — fall back to
         // fleet presence across hubs.toml (T-2274 parity of T-2275 / T-2273).
@@ -19525,9 +19527,11 @@ impl TermLinkTools {
             }
             // T-3230 (CLI T-2386): with no explicit hub, route to the hub where
             // this fp heartbeats LIVE (its declared home hub when it declares
-            // one). No LIVE match → local hub, as before.
+            // one). T-3908 (T-3903 GO): no LIVE match no longer means "local hub";
+            // that is decided below, once our own fingerprint is known.
             if p.hub.is_none() {
                 fleet_hub = resolve_contact_fp_via_fleet_mcp(fp).await;
+                fp_needs_home = fleet_hub.is_none();
             }
             fp.clone()
         } else {
@@ -19577,6 +19581,22 @@ impl TermLinkTools {
             Err(e) => return json_err(format!("identity load: {e}")),
         };
         let my_fp = identity.fingerprint().to_string();
+
+        // T-3908 (T-3903 GO, twin of the CLI): a fingerprint with no LIVE presence and no
+        // explicit hub goes to the local hub only when it is provably on this host. Otherwise
+        // the recipient's hub is unknown and the post is refused: the local hub would accept
+        // it and nobody would read it.
+        if fp_needs_home {
+            use termlink_session::fleet_presence::{fp_contact_route, fp_no_home_hub_refusal, FpRoute};
+            let local_fps: Vec<String> = manager::list_sessions(false)
+                .unwrap_or_default()
+                .into_iter()
+                .filter_map(|r| r.metadata.identity_fingerprint)
+                .collect();
+            if fp_contact_route(&peer_fp, None, &my_fp, &local_fps) == FpRoute::Refuse {
+                return json_err(fp_no_home_hub_refusal(&peer_fp).replace("--hub <profile or host:port>", "the `hub` param"));
+            }
+        }
 
         // Compute canonical dm topic (mirror of commands::channel::dm_topic).
         let topic = dm_topic_canonical(&my_fp, &peer_fp);
