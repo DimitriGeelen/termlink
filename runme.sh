@@ -2442,7 +2442,7 @@ seam AEFU_WORKROOT RUNME_AEFU_WORKROOT "/var/tmp"
 seam AEFU_DIVCHECK RUNME_AEFU_DIVCHECK "$PROJECT_ROOT/scripts/check-vendor-divergence.sh"
 seam AEFU_URL RUNME_AEFU_URL "http://192.168.10.107:3003"
 seam AEFU_CURL RUNME_AEFU_CURL "curl"
-seam AEFU_MERGES RUNME_AEFU_MERGES "$PROJECT_ROOT/.context/vendor-merges/T-3895"
+seam AEFU_MERGES RUNME_AEFU_MERGES "$PROJECT_ROOT/.context/vendor-merges/T-3911"
 # T-3794: retargeted be.49 -> be.51 (AEF T-5137, the send-guard fix from our T-3790). The tag,
 # the marker that proves the wanted fix landed, and the task the commit names are seams, so the
 # fixtures keep their be.49 scenario while a real run takes be.51.
@@ -2469,10 +2469,17 @@ seam AEFU_MERGES RUNME_AEFU_MERGES "$PROJECT_ROOT/.context/vendor-merges/T-3895"
 # 3-way merged clean (base be.90, all local lines kept) into .context/vendor-merges/T-3894.
 # T-3895 retarget be.93 -> be.95 (5dd6a5f65, 35 commits): AEF T-5501, adapter2's project root in a vendored project
 # (the receiver read .agentic-framework/.framework.yaml and found no sidecar socket). No preserved file changed.
-seam AEFU_TAG RUNME_AEFU_TAG "v1.8.16-be.95"
-seam AEFU_MARK_FILE RUNME_AEFU_MARK_FILE "lib/sidecar/adapter2.py"
-seam AEFU_MARK RUNME_AEFU_MARK "T-5501"
-seam AEFU_TASK RUNME_AEFU_TASK "T-3895"
+# T-3911 retarget be.95 -> be.99 (2e79ffc60, 320 commits; operator ruling A "go now", 2026-12-05): AEF T-5572 (every
+# output-redirect form is a write: `cmd >& file` and `1>&file` passed has_bash_write_pattern, confirmed on our copy)
+# and AEF's share of our T-3903: T-5548 (fw sidecar send refuses an unknown numbered id instead of guessing this hub),
+# T-5544, T-5553 (delivered only with a proven reader), T-5554 (nudge on another route). Six preserved files changed
+# upstream; five merged clean (local delta unchanged), safe-commands.sh had 3 conflicts resolved to upstream's T-5572
+# rules plus one local rule kept (a line ending in `>` is a write). Merges + manifest in .context/vendor-merges/T-3911.
+# The marker is T-5548 in an unmerged file: our merged safe-commands.sh would carry "T-5572" whatever upstream did.
+seam AEFU_TAG RUNME_AEFU_TAG "v1.8.16-be.99"
+seam AEFU_MARK_FILE RUNME_AEFU_MARK_FILE "lib/sidecar/addressing.py"
+seam AEFU_MARK RUNME_AEFU_MARK "T-5548"
+seam AEFU_TASK RUNME_AEFU_TASK "T-3911"
 AEFU_PATHS=".agentic-framework CLAUDE.md .framework.yaml .claude/settings.json"
 
 aefu_fw()  { (cd "$AEFU_PROJECT" && "$AEFU_PROJECT/.agentic-framework/bin/fw" "$@"); }

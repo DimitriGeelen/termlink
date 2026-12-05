@@ -214,7 +214,8 @@ divergences:
     commit_note: Registered in the same commit that carries the patch.
     date: 2026-10-18
     file: .agentic-framework/lib/arc.sh
-    status: filed-upstream
+    status: landed-upstream
+    aef_t5571: "landed as filed, v1.8.15-be.1/be.2 (AEF T-5571, 2026-12-05); the local copy is redundant"
     kind: fix
     generality: GENERIC
     symptom: "`fw arc approve-driver --scoring-file F` passed F to the static reviewer (which recorded 'inline scoring: validates') but stored the scoped_drivers entry WITHOUT `scoring:`; the estimator reads only an inline block, so the driver scored nothing. The dedup check also refused --scoring-file on an existing driver. arc-011's three drivers lost their specs this way on 2026-10-06."
@@ -226,7 +227,8 @@ divergences:
     commit_note: Registered in the same commit that carries the patch.
     date: 2026-10-18
     file: .agentic-framework/bin/claude-fw
-    status: filed-upstream
+    status: landed-upstream
+    aef_t5571: "landed as filed, v1.8.15-be.1/be.2 (AEF T-5571, 2026-12-05); the local copy is redundant"
     kind: fix
     generality: GENERIC
     symptom: "claude-fw --termlink creates the PTY with `termlink spawn --shell` and injects `claude ...`; an env var set on claude-fw (055 sets TERMLINK_SIDECAR_SOCKET for the arc-011 W1 join) reached claude only because spawn forwarded it. termlink >= 0.12.665 (T-3463) treats the sidecar sockets as launch-scoped and never forwards them, so the fleet agent restarted without its sidecar."
@@ -268,7 +270,8 @@ divergences:
     commit_note: Registered in the same commit that carries the change.
     date: 2026-10-03
     file: .agentic-framework/web/embeddings.py
-    status: local-only
+    status: landed-upstream
+    t3911_note: "vendored copy is byte-identical to upstream v1.8.16-be.95 (checked 2026-12-05 against the public mirror): no local change is left, upstream carries it"
     kind: fix
     generality: GENERIC
     symptom: "reindex_incremental sent 64-chunk embed batches serially, leaving the GPU ~11% busy during a full reindex (RTX 5060 Ti, nomic-embed-text-v2-moe)."
@@ -320,7 +323,8 @@ divergences:
       cannot see it.
     date: 2026-09-30
     file: .agentic-framework/agents/context/check-active-task.sh
-    status: filed-upstream
+    status: local-only
+    aef_t5571: "DECLINED upstream with the decision recorded (AEF T-5571, 2026-12-05); stays local by our operator ruling, re-apply at every re-vendor"
     filed_at: "framework:pickup offset 246 (read-back verified 2026-09-30, 7897 bytes, byte-identical to source; follow-up to offset 245)"
     kind: governance-mechanism
     generality: GENERIC
@@ -348,7 +352,8 @@ divergences:
     date: 2026-09-30
     file: .agentic-framework/agents/handover/handover.sh
     also: .claude/commands/resume.md (project copy of the vendored template lib/templates/resume-md.md — the template is NOT patched, so a re-install of the command from the template also drops Step 1 item 7 and the Step 3 standing first step)
-    status: filed-upstream
+    status: local-only
+    aef_t5571: "DECLINED upstream with the decision recorded (AEF T-5571, 2026-12-05); stays local by our operator ruling, re-apply at every re-vendor"
     filed_at: "framework:pickup offset 245 (read-back verified 2026-09-30, sha256 08193fa194bc8049, 24202 bytes — byte-identical to the source bar the trailing newline bash $(cat ...) strips; carries scripts/commit-pending.sh in full plus the handover.sh, resume.md and writer diffs)"
     kind: governance-mechanism
     generality: GENERIC
@@ -433,6 +438,7 @@ divergences:
     date: 2026-09-27
     file: .agentic-framework/agents/termlink/bvp-estimator/estimator.py
     status: filed-upstream
+    aef_t5571: "AEF T-5571 (2026-12-05): OPEN upstream, never decided there; now AEF T-5576. Kept local at T-3911."
     filed_at: "framework:pickup offset 210 (proposal, read-back verified byte-identical 2026-09-27, sha256 53b6c83922366eb1, 7163 bytes)"
     kind: scoring-correctness
     generality: GENERIC
@@ -576,7 +582,8 @@ divergences:
       the four 832-Workflow-designer put to the framework at framework:pickup offset 172.
     date: 2026-09-27
     file: .agentic-framework/lib/bvp.sh
-    status: filed-upstream
+    status: landed-upstream
+    aef_t5571: "landed as filed, v1.8.15-be.1/be.2 (AEF T-5571, 2026-12-05); the local copy is redundant"
     filed_at: "framework:pickup offset 204 (proposal, read-back verified byte-identical 2026-09-27) — implements option (d) of 832's offset 172"
     kind: scoring-correctness
     generality: GENERIC
@@ -623,7 +630,8 @@ divergences:
       the vendored copy AND file upstream for incorporation into the framework itself.
     date: 2026-09-27
     file: .agentic-framework/lib/bvp.sh
-    status: filed-upstream
+    status: local-only
+    aef_t5571: "DECLINED upstream with the decision recorded (AEF T-5571, 2026-12-05); stays local by our operator ruling, re-apply at every re-vendor"
     filed_at: "framework:pickup offset 203 (proposal, read-back verified byte-identical 2026-09-27) — supersedes our own offset 193, and goes further than 832's offset 168"
     kind: governance-change
     generality: GENERIC
@@ -682,6 +690,7 @@ divergences:
     date: 2026-09-27
     file: .agentic-framework/agents/context/lib/safe-commands.sh
     status: filed-upstream
+    aef_t5571: "AEF T-5571 + T-5572 (be.99): upstream's _fw_redirect_write_rules replaces our rule 1, which read `>&WORD` as fd duplication and let `cmd >& file` through. At the T-3911 merge the three conflict hunks took upstream; what stays local is Rule 1b only (a line ending in `>` counts as a write, fail closed)."
     filed_at: "framework:pickup offset 202 (bug-report, read-back verified) AMENDED at offset 206 (T-3187, /dev/null false positive) — extends 050-email-archive's P-006 at offset 188"
     kind: security-fix
     generality: GENERIC
@@ -734,7 +743,8 @@ divergences:
       checker's match key is the task id in the commit subject.
     date: 2026-09-26
     file: .agentic-framework/lib/bvp.sh
-    status: filed-upstream
+    status: landed-upstream
+    aef_t5571: "landed as filed, v1.8.15-be.1/be.2 (AEF T-5571, 2026-12-05); the local copy is redundant"
     filed_at: "framework:pickup offset 193 (proposal, read-back verified 7/7), building on 832's offset 168"
     kind: feature-adoption
     generality: GENERIC
@@ -924,6 +934,7 @@ divergences:
     date: 2026-09-03
     file: .agentic-framework/agents/handover/handover.sh
     status: filed-upstream
+    aef_t5571: "AEF T-5571 (2026-12-05): landed DIFFERENTLY upstream. Our local lines were kept through the T-3911 merge onto be.99 (local delta unchanged); compare against upstream's version before dropping."
     kind: fix
     generality: GENERIC
     symptom: >
@@ -1042,7 +1053,8 @@ divergences:
     commit: ed60a64ea
     date: 2026-08-20
     file: .agentic-framework/lib/pickup.sh
-    status: filed-upstream
+    status: landed-upstream
+    aef_t5571: "landed as filed, v1.8.15-be.1/be.2 (AEF T-5571, 2026-12-05); the local copy is redundant"
     kind: fix
     generality: GENERIC
     symptom: >
@@ -1205,7 +1217,8 @@ divergences:
       checker's match key is the task id parsed from the commit subject.
     date: 2026-10-02
     file: .agentic-framework/agents/context/checkpoint.sh
-    status: local-only
+    status: landed-upstream
+    t3911_note: "vendored copy is byte-identical to upstream v1.8.16-be.95 (checked 2026-12-05 against the public mirror): no local change is left, upstream carries it"
     kind: fix
     generality: GENERIC
     symptom: >
@@ -1280,6 +1293,7 @@ divergences:
     date: 2026-10-21
     file: .agentic-framework/lib/sidecar/inject.py
     status: filed-upstream
+    aef_t5571: "AEF T-5571 (2026-12-05): NEVER RECEIVED upstream (pickup offset 355 did not arrive); now AEF T-5573 / T-5575. Kept local at T-3911."
     kind: fix
     generality: GENERIC
     symptom: >-
@@ -1304,6 +1318,7 @@ divergences:
     date: 2026-10-22
     file: .agentic-framework/lib/sidecar/inject.py
     status: filed-upstream
+    aef_t5571: "AEF T-5571 (2026-12-05): NEVER RECEIVED upstream; now AEF T-5574. Kept local at T-3911."
     kind: fix
     generality: GENERIC
     symptom: >-
@@ -1320,6 +1335,7 @@ divergences:
     date: 2026-10-21
     file: .agentic-framework/lib/sidecar_cli.py
     status: filed-upstream
+    aef_t5571: "AEF T-5571 (2026-12-05): NEVER RECEIVED upstream (pickup offset 355 did not arrive); now AEF T-5573 / T-5575. Kept local at T-3911."
     kind: fix
     generality: GENERIC
     symptom: >-

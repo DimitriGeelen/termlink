@@ -1,13 +1,22 @@
 ---
 id: T-3911
-name: "Re-vendor the framework be.49 -> be.98 to pick up AEF's lost-mail fixes (T-5548, T-5544, T-5553, T-5554); operator ruling needed"
+name: "Re-vendor the framework be.49 -> be.98 to pick up AEF's lost-mail fixes (T-5548,
+  T-5544, T-5553, T-5554); operator ruling needed"
 description: >
-  AEF msg 22c05a0c (2026-12-05): v1.8.16-be.98 carries its share of T-3903: fw sidecar send refuses an unknown numbered id (T-5548), the unread dm rail (T-5544), proven-reader check with accepted-no-proven-reader wording (T-5553), nudge on another route (T-5554); also T-5509 from be.97. We are on be.49 (vendored 2026-11-13, T-3778). scripts/check-vendor-divergence.sh rc 0 on 2026-12-05: 16 local commits touch vendored code, all registered; .vendor-divergence.yaml has 11 local-only and 14 filed-upstream entries that a re-vendor can delete. Follow the checklist at the top of .vendor-divergence.yaml and the T-3778 pattern (runme action 11a, operator ruling recorded). After it lands: verify the four fixes against T-3903's cases and report to AEF.
+  AEF msg 22c05a0c (2026-12-05): v1.8.16-be.98 carries its share of T-3903: fw sidecar
+  send refuses an unknown numbered id (T-5548), the unread dm rail (T-5544), proven-reader
+  check with accepted-no-proven-reader wording (T-5553), nudge on another route (T-5554);
+  also T-5509 from be.97. We are on be.49 (vendored 2026-11-13, T-3778). scripts/check-vendor-divergence.sh
+  rc 0 on 2026-12-05: 16 local commits touch vendored code, all registered; .vendor-divergence.yaml
+  has 11 local-only and 14 filed-upstream entries that a re-vendor can delete. Follow
+  the checklist at the top of .vendor-divergence.yaml and the T-3778 pattern (runme
+  action 11a, operator ruling recorded). After it lands: verify the four fixes against
+  T-3903's cases and report to AEF.
 
-status: captured
+status: started-work
 workflow_type: build
 owner: agent
-horizon: next
+horizon: now
 tags: []
 components: []
 related_tasks: []
@@ -38,8 +47,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-05T11:19:33Z
-last_update: 2026-12-05T15:22:15Z
-date_finished: null
+last_update: 2026-12-05T19:29:29Z
+date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -50,6 +59,18 @@ date_finished: null
 #                                 # from bvp_scores: on any driver (M3 v2-delta). Shape: list of timestamped entries.
 # cost_estimate:                  # F8 composite: 0.6×blast_radius + 0.3×tier + 0.1×effort.
 #                                 # Q2 fallback: T-shirt S/M/L/XL mapped to 2/4/6/8 when blast_radius is not yet computable.
+bvp_scores_proposed:
+  - ts: '2026-12-05T19:24:05Z'
+    estimator: bvp-estimator-v1-heuristic
+    scores:
+      D1: 0
+      D2: 2
+      D3: 0
+      D4: 0
+      F-RECALL: 2
+    rationale: D1=0 (no-signal); D2=2 (body:telemetry-or-audit-entry); D3=0 
+      (no-signal); D4=0 (no-signal); F-RECALL=2 (body:lightly-promoted)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3911: Re-vendor the framework be.49 -> be.98 to pick up AEF's lost-mail fixes (T-5548, T-5544, T-5553, T-5554); operator ruling needed
@@ -88,8 +109,12 @@ Entries 5, 8, 9 should become status `local-only` with "declined upstream (AEF T
 
 ### Agent
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
-- [ ] [First criterion]
-- [ ] [Second criterion]
+- [ ] Pre-flight written to docs/reports/T-3911-revendor-be99.md: source and exact version of be.99, every registered divergence (14 filed-upstream + 11 local-only) with its disposition (drop / compare / keep) and the fixture that proves it, what `fw upgrade` will do to CLAUDE.md and settings, and the rollback
+- [ ] Vendored framework reports v1.8.16-be.99 after the operator's runme run; runme log rc=0
+- [ ] Every kept divergence is present after the re-vendor and its fixture passes; dropped ones are marked landed-upstream; declined ones are local-only; `bash scripts/check-vendor-divergence.sh` exits 0; .vendor-divergence.yaml last_vendor_event updated
+- [ ] `has_bash_write_pattern` says WRITE for `echo x >& f` and `echo x 1>&f` (the bypass is closed)
+- [ ] CLAUDE.md above `## Core Principle` is unchanged (project section intact); `.agentic-framework/bin/fw doctor` and `fw audit` have no new FAIL against the run before
+- [ ] AEF's four lost-mail fixes checked against T-3903's cases and reported to AEF (numbered id with no peer entry refused; delivered vs accepted-no-proven-reader)
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -365,6 +390,11 @@ Entries 5, 8, 9 should become status `local-only` with "declined upstream (AEF T
 
 ## Decisions
 
+### 2026-12-05 — operator ruling: re-vendor to be.99 now
+- **Asked:** A. GO now (fixes the live `>&` write-gate bypass, brings AEF's four lost-mail fixes) / B. wait until AEF has built its T-5573..T-5576, then re-vendor once / C. no re-vendor, register the bypass as a gap.
+- **Operator's words:** "A, go now"
+- **Chose:** A. Target v1.8.16-be.99 (AEF msg 129fb321). Items 7, 12, 13, 14 and the three declined ones (5, 8, 9) are kept local and re-applied; 1, 3, 6, 10, 11 dropped; 2 and 4 compared before dropping.
+
 <!-- Record decisions ONLY when choosing between alternatives.
      Skip for tasks with no meaningful choices.
      Format:
@@ -390,3 +420,7 @@ Entries 5, 8, 9 should become status `local-only` with "declined upstream (AEF T
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-3911-re-vendor-the-framework-be49---be98-to-p.md
 - **Context:** Initial task creation
+
+### 2026-12-05T19:24:04Z — status-update [task-update-agent]
+- **Change:** status: captured → started-work
+- **Change:** horizon: next → now (auto-sync)
