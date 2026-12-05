@@ -59,7 +59,7 @@ run_as_user() {  # stdin = script; prints its output
     "$RUNUSER" -u "$USER_NAME" -- env -i HOME="$UHOME" PATH=/usr/local/bin:/usr/bin:/bin bash -s
 }
 field() { printf '%s\n' "$1" | sed -n "s/^$2=//p" | tail -1; }
-has() { printf '%s\n' "$1" | grep -qx "$2"; }
+has() { grep -qx "$2" <<< "$1"; }   # T-3912: a here-string, never a pipe into grep -q under pipefail (L-387)
 
 UHOME="${HUBLINK_HOME:-}"
 if [ -z "$UHOME" ]; then

@@ -1,10 +1,19 @@
 ---
 id: T-3912
-name: "check-pipefail-grep-q ratchet is FIRING: 9 new '| grep -q' sites under pipefail since T-3631 (runme.sh 6, hub-link-provision.sh 1, runme-fixtures.sh 2)"
+name: "check-pipefail-grep-q ratchet is FIRING: 9 new '| grep -q' sites under pipefail
+  since T-3631 (runme.sh 6, hub-link-provision.sh 1, runme-fixtures.sh 2)"
 description: >
-  Found 2026-12-05 while verifying T-3906: bash scripts/check-pipefail-grep-q.sh exits 1. Sites (git blame): runme.sh 2933 (59449d8f7, 11-29), 4752 + 4779 (b01e1bd7d, 11-28), 4927 (d167da0e2, 11-17), 5102 + 5116 (68c7aafc2, 11-18); scripts/hub-link-provision.sh 62 (has()); tests/runme-fixtures.sh 3616 (4f7370b69, 11-18), 4136 (83edff68e, 12-01). Baseline is 0 for all three files. L-387: under pipefail a matching grep -q can return 141, so these read as no-match at random; runme 5102/5116 decide whether a key is revoked, 4752/4779 whether a secret exists. Fix each with grep_all / a here-string, then confirm the ratchet exits 0. Also ask why nothing surfaced it for up to 18 days (is the check in the guard layer's scheduled run?).
+  Found 2026-12-05 while verifying T-3906: bash scripts/check-pipefail-grep-q.sh exits
+  1. Sites (git blame): runme.sh 2933 (59449d8f7, 11-29), 4752 + 4779 (b01e1bd7d,
+  11-28), 4927 (d167da0e2, 11-17), 5102 + 5116 (68c7aafc2, 11-18); scripts/hub-link-provision.sh
+  62 (has()); tests/runme-fixtures.sh 3616 (4f7370b69, 11-18), 4136 (83edff68e, 12-01).
+  Baseline is 0 for all three files. L-387: under pipefail a matching grep -q can
+  return 141, so these read as no-match at random; runme 5102/5116 decide whether
+  a key is revoked, 4752/4779 whether a secret exists. Fix each with grep_all / a
+  here-string, then confirm the ratchet exits 0. Also ask why nothing surfaced it
+  for up to 18 days (is the check in the guard layer's scheduled run?).
 
-status: captured
+status: started-work
 workflow_type: build
 owner: agent
 horizon: now
@@ -38,8 +47,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-05T15:16:29Z
-last_update: 2026-12-05T15:16:51Z
-date_finished: null
+last_update: 2026-12-05T22:37:22Z
+date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -50,20 +59,36 @@ date_finished: null
 #                                 # from bvp_scores: on any driver (M3 v2-delta). Shape: list of timestamped entries.
 # cost_estimate:                  # F8 composite: 0.6×blast_radius + 0.3×tier + 0.1×effort.
 #                                 # Q2 fallback: T-shirt S/M/L/XL mapped to 2/4/6/8 when blast_radius is not yet computable.
+bvp_scores_proposed:
+  - ts: '2026-12-05T22:10:50Z'
+    estimator: bvp-estimator-v1-heuristic
+    scores:
+      D1: 0
+      D2: 0
+      D3: 0
+      D4: 0
+      F-RECALL: 0
+    rationale: D1=0 (no-signal); D2=0 (no-signal); D3=0 (no-signal); D4=0 
+      (no-signal); F-RECALL=0 (no-signal)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3912: check-pipefail-grep-q ratchet is FIRING: 9 new '| grep -q' sites under pipefail since T-3631 (runme.sh 6, hub-link-provision.sh 1, runme-fixtures.sh 2)
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+**Background / trigger:** found 2026-12-05 while verifying T-3906: `bash scripts/check-pipefail-grep-q.sh` exits 1, FIRING on three files whose baseline is 0: runme.sh 6, scripts/hub-link-provision.sh 1, tests/runme-fixtures.sh 2.
+**Problem / hypothesis:** under `set -o pipefail`, `producer | grep -q PAT` returns 141 when grep matches and exits while the producer still writes (SIGPIPE), so the pipeline reads as "no match" at random (L-387, T-3627, T-3631). The nine sites were added between 2026-11-17 and 2026-12-01 (git blame: 59449d8f7, b01e1bd7d, d167da0e2, 68c7aafc2, 4f7370b69, 83edff68e). runme.sh 5102/5116 decide whether a key is on the revocation list and 4752/4779 whether a GitHub secret exists: a false "no match" there makes runme redo or mis-report an action. The ratchet has been red for up to 18 days without a task.
+**Goal:** every one of the nine sites reads all its input (`grep_all`, a here-string, or `grep PAT >/dev/null`), behaviour otherwise unchanged; the ratchet exits 0; find out why its firing was not surfaced.
+**Expected outcome:** `bash scripts/check-pipefail-grep-q.sh` rc 0 with the baseline unchanged; runme fixtures still pass for the touched actions.
 
 ## Acceptance Criteria
 
 ### Agent
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
-- [ ] [First criterion]
-- [ ] [Second criterion]
+- [x] All nine sites converted (runme.sh 6, scripts/hub-link-provision.sh 1, tests/runme-fixtures.sh 2) with the match semantics unchanged (`-x`, `-F`, `--` kept); `bash scripts/check-pipefail-grep-q.sh` exits 0 without raising the baseline — runme + fixtures use `grep_all`, hub-link-provision's `has()` a here-string; ratchet "clean — no new or grown site; 13 remaining in 6 file(s)"
+- [x] `bash -n` clean on the three files; the full runme fixture suite passes; hub-link-provision fixtures (if any) pass — runme fixtures 510 passed / 0 failed; hub-link-provision.sh has NO fixture suite, so `has()` was checked directly under pipefail: exact line match, partial no match, empty no match, 200000-line input with an early match rc 0
+- [x] Why it went unseen is answered in the RCA (is the ratchet in the scheduled guard layer, and at what tier?) and, if nothing surfaces a red ratchet, that gap is filed or fixed
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -114,6 +139,12 @@ date_finished: null
 -->
 
 ## Verification
+
+bash scripts/check-pipefail-grep-q.sh --quiet --no-heartbeat
+bash -n runme.sh
+bash -n scripts/hub-link-provision.sh
+bash -n tests/runme-fixtures.sh
+# The full runme fixture suite takes ~25 min and is not re-run by this gate: 2026-12-05/06, 510 passed / 0 failed.
 
 # Shell commands that MUST pass before work-completed. One per line.
 # Lines starting with # are comments (skipped). Empty lines ignored.
@@ -270,6 +301,11 @@ date_finished: null
 
 ## RCA
 
+**Symptom:** `bash scripts/check-pipefail-grep-q.sh` exited 1: nine `producer | grep -q` sites under pipefail in three files with baseline 0 (runme.sh 6, scripts/hub-link-provision.sh 1, tests/runme-fixtures.sh 2), added 2026-11-17..12-01. Under pipefail such a pipeline can return 141 on a match and read as "no match" (L-387); in runme that could make "is this key revoked?" (5109/5123) or "does this secret exist?" (4759/4786) answer no when the answer is yes.
+**Root cause:** six commits by agent sessions wrote the familiar `| grep -q` shape although both files define `grep_all` for exactly this (runme.sh:30, runme-fixtures.sh:16). Nothing ran the ratchet at commit time, so the habit was never corrected.
+**Why structurally allowed:** the ratchet is a FAIL-class member of the guard layer, but `scripts/run-guard-layer.sh` does not schedule itself. Its only callers are GitHub workflows (release.yml on v* tags with `--gate release`; doc-lint.yml), whose results live on the mirror no session reads, and no release was tagged in the window. The daily release-publication canary re-runs `--only-class warn` only. So a FAIL-class static check has no local, scheduled, surfaced run between releases: red for up to 18 days with no task, alert or canary line.
+**Prevention:** the nine sites are converted (grep_all / here-string) and the ratchet is clean with the baseline unchanged, so any new site fires it again. The detection gap itself is filed as T-3917 (run the FAIL class locally on a schedule and surface FIRING), together with its sibling T-3914 (a red fixture unseen for 17 days).
+
 <!-- REQUIRED for bug-class tasks (workflow_type=build with bug-tag, OR title matches
      fix/bug/rca/broken/crash/error/regression/fail/hotfix).
      Non-bug-class tasks may leave this section empty or remove it.
@@ -364,3 +400,6 @@ date_finished: null
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-3912-check-pipefail-grep-q-ratchet-is-firing-.md
 - **Context:** Initial task creation
+
+### 2026-12-05T22:10:49Z — status-update [task-update-agent]
+- **Change:** status: captured → started-work

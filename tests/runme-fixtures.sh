@@ -3613,7 +3613,7 @@ else bad "T-3698 status no" "rc=$rc: $x"; fi
 w1_unit u-alt 77 termlink-old
 out=$(RUNME_REL_TAG=v9.9.1 RUNME_W1_UNITS="$U2" run); rc=$?; x=$(s4e "$out"); y=$(s4b "$out")
 if [ "$rc" = 0 ] && echo "$x" | grep_all 'OK      u-alt: runs v9.9.1 (pid 177), status binary verified' \
-   && ! echo "$y" | grep -q 'u-alt restarted'; then
+   && ! echo "$y" | grep_all 'u-alt restarted'; then
     ok "T-3698: restart => a unit on old code goes back onto the selected release and is verified"
 else bad "T-3698 restart" "rc=$rc: $x $y"; fi
 
@@ -4133,7 +4133,7 @@ chmod +x "$F/remote-rec"; rm -f "$F/hubs-contacted" "$F/deploys"
 out=$(RUNME_FLEET_HUBS="fake-hub held-hub" RUNME_FLEET_REMOTE="$F/remote-rec" run); rc=$?
 if echo "$out" | grep_all 'HELD    held-hub: owner has not agreed (fixture) — nothing sent to it (scripts/fleet-hold.list, T-3887)' \
    && [ "$(echo "$out" | grep -c 'HELD    held-hub')" = 1 ] && ! grep -qx held-hub "$F/hubs-contacted" 2>/dev/null \
-   && ! grep -q held-hub "$F/deploys" 2>/dev/null && ! echo "$out" | grep -v 'HELD    held-hub' | grep -q 'held-hub'; then
+   && ! grep -q held-hub "$F/deploys" 2>/dev/null && ! echo "$out" | grep -v 'HELD    held-hub' | grep_all 'held-hub'; then
     ok "fleet hold: a held host gets one HELD line and is never contacted by actions 6/22b/23/24 (T-3887)"; else bad "fleet hold runme" "rc=$rc: $(echo "$out" | grep held-hub | head -5)"; fi
 # the re-mint script on its own: a held host, even named with --hub, is never contacted
 cat > "$TMP/remint-remote" <<EOS

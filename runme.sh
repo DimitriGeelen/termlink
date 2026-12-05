@@ -2937,7 +2937,7 @@ main_session_relaunch() {
     if [ -z "$lines" ]; then
         say "  skip    no live main Claude session for this project in a TermLink PTY; it binds its sidecar at its next start"; SKIPPED=$((SKIPPED+1)); return
     fi
-    if printf '%s\n' "$lines" | awk -F'\t' '$2=="1"' | grep -q .; then
+    if printf '%s\n' "$lines" | awk -F'\t' '$2=="1"' | grep_all .; then
         say "  skip    the main Claude session (pid $(printf '%s\n' "$lines" | awk -F'\t' '$2=="1"{print $1; exit}')) already runs with its sidecar socket"; SKIPPED=$((SKIPPED+1)); return
     fi
     n="$(printf '%s\n' "$lines" | grep -c .)"
@@ -4756,7 +4756,7 @@ homebrew_tap() {
     else
         say "  skip    $TAP_REPO exists and is public"; SKIPPED=$((SKIPPED+1))
     fi
-    if $TAP_GH secret list -R "$TAP_SRC_REPO" 2>/dev/null | awk '{print $1}' | grep -qx "$TAP_SECRET"; then
+    if $TAP_GH secret list -R "$TAP_SRC_REPO" 2>/dev/null | awk '{print $1}' | grep_all -x "$TAP_SECRET"; then
         say "  skip    $TAP_SECRET is already set on $TAP_SRC_REPO"; SKIPPED=$((SKIPPED+1)); return
     fi
     if [ "$DRY_RUN" = "1" ]; then
@@ -4783,7 +4783,7 @@ homebrew_tap() {
         token=""; say "  FAILED  gh secret set $TAP_SECRET on $TAP_SRC_REPO failed; nothing stored"; FAILED=$((FAILED+1)); return
     fi
     token=""
-    if $TAP_GH secret list -R "$TAP_SRC_REPO" 2>/dev/null | awk '{print $1}' | grep -qx "$TAP_SECRET"; then
+    if $TAP_GH secret list -R "$TAP_SRC_REPO" 2>/dev/null | awk '{print $1}' | grep_all -x "$TAP_SECRET"; then
         say "  OK      $TAP_SECRET stored on $TAP_SRC_REPO and listed; the next release's Homebrew tap job uses it"; DONE=$((DONE+1))
     else
         say "  FAILED  $TAP_SECRET was set but is not listed on $TAP_SRC_REPO"; FAILED=$((FAILED+1))
@@ -4931,7 +4931,7 @@ WIDEN_TEXT="Yes, you may close the task yourself. -- of course assuming you got 
 widen_active() {  # rc 0 when `delegation list` shows an active T-3800 widening over all three tasks
     local out
     out="$(cd "$PROJECT_ROOT" && python3 "$WIDEN_PY" delegation list 2>/dev/null)" || return 2
-    printf '%s\n' "$out" | grep ' widening active ' | grep -F 'ruling=T-3800 ' | grep -qF "tasks=$WIDEN_TASKS "
+    printf '%s\n' "$out" | grep ' widening active ' | grep -F 'ruling=T-3800 ' | grep_all -F "tasks=$WIDEN_TASKS "
 }
 
 widen_t3800() {
@@ -5106,7 +5106,7 @@ revocations_apply() {
         if [ -z "$fp" ]; then
             say "  FAILED  $agent: the public key in the row is not hex"; FAILED=$((FAILED+1)); continue
         fi
-        if "$REVOKE_TL" hub revocation show --json 2>/dev/null | grep -q -- "$fp"; then
+        if "$REVOKE_TL" hub revocation show --json 2>/dev/null | grep_all -- "$fp"; then
             say "  skip    $agent: key $fp already revoked"; SKIPPED=$((SKIPPED+1)); continue
         fi
         if [ "$DRY_RUN" = "1" ]; then
@@ -5120,7 +5120,7 @@ revocations_apply() {
                 > /tmp/.runme-revoke-out 2>&1; then
             say "  FAILED  $agent: hub refused the revocation: $(tail -1 /tmp/.runme-revoke-out)"; FAILED=$((FAILED+1)); continue
         fi
-        if "$REVOKE_TL" hub revocation show --json 2>/dev/null | grep -q -- "$fp"; then
+        if "$REVOKE_TL" hub revocation show --json 2>/dev/null | grep_all -- "$fp"; then
             say "  OK      $agent: key $fp revoked ($ref); every receiver refuses it from its next pull"; DONE=$((DONE+1))
         else
             say "  FAILED  $agent: the revoke exited 0 but the hub's signed list does not name $fp"; FAILED=$((FAILED+1))
