@@ -16,12 +16,12 @@ description: >
   verbs), via the same authenticated remote path other --hub verbs use; Observe scope
   and token_file profiles must work; test; then tell AEF (T-5590).
 
-status: started-work
+status: work-completed
 workflow_type: build
 owner: agent
-horizon: now
+horizon: null
 tags: []
-components: []
+components: [crates/termlink-cli/src/cli.rs, crates/termlink-cli/src/commands/infrastructure.rs]
 related_tasks: []
 # write_set:                      # T-3512: optional — globs (relative to PROJECT_ROOT)
 #                                 # naming the files this task intends to write. Declared
@@ -50,8 +50,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-05T19:31:27Z
-last_update: 2026-12-05T20:30:25Z
-date_finished:
+last_update: 2026-12-05T20:55:35Z
+date_finished: 2026-12-05T20:55:35Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -92,7 +92,7 @@ bvp_scores_proposed:
 - [x] `hub inbox consumers` takes `--hub <profile|addr>` and calls `inbox.consumers` on that hub with authentication; no `--hub` = local socket as before; `bind` / `unbind` have no `--hub` — `hub_inbox_call` (infrastructure.rs) decides; remote goes through channel::hub_socket + rpc_call_authed, like every other --hub verb
 - [x] A hub that cannot be reached or does not authenticate exits non-zero with the reason (never "no reader in the window"); test covers the argument parsing and the local/remote choice — t3913_consumers_hub_reaches_the_call_and_bind_never_takes_one (bind/unbind --hub rejected by clap); target/debug probe: `--hub 127.0.0.1:9` → "inbox.consumers on hub 127.0.0.1:9: I/O error: Connection refused", rc 1; `--hub ring20-management` and `--hub 192.168.10.122:9100` return .122's lists
 - [x] termlink (CLI) tests pass, clippy clean — 1542 passed / 0 failed; clippy -D warnings clean
-- [ ] Live after the operator's runme install: from .107 the verb with `--hub ring20-management` returns .122's list for an inbox there (strength proven or claimed per reader), and the answer is sent to AEF (T-5590)
+- [x] Live after the operator's runme install: from .107 the verb with `--hub ring20-management` returns .122's list for an inbox there (strength proven or claimed per reader), and the answer is sent to AEF (T-5590) — runme-20261205T204316Z-2301100 rc=0 installed 0.12.13+528.gb29e3388c (3 host copies, hub, 2 W1 sidecars, 3 fleet hubs); installed binary: 150's inbox on .122 → two readers, both "(unnamed) claimed"; local claude-termlink inbox → proven. AEF told (msg 17e8bd95, RECEIVED).
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -400,3 +400,16 @@ grep -q 'pub(crate) fn hub_inbox_call' crates/termlink-cli/src/commands/infrastr
 
 ### 2026-12-05T20:22:37Z — status-update [task-update-agent]
 - **Change:** status: captured → started-work
+
+### 2026-12-05T20:55:35Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-c39eb837
+- **Timestamp:** 2026-12-05T20:56:04Z
+- **Catalogue:** v1.3-seed
+- **Overall:** PASS
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** none
