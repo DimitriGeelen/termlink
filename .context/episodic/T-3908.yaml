@@ -1,0 +1,85 @@
+# ============================================================================
+# EPISODIC MEMORY - T-3908: agent contact / channel dm: refuse instead of posting to the local hub when the recipient has no LIVE presence and no --hub was given (T-3903 GO)
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-05T01:00:34Z
+# ============================================================================
+
+task_id: T-3908
+task_name: "agent contact / channel dm: refuse instead of posting to the local hub when the recipient has no LIVE presence and no --hub was given (T-3903 GO)"
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-12-04T23:37:14Z
+completed: 2026-12-05T01:00:03Z
+duration_days: 1
+updates_count: 3
+first_commit: 2026-12-05T01:38:45+01:00
+last_commit: 2026-12-05T01:38:45+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  agent contact (CLI + MCP) refuses a fingerprint with no LIVE presence, no local identity and no --hub instead of posting to the local hub (T-3903 GO); shared fp_contact_route + unit test + mutant; MCP preflight test updated; 3349/0, clippy clean
+
+# Key outcomes
+outcomes:
+  - 'One pure decision function in termlink-session (`fleet_presence::fp_contact_route`: Fleet / Local / Refuse) with a unit test covering: no presence + foreign fp = Refuse, LIVE presence = Fleet, own fp = Local, locally registered fp = Local; a mutant returning Local for the unknown case fails the test (mutant rc 101 at fleet_presence.rs:354)'
+  - 'CLI `agent contact --target-fp` and MCP `termlink_agent_contact` (target_fp) both use it: Refuse exits non-zero / returns an error with the fix named and posts nothing (dry-run included); explicit hub unchanged. Probed with target/debug/termlink on .107: foreign fp no hub rc 1 "not sent: …"; --json error object; `--hub 192.168.10.122:9100` dry-run ok; own host fp dry-run ok. MCP: mcp_integration test_agent_contact_reachability_preflight asserts the refusal, then the preflight with an explicit hub.'
+  - 'termlink-session, termlink (CLI) and termlink-mcp tests pass (3349 passed, 0 failed after the one MCP test that relied on the old fallback was updated); clippy -D warnings clean on the three crates'
+  - 'Doc note: `dm:` rails are keyed by the host-shared fingerprint and are not a mail route between projects on different hubs (docs/operations/termlink-skills-reference.md or the agent-contact section it points to)'
+  - 'Live after the operator''s runme install: on .107, `termlink agent contact --target-fp 9219671e28054458 --dry-run` style probe with no --hub is refused; the same with `--hub ring20-management` is accepted (dry-run, nothing posted) — runme-20261205T004618Z-3038516 rc=0 installed 0.12.13+516.gd3c9fb272 (3 host copies, hub, 2 W1 sidecars, 3 fleet hubs); installed binary: no hub rc 1 "not sent: …", `--hub ring20-management` dry_run true rc 0'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  # No challenges detected in commit messages
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.tasks/active/T-3908-agent-contact--channel-dm-refuse-instead.md'
+  - 'crates/termlink-cli/src/commands/agent.rs'
+  - 'crates/termlink-mcp/src/tools.rs'
+  - 'crates/termlink-mcp/tests/mcp_integration.rs'
+  - 'crates/termlink-session/src/fleet_presence.rs'
+  - 'docs/operations/termlink-skills-reference.md'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-12-05T01:38:45'
+    action: 'T-3908: agent contact (CLI + MCP) refuses a fingerprint with no LIVE presence, no local identity and no --hub instead of posting to the local hub (T-3903 GO); shared fp_contact_route + unit test + mutant; MCP preflight test updated; 3349/0, clippy clean'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 1 commit(s), 82 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 82
+  commits: 2
+  files_changed: 9
+  lines_added: 300
+  lines_removed: 32
+  footprint_refreshed_at: '2026-12-05T01:00:45Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-3908-agent-contact--channel-dm-refuse-instead.md
+generated_by: context-agent-hybrid

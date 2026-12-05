@@ -11,12 +11,12 @@ description: >
   hub>, or the sidecar route); explicit --hub keeps working; unit tests; doc note
   that dm: rails are host-keyed.
 
-status: started-work
+status: work-completed
 workflow_type: build
 owner: agent
-horizon: now
+horizon: null
 tags: []
-components: []
+components: [crates/termlink-cli/src/commands/agent.rs, crates/termlink-mcp/src/tools.rs, crates/termlink-mcp/tests/mcp_integration.rs, crates/termlink-session/src/fleet_presence.rs]
 related_tasks: []
 # write_set:                      # T-3512: optional — globs (relative to PROJECT_ROOT)
 #                                 # naming the files this task intends to write. Declared
@@ -45,8 +45,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-04T23:37:14Z
-last_update: 2026-12-05T00:38:45Z
-date_finished:
+last_update: 2026-12-05T01:00:03Z
+date_finished: 2026-12-05T01:00:03Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -88,7 +88,7 @@ bvp_scores_proposed:
 - [x] CLI `agent contact --target-fp` and MCP `termlink_agent_contact` (target_fp) both use it: Refuse exits non-zero / returns an error with the fix named and posts nothing (dry-run included); explicit hub unchanged. Probed with target/debug/termlink on .107: foreign fp no hub rc 1 "not sent: …"; --json error object; `--hub 192.168.10.122:9100` dry-run ok; own host fp dry-run ok. MCP: mcp_integration test_agent_contact_reachability_preflight asserts the refusal, then the preflight with an explicit hub.
 - [x] termlink-session, termlink (CLI) and termlink-mcp tests pass (3349 passed, 0 failed after the one MCP test that relied on the old fallback was updated); clippy -D warnings clean on the three crates
 - [x] Doc note: `dm:` rails are keyed by the host-shared fingerprint and are not a mail route between projects on different hubs (docs/operations/termlink-skills-reference.md or the agent-contact section it points to)
-- [ ] Live after the operator's runme install: on .107, `termlink agent contact --target-fp 9219671e28054458 --dry-run` style probe with no --hub is refused; the same with `--hub ring20-management` is accepted (dry-run, nothing posted)
+- [x] Live after the operator's runme install: on .107, `termlink agent contact --target-fp 9219671e28054458 --dry-run` style probe with no --hub is refused; the same with `--hub ring20-management` is accepted (dry-run, nothing posted) — runme-20261205T004618Z-3038516 rc=0 installed 0.12.13+516.gd3c9fb272 (3 host copies, hub, 2 W1 sidecars, 3 fleet hubs); installed binary: no hub rc 1 "not sent: …", `--hub ring20-management` dry_run true rc 0
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -398,3 +398,16 @@ grep -q 'T-3903 / T-3908' docs/operations/termlink-skills-reference.md
 
 ### 2026-12-05T00:25:30Z — status-update [task-update-agent]
 - **Change:** status: captured → started-work
+
+### 2026-12-05T01:00:03Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-10fcc068
+- **Timestamp:** 2026-12-05T01:00:19Z
+- **Catalogue:** v1.3-seed
+- **Overall:** PASS
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** none

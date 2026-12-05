@@ -26341,3 +26341,21 @@ scan_id: R-b84bedb7
 task_id: T-3909
 payload:
   task_file: .tasks/active/T-3909-runme-action-3-a-decision-already-record.md
+---
+kind: scan_emitted
+timestamp: '2026-12-05T01:00:19Z'
+scan_id: R-10fcc068
+task_id: T-3908
+payload:
+  overall: PASS
+  finding_count: 0
+  suppressed_count: 0
+  auto_ticked_count: 0
+  catalogue_version: v1.3-seed
+---
+kind: verdict_recorded
+timestamp: '2026-12-05T01:00:19Z'
+scan_id: R-10fcc068
+task_id: T-3908
+payload:
+  task_file: .tasks/active/T-3908-agent-contact--channel-dm-refuse-instead.md
