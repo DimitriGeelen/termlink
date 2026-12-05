@@ -1,0 +1,82 @@
+# ============================================================================
+# EPISODIC MEMORY - T-3909: runme action 3: a decision already recorded but not closed is finished with fw inception sweep and verified in completed/ (T-3903 GO close was gate-blocked)
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-05T00:11:33Z
+# ============================================================================
+
+task_id: T-3909
+task_name: "runme action 3: a decision already recorded but not closed is finished with fw inception sweep and verified in completed/ (T-3903 GO close was gate-blocked)"
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-12-04T23:38:13Z
+completed: 2026-12-05T00:11:20Z
+duration_days: 1
+updates_count: 2
+first_commit: 2026-12-05T01:11:12+01:00
+last_commit: 2026-12-05T01:11:12+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  runme action 3b finishes an inception whose decision is recorded but whose close was gate-blocked (fw inception sweep, verified on disk; refuses a task with no recorded GO/NO-GO); 5 fixture cases, suite 510/0; T-3903 closed by runme-20261205T000413Z rc=0 and its entry removed
+
+# Key outcomes
+outcomes:
+  - 'A recorded-but-open go/no-go decision is finished through `fw inception sweep` and verified in completed/ + work-completed on disk; already closed skips; no recorded GO/NO-GO is refused (so defer and undecided tasks are never touched); dry-run changes nothing. Built as a separate action 3b (`finish_decided`, list FINISH_DECIDED) rather than inside `record_decision`, so action 3 and its fixtures keep their meaning.'
+  - 'Fixture cases in tests/runme-fixtures.sh (hermetic, RUNME_TEST_FINISH_DECIDED + RUNME_FW/RUNME_TASKS_DIR): dry-run, unverified close FAILED exit 1, closed-and-verified, second run skips, undecided refused. Suite: 510 passed, 0 failed (2026-12-05).'
+  - 'T-3903 entry carried the place the ruling is recorded; live: runme-20261205T000413Z-2570903 rc=0 shows "OK closed and verified: T-3903 (decision was already recorded)" and T-3903 is in completed/. Entry then removed (history line kept).'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  - description: 'runme action 3b finishes an inception whose decision is recorded but whose close was gate-blocked (fw inception sweep, verified on disk; refuses a task with no recorded GO/NO-GO); 5 fixture cases, suite 510/0; T-3903 closed by runme-20261205T000413Z rc=0 and its entry removed'
+    source: git-mined
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.context/episodic/T-3903.yaml'
+  - '.context/working/feedback-stream.yaml'
+  - '.tasks/active/T-3909-runme-action-3-a-decision-already-record.md'
+  - '.tasks/completed/T-3903-mail-posted-to-a-107-local-dm-topic-addr.md'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-12-05T01:11:12'
+    action: 'T-3909: runme action 3b finishes an inception whose decision is recorded but whose close was gate-blocked (fw inception sweep, verified on disk; refuses a task with no recorded GO/NO-GO); 5 fixture cases, suite 510/0; T-3903 closed by runme-20261205T000413Z rc=0 and its entry removed'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 1 commit(s), 33 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 33
+  commits: 2
+  files_changed: 8
+  lines_added: 737
+  lines_removed: 8
+  footprint_refreshed_at: '2026-12-05T00:11:52Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-3909-runme-action-3-a-decision-already-record.md
+generated_by: context-agent-hybrid

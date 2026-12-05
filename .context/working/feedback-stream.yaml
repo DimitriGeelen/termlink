@@ -26323,3 +26323,21 @@ task_id: T-3903
 payload:
   overall: CONTRADICTED
   claim_count: 3
+---
+kind: scan_emitted
+timestamp: '2026-12-05T00:11:22Z'
+scan_id: R-b84bedb7
+task_id: T-3909
+payload:
+  overall: PASS
+  finding_count: 0
+  suppressed_count: 0
+  auto_ticked_count: 0
+  catalogue_version: v1.3-seed
+---
+kind: verdict_recorded
+timestamp: '2026-12-05T00:11:22Z'
+scan_id: R-b84bedb7
+task_id: T-3909
+payload:
+  task_file: .tasks/active/T-3909-runme-action-3-a-decision-already-record.md

@@ -611,6 +611,62 @@ if [ "${#APPROVED_DECISIONS[@]}" -gt 0 ]; then
 fi
 
 # ---------------------------------------------------------------------------
+# ACTION 3b — finish an inception whose decision is recorded but whose close was blocked (T-3909)
+#
+# The operator rules in Watchtower; the decision is written, then the close runs through
+# every gate. When a gate holds it, the page says "decision saved, completion blocked" and
+# names `fw inception sweep <id>` for the operator's terminal: an agent session cannot close
+# an operator-owned task (T-3586). Action 3 skips such a task (its Decision line exists).
+# One "T-ID|where the ruling is recorded" per entry, added only after the agent fixed the
+# blocker. Refused unless the task file already carries a GO or NO-GO Decision: this action
+# never records a ruling, it only finishes one. Verified on disk: the task must be in
+# completed/ with status work-completed. Remove the entry once the log shows it closed.
+# RUNME_TEST_FINISH_DECIDED is a FIXTURE seam; when SET (even empty) it replaces the list.
+# ---------------------------------------------------------------------------
+# T-3903 = GO (Watchtower 2026-12-04T23:36:57Z, commit 980f59db8; blocked by an unqualified foreign
+#   task id, fixed) closed 2026-12-05 (log runme-20261205T000413Z-2570903, rc=0) and removed.
+FINISH_DECIDED=()
+if [ -n "${RUNME_TEST_FINISH_DECIDED+x}" ]; then
+    FINISH_DECIDED=()
+    [ -n "$RUNME_TEST_FINISH_DECIDED" ] && mapfile -t FINISH_DECIDED <<< "$RUNME_TEST_FINISH_DECIDED"
+fi
+
+# finish_decided <T-ID> <where the ruling is recorded>
+finish_decided() {
+    local id="$1" where="$2" done_f act_f
+    done_f=$(ls "$TASKS_DIR"/completed/"$id"-*.md 2>/dev/null | head -1)
+    if [ -n "$done_f" ] && grep -q '^status: work-completed' "$done_f"; then
+        say "  skip    already closed: $id"; SKIPPED=$((SKIPPED+1)); return
+    fi
+    act_f=$(ls "$TASKS_DIR"/active/"$id"-*.md 2>/dev/null | head -1)
+    if [ -z "$act_f" ]; then
+        say "  FAILED  $id is in neither active/ nor completed/"; FAILED=$((FAILED+1)); return
+    fi
+    if ! grep -qE '^\*\*Decision\*\*: (GO|NO-GO)$' "$act_f"; then
+        say "  FAILED  $id carries no recorded GO or NO-GO decision: nothing to finish, nothing run ($where)"; FAILED=$((FAILED+1)); return
+    fi
+    if [ "$DRY_RUN" = "1" ]; then
+        say "  [DRY]   would finish the close of $id (decision already recorded: $where)"; DONE=$((DONE+1)); return
+    fi
+    "$FW" inception sweep "$id" >/tmp/.runme-sweep-"$id" 2>&1
+    done_f=$(ls "$TASKS_DIR"/completed/"$id"-*.md 2>/dev/null | head -1)
+    # Verify the result, not fw's exit code: the close must be visible on disk.
+    if [ -n "$done_f" ] && grep -q '^status: work-completed' "$done_f"; then
+        say "  OK      closed and verified: $id (decision was already recorded)"; DONE=$((DONE+1))
+    else
+        say "  FAILED  $id did not land in completed/ as work-completed; a gate still holds it (fw output: /tmp/.runme-sweep-$id)"
+        FAILED=$((FAILED+1))
+    fi
+}
+
+if [ "${#FINISH_DECIDED[@]}" -gt 0 ]; then
+    head2 "3b. Finish inceptions already decided (T-3909)"
+    for entry in "${FINISH_DECIDED[@]}"; do
+        [ -n "$entry" ] && finish_decided "${entry%%|*}" "${entry#*|}"
+    done
+fi
+
+# ---------------------------------------------------------------------------
 # ACTION 4 — install the current termlink build into every termlink on this host
 # (T-3287, widened by T-3289)
 #

@@ -221,6 +221,10 @@ if [ "$1 $2" = "inception decide" ]; then   # T-3285: record like fw does, on di
     f=$(ls "$RUNME_TASKS_DIR"/active/"$3"-*.md 2>/dev/null | head -1); [ -n "$f" ] || exit 1
     printf '\n## Decision\n\n**Decision**: %s\n' "$(printf '%s' "$4" | tr '[:lower:]' '[:upper:]')" >> "$f"; exit 0
 fi
+if [ "$1 $2" = "inception sweep" ]; then    # T-3909: close like fw does, on disk
+    f=$(ls "$RUNME_TASKS_DIR"/active/"$3"-*.md 2>/dev/null | head -1); [ -n "$f" ] || exit 1
+    sed -i "s/^status: .*/status: work-completed/" "$f"; mv "$f" "$RUNME_TASKS_DIR/completed/"; exit 0
+fi
 [ "$1 $2" = "task update" ] || exit 9
 id="$3"; new="$5"
 f=$(ls "$RUNME_TASKS_DIR"/active/"$id"-*.md 2>/dev/null | head -1)
@@ -313,6 +317,7 @@ export RUNME_TEST_DECISIONS="T-9055"
 # T-3285: approved inception decisions go through their own seam (SET replaces the real list).
 printf -- '---\nid: T-9284\nworkflow_type: inception\n---\n' > "$TMP/tasks/active/T-9284-fixture.md"
 export RUNME_TEST_APPROVED_DECISIONS="T-9284|go|fixture approved decision"
+export RUNME_TEST_FINISH_DECIDED=""   # T-3909: action 3b is off unless a case sets it (never the real list)
 # T-3592 action 2b: hand-backs go through their own seam (SET replaces the real list).
 # Default = empty, so ordinary cases run no hand-back and never touch a real task.
 export RUNME_TEST_HANDBACKS=""
@@ -4153,6 +4158,35 @@ PROJECT_ROOT="$NP" python3 "$NH" --event finish --run-id runme-1-2 --log /x/runm
 PROJECT_ROOT="$NP" python3 "$NH" --event finish --run-id runme-1-2 --log /x/runme-1-2.log --rc 0 >/dev/null 2>&1; r3=$?
 PROJECT_ROOT="$NP" python3 "$NH" --event finish --run-id 'bad id' --log /x --rc 0 >/dev/null 2>&1; r4=$?
 if [ "$r1" = 0 ] && [ -n "$f" ] && grep -q '"notice": true' "$f" && grep -q '010-termlink-runme' "$f" && [ "$r2" = 0 ] && [ "$r3" = 1 ] && [ "$r4" = 2 ]; then ok "runme-notice.py: stored as a notice from 010-termlink-runme; same again 0; same id other content refused 1; bad id 2 (T-3884)"; else bad "runme-notice.py" "r1=$r1 r2=$r2 r3=$r3 r4=$r4 f=$f"; fi
+
+# ---------------------------------------------------------------------------
+# T-3909 (action 3b): a decision already recorded, close blocked earlier -> finished by
+# `fw inception sweep` and verified on disk. It never records a ruling itself.
+# ---------------------------------------------------------------------------
+mk3909() { printf -- '---\nid: %s\nstatus: started-work\n---\n%s' "$1" "$2" > "$TMP/tasks/active/$1-fixture.md"; }
+mk3909 T-9390 $'\n## Decision\n\n**Decision**: GO\n'
+out=$(RUNME_TEST_FINISH_DECIDED="T-9390|fixture ruling" run --dry-run); rc=$?
+if echo "$out" | grep_all "\[DRY\]   would finish the close of T-9390" && [ -f "$TMP/tasks/active/T-9390-fixture.md" ]; then
+    ok "3b dry-run names the close and moves nothing (T-3909)"
+else bad "3b dry-run" "rc=$rc: $(echo "$out" | grep T-9390)"; fi
+out=$(RUNME_FW="$TMP/noop-fw" RUNME_TEST_FINISH_DECIDED="T-9390|fixture ruling" run); rc=$?
+if [ "$rc" = "1" ] && echo "$out" | grep_all "FAILED  T-9390 did not land in completed/"; then
+    ok "3b: a sweep that reports success but moves nothing => FAILED, exit 1 (T-3909)"
+else bad "3b unverified close is a failure" "rc=$rc: $(echo "$out" | grep T-9390)"; fi
+out=$(RUNME_TEST_FINISH_DECIDED="T-9390|fixture ruling" run); rc=$?
+if [ "$rc" = "0" ] && echo "$out" | grep_all "OK      closed and verified: T-9390" && grep -q '^status: work-completed' "$TMP/tasks/completed/T-9390-fixture.md"; then
+    ok "3b: a recorded GO still in active/ is closed and verified in completed/ (T-3909)"
+else bad "3b close" "rc=$rc: $(echo "$out" | grep T-9390)"; fi
+out=$(RUNME_TEST_FINISH_DECIDED="T-9390|fixture ruling" run); rc=$?
+if [ "$rc" = "0" ] && echo "$out" | grep_all "skip    already closed: T-9390"; then
+    ok "3b: second run skips (idempotent) (T-3909)"
+else bad "3b idempotent" "rc=$rc: $(echo "$out" | grep T-9390)"; fi
+mk3909 T-9391 $'\n## Recommendation\n\n**Recommendation:** GO\n'
+out=$(RUNME_TEST_FINISH_DECIDED="T-9391|fixture, never ruled" run); rc=$?
+if [ "$rc" = "1" ] && echo "$out" | grep_all "FAILED  T-9391 carries no recorded GO or NO-GO decision" && [ -f "$TMP/tasks/active/T-9391-fixture.md" ]; then
+    ok "3b: no recorded decision => refused, nothing run, exit 1 (a recommendation is not a ruling) (T-3909)"
+else bad "3b refuses an undecided task" "rc=$rc: $(echo "$out" | grep T-9391)"; fi
+rm -f "$TMP/tasks/active/T-9391-fixture.md"
 
 echo ""
 echo "----------------------------------------"

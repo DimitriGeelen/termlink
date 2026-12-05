@@ -4,10 +4,10 @@ name: "runme action 3: a decision already recorded but not closed is finished wi
 description: >
   The operator ruled T-3903 GO in Watchtower; the decision was saved but completion was blocked by a gate (an unqualified foreign task id, fixed). T-3903 is operator-owned, so an agent session cannot close it; the framework prints 'fw inception sweep T-3903' for the operator. Project rule (T-3272): operator commands go through /opt/termlink/runme.sh. record_decision skips as soon as the Decision line exists, so it never finishes such a task. Extend it: Decision recorded (go/no-go) and the task still in active/ -> run fw inception sweep, verify it is in completed/ as work-completed. Fixture cases through RUNME_TEST_APPROVED_DECISIONS.
 
-status: started-work
+status: work-completed
 workflow_type: build
 owner: agent
-horizon: now
+horizon: null
 tags: []
 components: []
 related_tasks: []
@@ -38,8 +38,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-04T23:38:13Z
-last_update: 2026-12-05T00:11:11Z
-date_finished: null
+last_update: 2026-12-05T00:11:20Z
+date_finished: 2026-12-05T00:11:20Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -376,3 +376,16 @@ test -n "$(ls .tasks/completed/T-3903-*.md 2>/dev/null)"
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-3909-runme-action-3-a-decision-already-record.md
 - **Context:** Initial task creation
+
+### 2026-12-05T00:11:20Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-b84bedb7
+- **Timestamp:** 2026-12-05T00:11:22Z
+- **Catalogue:** v1.3-seed
+- **Overall:** PASS
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** none
