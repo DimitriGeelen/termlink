@@ -26377,3 +26377,21 @@ scan_id: R-f0984a3f
 task_id: T-3906
 payload:
   task_file: .tasks/active/T-3906-agent-chat-arc-recentsh-shows-0-recent-p.md
+---
+kind: scan_emitted
+timestamp: '2026-12-05T19:55:45Z'
+scan_id: R-c66c275e
+task_id: T-3911
+payload:
+  overall: PASS
+  finding_count: 0
+  suppressed_count: 0
+  auto_ticked_count: 0
+  catalogue_version: v1.3-seed
+---
+kind: verdict_recorded
+timestamp: '2026-12-05T19:55:45Z'
+scan_id: R-c66c275e
+task_id: T-3911
+payload:
+  task_file: .tasks/active/T-3911-re-vendor-the-framework-be49---be98-to-p.md

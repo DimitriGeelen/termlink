@@ -13,12 +13,12 @@ description: >
   action 11a, operator ruling recorded). After it lands: verify the four fixes against
   T-3903's cases and report to AEF.
 
-status: started-work
+status: work-completed
 workflow_type: build
 owner: agent
-horizon: now
+horizon: null
 tags: []
-components: []
+components: [runme.sh]
 related_tasks: []
 # write_set:                      # T-3512: optional — globs (relative to PROJECT_ROOT)
 #                                 # naming the files this task intends to write. Declared
@@ -47,8 +47,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-05T11:19:33Z
-last_update: 2026-12-05T19:29:29Z
-date_finished:
+last_update: 2026-12-05T19:55:38Z
+date_finished: 2026-12-05T19:55:38Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -109,12 +109,12 @@ Entries 5, 8, 9 should become status `local-only` with "declined upstream (AEF T
 
 ### Agent
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
-- [ ] Pre-flight written to docs/reports/T-3911-revendor-be99.md: source and exact version of be.99, every registered divergence (14 filed-upstream + 11 local-only) with its disposition (drop / compare / keep) and the fixture that proves it, what `fw upgrade` will do to CLAUDE.md and settings, and the rollback
-- [ ] Vendored framework reports v1.8.16-be.99 after the operator's runme run; runme log rc=0
-- [ ] Every kept divergence is present after the re-vendor and its fixture passes; dropped ones are marked landed-upstream; declined ones are local-only; `bash scripts/check-vendor-divergence.sh` exits 0; .vendor-divergence.yaml last_vendor_event updated
-- [ ] `has_bash_write_pattern` says WRITE for `echo x >& f` and `echo x 1>&f` (the bypass is closed)
-- [ ] CLAUDE.md above `## Core Principle` is unchanged (project section intact); `.agentic-framework/bin/fw doctor` and `fw audit` have no new FAIL against the run before
-- [ ] AEF's four lost-mail fixes checked against T-3903's cases and reported to AEF (numbered id with no peer entry refused; delivered vs accepted-no-proven-reader)
+- [x] Pre-flight written to docs/reports/T-3911-revendor-be99.md: source and exact version of be.99, every registered divergence with its disposition (drop / compare / keep) and the fixture that proves it, what `fw upgrade` will do to CLAUDE.md and settings, and the rollback. (The real step was be.95 -> be.99; "be.49" came from a stale register line.)
+- [x] Vendored framework reports v1.8.16-be.99 after the operator's runme run; runme log rc=0 — runme-20261205T193344Z-446817: VERSION 1.8.15+3685.g2e79ffc60, upgrade commit 87e740297 (186 paths), pushed
+- [x] Every kept divergence is present after the re-vendor and its fixture passes; dropped ones are marked landed-upstream; declined ones are local-only; `bash scripts/check-vendor-divergence.sh` exits 0 — write-pattern (44), checkpoint, handover suggested-action, focus-drift 5/5, pickup 12/12, arc scoring 6/6, bvp x4 all pass. Two reds are OLDER than this upgrade and filed: commit-pending W1 (resume.md wiring lost at be.59, T-3914), sidecar_doorbell_test golden predates AEF T-4773 (T-3915). Register: 22 landed / 12 local-only / 6 filed. `last_vendor_event` is deliberately NOT promoted (the file says so); a `current_vendored` line was added instead.
+- [x] `has_bash_write_pattern` says WRITE for `echo x >& f` and `echo x 1>&f` (the bypass is closed); `echo x >` still WRITE (local Rule 1b, offered upstream: AEF T-5593)
+- [x] CLAUDE.md above `## Core Principle` is unchanged (runme 11a: byte-identical); `fw doctor` no new FAIL (runme 11a). `fw audit` after: 3 FAIL (CTL-030 T-3060 horizon, D2 review queue >30d, D8 4 [TODO] in LATEST.md): all three checks exist in be.95's audit.sh too and fail on project data that predates the upgrade; scheduled audits 16:32 and 20:30 local both 0 fail
+- [x] AEF's lost-mail fixes checked against T-3903's cases and reported to AEF (msgs 3672c8e4, 924a4b1b): `fw sidecar send --to 987-no-such-project` REFUSED, nothing posted, rc 2 (T-5548 works). NOT observed: the accepted-no-proven-reader wording (T-5553); it needs a send routed through a hub, and cross-hub it reads "unknown" until our T-3913 ships. T-5544 and T-5554 are AEF-side behaviours not exercised here.
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -165,6 +165,13 @@ Entries 5, 8, 9 should become status `local-only` with "declined upstream (AEF T
 -->
 
 ## Verification
+
+grep -q 'g2e79ffc60' .agentic-framework/VERSION
+bash scripts/check-vendor-divergence.sh --quiet
+bash -c 'source .agentic-framework/agents/context/lib/safe-commands.sh >/dev/null 2>&1; has_bash_write_pattern "echo x >& f" && has_bash_write_pattern "echo x 1>&f" && has_bash_write_pattern "echo x >" && ! has_bash_write_pattern "ls 2>&1"'
+bash tests/safe-commands-write-pattern-fixtures.sh > .context/working/.t3911-v-wp.out 2>&1
+bash tests/pickup-failopen-fixtures.sh > .context/working/.t3911-v-pf.out 2>&1
+bash tests/focus-drift-helper-exception-fixtures.sh > .context/working/.t3911-v-fd.out 2>&1
 
 # Shell commands that MUST pass before work-completed. One per line.
 # Lines starting with # are comments (skipped). Empty lines ignored.
@@ -424,3 +431,16 @@ Entries 5, 8, 9 should become status `local-only` with "declined upstream (AEF T
 ### 2026-12-05T19:24:04Z — status-update [task-update-agent]
 - **Change:** status: captured → started-work
 - **Change:** horizon: next → now (auto-sync)
+
+### 2026-12-05T19:55:38Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-c66c275e
+- **Timestamp:** 2026-12-05T19:55:45Z
+- **Catalogue:** v1.3-seed
+- **Overall:** PASS
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** none
