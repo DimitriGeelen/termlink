@@ -1079,25 +1079,46 @@ pub(crate) async fn cmd_hub_revocation(action: crate::cli::RevocationAction) -> 
     Ok(())
 }
 
-/// T-3700: `termlink hub inbox consumers|bind|unbind` over the local hub socket.
-pub(crate) async fn cmd_hub_inbox(action: crate::cli::HubInboxAction) -> Result<()> {
+/// T-3700 + T-3913: the RPC one `hub inbox` action makes: (method, params, json output, remote hub).
+/// The hub is `Some` only for `consumers --hub`: a read at Observe scope that any authenticated
+/// client may ask of any hub. `bind` and `unbind` are operator verbs and NEVER carry a hub: they
+/// go over the local unix socket only (peer credentials, admin-logged).
+pub(crate) fn hub_inbox_call(action: crate::cli::HubInboxAction) -> (&'static str, serde_json::Value, bool, Option<String>) {
     use crate::cli::HubInboxAction as A;
-    use termlink_session::client;
-    let socket_path = termlink_hub::server::hub_socket_path();
-    let (method, params, json_out) = match action {
-        A::Consumers { topic, window, json } => {
+    match action {
+        A::Consumers { topic, window, hub, json } => {
             let mut p = json!({"topic": topic});
             if let Some(w) = window {
                 p["window_s"] = json!(w);
             }
-            ("inbox.consumers", p, json)
+            ("inbox.consumers", p, json, hub)
         }
-        A::Bind { topic, agent, json } => ("hub.inbox_bind", json!({"topic": topic, "agent": agent}), json),
-        A::Unbind { topic, json } => ("hub.inbox_unbind", json!({"topic": topic}), json),
+        A::Bind { topic, agent, json } => ("hub.inbox_bind", json!({"topic": topic, "agent": agent}), json, None),
+        A::Unbind { topic, json } => ("hub.inbox_unbind", json!({"topic": topic}), json, None),
+    }
+}
+
+/// T-3700: `termlink hub inbox consumers|bind|unbind` over the local hub socket.
+/// T-3913: `consumers --hub <profile|addr>` asks that hub instead, authenticated like every
+/// other `--hub` verb, so a sender can check for a proven reader on the RECIPIENT's hub. Any
+/// failure to reach or authenticate is an error: an unreachable hub is never "no reader".
+pub(crate) async fn cmd_hub_inbox(action: crate::cli::HubInboxAction) -> Result<()> {
+    use termlink_session::client;
+    let (method, params, json_out, hub) = hub_inbox_call(action);
+    let resp = match hub.as_deref() {
+        Some(h) => {
+            let addr = super::channel::hub_socket(Some(h))?;
+            super::channel::rpc_call_authed(&addr, method, params)
+                .await
+                .map_err(|e| anyhow::anyhow!("{method} on hub {h}: {e}"))?
+        }
+        None => {
+            let socket_path = termlink_hub::server::hub_socket_path();
+            tokio::time::timeout(std::time::Duration::from_secs(10), client::rpc_call(&socket_path, method, params))
+                .await
+                .map_err(|_| anyhow::anyhow!("{method}: the local hub did not answer within 10s"))??
+        }
     };
-    let resp = tokio::time::timeout(std::time::Duration::from_secs(10), client::rpc_call(&socket_path, method, params))
-        .await
-        .map_err(|_| anyhow::anyhow!("{method}: the local hub did not answer within 10s"))??;
     let result = client::unwrap_result(resp).map_err(|e| anyhow::anyhow!("{method}: {e}"))?;
     if json_out {
         println!("{result}");
@@ -2561,5 +2582,42 @@ mod tests {
         let temp = std::path::PathBuf::from("/run/user/1000");
         let (dir, _) = resolve_log_dir_from(None, &temp, 1000);
         assert_eq!(dir, std::path::PathBuf::from("/run/user/1000/termlink-1000"));
+    }
+}
+
+#[cfg(test)]
+mod t3913_tests {
+    use crate::cli::{Cli, Command, HubAction};
+    use clap::Parser;
+
+    fn inbox(args: &[&str]) -> Result<crate::cli::HubInboxAction, clap::Error> {
+        let mut v = vec!["termlink", "hub", "inbox"];
+        v.extend_from_slice(args);
+        match Cli::try_parse_from(v)?.command {
+            Command::Hub { action: Some(HubAction::Inbox { action }) } => Ok(action),
+            _ => panic!("not a hub inbox action"),
+        }
+    }
+
+    // T-3913: `consumers --hub` carries the hub to the call; without it the call is local.
+    // A mutant that drops the hub (always None) fails the first assertion.
+    #[test]
+    fn t3913_consumers_hub_reaches_the_call_and_bind_never_takes_one() {
+        let (m, p, json, hub) = super::hub_inbox_call(
+            inbox(&["consumers", "inbox:22c19fedafd73da2/x", "--hub", "ring20-management", "--window", "3600", "--json"]).unwrap(),
+        );
+        assert_eq!(hub.as_deref(), Some("ring20-management"));
+        assert_eq!((m, json), ("inbox.consumers", true));
+        assert_eq!(p["topic"], "inbox:22c19fedafd73da2/x");
+        assert_eq!(p["window_s"], 3600);
+
+        let (m, _, _, hub) = super::hub_inbox_call(inbox(&["consumers", "inbox:a/b"]).unwrap());
+        assert_eq!((m, hub), ("inbox.consumers", None), "no --hub = the local socket");
+
+        // The operator verbs have no --hub at all: they cannot be pointed at another hub.
+        assert!(inbox(&["bind", "inbox:a/b", "--agent", "x", "--hub", "ring20-management"]).is_err());
+        assert!(inbox(&["unbind", "inbox:a/b", "--hub", "ring20-management"]).is_err());
+        let (m, _, _, hub) = super::hub_inbox_call(inbox(&["bind", "inbox:a/b", "--agent", "x"]).unwrap());
+        assert_eq!((m, hub), ("hub.inbox_bind", None));
     }
 }

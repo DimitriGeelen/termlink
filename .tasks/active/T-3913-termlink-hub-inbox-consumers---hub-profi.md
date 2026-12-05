@@ -1,10 +1,22 @@
 ---
 id: T-3913
-name: "termlink hub inbox consumers --hub <profile|addr>: ask a REMOTE hub who reads an inbox (the RPC is already routed at Observe scope; the CLI verb only talks to the local socket)"
+name: "termlink hub inbox consumers --hub <profile|addr>: ask a REMOTE hub who reads
+  an inbox (the RPC is already routed at Observe scope; the CLI verb only talks to
+  the local socket)"
 description: >
-  AEF msg 4c90ff27 (2026-12-05, their T-5590, field finding from 150 T-550 on be.98): fw sidecar send printed reader proof 'unknown: hub is remote; termlink hub inbox consumers asks only the local hub'. So the send-time proven-reader check (AEF T-5553, from our T-3903 IW-2) works only when sender and recipient share a hub; every cross-host send stays 'not proven delivered' until a receipt. Hub side exists: inbox.consumers is in the router (crates/termlink-hub/src/router.rs:187) at Observe scope (server.rs:804), so an authenticated TCP client may call it. CLI side is local only: cmd_hub_inbox uses hub_socket_path() (crates/termlink-cli/src/commands/infrastructure.rs:1086). Build: --hub on the consumers subcommand (bind/unbind stay local-socket only, operator verbs), via the same authenticated remote path other --hub verbs use; Observe scope and token_file profiles must work; test; then tell AEF (T-5590).
+  AEF msg 4c90ff27 (2026-12-05, their T-5590, field finding from 150 T-550 on be.98):
+  fw sidecar send printed reader proof 'unknown: hub is remote; termlink hub inbox
+  consumers asks only the local hub'. So the send-time proven-reader check (AEF T-5553,
+  from our T-3903 IW-2) works only when sender and recipient share a hub; every cross-host
+  send stays 'not proven delivered' until a receipt. Hub side exists: inbox.consumers
+  is in the router (crates/termlink-hub/src/router.rs:187) at Observe scope (server.rs:804),
+  so an authenticated TCP client may call it. CLI side is local only: cmd_hub_inbox
+  uses hub_socket_path() (crates/termlink-cli/src/commands/infrastructure.rs:1086).
+  Build: --hub on the consumers subcommand (bind/unbind stay local-socket only, operator
+  verbs), via the same authenticated remote path other --hub verbs use; Observe scope
+  and token_file profiles must work; test; then tell AEF (T-5590).
 
-status: captured
+status: started-work
 workflow_type: build
 owner: agent
 horizon: now
@@ -38,8 +50,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-05T19:31:27Z
-last_update: 2026-12-05T19:31:38Z
-date_finished: null
+last_update: 2026-12-05T20:30:25Z
+date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -50,20 +62,37 @@ date_finished: null
 #                                 # from bvp_scores: on any driver (M3 v2-delta). Shape: list of timestamped entries.
 # cost_estimate:                  # F8 composite: 0.6×blast_radius + 0.3×tier + 0.1×effort.
 #                                 # Q2 fallback: T-shirt S/M/L/XL mapped to 2/4/6/8 when blast_radius is not yet computable.
+bvp_scores_proposed:
+  - ts: '2026-12-05T20:22:38Z'
+    estimator: bvp-estimator-v1-heuristic
+    scores:
+      D1: 0
+      D2: 0
+      D3: 0
+      D4: 0
+      F-RECALL: 0
+    rationale: D1=0 (no-signal); D2=0 (no-signal); D3=0 (no-signal); D4=0 
+      (no-signal); F-RECALL=0 (no-signal)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3913: termlink hub inbox consumers --hub <profile|addr>: ask a REMOTE hub who reads an inbox (the RPC is already routed at Observe scope; the CLI verb only talks to the local socket)
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+**Background / trigger:** AEF msg 4c90ff27 (2026-12-05, their T-5590; field finding from 150-skills-manager T-550 on be.98): `fw sidecar send` printed reader proof "unknown: hub is remote; termlink hub inbox consumers asks only the local hub". AEF's send-time proven-reader check (their T-5553, from our T-3903 IW-2) therefore works only when sender and recipient share a hub.
+**Problem / hypothesis:** the hub side exists: `inbox.consumers` is routed (crates/termlink-hub/src/router.rs:187) at Observe scope (server.rs:804). The CLI verb `termlink hub inbox consumers` is local only: `cmd_hub_inbox` calls `hub_socket_path()` (crates/termlink-cli/src/commands/infrastructure.rs:1086) and has no `--hub`.
+**Goal:** `termlink hub inbox consumers <topic> --hub <profile|host:port>` asks that hub over the same authenticated route every other `--hub` verb uses. Bind and unbind stay local-socket only (operator verbs).
+**Expected outcome:** from .107, `termlink hub inbox consumers inbox:22c19fedafd73da2/<agent> --hub ring20-management --json` returns that hub's consumer list; without `--hub` the behaviour is unchanged; an unreachable or unauthenticated hub is an error, never an empty list. AEF wires `fw sidecar send` to it (their T-5590).
 
 ## Acceptance Criteria
 
 ### Agent
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
-- [ ] [First criterion]
-- [ ] [Second criterion]
+- [x] `hub inbox consumers` takes `--hub <profile|addr>` and calls `inbox.consumers` on that hub with authentication; no `--hub` = local socket as before; `bind` / `unbind` have no `--hub` — `hub_inbox_call` (infrastructure.rs) decides; remote goes through channel::hub_socket + rpc_call_authed, like every other --hub verb
+- [x] A hub that cannot be reached or does not authenticate exits non-zero with the reason (never "no reader in the window"); test covers the argument parsing and the local/remote choice — t3913_consumers_hub_reaches_the_call_and_bind_never_takes_one (bind/unbind --hub rejected by clap); target/debug probe: `--hub 127.0.0.1:9` → "inbox.consumers on hub 127.0.0.1:9: I/O error: Connection refused", rc 1; `--hub ring20-management` and `--hub 192.168.10.122:9100` return .122's lists
+- [x] termlink (CLI) tests pass, clippy clean — 1542 passed / 0 failed; clippy -D warnings clean
+- [ ] Live after the operator's runme install: from .107 the verb with `--hub ring20-management` returns .122's list for an inbox there (strength proven or claimed per reader), and the answer is sent to AEF (T-5590)
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -114,6 +143,10 @@ date_finished: null
 -->
 
 ## Verification
+
+cargo test -p termlink --bin termlink t3913_consumers_hub_reaches_the_call > .context/working/.t3913-v1.out 2>&1 && grep -q 'test result: ok. 1 passed' .context/working/.t3913-v1.out
+grep -q 'pub(crate) fn hub_inbox_call' crates/termlink-cli/src/commands/infrastructure.rs
+# Live AC (installed binary asks .122) is read after the operator's runme install.
 
 # Shell commands that MUST pass before work-completed. One per line.
 # Lines starting with # are comments (skipped). Empty lines ignored.
@@ -364,3 +397,6 @@ date_finished: null
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-3913-termlink-hub-inbox-consumers---hub-profi.md
 - **Context:** Initial task creation
+
+### 2026-12-05T20:22:37Z — status-update [task-update-agent]
+- **Change:** status: captured → started-work

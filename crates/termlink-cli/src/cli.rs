@@ -1545,6 +1545,11 @@ pub(crate) enum HubInboxAction {
         /// Window in seconds (default 86400, the V-11 window)
         #[arg(long)]
         window: Option<u64>,
+        /// Ask this hub instead of the local one: a hubs.toml profile name or host:port (T-3913).
+        /// Authenticated like every other --hub verb; an unreachable or refusing hub is an error,
+        /// never an empty list. Lets a sender check for a proven reader on the RECIPIENT's hub.
+        #[arg(long)]
+        hub: Option<String>,
         #[arg(long)]
         json: bool,
     },
