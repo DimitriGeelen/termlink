@@ -173,6 +173,13 @@ def partial_complete() -> tuple[list[dict], list[dict]]:
     os.environ.setdefault("PROJECT_ROOT", str(PROJECT))
     from web.shared import READY, task_review_state  # noqa: E402
     ready, waiting = [], []
+    # T-5517 (G-141): the close-out task of an arc with no close recommendation is the
+    # agent's work (fw task review refuses it), so it is never listed as ready here.
+    try:
+        from lib.arc_close_recommendation import close_tasks_owing  # noqa: E402
+        owing = close_tasks_owing(PROJECT)
+    except Exception:  # a broken arc store must not blank the operator's list
+        owing = {}
     for p in _active_tasks():
         text = _read_task(p)
         if text is None:
@@ -187,6 +194,10 @@ def partial_complete() -> tuple[list[dict], list[dict]]:
             continue
         rec = {"id": fm.get("id", p.name[:6]), "name": fm.get("name", ""), "open_human": n,
                "path": f"/review/{fm.get('id')}", "reasons": list(reasons)}
+        if owing.get(str(fm.get("id", ""))):
+            rec["reasons"].append("arc close recommendation owed by the agent (T-5517)")
+            waiting.append(rec)
+            continue
         (ready if state == READY else waiting).append(rec)
     return ready, waiting
 
@@ -284,6 +295,34 @@ def arc_unapproved_decisions() -> list[dict]:
     return out
 
 
+def round_capped_reviews() -> list[dict]:
+    """T-5502 (T-3932 GO): open Human criteria the reviewer judge stopped dispatching because
+    REVIEW_ROUND_CAP rounds on their current text ended without a green, with the history."""
+    sys.path.insert(0, str(FW))
+    os.environ.setdefault("PROJECT_ROOT", str(PROJECT))
+    from lib import verdict_ledger as vl  # noqa: E402
+    return vl.capped_criteria(PROJECT)
+
+
+def _sidecar_urgent():
+    sys.path.insert(0, str(FW))
+    os.environ.setdefault("PROJECT_ROOT", str(PROJECT))
+    from lib.sidecar import urgent  # noqa: E402
+    return urgent
+
+
+def urgent_unread() -> list[dict]:
+    """T-5504 (T-4012 IW-3, IW-7): urgent peer messages, either direction, unread 15+ min."""
+    return [{k: i.get(k) for k in ("side", "id", "peer", "conversation_id", "age_s", "state")}
+            for i in _sidecar_urgent().unread_urgent()]
+
+
+def sidecar_dead_letters() -> list[dict]:
+    """T-5504 (T-4012 IW-6): messages either retry ladder gave up on, until the operator
+    acknowledges or drops them."""
+    return _sidecar_urgent().open_dead_letters()
+
+
 def collect() -> dict:
     ready, waiting = partial_complete()
     try:
@@ -310,7 +349,19 @@ def collect() -> dict:
         arc_decisions = arc_unapproved_decisions()
     except Exception:  # same rule: a broken journal must not blank the list
         arc_decisions = []
-    return {"arc_decisions": arc_decisions, "arc_wake_limits": wake_limits, "hub_profiles": profiles, "outside_commits": outside, "issue_replies": replies, "inceptions": undecided_inceptions(),
+    try:
+        capped = round_capped_reviews()
+    except Exception:  # same rule: a broken ledger must not blank the list (audit FAILs it)
+        capped = []
+    try:
+        urgent_rows = urgent_unread()
+    except Exception:  # same rule: a broken register must not blank the list
+        urgent_rows = []
+    try:
+        dead = sidecar_dead_letters()
+    except Exception:  # same rule
+        dead = []
+    return {"urgent_unread": urgent_rows, "dead_letters": dead, "round_capped": capped, "arc_decisions": arc_decisions, "arc_wake_limits": wake_limits, "hub_profiles": profiles, "outside_commits": outside, "issue_replies": replies, "inceptions": undecided_inceptions(),
             "inception_questions": questions, "reviews": ready, "runmes": unrun_runmes(),
             "paid_proposals": pending_proposals(), "waiting_on_agent": len(waiting)}
 
@@ -383,6 +434,38 @@ def render(data: dict) -> str:
                          f"(by {d['by']}) — approve: {d['command']}")
         lines.append("")
         n += len(data["arc_decisions"])
+    if data.get("round_capped"):
+        sys.path.insert(0, str(FW))
+        from lib.verdict_ledger import round_history_lines  # noqa: E402
+        lines.append("## Review round cap reached (the judge stopped dispatching; you decide)")
+        for c in data["round_capped"]:
+            lines.append(f"- {c['task']} AC#{c['ac']} — {c['title']} — {c['rounds']} rounds without "
+                         f"green (cap {c['cap']}) — {link('/review/' + c['task'])}")
+            for line in round_history_lines(c["history"][-c["cap"]:], guidance_chars=200):
+                lines.append(f"    {line}")
+        lines.append("  (Restate the criterion, change the work, or tick/untick it yourself; a restated "
+                     "criterion starts a new count.)")
+        lines.append("")
+        n += len(data["round_capped"])
+    if data.get("urgent_unread"):
+        lines.append("## Urgent peer messages unread 15+ min (`fw sidecar waiting`)")
+        for u in data["urgent_unread"]:
+            lines.append(f"- {u['side']} {u['id']} — {'to' if u['side'] == 'outbound' else 'from'} "
+                         f"{u['peer']} — conversation {u.get('conversation_id') or '-'} — "
+                         f"{(u.get('age_s') or 0) // 60} min, {u.get('state')}")
+        lines.append("")
+        n += len(data["urgent_unread"])
+    if data.get("dead_letters"):
+        sys.path.insert(0, str(FW))
+        from lib.fw_command import user_command  # noqa: E402
+        lines.append("## Peer messages dead-lettered (a retry ladder gave up; ack or drop)")
+        for d in data["dead_letters"]:
+            cid = d.get("client_msg_id")
+            lines.append(f"- {cid} — to {d.get('to')} — conversation {d.get('conversation_id') or '-'} — "
+                         f"{d.get('ladder')} ladder, {d.get('attempts')} attempt(s), {d.get('reason')} — "
+                         f"{user_command(f'sidecar dead-letter ack {cid}', PROJECT)}")
+        lines.append("")
+        n += len(data["dead_letters"])
     if n == 0:
         lines.append("Nothing is waiting on the operator.")
     if data["waiting_on_agent"]:

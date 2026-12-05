@@ -15,6 +15,8 @@ it can run, and a verb it can be TOLD to run in a dispatch prompt.
     fw sidecar liveness | latency | tick      (T-3685 / T-3684)
     fw sidecar waiting [--json]               (T-3782: messages waiting for a recipient)
     fw sidecar recover <id> | drop <id> --reason "..."   (T-3782, operator only)
+    fw sidecar send --urgent --urgent-reason outage|security|operator-waiting   (T-5504)
+    fw sidecar dead-letter list | ack <id> [--note] | drop <id> --reason   (T-5504, operator only)
 
 Delivery is not reimplemented here — `send` calls slice 1's outbox, slice 2's
 deliver() and slice 3's transport and probe, so the ack ledger, the hub
@@ -36,6 +38,7 @@ from lib.sidecar import termlink_transport as transport, receiver, lifecycle, ad
 from lib.sidecar import latency as latency_mod, receipts, watcher  # noqa: E402
 from lib.sidecar import waiting as waiting_mod  # noqa: E402
 from lib.sidecar import identity  # noqa: E402
+from lib.sidecar import urgent as urgent_mod  # noqa: E402
 
 
 def cmd_whoami(args) -> int:
@@ -84,7 +87,9 @@ def _send_direct(args, entry: dict) -> int:
                       urgent=args.urgent,
                       in_reply_to=receipts.base_id(args.in_reply_to) if args.in_reply_to else None,
                       handover_deadline_s=args.handover_deadline,
-                      retries=args.retries, notice=args.notice)
+                      retries=args.retries, notice=args.notice,
+                      urgent_reason=getattr(args, "urgent_reason", None))
+    _record_urgent(args, row["client_msg_id"])
     ok = row["state"] == direct.RECEIVED
     payload = {"client_msg_id": row["client_msg_id"], "state": row["state"],
                "delivered": ok, "reason": row.get("error"), "path": "direct",
@@ -99,17 +104,74 @@ def _send_direct(args, entry: dict) -> int:
     return 0 if ok else 1
 
 
-def verdict_word(delivered: bool) -> str:
-    """T-5142: the one verdict a send reports — text line and --json alike."""
-    return "delivered" if delivered else "NOT delivered"
+def verdict_word(delivered: bool, reader_state: str | None = None) -> str:
+    """T-5142: the one verdict a send reports — text line and --json alike.
+
+    T-5553: a hub post to an `inbox:*` topic is "delivered" only when the hub
+    names a PROVEN reader of that inbox (signed by the agent's card key). Without
+    one it is "accepted, no proven reader"; when the hub could not be asked it is
+    "accepted, reader unknown". `reader_state` None or "n/a" (a direct receiver,
+    a dm:* rail) keeps the plain delivered/NOT delivered answer."""
+    if not delivered:
+        return "NOT delivered"
+    if reader_state == READER_UNPROVEN:
+        return ACCEPTED_NO_READER
+    if reader_state == READER_UNKNOWN:
+        return ACCEPTED_READER_UNKNOWN
+    return "delivered"
 
 
-def print_verdict(delivered: bool, state: str, where: str, details) -> None:
+#: T-5553 verdicts for a post the hub took but no proven reader holds.
+ACCEPTED_NO_READER = "accepted, no proven reader"
+ACCEPTED_READER_UNKNOWN = "accepted, reader unknown"
+READER_PROVEN, READER_UNPROVEN, READER_UNKNOWN, READER_NA = "proven", "unproven", "unknown", "n/a"
+
+
+def reader_proof(topic: str, hub: str | None, *, runner=None) -> tuple[str, str]:
+    """T-5553 (010 T-3903 IW-2): does a PROVEN reader hold `topic`?
+
+    Returns (state, detail): "proven" names the reader(s); "unproven" says what
+    the hub saw instead (an unnamed, claimed read is indistinguishable from a
+    peek, so it is not proof); "unknown" says why the hub could not be asked;
+    "n/a" for a topic with no reader record (dm:* — see T-5544).
+    One `termlink hub inbox consumers` call on the local hub; never raises."""
+    if not str(topic).startswith("inbox:"):
+        return READER_NA, "not an inbox:* topic; the hub keeps no reader record for it"
+    if hub and hub != "local":
+        return READER_UNKNOWN, (f"hub {hub} is remote; `termlink hub inbox consumers` "
+                                f"asks only the local hub")
+    try:
+        data, why = inbox._consumers(topic, runner=runner)
+    except Exception as e:  # noqa: BLE001 — any failure is "could not ask"
+        data, why = None, f"termlink hub inbox consumers: {type(e).__name__}: {e}"
+    if data is None:
+        return READER_UNKNOWN, why
+    cons = data.get("consumers")
+    if not isinstance(cons, list):
+        return READER_UNKNOWN, "termlink hub inbox consumers: no 'consumers' list (older termlink?)"
+    cons = [c for c in cons if isinstance(c, dict)]
+    window = data.get("window_s")
+    span = f"in the last {window}s" if isinstance(window, int) else "in the hub's window"
+    proven = sorted({f"{c.get('agent') or '?'}"
+                     + (f" (key {str(c['key_fp'])[:16]})" if c.get("key_fp") else "")
+                     for c in cons if str(c.get("strength") or "") == "proven"})
+    if proven:
+        return READER_PROVEN, ", ".join(proven)
+    if not cons:
+        return READER_UNPROVEN, f"nobody read {topic} {span}"
+    seen = sorted({f"{c.get('agent') or '(unnamed)'} {c.get('strength') or '?'}"
+                   + (f" ({c['why']})" if c.get("why") else "") for c in cons})
+    return READER_UNPROVEN, (f"{len(cons)} reader record(s) {span}, none proven: "
+                             f"{'; '.join(seen)[:240]}")
+
+
+def print_verdict(delivered: bool, state: str, where: str, details,
+                  verdict: str | None = None) -> None:
     """T-5142: ONE verdict line, then every other state as `label: value` detail
     beneath it. 010/1409 read `HUB_ACCEPTED` and `hub-refused` as two equal
     answers and re-sent a delivered consult six times; nothing printed here may
     start with a verdict word, so the first line is the only answer."""
-    print(f"{verdict_word(delivered)}: {state}  ->  {where}")
+    print(f"{verdict or verdict_word(delivered)}: {state}  ->  {where}")
     for label, value in details:
         if value:
             print(f"{label}: {value}")
@@ -153,12 +215,46 @@ def cmd_send(args) -> int:
         print(f"send: REFUSED, nothing posted — {reason}", file=sys.stderr)
         return 2
     _warn_long_body(args)
+    if not _gate_urgent(args):
+        return 2
     rc = _cmd_send(args)
     if rc == 0:
         # REPLIED only for an answer that was actually delivered (RECEIVED by
         # a receiver, or accepted by the hub).
         _replied_receipt(args)
     return rc
+
+
+def _gate_urgent(args) -> bool:
+    """T-5504 (T-4012 IW-4): --urgent only with a named reason class, at most
+    urgent.DAILY_CAP per sender per UTC day; over the cap it is sent normal, with
+    a warning. Refused (False) before anything is written or posted."""
+    args._urgent_decision = None
+    if not getattr(args, "urgent", False):
+        return True
+    try:
+        decision = urgent_mod.gate_send(inbox.agent_id(), getattr(args, "urgent_reason", None))
+    except urgent_mod.UrgentRefusal as exc:
+        if args.json:
+            print(json.dumps({"verdict": "NOT delivered", "delivered": False, "state": "REFUSED",
+                              "reason": str(exc)}))
+        print(f"send: REFUSED, nothing posted — {exc}", file=sys.stderr)
+        return False
+    if decision["warning"]:
+        print(f"send: WARNING {decision['warning']}", file=sys.stderr)
+    args.urgent = decision["urgent"]
+    args.urgent_reason = decision["reason"]
+    args._urgent_decision = decision
+    return True
+
+
+def _record_urgent(args, client_msg_id) -> None:
+    decision = getattr(args, "_urgent_decision", None)
+    if decision:
+        try:
+            urgent_mod.record_send(inbox.agent_id(), args.to, client_msg_id, decision)
+        except OSError as exc:
+            print(f"send: WARNING urgent decision not recorded: {exc}", file=sys.stderr)
 
 
 def _explicit_circuit_ok(args, target: str, hub) -> bool:
@@ -226,20 +322,34 @@ def _cmd_send(args) -> int:
         conversation_id=args.conversation or f"consult-{args.to}",
         urgent=args.urgent, hub=hub,
         in_reply_to=receipts.base_id(args.in_reply_to) if args.in_reply_to else None,
-        notice=args.notice, addressed_how=str(where.get("how") or "") or None)
+        notice=args.notice, addressed_how=str(where.get("how") or "") or None,
+        urgent_reason=getattr(args, "urgent_reason", None))
+    _record_urgent(args, client_msg_id)
 
     result = delivery.deliver(client_msg_id, transport.termlink_transport,
                               transport.probe_hub)
 
     note = getattr(result, "note", "") or ""
+    topic = circuit.topic_for_circuit(target)
+    # T-5553: the hub taking a post is not a reader taking it. Ask the hub who
+    # reads this inbox; only a proven reader makes it "delivered".
+    reader_state, reader_detail = (reader_proof(topic, hub) if result.delivered
+                                   else (None, None))
+    proven = reader_state in (READER_PROVEN, READER_NA)
+    verdict = verdict_word(result.delivered, reader_state)
     payload = {
-        "verdict": verdict_word(result.delivered),
+        "verdict": verdict,
         "client_msg_id": result.client_msg_id,
         "state": result.state,
-        "delivered": result.delivered,
+        # T-5553: `delivered` is true only with a proven reader; `accepted` says
+        # the hub took the post (exit 0 either way: nothing to re-send).
+        "delivered": bool(result.delivered and proven),
+        "accepted": bool(result.delivered),
+        "reader": ({"state": reader_state, "detail": reader_detail}
+                   if reader_state else None),
         "reason": result.reason,
         "note": note or None,
-        "topic": circuit.topic_for_circuit(target),
+        "topic": topic,
         "hub": hub or "local",
         "addressed_by": where["how"],
         "receiver": receiver_seen,
@@ -260,12 +370,23 @@ def _cmd_send(args) -> int:
         elif receiver_seen:
             receiver_line = (f"no receiver registered for {args.to} on this host — the hub "
                              f"path was tried")
+        reader_line = next_line = None
+        if reader_state and reader_state != READER_NA:
+            reader_line = f"{reader_state} — {reader_detail}"
+        if result.delivered and not proven:
+            # T-5553: say the message is not yet proven delivered, and where the
+            # sender will see it if nobody takes it (the waiting register).
+            next_line = (f"not proven delivered: the hub holds it until {args.to} reads it; "
+                         f"a receipt shows in `fw sidecar receipts`, and unanswered it is "
+                         f"listed by `fw sidecar waiting` — do not re-send")
         print_verdict(result.delivered, state, f"{payload['topic']}  on hub {payload['hub']}",
                       [("addressed by", where["how"]),
                        ("receiver", receiver_line),
+                       ("reader", reader_line),
+                       ("next", next_line),
                        ("client_msg_id", result.client_msg_id),
                        ("reason", result.reason),
-                       ("probe note", note)])
+                       ("probe note", note)], verdict=verdict)
     # A refused hub or a failed post is a real failure, and the exit code
     # says so — the message stays retryable in the outbox either way.
     return 0 if result.delivered else 1
@@ -524,7 +645,8 @@ def cmd_alerts(args) -> int:
             print(_framed(r["first_line"]))
     if not args.json and any(r["route"] == "dm" for r in rows):
         print(f"  dm mail stays listed until this project posts on that rail; if it was "
-              f"answered another way, add '<topic> <offset>' to {dm.HANDLED_FILE}")
+              f"answered another way, add '<topic> <offset>  # <how it was handled>' to "
+              f"{dm.HANDLED_FILE} (a line without the note hides nothing, T-5544)")
     if not args.json:
         for line in lock["lines"]:
             print(line)
@@ -1541,6 +1663,43 @@ def cmd_drop(args) -> int:
     return 0
 
 
+def cmd_dead_letter(args) -> int:
+    """T-5504 (T-4012 IW-6): messages a retry ladder gave up on stay listed until the
+    operator acknowledges or drops them. ack/drop are operator-only (agents may only
+    --dry-run; --i-am-human does not lift it, as for recorded rulings, T-5235)."""
+    if args.dl_verb == "list":
+        rows = urgent_mod.open_dead_letters()
+        if args.json:
+            print(json.dumps(rows, indent=2))
+            return 0
+        if not rows:
+            print("No open dead-letters.")
+            return 0
+        for r in rows:
+            print(f"{r.get('client_msg_id')}  to {_meta(r.get('to'))}  conversation "
+                  f"{_meta(r.get('conversation_id'))}  {r.get('ladder')} ladder, "
+                  f"{r.get('attempts')} attempt(s), {r.get('reason')}  since {r.get('ts', '')[:16]}")
+        return 0
+    verb = urgent_mod.ACK if args.dl_verb == "ack" else urgent_mod.DROP
+    note = args.note if verb == urgent_mod.ACK else args.reason
+    by = "watchtower" if getattr(args, "from_watchtower", False) else "operator"
+    try:
+        row = urgent_mod.close_dead_letter(args.id, verb, note=note or "", by=by,
+                                           dry_run=args.dry_run)
+    except urgent_mod.OperatorOnly as exc:
+        print(f"fw sidecar dead-letter {verb}: {exc}", file=sys.stderr)
+        return 2
+    except urgent_mod.UrgentRefusal as exc:
+        print(f"fw sidecar dead-letter {verb}: {exc}", file=sys.stderr)
+        return 1
+    if args.json:
+        print(json.dumps(row, indent=2))
+        return 0
+    head = "dry-run, nothing written: would " if args.dry_run else ""
+    print(f"dead-letter: {head}{verb} {row['client_msg_id']}" + (f" ({row['note']})" if row.get("note") else ""))
+    return 0
+
+
 def cmd_recover_finalize(args) -> int:
     row = waiting_mod.finalize_recover(args.id, args.token)
     print(json.dumps(row))
@@ -1567,7 +1726,11 @@ def build_parser() -> argparse.ArgumentParser:
                       help="address form for a bare --to: project (durable role "
                            "address) or agent. Default auto — see circuit.is_project_id")
     send.add_argument("--urgent", action="store_true",
-                      help="direct path: inject even if the peer agent is busy (R5)")
+                      help="direct path: inject even if the peer agent is busy (R5). Needs "
+                           "--urgent-reason; at most 3 per sender per UTC day, more are sent "
+                           "normal with a warning (T-5504)")
+    send.add_argument("--urgent-reason", dest="urgent_reason", default=None,
+                      help="why it is urgent: outage (alarm), security, operator-waiting (T-5504)")
     send.add_argument("--in-reply-to", default=None,
                       help="client_msg_id this message answers (direct path: REPLIED)")
     send.add_argument("--notice", action="store_true",
@@ -1810,6 +1973,24 @@ def build_parser() -> argparse.ArgumentParser:
         op.add_argument("--i-am-human", action="store_true", dest="i_am_human")
         op.add_argument("--from-watchtower", action="store_true", dest="from_watchtower")
         op.set_defaults(func=func)
+
+    dl_ = sub.add_parser("dead-letter", help="messages a retry ladder gave up on, listed until "
+                         "the operator acknowledges or drops them (T-5504)")
+    dl_sub = dl_.add_subparsers(dest="dl_verb", required=True)
+    dl_list = dl_sub.add_parser("list", help="open dead-letters")
+    dl_list.add_argument("--json", action="store_true")
+    for name, hlp in (("ack", "operator: acknowledge a dead-letter (closes it)"),
+                      ("drop", "operator: drop a dead-letter, with a reason")):
+        p_ = dl_sub.add_parser(name, help=hlp)
+        p_.add_argument("id", help="client_msg_id (or a unique prefix of 8+ characters)")
+        if name == "drop":
+            p_.add_argument("--reason", required=True)
+        else:
+            p_.add_argument("--note", default="")
+        p_.add_argument("--dry-run", action="store_true", dest="dry_run")
+        p_.add_argument("--from-watchtower", action="store_true", dest="from_watchtower")
+        p_.add_argument("--json", action="store_true")
+    dl_.set_defaults(func=cmd_dead_letter)
 
     rfz_ = sub.add_parser("recover-finalize", help=argparse.SUPPRESS)
     rfz_.add_argument("id")

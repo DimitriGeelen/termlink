@@ -95,7 +95,8 @@ def _now_iso() -> str:
 def write_message(from_id: str, to: str, body: str, conversation_id: str,
                    urgent: bool = False, hub: str | None = None,
                    in_reply_to: str | None = None, notice: bool = False,
-                   addressed_how: str | None = None) -> str:
+                   addressed_how: str | None = None,
+                   urgent_reason: str | None = None) -> str:
     """Write a message file, then its flag file. Returns client_msg_id.
 
     Ordering is the whole point: the message file is written to a temp path
@@ -121,6 +122,8 @@ def write_message(from_id: str, to: str, body: str, conversation_id: str,
         "body": body,
         "created_at": _now_iso(),
     }
+    if urgent and urgent_reason:
+        msg["urgent_reason"] = urgent_reason   # T-5504 (T-4012 IW-4)
     if in_reply_to:
         # T-3804: the id this answers, so the original sender's retry sweep
         # can settle it by id (transport carries it as in_reply_to_msg_id).
@@ -167,7 +170,7 @@ def record_ack(client_msg_id: str, target: str, hub: str | None,
                error: str | None = None, attempts: int | None = None,
                next_retry_at: str | None = None,
                rung: int | None = None, settled_by: str | None = None,
-               reason: str | None = None) -> None:
+               reason: str | None = None, ladder: str | None = None) -> None:
     """Append one row to the ack ledger. Append-only — never rewritten.
 
     `error` annotates a row without changing its state, so a failed delivery
@@ -180,6 +183,10 @@ def record_ack(client_msg_id: str, target: str, hub: str | None,
     them (every row this ledger held before T-3434) reads back as a message
     that has had one attempt and no scheduled retry — which is exactly what
     those rows were.
+
+    `ladder` is written only for a row counted on the urgent ladder
+    (T-5503: `ladder: urgent`); absent means the normal ladder, so every
+    other row keeps its shape.
 
     `settled_by` / `reason` are written only on a sender's own settle row
     (T-4757, `retry.settle_sent`), so every other row keeps its shape.
@@ -196,6 +203,8 @@ def record_ack(client_msg_id: str, target: str, hub: str | None,
         "rung": rung,
         "ts": _now_iso(),
     }
+    if ladder is not None:
+        row["ladder"] = ladder
     if settled_by is not None:
         row["settled_by"] = settled_by
         row["reason"] = reason

@@ -5198,6 +5198,34 @@ check_sidecar_ledger() {
     fi
 
     local _facts _rc _unknown _expired _stored _delivered _total _deadletters
+    # T-5504 (T-4012 IW-4): every urgent decision of the last 7 days, both directions,
+    # is listed; downgrades (sender over the 3/day cap) and open dead-letters WARN.
+    if [ -d "$PROJECT_ROOT/.context/sidecar/urgent" ]; then
+        _ur_json=$(cd "$FRAMEWORK_ROOT" && PROJECT_ROOT="$PROJECT_ROOT" python3 -m lib.sidecar.urgent audit --json 2>/dev/null)
+        if [ -z "$_ur_json" ]; then
+            warn "Sidecar urgent register unreadable" \
+                 "python3 -m lib.sidecar.urgent audit --json produced no output" \
+                 "Run it from $FRAMEWORK_ROOT with PROJECT_ROOT=$PROJECT_ROOT to see the error (T-5504)"
+        else
+            _ur_counts=$(python3 -c 'import json,sys; s=json.load(sys.stdin); o=s["outbound"]; i=s["inbound"]; print(len(o), sum(1 for r in o if r.get("downgraded")), len(i), sum(1 for r in i if r.get("downgraded")), len(s["open_dead_letters"]))' <<<"$_ur_json" 2>/dev/null)
+            read -r _ur_out _ur_outdg _ur_in _ur_indg _ur_dead <<<"${_ur_counts:-0 0 0 0 0}"
+            info "Sidecar urgent (7 d): $_ur_out sent ($_ur_outdg downgraded), $_ur_in received ($_ur_indg downgraded) — list: python3 -m lib.sidecar.urgent audit"
+            while IFS= read -r _ur_line; do
+                [ -n "$_ur_line" ] && info "  urgent: $_ur_line"
+            done < <(cd "$FRAMEWORK_ROOT" && PROJECT_ROOT="$PROJECT_ROOT" python3 -m lib.sidecar.urgent audit 2>/dev/null)
+            if [ "${_ur_outdg:-0}" -gt 0 ] || [ "${_ur_indg:-0}" -gt 0 ]; then
+                warn "Sidecar: urgent cap hit — $(( _ur_outdg + _ur_indg )) urgent message(s) sent/handled as normal" \
+                     "a sender passed 3 urgent per UTC day (T-4012 IW-4); noise, or a real incident" \
+                     "Read the urgent lines above; repeated hits from one sender are the finding (T-5504)"
+            fi
+            if [ "${_ur_dead:-0}" -gt 0 ]; then
+                warn "Sidecar: $_ur_dead dead-lettered message(s) not yet acknowledged by the operator" \
+                     "a retry ladder gave up on them (T-4012 IW-6); they stay on fw operator pending until ack or drop" \
+                     "Operator: bin/fw sidecar dead-letter list, then bin/fw sidecar dead-letter ack|drop <id> (T-5504)"
+            fi
+        fi
+    fi
+
     _facts=$(fw_sidecar_ledger_facts "$PROJECT_ROOT"); _rc=$?
     # No outbox — the ledger has nothing to report. Any DM or consult-inbox
     # WARN above has already been printed by this point, so returning here
@@ -5220,7 +5248,7 @@ check_sidecar_ledger() {
         # dead-letter needs a human to decide whether the message still matters.
         _bad=1
         warn "Sidecar: $_deadletters consult(s) dead-lettered — the retry ladder is exhausted (reason ladder-exhausted)" \
-             "fw sidecar status: dead_letters=$_deadletters of $_total message(s); 16 attempts over ~76 days reached nobody (D-600)" \
+             "fw sidecar status: dead_letters=$_deadletters of $_total message(s); every rung of the retry ladder (20 attempts, urgent 34) reached nobody (D-600, T-5503)" \
              "Run: bin/fw sidecar status --json — a dead-letter is terminal; re-sending means a NEW message, and the peer being unreachable that long is the finding"
     fi
     if [ "${_unknown:-0}" -gt "${_deadletters:-0}" ]; then
@@ -5772,6 +5800,36 @@ check_fabric_underpopulated() {
          "Run: bin/fw fabric enrich --describe-only (fills purpose/subsystem from each file's own header; names what it refuses). Zero-edge cards want a look, not a re-run: bin/fw fabric drift"
 }
 check_fabric_underpopulated
+
+# T-5532. An edge that is not a {target, type} mapping (a plain string, or
+# id/relationship keys) is skipped by every fabric reader, so the card looks
+# connected while the graph is not. 91 such edges sat unflagged until an
+# outside validator found them. Same predicate as `fw fabric drift` section 5.
+# WARN, never FAIL; silent when the project has no .fabric/components/.
+check_fabric_edge_shape() {
+    local _cdir="$PROJECT_ROOT/.fabric/components"
+    [ -d "$_cdir" ] || return 0
+    local _scanner="$FRAMEWORK_ROOT/agents/fabric/lib/edge_shape.py"
+    [ -f "$_scanner" ] || return 0
+    local _raw _n _first
+    _raw=$(python3 "$_scanner" "$_cdir" --limit 3 2>/dev/null) || {
+        warn "Fabric edge shape unreadable" \
+             "the edge-shape scan did not run" \
+             "Run: python3 agents/fabric/lib/edge_shape.py .fabric/components"
+        return 0
+    }
+    _n=$(sed -n 's/^##MALFORMED_EDGES=\([0-9]*\)##$/\1/p' <<<"$_raw")
+    : "${_n:=0}"
+    if [ "$_n" -eq 0 ]; then
+        pass "Fabric: every card edge is a {target, type} mapping"
+        return 0
+    fi
+    _first=$({ grep -v '^##' <<<"$_raw" || true; } | head -1 | sed 's/^ *! //')
+    warn "Fabric: $_n malformed edge(s) (not {target, type})" \
+         "every fabric reader skips them${_first:+ — e.g. $_first}" \
+         "Run: python3 agents/fabric/lib/edge_shape.py .fabric/components --fix"
+}
+check_fabric_edge_shape
 
 # Design-conformance register (T-3691 items 3 + 5, T-3694)
 # Predicate: lib/design_register.py — the same module fw doctor, /approvals and the
@@ -9840,6 +9898,26 @@ PY
     done
     # T-3507: the pre-loop membership index is scratch state for this section only.
     rm -f "$ARC_MEMBERSHIP_MAP"
+
+    # T-5517 (G-141): close-ready arcs (the /approvals predicate) with no CLOSE /
+    # KEEP-OPEN recommendation are kept off every operator surface, so they are the
+    # agent's work and are listed here. A failure to compute is a WARN, not silence.
+    _aco_out=$(PROJECT_ROOT="$PROJECT_ROOT" timeout 180 python3 "$FRAMEWORK_ROOT/lib/arc_close_recommendation.py" owed 2>&1)
+    _aco_rc=$?
+    if [ "$_aco_rc" -ne 0 ]; then
+        warn "Close-recommendation check for close-ready arcs could not run (exit $_aco_rc)" \
+             "$(printf '%s' "$_aco_out" | tail -1)" \
+             "Run: python3 lib/arc_close_recommendation.py owed"
+    elif [ -n "$_aco_out" ]; then
+        while IFS= read -r _aco_line; do
+            [ -n "$_aco_line" ] || continue
+            warn "$_aco_line" \
+                 "The arc is not shown to the operator (/approvals, fw operator pending) until the agent's close recommendation exists" \
+                 "Write **Recommendation:** CLOSE or KEEP-OPEN with Rationale and Evidence (the demo) in that task's ## Recommendation section"
+        done <<< "$_aco_out"
+    else
+        pass "Every close-ready arc has a close recommendation (T-5517)"
+    fi
 fi
 
 echo ""

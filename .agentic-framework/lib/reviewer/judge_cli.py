@@ -50,6 +50,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -319,9 +320,65 @@ def _propose_paid(root: Path, task_id: str, backend: str, why: str, estimate: fl
         used = rc._consumed()
         for p in rc.proposals().values():
             if (p.get("task") == task_id and p.get("backend") == backend and p["id"] not in used
-                    and p.get("why") == why):
+                    and p.get("why") == why and p.get("status") != "withdrawn"):
                 return p
         return rc.propose(task=task_id, backend=backend, why=why, est_cost=estimate, est_tokens=None)
+
+
+#: The `why` the judge writes on a paid proposal: "<task> AC#<n>[,<n>…]: rung …".
+_PROPOSAL_WHY = re.compile(r"^(T-\d+) AC#(\d+(?:,\d+)*): rung ")
+
+
+def withdraw_settled_proposals(root: Path) -> list[dict]:
+    """T-5549: withdraw every PENDING paid proposal the judge filed whose criteria have all closed
+    since: the task is completed, or each named Human criterion is ticked. A proposal nobody needs
+    must not sit in the operator's approval queue. Approved proposals are the operator's and are
+    left alone. Returns [{id, task, acs, reason}] for what was withdrawn."""
+    out: list[dict] = []
+    with _Env(root) as rc:
+        pending = [p for p in rc.proposals().values() if p.get("status") == "pending"]
+        for p in pending:
+            m = _PROPOSAL_WHY.match(str(p.get("why") or ""))
+            if not m or m.group(1) != p.get("task"):
+                continue
+            tid, acs = m.group(1), [int(x) for x in m.group(2).split(",")]
+            if sorted(root.glob(f".tasks/completed/{tid}-*.md")):
+                reason = f"{tid} is completed; AC#{m.group(2)} needs no paid seat (T-5549)"
+            else:
+                files = sorted(root.glob(f".tasks/active/{tid}-*.md"))
+                if not files:
+                    continue
+                crit = {c.index: c for c in human_criteria(files[0].read_text(errors="replace"))}
+                if not all(a in crit and crit[a].ticked for a in acs):
+                    continue
+                reason = f"{tid} AC#{m.group(2)} closed; it needs no paid seat (T-5549)"
+            try:
+                rc.withdraw(pid=p["id"], reason=reason)
+            except Exception:  # noqa: BLE001 - a proposal that changed state meanwhile is left as is
+                continue
+            out.append({"id": p["id"], "task": tid, "acs": acs, "reason": reason})
+    return out
+
+
+def _paid_seats(root: Path, plan: dict, rung: int, kinds: set[str], kind_vendors: dict | None,
+                exclude_kinds: set[str] | frozenset, evaluated_out: set[str] | frozenset,
+                other_excluded: set[str], revision: str) -> int:
+    """T-5549: how many of `plan`'s unfilled seats may be offered to a paid backend — only those no
+    internal kind could fill even if the kinds excluded for having said not-evaluated
+    (`evaluated_out`, from the reassignment ladder) sat again. Those kinds are healthy; their
+    seats left empty are the operator's next rung, not a spend request."""
+    if not plan["unfilled"]:
+        return 0
+    if not evaluated_out:
+        return len(plan["unfilled"])
+    try:
+        alt = _plan_seats(root, rung, kinds,
+                          _kind_vendors(root) if kind_vendors is None else dict(kind_vendors),
+                          exclude_kinds=(set(exclude_kinds) - set(evaluated_out)) | other_excluded,
+                          revision=revision)
+    except Exception:  # noqa: BLE001 - the plan above read the same registry; be conservative
+        return 0
+    return min(len(plan["unfilled"]), len(alt["unfilled"]))
 
 
 # ── rung (IW-7): lib/review_policy.py, the ONE implementation the ledger also enforces ────────
@@ -478,6 +535,17 @@ CAPTURE_NOTES = "capture-notes.json"
 MAX_CONSOLE_ERRORS = 20
 
 
+def _apply_appearance(page, palette: str, mode: str) -> None:
+    """T-5513: the way /settings/appearance previews a palette (web/templates/appearance.html):
+    attributes on <html>, nothing saved. No-op for the default appearance."""
+    if not palette:
+        return
+    page.evaluate("([pal, mode]) => { const d = document.documentElement;"
+                  " d.setAttribute('data-wt-palette', pal);"
+                  " if (mode) d.setAttribute('data-theme', mode); }", [palette, mode])
+    page.wait_for_timeout(150)
+
+
 def _capture_playwright(base_url: str, pages: list[str], outdir: Path) -> tuple[list[Path], str]:
     """Real capturer. Returns (paths, error); shots are named `_shot_name(i, page)` so each page's
     result can be told apart, and a partial failure comes back as 'partial: <page>: <why>; ...'.
@@ -505,16 +573,25 @@ def _capture_playwright(base_url: str, pages: list[str], outdir: Path) -> tuple[
             for i, p in enumerate(pages):
                 console.clear()
                 try:
-                    resp = page.goto(base_url.rstrip("/") + p, timeout=30000)
+                    path, palette, mode = split_key(p)
+                    resp = page.goto(base_url.rstrip("/") + path, timeout=30000)
                     if resp is None or resp.status >= 400:
                         errs.append(f"{p}: HTTP {getattr(resp, 'status', '?')}")
                         continue
+                    _apply_appearance(page, palette, mode)
                     f = outdir / _shot_name(i, p)
                     height = int(page.evaluate("() => document.documentElement.scrollHeight"))
                     tall = height > MAX_FULL_PAGE_PX
-                    page.screenshot(path=str(f), full_page=not tall)
+                    if tall:
+                        # T-5513: the first MAX_FULL_PAGE_PX of the page, not just the viewport
+                        # (T-4960 kept 900 px of an 81,749 px /approvals: no cards in sight).
+                        page.set_viewport_size({"width": 1280, "height": MAX_FULL_PAGE_PX})
+                        page.screenshot(path=str(f), full_page=False, timeout=60000)
+                        page.set_viewport_size({"width": 1280, "height": 900})
+                    else:
+                        page.screenshot(path=str(f), full_page=True)
                     shots.append(f)
-                    notes[p] = {"height": height, "viewport_only": tall,
+                    notes[p] = {"height": height, "clipped": tall,
                                 "console_errors": [c[:300] for c in console[:MAX_CONSOLE_ERRORS]],
                                 "console_error_count": len(console)}
                 except Exception as e:  # noqa: BLE001
@@ -530,6 +607,174 @@ def _capture_playwright(base_url: str, pages: list[str], outdir: Path) -> tuple[
 
 
 Capturer = Callable[[str, list[str], Path], "tuple[list[Path], str]"]
+
+
+# ── T-5541: element crops ────────────────────────────────────────────────────
+# T-2026 AC#1 named verdict pills, a filter-button row and severity tags on /approvals (~56,900
+# px); the page capture stops at MAX_FULL_PAGE_PX, so none of them was in range and the reviewer
+# returned not-evaluated. A criterion that names elements now also gets a crop of each one, where
+# it is on the page, per palette/mode key. Crops are extra evidence: not ledger-required pages.
+
+_ELEMENT_NOUN = r"(?:pills?|buttons?|tags?|badges?|chips?|labels?|tabs?|links?|cards?|row)"
+_ELEMENT_LIST_RE = re.compile(
+    r"(?<![\w-])((?:[a-z][\w-]*\s+)?" + _ELEMENT_NOUN + r"(?:\s+row)?)\s*\(([^()\n]*/[^()\n]*)\)",
+    re.IGNORECASE)
+_SELECTOR_RE = re.compile(r"`([.#][A-Za-z_][\w-]*(?:[.#][A-Za-z_][\w-]*)*)`")
+_HEX_RE = re.compile(r"^#[0-9a-fA-F]{3,8}$")
+_ARTICLES = {"the", "a", "an", "and", "or", "each", "every", "all"}
+MAX_CROP_HEIGHT = 860          # a group taller than this is cropped item by item
+CropCapturer = Callable[[str, list, Path, int], list]
+OVER_CAP = "over the cap (REVIEWER_JUDGE_MAX_CAPTURES), NOT cropped"
+NOT_FOUND = "not found on the page"
+
+
+def element_targets(text: str) -> list[dict]:
+    """T-5541: elements a criterion names, in text order: `{kind: 'text', name, alts}` for an
+    element noun followed by an (A/B/C) list ("verdict pills (GO/DEFER/NO-GO)"), and
+    `{kind: 'selector', name, selector}` for a backticked CSS class or id (never a hex colour)."""
+    found: list[tuple[int, dict]] = []
+    for m in _ELEMENT_LIST_RE.finditer(text or ""):
+        words = m.group(1).split()
+        if words and words[0].lower() in _ARTICLES:
+            words = words[1:]
+        alts = [a.strip() for a in m.group(2).split("/") if a.strip()]
+        if len(alts) >= 2 and all(len(a) <= 24 for a in alts):
+            found.append((m.start(), {"kind": "text", "name": " ".join(words), "alts": alts}))
+    for m in _SELECTOR_RE.finditer(text or ""):
+        if not _HEX_RE.match(m.group(1)):
+            found.append((m.start(), {"kind": "selector", "name": m.group(1), "selector": m.group(1)}))
+    out: list[dict] = []
+    for _, t in sorted(found, key=lambda x: x[0]):
+        if t["name"] not in [o["name"] for o in out]:
+            out.append(t)
+    return out
+
+
+def target_label(t: dict) -> str:
+    return f"{t['name']} ({'/'.join(t['alts'])})" if t["kind"] == "text" else f"`{t['name']}`"
+
+
+def _crop_name(i: int, key: str, t: dict, j: int | None = None) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", f"{key} {t['name']}".lower()).strip("-")
+    return f"crop-{i + 1:02d}-{slug}" + (f"-{j + 1}" if j is not None else "") + ".png"
+
+
+# Rects (page coordinates) of the elements to crop: the ancestor of a match, at most
+# MAX_CROP_HEIGHT tall, that holds the most alternatives (at least 2; the rest are named as not
+# found in it); else each alternative's first match on its own.
+_FIND_GROUP_JS = """([alts, maxh]) => {
+  const norm = s => s.replace(/^[\\[(]+|[\\])]+$/g, '').toUpperCase();
+  const esc = s => s.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');
+  const res = alts.map(a => new RegExp('^\\\\W*' + esc(norm(a)) + '(?![\\\\w-])', 'i'));
+  const first = alts.map(() => []);
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    const v = n.nodeValue.trim();
+    if (!v || v.length > 40) continue;
+    const e = n.parentElement;
+    const t = e ? (e.textContent || '').trim() : '';
+    if (!t || t.length > 40 || !e.getClientRects().length) continue;
+    res.forEach((re, k) => { if (first[k].length < 50 && t.length <= alts[k].length + 14 && re.test(t)) first[k].push(e); });
+  }
+  const present = first.map((l, k) => l.length ? k : -1).filter(k => k >= 0);
+  const missing = alts.filter((a, k) => !first[k].length);
+  if (!present.length) return {rects: [], missing};
+  const rect = e => { const r = e.getBoundingClientRect();
+    return {x: r.x + scrollX, y: r.y + scrollY, width: r.width, height: r.height}; };
+  let best = null, bestIn = [];
+  for (const k0 of present) for (const start of first[k0]) {
+    let a = start.parentElement;
+    for (let d = 0; a && d < 8; d++, a = a.parentElement) {
+      if (a.getBoundingClientRect().height > maxh) break;
+      const inside = present.filter(k => first[k].some(e => a.contains(e)));
+      if (inside.length > bestIn.length) { best = a; bestIn = inside; }
+      if (inside.length === present.length) break;
+    }
+    if (bestIn.length === present.length) break;
+  }
+  if (best && bestIn.length >= Math.min(2, present.length))
+    return {rects: [rect(best)], missing, outside: present.filter(k => !bestIn.includes(k)).map(k => alts[k])};
+  return {rects: present.map(k => rect(first[k][0])), missing};
+}"""
+
+
+def _capture_crops_playwright(base_url: str, plan: list, outdir: Path, cap: int) -> list[dict]:
+    """Real crop capturer: [{key, target, paths, error}] for each (key, target) of `plan`. At most
+    `cap` crops are taken; a target not found on a page is not tried on that page's other keys."""
+    out = [{"key": k, "target": t["name"], "paths": [], "error": ""} for k, t in plan]
+    absent: set[tuple[str, str]] = set()
+    taken = 0
+    if not plan:
+        return out
+    if not base_url:
+        return [dict(o, error="no running Watchtower") for o in out]
+    try:
+        from playwright.sync_api import sync_playwright
+    except Exception as e:  # noqa: BLE001
+        return [dict(o, error=f"playwright unavailable: {e}") for o in out]
+    outdir.mkdir(parents=True, exist_ok=True)
+    try:
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = browser.new_page(viewport={"width": 1280, "height": 900})
+            loaded = ""
+            for i, (key, t) in enumerate(plan):
+                if (split_key(key)[0], t["name"]) in absent:
+                    out[i]["error"] = NOT_FOUND
+                    continue
+                if taken >= cap:
+                    out[i]["error"] = OVER_CAP
+                    continue
+                try:
+                    if key != loaded:
+                        path, palette, mode = split_key(key)
+                        resp = page.goto(base_url.rstrip("/") + path, timeout=30000)
+                        if resp is None or resp.status >= 400:
+                            out[i]["error"] = f"HTTP {getattr(resp, 'status', '?')}"
+                            loaded = ""
+                            continue
+                        _apply_appearance(page, palette, mode)
+                        loaded = key
+                    if t["kind"] == "selector":
+                        loc = page.locator(t["selector"]).first
+                        if loc.count() == 0:
+                            out[i]["error"] = NOT_FOUND
+                            absent.add((split_key(key)[0], t["name"]))
+                            continue
+                        outside = []
+                        rects, missing = [loc.evaluate(
+                            "e => { const r = e.getBoundingClientRect(); return {x: r.x + scrollX,"
+                            " y: r.y + scrollY, width: r.width, height: r.height}; }")], []
+                    else:
+                        got = page.evaluate(_FIND_GROUP_JS, [t["alts"], MAX_CROP_HEIGHT])
+                        rects, missing = got.get("rects") or [], got.get("missing") or []
+                        outside = got.get("outside") or []
+                    if not rects:
+                        out[i]["error"] = NOT_FOUND
+                        absent.add((split_key(key)[0], t["name"]))
+                        continue
+                    taken += 1
+                    for j, r in enumerate(rects):
+                        # Scroll it to the top of the viewport and clip there: a full-page clip
+                        # of /approvals (57,000 px) took 31 s per crop.
+                        pad = 12
+                        top = float(page.evaluate("y => { window.scrollTo(0, y); return scrollY; }",
+                                                  max(0, r["y"] - pad)))
+                        x, y = max(0, r["x"] - pad), max(0.0, r["y"] - pad - top)
+                        clip = {"x": x, "y": y, "width": max(1, min(1280 - x, r["width"] + 2 * pad)),
+                                "height": max(1, min(900 - y, min(r["height"], MAX_CROP_HEIGHT) + 2 * pad))}
+                        f = outdir / _crop_name(i, key, t, j if len(rects) > 1 else None)
+                        page.screenshot(path=str(f), clip=clip, timeout=30000)
+                        out[i]["paths"].append(f)
+                    out[i]["error"] = "; ".join(
+                        ([f"{NOT_FOUND}: " + "/".join(missing)] if missing else [])
+                        + (["on the page but not in this crop: " + "/".join(outside)] if outside else []))
+                except Exception as e:  # noqa: BLE001
+                    out[i]["error"] = str(e)[:300]
+            browser.close()
+    except Exception as e:  # noqa: BLE001
+        return [dict(o, error=o["error"] or f"browser failure: {e}") for o in out]
+    return out
 
 
 _FRAMEWORK_ROOT = Path(__file__).resolve().parents[2]
@@ -618,10 +863,11 @@ def _note_lines(notes: dict) -> list[str]:
     """Brief lines for the capture notes: tall pages shown from the top, and console errors."""
     out: list[str] = []
     for p, n in notes.items():
-        if n.get("viewport_only"):
+        if n.get("clipped") or n.get("viewport_only"):
             out.append(f"- `{p}` is {n.get('height', '?'):,} px tall, over the {MAX_FULL_PAGE_PX:,} px "
-                       "full-page limit: its screenshot shows the top of the page only. Judge sections "
-                       "further down from the task's own visual evidence (fw ux shots crops) below.")
+                       f"full-page limit: its screenshot shows the first {MAX_FULL_PAGE_PX:,} px of the "
+                       "page only. Judge sections further down from the task's own visual evidence "
+                       "(fw ux shots crops) below.")
         errs = n.get("console_errors") or []
         count = n.get("console_error_count", len(errs))
         if count:
@@ -651,6 +897,321 @@ def _bare_get_refusals(base_url: str, pages: list[str]) -> dict[str, str]:
         if 400 <= code < 500:
             out[p] = f"HTTP {code}"
     return out
+
+
+# ── T-5513: what to capture, beyond one default-palette shot per page ────────
+# Reviewer verdicts on T-2025/T-3078/T-3843 (2026-12-04) came back amber or not-evaluated on thin
+# evidence: one palette, the top of a tall page, unstyled fragment routes, `/arcs/<slug>/close`
+# never resolved (its tail `/close` captured as a page instead), and no word that the state the
+# criterion asks about (a pending Tier 0 card) did not exist. The plan below is general: palette
+# fan-out when a criterion mentions palettes, fragment routes left out, placeholder routes resolved
+# to real instances, absent state named, and a cap on the number of captures.
+
+PALETTES = ("slate", "linen", "stone", "paper", "bone", "console")   # web/blueprints/settings.py
+MODES = ("light", "dark")
+MAX_CAPTURES_KEY = "REVIEWER_JUDGE_MAX_CAPTURES"
+MAX_CAPTURES_DEFAULT = 24
+_PALETTE_RE = re.compile(r"\bpalettes?\b", re.IGNORECASE)
+_DARK_RE = re.compile(r"\bdark\b", re.IGNORECASE)
+_KEY_RE = re.compile(r"^(.*?) \[palette=([a-z]+)(?: mode=([a-z]+))?\]$")
+
+
+def max_captures(root: Path) -> int:
+    """REVIEWER_JUDGE_MAX_CAPTURES (env FW_ > .framework.yaml > 24); 1-200, else the default."""
+    raw = _config_value(root, MAX_CAPTURES_KEY, str(MAX_CAPTURES_DEFAULT))
+    try:
+        n = int(str(raw).strip())
+    except ValueError:
+        return MAX_CAPTURES_DEFAULT
+    return n if 1 <= n <= 200 else MAX_CAPTURES_DEFAULT
+
+
+def wants_palettes(text: str) -> bool:
+    return bool(_PALETTE_RE.search(text or ""))
+
+
+def wants_modes(text: str) -> bool:
+    """Light AND dark are captured only when the criterion talks about dark mode."""
+    return bool(_DARK_RE.search(text or ""))
+
+
+def capture_key(path: str, palette: str = "", mode: str = "") -> str:
+    """The page key the ledger requires a screenshot for: the path, plus the appearance it was
+    captured in when not the default (`/approvals [palette=linen mode=dark]`)."""
+    if not palette:
+        return path
+    return f"{path} [palette={palette}" + (f" mode={mode}" if mode else "") + "]"
+
+
+def split_key(key: str) -> tuple[str, str, str]:
+    """(path, palette, mode) of a capture key; palette/mode '' for the default appearance."""
+    m = _KEY_RE.match(key)
+    return (m.group(1), m.group(2), m.group(3) or "") if m else (key, "", "")
+
+
+def _http_get(base_url: str, page: str, limit: int = 8192) -> tuple[int, str]:
+    """(status, first `limit` bytes as text) of a bare GET; (0, '') when it cannot be asked."""
+    import urllib.error
+    import urllib.request
+    try:
+        with urllib.request.urlopen(base_url.rstrip("/") + page, timeout=15) as r:
+            return r.status, r.read(limit).decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        return e.code, ""
+    except Exception:  # noqa: BLE001
+        return 0, ""
+
+
+def _fragment_routes(base_url: str, pages: list[str]) -> dict[str, str]:
+    """{page: why} for pages that answer 2xx with an HTML fragment (no <html> document): an HTMX
+    partial (`/approvals-content`) renders unstyled on its own, and its content is captured inside
+    its parent page. Pages that cannot be asked are kept (never excluded on a guess)."""
+    out: dict[str, str] = {}
+    if not base_url:
+        return out
+    for p in pages:
+        code, head = _http_get(base_url, p)
+        low = head.lstrip().lower()
+        if 200 <= code < 300 and low and not low.startswith("<!doctype") and "<html" not in low[:4096]:
+            out[p] = "a fragment route: no <html> document, it renders unstyled on its own"
+    return out
+
+
+def _fragment_parent(path: str) -> str:
+    """The page a fragment route most likely renders inside: its first path segment without a
+    `-suffix` (`/approvals-content`, `/approvals/continuous-state` -> `/approvals`); '' if none."""
+    seg = path.split("?")[0].split("/")[1] if path.count("/") else ""
+    parent = "/" + seg.split("-")[0] if seg else ""
+    return parent if parent and parent != path else ""
+
+
+def _arc_record(f: Path) -> dict | None:
+    import yaml
+    try:
+        data = yaml.safe_load(f.read_text(encoding="utf-8")) or {}
+    except Exception:  # noqa: BLE001
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _in_progress_arcs(root: Path) -> list[str]:
+    return [f.stem for f in sorted((root / ".context" / "arcs").glob("*.yaml"))
+            if str((_arc_record(f) or {}).get("status") or "") == "in-progress"]
+
+
+_ARC_PAGE_RE = re.compile(r"^/arcs/([\w-]+)((?:/[\w-]+)*)$")
+
+
+def _named_arc_states(root: Path, pages: list[str]) -> tuple[list[str], list[str], dict[str, str]]:
+    """T-5542: arc pages a criterion names literally (`/arcs/<real-slug>/close`) whose arc is not
+    in progress (T-5517 named an arc closed the same day). Returns (templates, notes, labels): the
+    page's placeholder form, so an in-progress arc in the needed state is captured too, a note
+    saying the named arc is not in progress, and a label for its page. Read-only."""
+    templates: list[str] = []
+    notes: list[str] = []
+    labels: dict[str, str] = {}
+    for pg in pages:
+        m = _ARC_PAGE_RE.match(pg)
+        if not m or not (root / ".context" / "arcs" / f"{m.group(1)}.yaml").is_file():
+            continue
+        slug = m.group(1)
+        rec = _arc_record(root / ".context" / "arcs" / f"{slug}.yaml") or {}
+        status = str(rec.get("status") or "").strip() or "unknown"
+        if status == "in-progress":
+            continue
+        at = rec.get("closed_at")
+        if hasattr(at, "strftime"):   # YAML reads an ISO timestamp as a datetime
+            at = at.strftime("%Y-%m-%dT%H:%M:%SZ")
+        since = f" (since {at})" if at else ""
+        labels[pg] = f"arc {slug}, {status}{since}, not in progress"
+        templates.append(f"/arcs/<slug>{m.group(2)}")
+        note = (f"state changed: arc {slug} that the criterion names is {status}{since}, not in "
+                f"progress, so its pages show a {status} arc, not the state the steps describe; "
+                "judge that state on the in-progress arc pages labelled above, if any")
+        if note not in notes:
+            notes.append(note)
+    return list(dict.fromkeys(templates)), notes, labels
+
+
+def _arc_close_recommendation(base_url: str, slug: str) -> bool | None:
+    """Whether /arcs/<slug>/close shows a close recommendation (web/templates/arc_close.html):
+    True, False, or None when the page cannot be read. Read-only."""
+    code, html = _http_get(base_url, f"/arcs/{slug}/close", limit=400_000)
+    if not (200 <= code < 300) or not html:
+        return None
+    if "No close recommendation yet" in html:
+        return False
+    return True if "Agent Recommendation" in html else None
+
+
+_TASK_ROUTES = {"tasks", "task", "review", "inception"}
+_PLACEHOLDER_RE = re.compile(r"<[\w:]+>")
+
+
+def _resolve_arcs(root: Path, base_url: str, contrast: bool) -> tuple[list[tuple[str, str]], list[str]]:
+    arcs = _in_progress_arcs(root)
+    if not arcs:
+        return [], ["state not present: no in-progress arc in .context/arcs to open"]
+    if not contrast:
+        return [(arcs[0], f"arc {arcs[0]}")], []
+    if not base_url:
+        return [(arcs[0], f"arc {arcs[0]}")], [
+            "state not checked: no running Watchtower, so arcs with and without a close "
+            "recommendation could not be told apart; only one arc is captured"]
+    found: dict[bool, str] = {}
+    for slug in arcs:
+        has = _arc_close_recommendation(base_url, slug)
+        if has is not None and has not in found:
+            found[has] = slug
+        if len(found) == 2:
+            break
+    out, notes = [], []
+    for has, label in ((True, "with a close recommendation"), (False, "without a close recommendation")):
+        if has in found:
+            out.append((found[has], f"arc {found[has]}, {label}"))
+        else:
+            notes.append(f"state not present: no in-progress arc {label} "
+                         f"(checked {len(arcs)} arc(s) on /arcs/<slug>/close)")
+    return out, notes
+
+
+def _resolve_templates(root: Path, base_url: str, task_id: str, templates: list[str],
+                       text: str) -> tuple[list[tuple[str, str]], list[str]]:
+    """T-5513: [(page, label)] for each placeholder route, resolved to real instances of the
+    project, and notes for those that cannot be. Arcs: one in-progress arc, or one with and one
+    without a close recommendation when the criterion talks about the recommendation. Task routes:
+    the task under review. Anything else is named as not resolvable, never guessed."""
+    pages: list[tuple[str, str]] = []
+    notes: list[str] = []
+    arcs_cache: tuple | None = None
+    for t in templates:
+        seg = t.split("/")[1].lower()
+        if len(_PLACEHOLDER_RE.findall(t)) != 1:
+            notes.append(f"state not present: `{t}` has more than one placeholder; not resolved")
+            continue
+        if seg == "arcs":
+            if arcs_cache is None:
+                arcs_cache = _resolve_arcs(root, base_url, bool(re.search(r"recommendation", text, re.I)))
+                notes += arcs_cache[1]
+            # T-5565: a function replacement, so the slug is data and never a template (T-2730).
+            pages += [(_PLACEHOLDER_RE.sub(lambda _m, s=slug: s, t), label) for slug, label in arcs_cache[0]]
+        elif seg in _TASK_ROUTES:
+            pages.append((_PLACEHOLDER_RE.sub(lambda _m: task_id, t), f"this task ({task_id})"))
+        else:
+            notes.append(f"state not present: `{t}` names a placeholder the judge cannot resolve "
+                         "to a real page; it is not captured")
+    return pages, notes
+
+
+def _pending_tier0(root: Path, need_origin: bool) -> int:
+    """Pending, unexpired Tier 0 approval cards /approvals would show (read-only)."""
+    import yaml
+    n = 0
+    now = datetime.now(timezone.utc).timestamp()
+    for f in (root / ".context" / "approvals").glob("pending-*.yaml"):
+        try:
+            data = yaml.safe_load(f.read_text(encoding="utf-8")) or {}
+            ts = datetime.fromisoformat(str(data.get("timestamp") or "").replace("Z", "+00:00"))
+        except Exception:  # noqa: BLE001
+            continue
+        if data.get("status", "pending") != "pending" or now - ts.timestamp() > 3600:
+            continue
+        if need_origin and not ((data.get("origin") or {}).get("task")):
+            continue
+        n += 1
+    return n
+
+
+def _tier0_state(root: Path, text: str) -> str:
+    if not (re.search(r"\btier[ -]?0\b", text, re.I) and re.search(r"\b(card|pending)\b", text, re.I)):
+        return ""
+    need_origin = bool(re.search(r"\borigin\b", text, re.I))
+    if _pending_tier0(root, need_origin):
+        return ""
+    return ("state not present: /approvals shows no pending Tier 0 approval card"
+            + (" with an origin task" if need_origin else "")
+            + " (no unexpired .context/approvals/pending-*.yaml); the screenshots cannot show one")
+
+
+# (criterion text) -> '' or a "state not present: ..." note. Read-only probes only: the judge never
+# creates state (an approval, a ledger row) to make a page show something.
+STATE_PROBES: list[Callable[[Path, str], str]] = [_tier0_state]
+
+
+# T-5529: a page the criterion mentions only as where a setting is changed ("cycling the six
+# palettes ... at /settings/appearance") or as where to navigate from ("navigate from /") is not
+# what is judged. Words in the same clause, just before the mention.
+_SETTING_RE = re.compile(r"\b(cycl\w*|switch\w*|chang\w*|toggl\w*|select\w*|pick\w*|choos\w*|"
+                         r"set|setting|flip\w*)\b[^\n]*\b(at|in|on|via|using|from)\s*$", re.IGNORECASE)
+_NAV_RE = re.compile(r"\b(from|navigat\w*|via|through|reached|reach)\s*$", re.IGNORECASE)
+_CLAUSE_RE = re.compile(r"[\n;]|[.,!?:](?=\s)")
+_HOST_TAIL_RE = re.compile(r"(?:https?://[^\s/`'\"()<>]+|\bWT)$")
+
+
+def _mentions(text: str, path: str) -> list[str]:
+    """The clause text before each exact mention of `path` (`/arcs` in `/arcs/x` is not one),
+    with any scheme://host:port before the path removed."""
+    out = []
+    for m in re.finditer(re.escape(path) + r"(?![\w/<>-])", text):
+        before = text[:m.start()]
+        host = _HOST_TAIL_RE.search(before)
+        if host:
+            before = before[:host.start()]
+        elif before and before[-1] not in " \t\n`'\"(":
+            continue                                       # inside a longer path or word
+        cut = list(_CLAUSE_RE.finditer(before))
+        out.append(before[cut[-1].end():] if cut else before)
+    return out
+
+
+def _incidental_pages(text: str, pages: list[str]) -> dict[str, str]:
+    """T-5529: {page: why} for pages captured once, not per palette/mode: every mention of the
+    page sits in a clause that changes a setting there or navigates from it, or the page is never
+    mentioned and is the parent list page of another page in the plan (`/arcs` of `/arcs/x`).
+    Empty when that would leave no judged page (nothing changes then)."""
+    out: dict[str, str] = {}
+    for pg in pages:
+        clauses = _mentions(text, pg)
+        if clauses:
+            kinds = ["setting" if _SETTING_RE.search(c) else "nav" if _NAV_RE.search(c) else ""
+                     for c in clauses]
+            if all(kinds):
+                out[pg] = ("where a setting is changed" if "setting" in kinds
+                           else "a page navigated from")
+            continue
+        child = next((o for o in pages if o != pg and o.startswith(pg.rstrip("/") + "/")), "")
+        if child:
+            out[pg] = f"the page {child} is reached from"
+    return out if len(out) < len(pages) else {}
+
+
+def _plan_captures(criteria: list[dict], pages: list[str], cap: int,
+                   incidental: dict[str, str] | None = None) -> dict:
+    """T-5513: {'keys', 'dropped'} — every page once (in the first palette when
+    a criterion mentions palettes), then the other palette/mode variants round-robin across pages
+    up to `cap`. Every page's first capture is required whatever the cap (T-4943); only the extra
+    variants are capped, and the ones left out are named.
+
+    T-5529: an `incidental` page (where a setting is changed, a page navigated from) is captured
+    once and gets no variants; when the judged pages' captures do not fit the cap, the incidental
+    captures are dropped first, before any variant of a judged page."""
+    text = "\n".join(_named_text(c) for c in criteria)
+    incidental = incidental or {}
+    variants: list[tuple[str, str]] = [("", "")]
+    if wants_palettes(text):
+        modes = MODES if wants_modes(text) else ("",)
+        variants = [(p, m) for p in PALETTES for m in modes]
+    judged = [pg for pg in pages if pg not in incidental]
+    first = [capture_key(pg, *variants[0]) for pg in judged]
+    once = [capture_key(pg, *variants[0]) for pg in pages if pg in incidental]
+    extra = [capture_key(pg, *v) for v in variants[1:] for pg in judged]
+    room = max(0, cap - len(first))
+    keep_extra = extra[:room]
+    room_once = max(0, room - len(extra))
+    keys = first + keep_extra + once[:room_once]
+    order = {k: i for i, k in enumerate(capture_key(pg, *variants[0]) for pg in pages)}
+    keys.sort(key=lambda k: order.get(k, len(order)))          # first captures in page order
+    return {"keys": keys, "dropped": extra[room:] + once[room_once:]}
 
 
 NOT_DISPATCHED = "not dispatched: no screenshots for a render criterion"
@@ -686,6 +1247,10 @@ def _unseeable(ev: dict, criteria: list[dict], *, dry_run: bool) -> dict[int, st
         why = "no page of this project's Watchtower is named by the criterion or rendered by the task's web/ changes"
         if ev.get("not_pages"):
             why += " (left out, not pages on their own: " + ", ".join(sorted(ev["not_pages"])) + ")"
+        if ev.get("fragments"):
+            why += " (left out, fragment routes: " + ", ".join(sorted(ev["fragments"])) + ")"
+        if ev.get("state_notes"):
+            why += " (" + "; ".join(ev["state_notes"]) + ")"
     elif not dry_run and not ev.get("shots"):
         why = f"screenshot capture failed: {ev.get('error') or 'no screenshot captured'}"
     return {c["ac_index"]: why for c in screened} if why else {}
@@ -709,28 +1274,92 @@ def _oversized_evidence(root: Path, evidence: dict) -> list[tuple[str, int]]:
 
 
 def _gather_evidence(root: Path, task_id: str, task_data: dict, criteria: list[dict],
-                     capture: Capturer, *, dry_run: bool) -> dict:
+                     capture: Capturer, *, dry_run: bool, crop: CropCapturer | None = None) -> dict:
     """{'needed', 'pages', 'shots', 'error', 'captures', 'partial'}.
+
+    T-5541: `crop_plan`/`crops` are element crops (named by the criterion) per palette/mode key,
+    taken by `crop` when given; extra evidence, never a ledger-required page.
 
     `captures` is the per-page result the ledger will be given: {'page', 'ok', 'sha256', 'path',
     'error'}. A page with no verified screenshot is `ok: False` whatever else was captured, so a
     partial capture is preserved rather than collapsed into a single pass/fail."""
     screened = [c for c in criteria if needs_screenshots(c)]   # T-5352: render OR page
     needed = bool(screened)
-    ev = {"needed": needed, "pages": [], "shots": [], "error": "", "captures": [], "partial": []}
+    ev = {"needed": needed, "pages": [], "shots": [], "error": "", "captures": [], "partial": [],
+          "labels": {}, "state_notes": [], "fragments": {}, "dropped": [], "cap": 0,
+          "incidental": {}, "crop_plan": [], "crops": []}
     if not needed:
         return ev
+    base = _watchtower_url(root)
     ev["pages"] = _pages_for(root, task_id, task_data["text"], screened)
+    named = {p for c in screened for p in _criterion_pages(root, _named_text(c))}
+    # T-5513: routes named with a placeholder (`/arcs/<slug>/close`) resolve to real instances,
+    # each labelled in the brief; what cannot be resolved is said, not guessed.
+    text = "\n".join(_named_text(c) for c in screened)
+    templates = list(dict.fromkeys(t for c in screened
+                                   for t in evidence_need.route_templates(_named_text(c))))
+    # T-5542: a named arc page whose arc is not in progress is kept, labelled and said; its
+    # placeholder form is resolved too, so an in-progress arc in the needed state is captured.
+    arc_templates, arc_notes, arc_labels = _named_arc_states(root, ev["pages"])
+    ev["labels"].update(arc_labels)
+    templates = list(dict.fromkeys(templates + arc_templates))
+    resolved, notes = _resolve_templates(root, base, task_id, templates, text)
+    notes = notes + arc_notes
+    for pg, label in resolved:
+        if pg not in ev["pages"]:
+            ev["pages"].append(pg)
+        ev["labels"][pg] = label
+        named.add(pg)
     # T-5151: a route found only as a changed blueprint's GET route (not named by the
     # criterion) that answers a bare GET with 4xx needs a query or a body (/ask, /ask/stream,
     # /search/load-conversation): it is not a page on its own. Requiring a screenshot of it made
     # every seat return not-evaluated on T-3786. Pages the criterion names stay required.
-    named = {p for c in screened for p in _criterion_pages(root, _named_text(c))}
-    ev["not_pages"] = _bare_get_refusals(_watchtower_url(root), [p for p in ev["pages"] if p not in named])
+    ev["not_pages"] = _bare_get_refusals(base, [p for p in ev["pages"] if p not in named])
     ev["pages"] = [p for p in ev["pages"] if p not in ev["not_pages"]]
+    # T-5513: a fragment route renders unstyled on its own (T-2025's /approvals-content); it is
+    # left out and its parent page captured in its place.
+    ev["fragments"] = _fragment_routes(base, ev["pages"])
+    for frag in list(ev["fragments"]):
+        parent = _fragment_parent(frag)
+        if parent and parent not in ev["pages"] and not _fragment_routes(base, [parent]):
+            ev["pages"].insert(ev["pages"].index(frag), parent)
+            ev["labels"][parent] = f"the page {frag} renders inside"
+    ev["pages"] = [p for p in ev["pages"] if p not in ev["fragments"]]
+    ev["state_notes"] = notes + [n for probe in STATE_PROBES for n in [probe(root, text)] if n]
+    ev["cap"] = max_captures(root)
+    # T-5529: pages only mentioned as where a setting is changed or navigated from: once each.
+    ev["incidental"] = _incidental_pages(text, ev["pages"]) if wants_palettes(text) else {}
+    plan = _plan_captures(screened, ev["pages"], ev["cap"], ev["incidental"])
+    ev["pages"], ev["dropped"] = plan["keys"], plan["dropped"]
+    for k in ev["pages"] + ev["dropped"]:
+        path, pal, mode = split_key(k)
+        bits = [b for b in (ev["labels"].get(path, ""), f"palette {pal}" if pal else "",
+                            f"{mode} mode" if mode else "") if b]
+        if ev["labels"].get(path) and k != path:
+            ev["labels"][k] = ", ".join(bits)
+    # T-5541: elements the criterion names, cropped where they are (a tall page's capture stops at
+    # MAX_FULL_PAGE_PX), once per palette/mode key; incidental pages are not where they are judged.
+    # Page-major (each page's palette/mode keys together). The cap counts crops TAKEN: a target
+    # not found on a page is not tried on that page's other keys, so a wrong page costs nothing.
+    targets = element_targets(text)
+    paths = list(dict.fromkeys(split_key(k)[0] for k in ev["pages"]
+                               if split_key(k)[0] not in ev["incidental"]))
+    crop_plan = [(k, t) for p in paths for k in ev["pages"] if split_key(k)[0] == p
+                 for t in targets]
+    ev["crop_plan"] = crop_plan
     ev["visual"] = _gather_visual(root, task_id, task_data)
     if dry_run:
         return ev
+    if ev["crop_plan"] and crop is not None:
+        try:
+            got = crop(base, ev["crop_plan"], root / EVIDENCE_DIR / task_id, ev["cap"])
+        except Exception as e:  # noqa: BLE001
+            got = [{"key": k, "target": t["name"], "paths": [], "error": f"crop crashed: {e}"}
+                   for k, t in ev["crop_plan"]]
+        for (k, t), r in zip(ev["crop_plan"], got):
+            paths = [Path(x) for x in r.get("paths") or [] if Path(x).exists()]
+            ev["crops"].append({"key": k, "target": target_label(t), "error": r.get("error") or "",
+                                "paths": [str(x.resolve().relative_to(root.resolve())) for x in paths]})
     # T-4943: every required page is captured. A cap below the required set (6, from T-3580
     # round 3) recorded the rest as not captured, so the ledger refused every render green on
     # a plan larger than the cap and no reviewer could ever close it.
@@ -828,6 +1457,75 @@ OUTCOME_EVIDENCE_INSTRUCTION = (
     "Evidence. When the outcome cannot be observed read-only, or the command shows it absent, "
     "vote amber and name exactly what is missing. A criterion that turns out to need a login, a "
     "credential, a payment or an account at another service is not yours: escalate.")
+
+
+def _crop_lines(ev: dict) -> list[str]:
+    """T-5541: brief lines naming each element crop taken, each target not found on a page, and
+    the crops left out over the cap; on a dry run, what is planned."""
+    plan = ev.get("crop_plan") or []
+    if not plan:
+        return []
+    out = ["Element crops (T-5541): the criterion names these elements; each is cropped where it "
+           "is on the page, whatever the page height, in each palette/mode captured. Open each "
+           "with Read and cite it as --evidence:"]
+    pairs = list(dict.fromkeys((split_key(k)[0], target_label(t)) for k, t in plan))
+    if not ev.get("crops"):
+        for path, label in pairs:
+            n = sum(1 for k, t in plan if split_key(k)[0] == path and target_label(t) == label)
+            out.append(f"- planned: {label} on `{path}` ({n} palette/mode key(s))")
+        out.append(f"At most {ev.get('cap')} crops are taken ({MAX_CAPTURES_KEY}); a target not "
+                   "found on a page is not tried again on that page.")
+        return out
+    said: set[tuple[str, str]] = set()
+    over: list[str] = []
+    for c in ev["crops"]:
+        where = f"{c['target']} on `{c['key']}`"
+        for path in c["paths"]:
+            out.append(f"- `{path}`: {where}")
+        err = c["error"]
+        if err == OVER_CAP:
+            over.append(where)
+        elif err.startswith(NOT_FOUND) and not c["paths"]:
+            pair = (split_key(c["key"])[0], c["target"])
+            if pair not in said:
+                said.add(pair)
+                out.append(f"- {c['target']} on `{pair[0]}`: {NOT_FOUND}")
+        elif err:
+            out.append(f"- {where}: {err}" if c["paths"] else f"- {where}: NOT cropped ({err})")
+    if over:
+        out.append(f"Element crops {OVER_CAP}: " + ", ".join(over))
+    return out
+
+
+def plan_lines(ev: dict) -> list[str]:
+    """T-5513: the brief's (and the dry-run's) account of the capture plan: what each capture is,
+    the fragment routes left out, the variants over the cap, and page state that is not there."""
+    out: list[str] = []
+    labels = ev.get("labels") or {}
+    named = [k for k in ev.get("pages") or [] if labels.get(k)]
+    if named:
+        out.append("What each capture shows:")
+        out += [f"- `{k}`: {labels[k]}" for k in named]
+    if ev.get("fragments"):
+        out.append("Not captured on its own (its content is in the page it renders inside): "
+                   + ", ".join(f"`{p}` ({why})" for p, why in sorted(ev["fragments"].items())))
+    if ev.get("incidental"):
+        out.append("Captured once, not per palette (the criterion does not judge it): "
+                   + ", ".join(f"`{p}` ({why})" for p, why in ev["incidental"].items()))
+    if ev.get("cap"):
+        out.append(f"Captures: {len(ev.get('pages') or [])} planned, cap {ev['cap']} "
+                   f"({MAX_CAPTURES_KEY})"
+                   + (f"; over the cap, NOT captured: " + ", ".join(f"`{k}`" for k in ev["dropped"])
+                      + ". Return `not-evaluated` for what depends on them." if ev.get("dropped") else ""))
+    out += _crop_lines(ev)
+    for n in ev.get("state_notes") or []:
+        if n.startswith("state changed:"):   # T-5542: the replacement pages are in the plan
+            out.append(f"**{n[0].upper() + n[1:]}.** Where no such page is listed, return "
+                       "`not-evaluated` for what depends on it, quoting this line.")
+            continue
+        out.append(f"**{n[0].upper() + n[1:]}.** Do not guess what the page would show: return "
+                   "`not-evaluated` for what depends on it, quoting this line.")
+    return out
 
 
 def _build_brief(task_id: str, criteria: list[dict], *, rung: int = 1, rung_reason: str = "",
@@ -958,6 +1656,7 @@ def _build_brief(task_id: str, criteria: list[dict], *, rung: int = 1, rung_reas
             ]
         if ev["pages"]:
             lines.append("Pages: " + ", ".join(f"`{p}`" for p in ev["pages"]))
+        lines += plan_lines(ev)
         if ev.get("not_pages"):
             # T-5151: say what was left out and why, so a missing screenshot is not a surprise.
             lines.append("Not captured, not a page on its own (a changed blueprint's GET route that "
@@ -1146,6 +1845,43 @@ def _await_worker(fw: Path, did: str, root: Path, timeout: int) -> int:
     return r.returncode
 
 
+class WorkerCapFull(RuntimeError):
+    """T-5549: `fw termlink dispatch` refused the seat because TERMLINK_MAX_WORKERS workers are
+    already running. A full queue is temporary: the seat waits (bounded) and is then DEFERRED —
+    never treated as a backend that cannot be dispatched, never offered to a paid backend."""
+
+
+#: The refusal `_enforce_worker_cap` (agents/termlink/termlink.sh) prints.
+WORKER_CAP_REFUSAL = "concurrent TermLink workers already running"
+#: Seconds the judge waits for a free TermLink worker slot before deferring a seat (T-5549).
+#: A constant, not a config key: the judge holds the operator's session while it waits, and the
+#: deferral (judge again later) is the answer for a longer queue.
+WORKER_CAP_WAIT = 300
+WORKER_CAP_POLL = 20
+SEAT_DEFERRED_CAP = "seat deferred: worker cap"
+#: T-5549: a seat left empty only because every internal kind that could sit it already said
+#: not-evaluated (or not-checkable) for this criterion. The ladder's next rung is the operator,
+#: not a paid backend that would be judging the same evidence.
+SEAT_DEFERRED_EVALUATED = ("seat deferred: every internal kind that could sit it already said "
+                           "not-evaluated for this criterion; no paid seat — the operator decides")
+_sleep = time.sleep
+_monotonic = time.monotonic
+
+
+def _dispatch_waiting_for_slot(root: Path, **kw) -> str | None:
+    """`_dispatch_reviewer`, retried while the worker cap is full, for at most WORKER_CAP_WAIT
+    seconds; then WorkerCapFull propagates (the seat is deferred)."""
+    deadline = _monotonic() + WORKER_CAP_WAIT
+    while True:
+        try:
+            return _dispatch_reviewer(root=root, **kw)
+        except WorkerCapFull:
+            left = deadline - _monotonic()
+            if left <= 0:
+                raise
+            _sleep(min(WORKER_CAP_POLL, left))
+
+
 DISPATCH_TIMEOUT_KEY = "REVIEWER_JUDGE_DISPATCH_TIMEOUT"
 DISPATCH_TIMEOUT_DEFAULT = 120
 _DISPATCH_TIMEOUT_RANGE = (30, 3600)
@@ -1193,6 +1929,9 @@ def _dispatch_real(*, task_id: str, brief: str, root: Path, name: str, vendor: s
                            f"{DISPATCH_TIMEOUT_KEY} (fw config set {DISPATCH_TIMEOUT_KEY} <s>) if "
                            f"dispatching is slow on this host") from e
     m = re.search(r"Worker spawned:\s*(\S+)", r.stdout)
+    if r.returncode != 0 and WORKER_CAP_REFUSAL in (r.stderr or "") + (r.stdout or ""):
+        raise WorkerCapFull(re.sub(r"\x1b\[[0-9;]*m", "", (r.stderr or r.stdout).strip()
+                                   .splitlines()[0])[-300:])
     if r.returncode != 0 or not m:
         raise RuntimeError(f"dispatch failed (exit {r.returncode}): {(r.stderr or r.stdout)[-300:]}")
     did = m.group(1)
@@ -1536,15 +2275,23 @@ def _plan_seats(root: Path, rung: int, kinds: set[str], kind_vendors: dict | Non
 
 def judge(task_id: str, root: Path, *, criterion_n: int | None = None, dry_run: bool = False,
           dispatcher: Dispatcher | None = None, capture: Capturer | None = None,
+          crop: CropCapturer | None = None,
           now: datetime | None = None, worker_kinds: set[str] | None = None,
           kind_vendors: dict | None = None,
           exclude_kinds: set[str] | frozenset = frozenset(),
-          model_preflight: Callable[[list[dict]], list[dict]] | None = None) -> dict:
+          model_preflight: Callable[[list[dict]], list[dict]] | None = None,
+          round_of: str = "", evaluated_out: set[str] | frozenset = frozenset()) -> dict:
     """Run one judgement. Returns a result dict; never writes a verdict.
 
     `model_preflight` (T-4506): checks each seat's pinned model against what its harness lists
     (`lib/review_model_preflight.check`). It runs by default only when the dispatchable kinds come
-    from the real dispatcher (`worker_kinds` is None); a caller injecting kinds injects this too."""
+    from the real dispatcher (`worker_kinds` is None); a caller injecting kinds injects this too.
+
+    `round_of` (T-5502): the run id of the round this run continues (a reassigned run, T-3852). Such
+    a run belongs to a round already under way, so the round cap is not re-checked for it.
+
+    `evaluated_out` (T-5549): the subset of `exclude_kinds` excluded only because they already said
+    not-evaluated for this criterion. A seat left empty by them gets no paid proposal."""
     task_data = _load_task(task_id, root)
     if not task_data:
         return {"error": f"Task {task_id} not found", "code": 1}
@@ -1557,6 +2304,34 @@ def judge(task_id: str, root: Path, *, criterion_n: int | None = None, dry_run: 
         res.update(error=f"No REVIEWER_JUDGES criteria found for {task_id}", code=1)
         return res
 
+    # T-5502 (T-3932 GO): a criterion whose CURRENT text has had REVIEW_ROUND_CAP review rounds end
+    # without a green is not dispatched again; it is the operator's (fw operator pending lists it
+    # with the history). A restatement (new digest) restarts the count, a green ends it. This stops
+    # dispatches only: what counts as a vote is unchanged.
+    capped: dict[int, dict] = {}
+    if not round_of:
+        crit_objs = [c for c in human_criteria(task_data.get("text") or "")
+                     if c.index in {j["ac_index"] for j in judged}]
+        capped = vl.round_capped(root, task_id, crit_objs)
+        # T-5546: rounds in which no seat evaluated the criterion do not count toward the cap;
+        # say so, so an operator reading a long history sees why it is still being dispatched.
+        unc = vl.uncounted_rounds(root, task_id, [c for c in crit_objs if c.index not in capped])
+        if unc:
+            res["uncounted_rounds"] = [{"ac": ac, **info, "reason": vl.uncounted_reason(info)}
+                                       for ac, info in sorted(unc.items())]
+    if capped:
+        res["round_capped"] = [{"ac": ac, "rounds": info["rounds"], "cap": info["cap"],
+                                "reason": vl.round_cap_reason(info["rounds"]),
+                                "history": info["history"]} for ac, info in sorted(capped.items())]
+        judged = [c for c in judged if c["ac_index"] not in capped]
+        res["not_dispatched"] = [{"ac": x["ac"], "reason": x["reason"]} for x in res["round_capped"]]
+        res["criteria"] = [c for c in res["criteria"] if c["ac"] not in capped]
+        if not judged:
+            res.update(code=1, error="nothing dispatched — " + "; ".join(
+                f"AC#{x['ac']}: {x['reason']}; the operator decides it (fw operator pending)"
+                for x in res["round_capped"]))
+            return res
+
     # T-5493: a criterion judged on screenshots goes out only with screenshots a seat can judge it
     # on. A render criterion with no Visual Verification checklist (the ledger refuses its green),
     # or a screenshot criterion with no page derived or none captured, is NOT dispatched: 5 seats
@@ -1564,16 +2339,18 @@ def judge(task_id: str, root: Path, *, criterion_n: int | None = None, dry_run: 
     # Evidence is gathered here, before seats are planned, so the plan sees the final set.
     skipped = _no_checklist_render(task_data, judged)
     judged = [c for c in judged if c["ac_index"] not in skipped]
+    # T-5541: element crops come with the real capturer; a stub capturer (tests) brings its own.
     evidence = _gather_evidence(root, task_id, task_data, judged, capture or _capture_playwright,
-                                dry_run=dry_run)
+                                dry_run=dry_run,
+                                crop=crop or (_capture_crops_playwright if capture is None else None))
     unseen = _unseeable(evidence, judged, dry_run=dry_run)
     if unseen:
         skipped.update(unseen)
         judged = [c for c in judged if c["ac_index"] not in unseen]
         evidence = _gather_evidence(root, task_id, task_data, judged, _never_capture, dry_run=True)
     if skipped:
-        res["not_dispatched"] = [{"ac": ac, "reason": f"{NOT_DISPATCHED} ({why})"}
-                                 for ac, why in sorted(skipped.items())]
+        res["not_dispatched"] = (res.get("not_dispatched") or []) + [
+            {"ac": ac, "reason": f"{NOT_DISPATCHED} ({why})"} for ac, why in sorted(skipped.items())]
         res["criteria"] = [c for c in res["criteria"] if c["ac"] not in skipped]
     if not judged:
         res.update(evidence=evidence, code=1, error="nothing dispatched — " + "; ".join(
@@ -1718,7 +2495,7 @@ def judge(task_id: str, root: Path, *, criterion_n: int | None = None, dry_run: 
             inputs=imp["inputs"], reason=reason + (f"; {note}" if note else ""),
             degraded=degraded, rung_due=due, revision=revision,
             excluded_kinds=sorted(set(exclude_kinds) | blind | shellless) if rung >= 5 else None,
-            root=root)
+            round_of=round_of, root=root)
     except Exception as e:  # noqa: BLE001
         res.update(error=f"could not register the review run: {e}", code=1)
         return res
@@ -1760,10 +2537,22 @@ def judge(task_id: str, root: Path, *, criterion_n: int | None = None, dry_run: 
         try:
             # Round 6: the dispatch is bound to its run and seat AT REGISTRATION, before the
             # worker launches — the dispatcher registers run + seat with the signed dispatch.
-            did = _dispatch_reviewer(
-                task_id, briefs[seat], rung, False, root, dispatcher,
+            did = _dispatch_waiting_for_slot(
+                root, task_id=task_id, brief=briefs[seat], rung=rung, dry_run=False,
+                dispatcher=dispatcher,
                 name=f"judge-{task_id.lower()}-r{rung}" + (f"-{seat}" if rung >= 5 else ""),
                 vendor=s["kind"], revision=revision, run_id=run_id, seat=seat)
+        except WorkerCapFull as e:
+            # T-5549: no slot, not no backend. The seat and the rest of the panel wait for a
+            # later judge run; the criterion stays pending and nothing is offered to paid.
+            res["dispatches"].append({"seat": seat, "kind": s["kind"], "backend": s["backend"],
+                                      "status": SEAT_DEFERRED_CAP, "deferred": str(e), "results": [
+                {"ac": c["ac_index"], "outcome": UNKNOWN, "source": SEAT_DEFERRED_CAP}
+                for c in judged]})
+            res["deferred"] = (f"{SEAT_DEFERRED_CAP}: seat {seat} got no TermLink worker slot "
+                               f"within {WORKER_CAP_WAIT} s ({e}); the criterion stays "
+                               f"pending — judge again when a worker finishes")
+            break
         except Exception as e:  # noqa: BLE001
             res["dispatches"].append({"seat": seat, "error": str(e), "results": [
                 {"ac": c["ac_index"], "outcome": UNKNOWN, "source": "dispatch-failed"} for c in judged]})
@@ -1792,8 +2581,10 @@ def judge(task_id: str, root: Path, *, criterion_n: int | None = None, dry_run: 
             break
 
     # Seats no internal backend can fill: offer them to a paid backend, and WAIT. Never dispatched.
-    stopped = any(d.get("error") or any(_stops(r) for r in d["results"])
+    stopped = any(d.get("error") or d.get("deferred") or any(_stops(r) for r in d["results"])
                   for d in res["dispatches"] if not d.get("corrected_by"))
+    paid_left = _paid_seats(root, plan, rung, kinds, kind_vendors, exclude_kinds, evaluated_out,
+                            blind | shellless, revision)
     for s in plan["unfilled"]:
         if stopped:
             break
@@ -1801,7 +2592,10 @@ def judge(task_id: str, root: Path, *, criterion_n: int | None = None, dry_run: 
             continue
         entry = {"seat": s["seat"], "results": [
             {"ac": c["ac_index"], "outcome": UNKNOWN, "source": "not-dispatched"} for c in judged]}
-        if plan["paid"]:
+        if plan["paid"] and paid_left <= 0:
+            entry["status"] = SEAT_DEFERRED_EVALUATED
+        elif plan["paid"]:
+            paid_left -= 1
             backend = plan["paid"][0]
             # No run id in `why`: a re-run for the same seat reuses the open proposal.
             why = (f"{task_id} AC#{','.join(str(c['ac_index']) for c in judged)}: rung {rung} "
@@ -1930,7 +2724,17 @@ def judge_with_reassign(task_id: str, root: Path, **kw) -> dict:
     ledger row) — up to MAX_REASSIGN times. Whatever is still not evaluated after that is the
     operator's, with the reasons. A not-evaluated or unavailable seat never becomes amber or red
     on the way; a seat that left a ledger row is a verdict and is never reassigned here."""
+    # T-5549: before anything new is proposed, withdraw the paid proposals whose criteria have
+    # closed since they were filed (any task: the queue is the operator's, not this task's).
+    withdrawn: list[dict] = []
+    if not kw.get("dry_run"):
+        try:
+            withdrawn = withdraw_settled_proposals(root)
+        except Exception:  # noqa: BLE001 - the sweep must never stop a judgement
+            withdrawn = []
     res = judge(task_id, root, **kw)
+    if withdrawn:
+        res["withdrawn_proposals"] = withdrawn
     if kw.get("dry_run") or res.get("error") or not res.get("outcomes"):
         return res
     res["reassigned"] = []
@@ -1944,7 +2748,12 @@ def judge_with_reassign(task_id: str, root: Path, **kw) -> dict:
         # No kind of THIS run said not-evaluated or unavailable (the ledger's not-evaluated came
         # from an older run): an identical re-run would learn nothing, so it is not reassigned blind.
         for _ in range((MAX_UNAVAILABLE_REASSIGN if unavailable else MAX_REASSIGN) if excluded else 0):
-            sub = judge(task_id, root, **{**kw, "criterion_n": ac, "exclude_kinds": set(excluded)})
+            # T-5502: a reassigned run belongs to the round that started it (one round, not two).
+            # T-5549: kinds excluded only for saying not-evaluated are healthy — their empty
+            # seats are not offered to a paid backend; kinds that were unavailable may be.
+            sub = judge(task_id, root, **{**kw, "criterion_n": ac, "exclude_kinds": set(excluded),
+                                          "round_of": res.get("run_id", ""),
+                                          "evaluated_out": set(excluded) - set(unavailable)})
             step = {"ac": ac, "excluded": sorted(excluded), "run_id": sub.get("run_id", ""),
                     "outcome": (sub.get("outcomes") or {}).get(ac, UNKNOWN),
                     "why": sub.get("error") or (sub.get("why") or {}).get(ac, ""),
@@ -1997,13 +2806,23 @@ def judge_with_reassign(task_id: str, root: Path, **kw) -> dict:
     return res
 
 
+# T-5502: one formatter, shared with fw operator pending (lib/operator_pending.py).
+round_history_lines = vl.round_history_lines
+
+
 def _print_result(res: dict) -> None:
     print(f"Task: {res['task_id']}")
     print(f"Criteria: {len(res['criteria'])} REVIEWER_JUDGES")
     for o in res["operator_only"]:
         print(f"  operator-only (never dispatched): AC#{o['ac']} [{o['class']}]")
-    for x in res.get("not_dispatched") or []:   # T-5493
+    for x in res.get("not_dispatched") or []:   # T-5493, T-5502
         print(f"  AC#{x['ac']}: {x['reason']}")
+    for x in res.get("uncounted_rounds") or []:  # T-5546
+        print(f"  AC#{x['ac']}: {x['reason']}")
+    for x in res.get("round_capped") or []:     # T-5502
+        print(f"    listed for the operator (fw operator pending); last rounds:")
+        for line in round_history_lines(x["history"][-x["cap"]:]):
+            print(f"      {line}")
     print(f"Rung: {res['rung']} ({res['rung_reason']})")
     if res.get("vision_shortfall"):
         print(f"  {res['vision_shortfall']}")
@@ -2026,6 +2845,8 @@ def _print_result(res: dict) -> None:
     if ev.get("needed"):
         print(f"Screenshots: {len(ev['shots'])} (pages: {', '.join(ev['pages']) or 'none'})"
               + (f"; capture: {ev['error']}" if ev["error"] else ""))
+        for line in plan_lines(ev):      # T-5513: the capture plan and its cap
+            print(f"  {line}")
     for u in res.get("reused") or []:
         print(f"  AC#{u['ac']} seat {u['seat']}: reused vote {u['verdict_id']} from run {u['run_id']} "
               f"({u['outcome']}) - not dispatched (T-5486)")
@@ -2058,6 +2879,10 @@ def _print_result(res: dict) -> None:
                         for k, v in sorted((st.get("not_checkable") or {}).items())))
     for ac, why in sorted((res.get("why") or {}).items()):
         print(f"  final AC#{ac}: {res['outcomes'][ac]} - {why}")
+    if res.get("deferred"):
+        print(f"  {res['deferred']}")
+    for w in res.get("withdrawn_proposals") or []:
+        print(f"  withdrew paid proposal {w['id']}: {w['reason']}")
     if res.get("no_seat_recorded"):
         print(f"ERROR: {res['no_seat_recorded']}", file=sys.stderr)
     for u in res.get("uncommitted") or []:
@@ -2084,6 +2909,12 @@ def main(argv: list[str] | None = None, *, dispatcher: Dispatcher | None = None,
         print(res["error"], file=sys.stderr)
         for o in res["operator_only"]:
             print(f"operator-only (never dispatched): AC#{o['ac']} [{o['class']}]", file=sys.stderr)
+        for x in res.get("round_capped") or []:   # T-5502: the history the operator decides on
+            print(f"AC#{x['ac']} {x['reason']}; last rounds:", file=sys.stderr)
+            for line in round_history_lines(x["history"][-x["cap"]:]):
+                print(f"  {line}", file=sys.stderr)
+        if args.json:
+            print(json.dumps(res, indent=2, default=str))
         return res["code"]
     if args.json:
         print(json.dumps(res, indent=2, default=str))

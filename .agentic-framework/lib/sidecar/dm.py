@@ -292,6 +292,23 @@ def shared_summary(*, lister=default_lister, state=None) -> list[dict]:
     return rows
 
 
+def drain_key(key: str | None = None) -> str | None:
+    """The key whose rails this project drains, or None when it may drain none.
+
+    The one decision point `pending()` and `stale()` share (T-5524): a rail this
+    project may never drain is not this project's backlog, so it must not WARN.
+    An explicit `key` is the caller's choice and is returned as-is. Otherwise:
+    None under a host-shared identity (T-4252: every project on the host reads
+    those rails), else our own key only (T-4531: the host key a T-4311
+    transition keeps in view is shown by shared_summary(), never drained).
+    "" when no identity resolves (no rails)."""
+    if key is not None:
+        return key
+    if identity_is_host_shared():
+        return None
+    return identity_fingerprint() or ""
+
+
 def pending(key: str | None = None, *, reader=inbox.default_reader,
             lister=default_lister, advance: bool = True,
             limit: int = inbox.DEFAULT_LIMIT) -> list[dict]:
@@ -307,14 +324,13 @@ def pending(key: str | None = None, *, reader=inbox.default_reader,
     excluded from the returned list, matching what `termlink channel
     unread` itself counts as a post.
     """
-    if advance and key is None and identity_is_host_shared():
-        # T-4252: never consume rails every project on the host can see.
-        return []
     if key is None:
-        # T-4531: our own key only. The host key rails_for_key() adds during a
-        # T-4311 transition are the host-shared rails every project sees, so
-        # they are summaries (shared_summary), never drained.
-        key = identity_fingerprint() or ""
+        key = drain_key()
+        if key is None:
+            if advance:
+                # T-4252: never consume rails every project on the host can see.
+                return []
+            key = identity_fingerprint() or ""
     state = inbox.load_state()
     fresh = []
     for topic in rails_for_key(key, lister=lister):
@@ -347,7 +363,8 @@ def stale(min_age_hours: float = 24, *, key: str | None = None,
           lister=default_lister, reader=inbox.default_reader,
           now: datetime | None = None) -> list[dict]:
     """Rails with an unread content post older than `min_age_hours` — the
-    T-3442 AC2 WARN shape for `fw doctor` / `fw audit`. Peeks the oldest
+    T-3442 AC2 WARN shape for `fw doctor` / `fw audit`. Only rails this
+    project drains (`drain_key()`, T-5524). Peeks the oldest
     unread envelope per rail (bounded `reader` call, `_STALE_PEEK_LIMIT`)
     purely to read its timestamp; moves no cursor.
     """
@@ -355,9 +372,13 @@ def stale(min_age_hours: float = 24, *, key: str | None = None,
     threshold = now_dt - timedelta(hours=min_age_hours)
     state = inbox.load_state()
     topics_state = state.get("topics", {})
+    rail_key = drain_key(key)
+    if rail_key is None:
+        # T-5524: rails we may never drain are not our backlog (pending() agrees).
+        return []
     own = {key} if key else {k for k in (identity_fingerprint(), legacy_host_fingerprint()) if k}
     rows = []
-    for topic in rails_for_key(key, lister=lister):
+    for topic in rails_for_key(rail_key, lister=lister):
         name = topic.get("name")
         cursor = topics_state.get(name, {}).get("cursor", 0)
         unread = _unread_count(topic, cursor)
@@ -403,7 +424,9 @@ def stale(min_age_hours: float = 24, *, key: str | None = None,
 # Cursors, receipts and "delivered" notices say nothing about that.
 
 #: Rails a co-resident project answered on another route can be marked handled
-#: here, one `<topic> <offset>` per line (TermLink's escape hatch, same shape).
+#: here, one `<topic> <offset>  # <how it was handled>` per line (TermLink's
+#: escape hatch, plus a required note). T-5544: a BARE line hides nothing. 150's
+#: report was silenced by one (commit 4537fa90e) and the sender was never told.
 HANDLED_FILE = ".context/sidecar/dm-handled"
 
 UNACTED_THRESHOLD_HOURS = 24
@@ -434,19 +457,31 @@ def address_keys() -> set[str]:
     return keys
 
 
-def _handled(root=None) -> set[tuple[str, int]]:
+def _handled_entries(root=None) -> list[tuple[str, int, str]]:
+    """`(topic, offset, note)` for every `<topic> <offset>` line in HANDLED_FILE."""
     from . import receiver
     path = (root or receiver._root()) / HANDLED_FILE
-    out = set()
+    out = []
     try:
         lines = path.read_text(encoding="utf-8").splitlines()
     except OSError:
         return out
     for line in lines:
-        parts = line.split("#", 1)[0].split()
+        head, _, note = line.partition("#")
+        parts = head.split()
         if len(parts) >= 2 and parts[1].isdigit():
-            out.add((parts[0], int(parts[1])))
+            out.append((parts[0], int(parts[1]), note.strip()))
     return out
+
+
+def _handled(root=None) -> set[tuple[str, int]]:
+    """Posts marked handled WITH a note saying how (T-5544). A bare line is ignored."""
+    return {(t, o) for t, o, note in _handled_entries(root) if note}
+
+
+def unexplained_handled(root=None) -> list[tuple[str, int]]:
+    """Bare HANDLED_FILE lines: they hide nothing, so their posts are listed again."""
+    return [(t, o) for t, o, note in _handled_entries(root) if not note]
 
 
 def _is_mail(env: dict) -> bool:

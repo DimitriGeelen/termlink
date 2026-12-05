@@ -380,8 +380,51 @@ _arc_validate_demo_path() {
     return 0
 }
 
+# T-5522: if URL is this project's Watchtower `/file/<path>` page, print the
+# repo-relative path it serves and return 0; otherwise return 1. "This project's"
+# means the URL's port is one _watchtower_own_ports names (no network probe).
+# The page wraps the file in ~40KB of CSS, so the URL body is the wrong thing to
+# judge — the file it shows is the evidence.
+_arc_demo_url_local_path() {
+    local url="$1" rest hostport port path
+    case "$url" in
+        http://*)  rest="${url#http://}" ;;
+        https://*) rest="${url#https://}" ;;
+        *) return 1 ;;
+    esac
+    hostport="${rest%%/*}"
+    [ "$hostport" = "$rest" ] && return 1
+    path="/${rest#*/}"
+    path="${path%%#*}"; path="${path%%\?*}"
+    case "$path" in /file/?*) ;; *) return 1 ;; esac
+    case "$hostport" in
+        *:*) port="${hostport##*:}" ;;
+        *) case "$url" in https://*) port=443 ;; *) port=80 ;; esac ;;
+    esac
+    case "$port" in ''|*[!0-9]*) return 1 ;; esac
+    if ! declare -F _watchtower_own_ports >/dev/null 2>&1; then
+        # shellcheck source=lib/watchtower.sh
+        source "${FRAMEWORK_ROOT:-${PROJECT_ROOT:-.}}/lib/watchtower.sh" 2>/dev/null || return 1
+    fi
+    local own
+    own=$(_watchtower_own_ports)
+    grep -qx "$port" <<<"$own" || return 1
+    path="${path#/file/}"
+    # Percent-decoding, as Flask does before routing (%20 → space).
+    path=$(printf '%b' "${path//%/\\x}")
+    # Same refusals as the /file/ route: no traversal, no absolute path.
+    case "$path" in ''|/*|*..*) return 1 ;; esac
+    printf '%s\n' "$path"
+}
+
 _arc_validate_demo_url() {
-    local url="$1" arc_id="$2"
+    local url="$1" arc_id="$2" arc_yaml="${3:-}"
+    local local_path
+    if local_path=$(_arc_demo_url_local_path "$url"); then
+        echo "  --demo URL is this project's Watchtower /file/ page: validating ${local_path}" >&2
+        _arc_validate_demo_path "${PROJECT_ROOT:-.}/${local_path}" "$arc_id" "$arc_yaml"
+        return $?
+    fi
     if ! command -v curl >/dev/null 2>&1; then
         echo "Error: curl required to validate --demo URL." >&2
         return 1
@@ -392,10 +435,13 @@ _arc_validate_demo_url() {
         2*) ;;
         *) echo "Error: --demo URL '$url' returned HTTP $code (need 2xx)." >&2; return 1 ;;
     esac
+    # T-5522: search the whole page (up to 8MB), not a prefix. A here-string,
+    # not a pipe: grep -q exiting early must not SIGPIPE the producer (L-387).
     local body
-    body=$(curl -s -m 5 -L --max-filesize 65536 "$url" 2>/dev/null || true)
-    if ! printf '%s' "$body" | grep -qE "${arc_id}"; then
-        echo "Error: --demo URL '$url' body does not reference arc id '${arc_id}' in first 32KB." >&2
+    body=$(curl -s -m 10 -L --max-filesize 8388608 "$url" 2>/dev/null || true)
+    if ! grep -qE "${arc_id}" <<<"$body"; then
+        echo "Error: --demo URL '$url' body does not reference arc id '${arc_id}'." >&2
+        echo "  If the evidence is a file in this repo, pass its path instead (e.g. docs/reports/...)." >&2
         return 1
     fi
     return 0
@@ -966,7 +1012,7 @@ arc_close() {
         echo "Logged --demo none bypass to .context/audits/arc-bypass.jsonl"
     else
         case "$demo" in
-            http://*|https://*) _arc_validate_demo_url "$demo" "$id" || return 1 ;;
+            http://*|https://*) _arc_validate_demo_url "$demo" "$id" "$f" || return 1 ;;
             *)                  _arc_validate_demo_path "$demo" "$id" "$f" || return 1 ;;
         esac
     fi
@@ -1325,13 +1371,29 @@ EOF
 # out" — the same distinction T-3550 drew for a killed push an hour ago.
 arc_demo_check() {
     local id="${1:-}"
-    [ -n "$id" ] || { echo "Usage: fw arc demo-check <arc-id-or-slug>" >&2; return 2; }
+    [ -n "$id" ] || { echo "Usage: fw arc demo-check <arc-id-or-slug> [--demo <path|url>]" >&2; return 2; }
+    shift
+    # T-5545: --demo judges a GIVEN demo (the one a close recommendation suggests,
+    # which the close page pre-fills) instead of the arc's recorded demo_evidence.
+    local given="" given_set=0
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --demo) given="${2:-}"; given_set=1; shift 2 || shift ;;
+            *) echo "Error: unknown option '$1'" >&2
+               echo "Usage: fw arc demo-check <arc-id-or-slug> [--demo <path|url>]" >&2; return 2 ;;
+        esac
+    done
     id="$(_arc_normalize_input "$id")"
     _arc_validate_id "$id" || return 2
     _arc_exists "$id" || { echo "Error: arc '$id' not found" >&2; return 1; }
 
     local arc_path demo
     arc_path="$(_arc_path "$id")"
+
+    if [ "$given_set" = "1" ]; then
+        _arc_demo_check_given "$id" "$arc_path" "$given"
+        return $?
+    fi
     # Take the value up to the first ` #` comment — several arcs carry a long
     # trailing rationale after the path (continuous-run's is a paragraph).
     demo=$(awk -F'demo_evidence:[[:space:]]*' '/^demo_evidence:[[:space:]]*/ {print $2; exit}' "$arc_path")
@@ -1389,6 +1451,42 @@ arc_demo_check() {
     first=$(printf '%s' "$demo" | tr '+,' '  ' | awk '{print $1}')
     _arc_validate_demo_path "$first" "$id" "$arc_path"
     return "${rc_last:-1}"
+}
+
+# T-5545: judge one given demo exactly as `fw arc close --demo <value>` would, so a
+# demo the gate will refuse is found before the arc is offered to the operator.
+# Same exit contract as arc_demo_check: 0 valid, 1 refused, 2 indeterminate.
+#   path               → _arc_validate_demo_path, relative to PROJECT_ROOT (the close
+#                        page runs `fw arc close` from there)
+#   our /file/ URL     → the file it serves (T-5522), no network
+#   any other URL      → indeterminate: judging it needs the network
+_arc_demo_check_given() {
+    local id="$1" arc_path="$2" demo="$3"
+    if [ -z "$demo" ]; then
+        echo "absent: no demo given." >&2
+        return 1
+    fi
+    local local_path
+    case "$demo" in
+        http://*|https://*)
+            if local_path=$(_arc_demo_url_local_path "$demo"); then
+                _arc_validate_demo_path "${PROJECT_ROOT:-.}/${local_path}" "$id" "$arc_path" || return 1
+                echo "valid: $demo"
+                return 0
+            fi
+            echo "indeterminate: demo is a URL ($demo); validating it needs the network." >&2
+            return 2 ;;
+    esac
+    local p="$demo"
+    case "$p" in /*) ;; *) p="${PROJECT_ROOT:-.}/$p" ;; esac
+    # Validate the resolved path, but report errors in the operator's own terms.
+    local err
+    if err=$(_arc_validate_demo_path "$p" "$id" "$arc_path" 2>&1); then
+        echo "valid: $demo"
+        return 0
+    fi
+    printf '%s\n' "${err//$p/$demo}" >&2
+    return 1
 }
 
 arc_review() {

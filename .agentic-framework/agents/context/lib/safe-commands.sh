@@ -2183,6 +2183,40 @@ _fw_single_command_is_safe() {
     return 1
 }
 
+# T-5572: the redirect rules of has_bash_write_pattern, applied to one view of
+# the line (raw, or with inert quoted text blanked). Returns 0 when an output
+# redirect to a file is present. Bash's output-redirect operators (manual,
+# REDIRECTION): [n]>word, [n]>|word, [n]>>word, &>word, &>>word, >&word,
+# [n]>&word, [n]<>word. fd duplication/close ([n]>&digits, [n]>&digits-,
+# [n]>&-) writes nothing and stays a read.
+_fw_redirect_write_rules() {
+    local v="$1" _w
+    # Rule 1: a `>` not part of `2>`, `&>`, `>>` or `>&`; also at line start
+    # (`>f cmd`), which the pre-T-5572 rule missed because it needed one char
+    # before the `>`. `>>` anywhere is an append.
+    grep -qE '(^|[^2>&])>[^>&]|>>' <<< "$v" && return 0
+    # Rule 1b — T-3178 residue (LOCAL DIVERGENCE, registered in .vendor-divergence.yaml;
+    # kept at the T-3911 merge onto be.99): a line that ENDS in `>` (`cmd >`, `cmd 2>`)
+    # has an operator with no target. Rules 1 and 2 need a character after the `>`, so
+    # they pass it. It counts as a write: fail CLOSED, a truncated command line is not
+    # evidence of safety. `2>&1`, `>&2` and `>&-` do not end in `>`.
+    grep -qE '>[[:space:]]*$' <<< "$v" && return 0
+    # Rule 2 (T-3746): `2>FILE` and `&>FILE`.
+    grep -qE '(2|&)>[^>&]' <<< "$v" && return 0
+    # Rule 3 (T-5572): `>&WORD` / `N>&WORD`. Bash reads `>&WORD` with WORD not
+    # a number or `-` as `&>WORD` and writes the file (`ls >& out.log`,
+    # `echo hi 1>&out.log`). Only a WORD of digits, digits then `-`, or a bare
+    # `-` (or nothing, a syntax error) is duplication/close. Anything else —
+    # a filename, a quote, `$VAR`, `1f` — counts: fail closed.
+    while IFS= read -r _w; do
+        _w="${_w#>&}"
+        _w="${_w#"${_w%%[![:space:]]*}"}"
+        [[ -z "$_w" || "$_w" =~ ^([0-9]+-?|-)$ ]] && continue
+        return 0
+    done < <(grep -oE '>&[[:space:]]*[^[:space:];|&()<>]*' <<< "$v")
+    return 1
+}
+
 # Check if a command contains file-write patterns
 has_bash_write_pattern() {
     local cmd="$1"
@@ -2207,18 +2241,15 @@ has_bash_write_pattern() {
     local _scan="$cmd" _sprev=""
     while [ "$_scan" != "$_sprev" ]; do
         _sprev="$_scan"
-        # T-3370: extended from /dev/null to the standard sinks /dev/stdout and
-        # /dev/stderr, as our T-3187 strip had (upstream ported only /dev/null).
-        _scan=$(printf '%s' "$_scan" | sed -E 's#(^|[^>&0-9])([0-9]|&)?>>?[[:space:]]*/dev/(null|stdout|stderr)([[:space:];|&)]|$)#\1 \4#')
+        # T-5572: `>&/dev/null` (`&>` spelled the other way) joins the strip.
+        _scan=$(printf '%s' "$_scan" | sed -E 's#(^|[^>&0-9])([0-9]|&)?>[>&]?[[:space:]]*/dev/(null|stdout|stderr)([[:space:];|&)]|$)#\1 \4#')
     done
 
     # Redirect operators (but not comparison operators like 2>&1)
-    # ── T-3178 (LOCAL DIVERGENCE, registered in .vendor-divergence.yaml) ────────────
-    # Rule 1 is ours, not upstream's '[^2>&]>[^>&]|>>': the test is what FOLLOWS the
-    # operator. `>` or `>>` not followed by `&` opens a file; `>&` duplicates a
-    # descriptor. A trailing operator with nothing after it matches `$` and counts as
-    # a write: fail CLOSED, a truncated command line is not evidence of safety.
-    # (T-3778 merge onto be.49: kept inside upstream's T-5092 two-pass structure.)
+    # T-3178 / T-3911: our own Rule 1 ('>>?($|[^&])') is GONE. It read `>&WORD` as
+    # descriptor duplication, which let `cmd >& file` through; upstream's T-5572 rules
+    # (_fw_redirect_write_rules above) replace it. What remains local is Rule 1b there:
+    # a trailing `>` with nothing after it still counts as a write.
     # T-3746 (832 T-1005): the second rule — the exemption in the first excludes `2>`
     # and `&>` wholesale, but only the fd-duplication form (`2>&1`, `&>&2`) writes
     # nothing. `2>err.log` and `&>out.log` redirect to a FILE and must count.
@@ -2227,14 +2258,16 @@ has_bash_write_pattern() {
     # blanked (lib/shell_write_scan.py inert_quote_blanked), so `awk -F: '$2>9' f` is
     # not a redirect. Quoted text that can run (sh -c, eval, perl, an awk print > f,
     # "$(...)") is never blanked; any helper failure keeps the match: fail closed.
-    if grep -qE '>>?($|[^&])' <<< "$_scan" || grep -qE '(2|&)>[^>&]' <<< "$_scan"; then
+    # T-5572: the rules live in _fw_redirect_write_rules (adds `>&WORD`,
+    # `N>&WORD` and a redirect at line start); both views use the same rules.
+    if _fw_redirect_write_rules "$_scan"; then
         local _unq
         _unq=$(python3 -I -c 'import sys
 sys.path.insert(0, sys.argv[1])
 import shell_write_scan as s
 r = s.inert_quote_blanked(sys.argv[2])
 sys.stdout.write(r) if r is not None else sys.exit(1)' "$_FW_SAFE_COMMANDS_LIB" "$_scan" 2>/dev/null) || return 0
-        if grep -qE '>>?($|[^&])' <<< "$_unq" || grep -qE '(2|&)>[^>&]' <<< "$_unq"; then
+        if _fw_redirect_write_rules "$_unq"; then
             return 0
         fi
     fi

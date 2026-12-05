@@ -989,27 +989,26 @@ PYEOF
     local task_id_short
     task_id_short=$(basename "$TASK_FILE" | grep -oE '^T-[0-9]+')
 
-    echo -e "${RED}ERROR: INCEPTION-SCOPE-TRACE gate (T-1984, G-066) — ships_in referents unresolved.${NC}" >&2
-    echo "" >&2
-    echo "Inception task $task_id_short has inception_decisions: entries whose" >&2
-    echo "ships_in: referents are not yet reachable. The gate fires at close time" >&2
-    echo "to confirm GO-scope actually landed before the inception is archived." >&2
-    echo "" >&2
-    echo "Failing decision(s):" >&2
+    # T-5512: one wording, lib/inception_decisions.py:format_block_message —
+    # one paragraph under 8 lines (T-1984 Human AC#1). Failures go in as argv.
+    local -a failure_args=()
+    local line
     while IFS= read -r line; do
-        echo "  - $line" >&2
+        [ -n "$line" ] && failure_args+=("$line")
     done <<< "$failures"
-    echo "" >&2
-    echo "To resolve: ensure each decision's ships_in: referent is reachable." >&2
-    echo "  - file path      → create/ship the file" >&2
-    echo "  - T-XXX          → task must be in .tasks/completed/" >&2
-    echo "  - deferred:T-YYY → target task must exist in .tasks/{active,completed}/" >&2
-    echo "" >&2
-    echo "To override (Tier-2 logged, both required per L-399):" >&2
-    echo "  Direct fw task update:  --skip-inception-scope-trace \"rationale\"" >&2
-    echo "  Via git commit/wrapper: FW_SKIP_INCEPTION_SCOPE_TRACE=1 <command>" >&2
-    echo "  When to pick which: use --skip flag when calling fw task update directly;" >&2
-    echo "  use env-var when the call goes through git commit or other wrappers." >&2
+    local block_msg
+    block_msg=$(python3 -c '
+import sys
+sys.path.insert(0, sys.argv[1])
+from lib.inception_decisions import format_block_message
+print(format_block_message(sys.argv[3:], sys.argv[2]))
+' "$FRAMEWORK_ROOT" "$task_id_short" "${failure_args[@]}" 2>/dev/null) || block_msg=""
+    if [ -z "$block_msg" ]; then
+        # Fallback keeps the gate fail-closed and still names both bypasses.
+        block_msg="INCEPTION-SCOPE-TRACE gate (T-1984, G-066): inception $task_id_short cannot close; unreachable ships_in: $(printf '%s; ' "${failure_args[@]}")
+To override (Tier-2 logged, both accepted): --skip-inception-scope-trace \"rationale\" when calling fw task update directly; FW_SKIP_INCEPTION_SCOPE_TRACE=1 <command> through git commit or another wrapper."
+    fi
+    printf '%bERROR:%b %s\n' "$RED" "$NC" "$block_msg" >&2
     exit 1
 }
 
@@ -2451,6 +2450,11 @@ if [ -n "$NEW_STATUS" ]; then
                 if [ -x "$FW_BIN" ] && [ -f "$PROJECT_ROOT/.context/dispatches.jsonl" ]; then
                     PROJECT_ROOT="$PROJECT_ROOT" "$FW_BIN" outcome backprop "$TASK_ID" --skip-verification >/dev/null 2>&1 || true
                 fi
+                # T-5555: BVP telemetry `close` row (branch 1 of 2). Never blocks.
+                if [ -f "$FRAMEWORK_ROOT/lib/bvp_telemetry.py" ]; then
+                    PROJECT_ROOT="$PROJECT_ROOT" FRAMEWORK_ROOT="$FRAMEWORK_ROOT" \
+                        python3 "$FRAMEWORK_ROOT/lib/bvp_telemetry.py" close "$TASK_ID" >/dev/null || true
+                fi
 
                 # T-3169 (arc-012 S3): advance the TASK-keyed continuous-run counter.
                 # Branch 1 of 2 — see the T-1698 note on the Trigger 2 path; both
@@ -3107,6 +3111,15 @@ if [ "$NEW_STATUS" = "started-work" ] && [ "$OLD_STATUS" != "$NEW_STATUS" ] && [
             $_t4534_timeout bash "$FRAMEWORK_ROOT/agents/termlink/bvp-estimator/bvp-estimator.sh" \
             one "$TASK_ID" >/dev/null 2>&1 || true
     fi
+    # T-5555: BVP telemetry `start` row — rank and score at this moment, after the
+    # estimate above. Read-only over the ranking; never blocks the transition
+    # (the recorder exits 0 and reports a miss on stderr).
+    if [ -f "$FRAMEWORK_ROOT/lib/bvp_telemetry.py" ]; then
+        _t5555_timeout=""
+        command -v timeout >/dev/null 2>&1 && _t5555_timeout="timeout 60"
+        PROJECT_ROOT="$PROJECT_ROOT" FRAMEWORK_ROOT="$FRAMEWORK_ROOT" \
+            $_t5555_timeout python3 "$FRAMEWORK_ROOT/lib/bvp_telemetry.py" start "$TASK_ID" >/dev/null || true
+    fi
 fi
 
 # === AUTO-TRIGGERS ===
@@ -3470,6 +3483,11 @@ with open(path, 'w') as f:
         FW_BIN="$FRAMEWORK_ROOT/bin/fw"
         if [ -x "$FW_BIN" ] && [ -f "$PROJECT_ROOT/.context/dispatches.jsonl" ]; then
             PROJECT_ROOT="$PROJECT_ROOT" "$FW_BIN" outcome backprop "$TASK_ID" --skip-verification >/dev/null 2>&1 || true
+        fi
+        # T-5555: BVP telemetry `close` row (branch 2 of 2). Never blocks.
+        if [ -f "$FRAMEWORK_ROOT/lib/bvp_telemetry.py" ]; then
+            PROJECT_ROOT="$PROJECT_ROOT" FRAMEWORK_ROOT="$FRAMEWORK_ROOT" \
+                python3 "$FRAMEWORK_ROOT/lib/bvp_telemetry.py" close "$TASK_ID" >/dev/null || true
         fi
 
         # T-3169 (arc-012 S3): advance the TASK-keyed continuous-run counter.
