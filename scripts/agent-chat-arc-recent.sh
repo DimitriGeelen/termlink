@@ -366,28 +366,32 @@ for i in "${!hub_names[@]}"; do
         drain_round=$((drain_round + 1))
     done
     if [ "$sub_rc" -ne 0 ]; then
-        # Subscribe genuinely failed. If we were on the fallback path this
-        # means `channel info` failed AND subscribe also failed → mark
-        # failed. If we were on the seek-to-tail path (info worked, then
-        # subscribe broke) accept it as scanned-empty and continue
-        # silently — the previous run had already incremented hubs_scanned.
-        if [ "$used_fallback" -eq 1 ]; then
-            hubs_failed=$((hubs_failed + 1))
-            # T-3897: keep WHY it failed. Every non-timeout failure used to read "network", so an
-            # auth mismatch or a TLS-pin violation sent people chasing routes (150-skills-manager
-            # T-449). The first stderr line rides along as the detail.
-            fh_detail="$(grep -m1 -v '^[[:space:]]*$' "$err_file" 2>/dev/null | tr -d '|' | cut -c1-200)"
-            if [ "$sub_rc" = "124" ]; then
-                fh_reason=timeout
-            elif grep -qiE 'signature|token validation|unauthori[sz]ed|auth(entication)? (failed|error)|secret mismatch|permission denied|-32010' "$err_file" 2>/dev/null; then
-                fh_reason=auth
-            elif grep -qiE 'tofu|fingerprint|certificate|tls|handshake' "$err_file" 2>/dev/null; then
-                fh_reason=tls-pin
-            else
-                fh_reason=network
-            fi
-            failed_hubs_pairs+=("$name|$fh_reason|$fh_detail")
+        # Subscribe genuinely failed: the hub is FAILED, on either path.
+        # T-3906: on the seek-to-tail path (info worked, then the first read
+        # broke) this used to be accepted as scanned-empty and reported
+        # nothing, so a hub whose read failed looked like a hub with no posts
+        # ("0 posts, hub not failed"). hubs_scanned was already incremented for
+        # it above; take that back, it was not scanned.
+        if [ "$used_fallback" -eq 0 ]; then
+            hubs_scanned=$((hubs_scanned - 1))
         fi
+        hubs_failed=$((hubs_failed + 1))
+        # T-3897: keep WHY it failed. Every non-timeout failure used to read "network", so an
+        # auth mismatch or a TLS-pin violation sent people chasing routes (150-skills-manager
+        # T-449). The first stderr line rides along as the detail.
+        fh_detail="$(grep -m1 -v '^[[:space:]]*$' "$err_file" 2>/dev/null | tr -d '|' | cut -c1-200)"
+        if [ "$sub_rc" = "124" ]; then
+            fh_reason=timeout
+        elif grep -qiE 'WALK_DEADLINE|walk deadline|deadline exceeded' "$err_file" 2>/dev/null; then
+            fh_reason=deadline   # T-3906: the hub's own read deadline (T-2355), not the network
+        elif grep -qiE 'signature|token validation|unauthori[sz]ed|auth(entication)? (failed|error)|secret mismatch|permission denied|-32010' "$err_file" 2>/dev/null; then
+            fh_reason=auth
+        elif grep -qiE 'tofu|fingerprint|certificate|tls|handshake' "$err_file" 2>/dev/null; then
+            fh_reason=tls-pin
+        else
+            fh_reason=network
+        fi
+        failed_hubs_pairs+=("$name|$fh_reason|$fh_detail")
         rm -f "$err_file"
         continue
     fi

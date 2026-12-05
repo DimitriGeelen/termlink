@@ -155,6 +155,29 @@ t3897_case auth "Error: Token validation failed: invalid signature" auth
 t3897_case tls "Error: TOFU violation: fingerprint changed for 127.0.0.1:9100" tls-pin
 t3897_case refused "Error: Connection refused (os error 111)" network
 
+# ---- Test 7c (T-3906): `channel info` works, then the FIRST read fails. This used to be accepted
+# as scanned-empty and reported nothing ("0 posts, hub not failed"). It is a failed hub, with the
+# reason and the error line; a hub read deadline is named as such, not as "network".
+MOCK_HALF="$WORK/termlink-info-ok-read-fails"
+cat > "$MOCK_HALF" <<'HALFEOF'
+#!/usr/bin/env bash
+case "$*" in
+  *"channel info"*) printf '%s\n' '{"count":2052,"latest_offset":3767}' ;;
+  *"channel subscribe"*) echo "Error: WALK_DEADLINE_EXCEEDED: record walk exceeded 5000ms" >&2; exit 1 ;;
+esac
+HALFEOF
+chmod +x "$MOCK_HALF"
+out_half="$(TERMLINK_BIN="$MOCK_HALF" bash "$SCRIPT" --hub "$HUB" --json 2>/dev/null)"
+if printf '%s' "$out_half" | jq -e '.summary.hubs_failed == 1 and .summary.hubs_scanned == 0
+      and .summary.failed_hubs[0].reason == "deadline"
+      and (.summary.failed_hubs[0].detail | test("WALK_DEADLINE_EXCEEDED"))
+      and .summary.read_complete == false' >/dev/null 2>&1; then
+  pass "T-3906: info ok + first read fails → failed hub (reason deadline, detail), not scanned-empty"
+else
+  bad "T-3906: info ok + first read fails → expected a failed hub with reason deadline"
+  printf '  summary: %s\n' "$(printf '%s' "$out_half" | jq -c '.summary' 2>/dev/null)"
+fi
+
 # ---- Test 8: human mode refuses to assert absence on a degraded read ---------
 # The failure this prevents is a reader skimming past the `failed:` line and
 # taking "(no posts matched filters)" as the verdict.

@@ -4499,6 +4499,28 @@ pub(crate) fn info_reads_messages(topic: &str, read_messages: bool) -> bool {
 pub(crate) const INFO_INBOX_NOT_READ: &str = "not read: an inbox has one reader, its sidecar (P-12); reading the \
     messages would register this command as a second consumer. Pass --read-messages to read them anyway.";
 
+/// T-3309 + T-3906: the `channel.list` fields `channel info --json` passes through verbatim.
+/// `latest_offset` (T-2533: next_offset - 1, the true tail on a retention-trimmed topic) was
+/// served by the hub but missing here, so every reader of `channel info --json` (the fleet
+/// chat-arc read's seek-to-tail) fell back to the retained count and reported a degraded read.
+/// One list for both JSON shapes, so they cannot drift apart again.
+pub(crate) const INFO_LIST_FIELDS: [&str; 9] = [
+    "activity", "flags", "flag_days", "readers", "owner", "reason", "unowned_forever", "over_ceiling",
+    "latest_offset",
+];
+
+/// Copy [`INFO_LIST_FIELDS`] from a `channel.list` entry into the info object. A field the
+/// hub did not serve stays absent (a hub predating it), never null.
+pub(crate) fn info_copy_list_fields(entry: &Value, obj: &mut Value) {
+    if let Some(map) = obj.as_object_mut() {
+        for k in INFO_LIST_FIELDS {
+            if let Some(v) = entry.get(k) {
+                map.insert(k.to_string(), v.clone());
+            }
+        }
+    }
+}
+
 pub(crate) async fn cmd_channel_info(
     topic: &str,
     since: Option<i64>,
@@ -4541,13 +4563,7 @@ pub(crate) async fn cmd_channel_info(
                 "messages_read": false,
                 "note": INFO_INBOX_NOT_READ,
             });
-            if let Some(map) = obj.as_object_mut() {
-                for k in ["activity", "flags", "flag_days", "readers", "owner", "reason", "unowned_forever", "over_ceiling"] {
-                    if let Some(v) = entry.get(k) {
-                        map.insert(k.to_string(), v.clone());
-                    }
-                }
-            }
+            info_copy_list_fields(&entry, &mut obj);
             println!("{}", serde_json::to_string_pretty(&obj)?);
         } else {
             println!("Topic: {topic}");
@@ -4670,13 +4686,7 @@ pub(crate) async fn cmd_channel_info(
             map.insert("posts_since".to_string(), json!(ps));
         }
         // T-3309: hub-side activity (absent on hubs predating it).
-        if let Some(map) = obj.as_object_mut() {
-            for k in ["activity", "flags", "flag_days", "readers", "owner", "reason", "unowned_forever", "over_ceiling"] {
-                if let Some(v) = entry.get(k) {
-                    map.insert(k.to_string(), v.clone());
-                }
-            }
-        }
+        info_copy_list_fields(&entry, &mut obj);
         println!("{}", serde_json::to_string_pretty(&obj)?);
         return Ok(());
     }
@@ -18420,6 +18430,26 @@ mod tests {
         assert_eq!(subscribe_reader_name(Some("agent-a".into()), Some("fp")), Some("agent-a".into()));
         assert_eq!(subscribe_reader_name(Some("  ".into()), Some("fp")), Some("fp".into()));
         assert_eq!(subscribe_reader_name(None, None), None);
+    }
+
+    // T-3906: `channel info --json` carries the hub's `latest_offset`. A mutant dropping it
+    // from INFO_LIST_FIELDS fails the first assertion.
+    #[test]
+    fn t3906_info_passes_latest_offset_through() {
+        let entry = json!({"name": "agent-chat-arc", "count": 1001, "latest_offset": 4062,
+                           "activity": {"writes_total": 2086}, "flag_days": 30});
+        let mut obj = json!({"topic": "agent-chat-arc", "count": 1001});
+        info_copy_list_fields(&entry, &mut obj);
+        assert_eq!(obj["latest_offset"], 4062, "the true tail on a retention-trimmed topic: {obj}");
+        assert_eq!(obj["activity"]["writes_total"], 2086);
+        assert_eq!(obj["flag_days"], 30);
+        // A hub that does not serve the field: absent, never null (the script's
+        // `.latest_offset // empty` and "upgrade the hub" hint depend on that).
+        let old = json!({"name": "t", "count": 3});
+        let mut o2 = json!({"topic": "t", "count": 3});
+        info_copy_list_fields(&old, &mut o2);
+        assert!(o2.get("latest_offset").is_none(), "{o2}");
+        assert!(o2.get("activity").is_none());
     }
 
     #[test]

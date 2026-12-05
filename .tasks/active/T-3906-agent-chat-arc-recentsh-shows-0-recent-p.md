@@ -1,10 +1,18 @@
 ---
 id: T-3906
-name: "agent-chat-arc-recent.sh shows 0 recent posts on a hub with long history: channel info --json drops latest_offset, and a failed drain read is counted as scanned-empty"
+name: "agent-chat-arc-recent.sh shows 0 recent posts on a hub with long history: channel
+  info --json drops latest_offset, and a failed drain read is counted as scanned-empty"
 description: >
-  150 T-449 (msg e61f83d4, 2026-12-04): local-122 authenticates but the fleet chat-arc read returns 0 posts over 720h although offsets 3763-3767 (11-12..11-19) exist. Confirmed: the hub's channel.list carries latest_offset (agent-chat-arc 4062 on .107) but CLI channel info --json copies a fixed key list without it (crates/termlink-cli/src/commands/channel.rs:4657-4678), so the script's seek-to-tail always falls back to count-1 and is flagged degraded even against current hubs. Suspected: a drain read that fails (e.g. T-2355 WALK_DEADLINE_EXCEEDED partial page) after info succeeded is accepted as scanned-empty with no error (scripts/agent-chat-arc-recent.sh:363-370); and the loop stops on batch size, not on end_reason/next_cursor.
+  150 T-449 (msg e61f83d4, 2026-12-04): local-122 authenticates but the fleet chat-arc
+  read returns 0 posts over 720h although offsets 3763-3767 (11-12..11-19) exist.
+  Confirmed: the hub's channel.list carries latest_offset (agent-chat-arc 4062 on
+  .107) but CLI channel info --json copies a fixed key list without it (crates/termlink-cli/src/commands/channel.rs:4657-4678),
+  so the script's seek-to-tail always falls back to count-1 and is flagged degraded
+  even against current hubs. Suspected: a drain read that fails (e.g. T-2355 WALK_DEADLINE_EXCEEDED
+  partial page) after info succeeded is accepted as scanned-empty with no error (scripts/agent-chat-arc-recent.sh:363-370);
+  and the loop stops on batch size, not on end_reason/next_cursor.
 
-status: captured
+status: started-work
 workflow_type: build
 owner: agent
 horizon: now
@@ -38,8 +46,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-04T21:54:31Z
-last_update: 2026-12-04T21:59:11Z
-date_finished: null
+last_update: 2026-12-05T15:16:50Z
+date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -50,6 +58,18 @@ date_finished: null
 #                                 # from bvp_scores: on any driver (M3 v2-delta). Shape: list of timestamped entries.
 # cost_estimate:                  # F8 composite: 0.6×blast_radius + 0.3×tier + 0.1×effort.
 #                                 # Q2 fallback: T-shirt S/M/L/XL mapped to 2/4/6/8 when blast_radius is not yet computable.
+bvp_scores_proposed:
+  - ts: '2026-12-05T15:08:29Z'
+    estimator: bvp-estimator-v1-heuristic
+    scores:
+      D1: 3
+      D2: 0
+      D3: 0
+      D4: 0
+      F-RECALL: 0
+    rationale: D1=3 (body:test-or-audit-check); D2=0 (no-signal); D3=0 
+      (no-signal); D4=0 (no-signal); F-RECALL=0 (no-signal)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3906: agent-chat-arc-recent.sh shows 0 recent posts on a hub with long history: channel info --json drops latest_offset, and a failed drain read is counted as scanned-empty
@@ -65,8 +85,10 @@ date_finished: null
 
 ### Agent
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
-- [ ] [First criterion]
-- [ ] [Second criterion]
+- [x] `termlink channel info <topic> --json` carries `latest_offset` when the hub's channel.list serves it (both JSON shapes: the full view and the inbox not-read view); absent, not null, on a hub that does not serve it; unit test with a mutant — one shared list INFO_LIST_FIELDS + info_copy_list_fields (channel.rs); test t3906_info_passes_latest_offset_through; mutant (field renamed in the list) rc 101
+- [x] scripts/agent-chat-arc-recent.sh: a drain read that exits non-zero after a successful `channel info` is reported in failed_hubs with reason and detail (not counted as scanned-empty); a fixture proves it and fails against the old behaviour — fixture 7c (new reason `deadline` for the hub read deadline); FAIL against the stashed old script. Not covered: a LATER drain round that fails still ends the drain with what it has, without a degraded mark.
+- [x] Script against .107 with the new binary: no tail_unknown_hubs / degraded_reasons entry for a retention-trimmed topic; existing agent-chat-arc fixtures pass; termlink (CLI) tests pass; clippy clean — target/debug: .107 latest_offset 4086, .122 3767, inbox not-read view 2120; script read_complete true, tail_unknown_hubs []; fixtures 19/19; cargo test -p termlink 1541 passed / 0 failed; clippy -D warnings clean. The grep-q ratchet fires on 9 sites that predate this task (filed T-3912).
+- [ ] Live after the operator's runme install: installed `termlink channel info agent-chat-arc --json` shows latest_offset on .107 and with --hub 192.168.10.122:9100
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -117,6 +139,11 @@ date_finished: null
 -->
 
 ## Verification
+
+cargo test -p termlink --bin termlink t3906_info_passes_latest_offset_through > .context/working/.t3906-v1.out 2>&1 && grep -q 'test result: ok. 1 passed' .context/working/.t3906-v1.out
+bash tests/chat-arc-recent-fixtures.sh > .context/working/.t3906-v2.out 2>&1 && grep -q 'ALL PASS' .context/working/.t3906-v2.out
+grep -q 'PASS: T-3906: info ok + first read fails' .context/working/.t3906-v2.out
+# Live AC (installed binary shows latest_offset) is read after the operator's runme install.
 
 # Shell commands that MUST pass before work-completed. One per line.
 # Lines starting with # are comments (skipped). Empty lines ignored.
@@ -367,3 +394,6 @@ date_finished: null
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-3906-agent-chat-arc-recentsh-shows-0-recent-p.md
 - **Context:** Initial task creation
+
+### 2026-12-05T15:08:28Z — status-update [task-update-agent]
+- **Change:** status: captured → started-work
