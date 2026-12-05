@@ -6,18 +6,18 @@ description: >
   Inception: Mail posted to a .107-local dm: topic addressed to a peer on another
   hub is accepted and never read (Pen to ring20, 2026-11-29, 5 days unseen)
 
-status: started-work
+status: work-completed
 workflow_type: inception
 owner: human
-horizon: now
+horizon: null
 tags: []
 components: []
 related_tasks: []
 waiting_on: agent
 revisit_at: 2026-12-11
 created: 2026-12-04T21:11:37Z
-last_update: 2026-12-04T23:37:41Z
-date_finished:
+last_update: 2026-12-05T00:04:17Z
+date_finished: 2026-12-05T00:04:17Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── Inception scoring exception (T-2186 Slice 2 / T-2188). See 050-Inceptions.md §Scoring Exception. ──
@@ -198,3 +198,35 @@ test -n "$(ls .tasks/active/T-3908-*.md .tasks/completed/T-3908-*.md 2>/dev/null
 - **Action:** Recorded inception decision
 - **Decision:** GO
 - **Rationale:** Root cause found and bounded (docs/reports/T-3903-unread-mail-on-wrong-hub.md). Five messages were lost on 2026-12-04 by two send paths that share one flaw: when they cannot find where the recipient lives they guess the local hub, post, and report success. TermLink's own share is one of the two: `termlink agent contact` / `channel dm` falls back to the local hub when the recipient has no LIVE presence (agent.rs:1310-1327), with a stderr note only. The other (`fw sidecar send` numbered-id guess) is AEF's and is filed there as T-5548; the receiver side is AEF T-5544.
+
+### 2026-12-05T00:04:17Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+- **Reason:** T-4535 sweep: decision recorded, closing
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-72ba0e6a
+- **Timestamp:** 2026-12-05T00:04:19Z
+- **Catalogue:** v1.3-seed
+- **Overall:** CONCERN
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** 1
+
+**Verification-level findings:**
+
+  1. **disposition-incomplete** (partial, heuristic) @ ## Open Questions: IW-3
+     - evidence: `IW-3 disposition='answered' but rationale has no evidence citation (T-NNNN, file:line, docs/reports/, G-/L-/D-id, dialogue-log, or commit hash)`
+
+## Recommendation Verdict (v1.0)
+
+- **Scan ID:** RC-cd503a8d
+- **Timestamp:** 2026-12-05T00:04:19Z
+- **Overall:** CONTRADICTED
+- **Claims:** 3
+
+| Claim | Type | Status |
+|-------|------|--------|
+| `inbox.consumers` | module | ✗ fail — symbol not found in lib/ agents/ bin/ |
+| `T-5548` | task | ✗ fail — no task file in .tasks/{active,completed}/ |
+| `T-5544` | task | ✗ fail — no task file in .tasks/{active,completed}/ |
