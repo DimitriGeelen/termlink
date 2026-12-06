@@ -1,0 +1,21 @@
+id: scripts/guard-fail-ledger.sh
+name: guard-fail-ledger
+type: script
+subsystem: operations
+location: scripts/guard-fail-ledger.sh
+tags: []
+
+purpose: "guard-fail-ledger.sh — T-3917 (operator ruling A, 2026-12-06)"
+purpose_source: header-comment
+
+depends_on:
+  # Format: - target: <relative-path>
+  #          type: calls|reads|writes|triggers|renders
+  []
+
+depended_by:
+  # Same format as depends_on — filled by enrich.py or manually
+  []
+
+last_verified: 2026-12-06
+created_by: unknown

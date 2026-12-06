@@ -154,6 +154,37 @@ else
                     || bad "M1 mutant" "expected the mutant to go green (rc=0), got rc=$RC"
 fi
 
+echo "== FAIL-class sweep (T-3917) =="
+# The layer is never run from a fixture: with RELEASE_PUB_TEST_DIR the canned per-member
+# result is $W/guard-fail.jsonl. The ledger is a scratch file, never the real one.
+gj() { printf '{"name":"%s","kind":"static-check","rc":0,"verdict":"%s","elapsed_s":1.0,"output":""}\n' "$1" "$2"; }
+export GUARD_FAIL_LEDGER="$TMP/fail-ledger"
+world s0; { gj check-a.sh FAIL; gj b-fixtures.sh PASS; } > "$W/guard-fail.jsonl"
+run "$W"
+if [ "$RC" = "0" ] && ! grep -- 'guard-fail' <<< "$OUT" >/dev/null && [ ! -e "$GUARD_FAIL_LEDGER" ]; then ok "S0 without --fail-sweep nothing is run, said or written (a plain run is unchanged)"
+else bad "S0 no sweep by default" "rc=$RC: $(grep -- guard-fail <<< "$OUT" | head -2)"; fi
+world s1; { gj check-a.sh PASS; gj b-fixtures.sh PASS; } > "$W/guard-fail.jsonl"
+run "$W" --fail-sweep;       expect "S1 all FAIL-class members green: healthy, and says how many ran" 0 "guard-fail: no FAIL-class member red (2 ran)"
+world s2; { gj check-a.sh FAIL; gj b-fixtures.sh PASS; } > "$W/guard-fail.jsonl"
+run "$W" --fail-sweep;       expect "S2 a member turned red: FIRES naming it as NEW" 1 "NEW: FAIL-class guard check-a.sh is FAIL"
+NOW=$((NOW + 3*86400)); run "$W" --fail-sweep; NOW=$((NOW - 3*86400))
+expect "S3 three days later: FIRES as red since the first sweep (3d), not as new" 1 "check-a.sh is FAIL, red since $(iso "$NOW") (3d)"
+if ! grep -- 'NEW: ' <<< "$OUT" >/dev/null; then ok "S3b a standing red is not called NEW again"; else bad "S3b" "$(grep -- 'NEW: ' <<< "$OUT")"; fi
+{ gj check-a.sh FAIL; gj b-fixtures.sh ERROR; } > "$W/guard-fail.jsonl"
+run "$W" --fail-sweep;       expect "S4 a member that could not finish (ERROR) is red too" 1 "NEW: FAIL-class guard b-fixtures.sh is ERROR"
+{ gj b-fixtures.sh PASS; } > "$W/guard-fail.jsonl"
+run "$W" --fail-sweep;       expect "S5 a red member missing from the sweep is reported, never assumed green" 1 "check-a.sh did not run on this sweep"
+: > "$W/guard-fail.jsonl"
+run "$W" --fail-sweep;       expect "S6 a sweep with no member result is a tooling error, never clean" 2 "FAIL-class sweep gave no usable result"
+rm -f "$W/guard-fail.jsonl"
+run "$W" --fail-sweep;       expect "S7 a missing sweep result is a tooling error" 2 "FAIL-class sweep gave no usable result"
+world s8; { gj check-a.sh FAIL; } > "$W/guard-fail.jsonl"; rm -f "$GUARD_FAIL_LEDGER"
+run "$W" --fail-sweep --json
+if [ "$RC" = "1" ] && python3 -c 'import json,sys; d=json.loads(sys.stdin.read()); sys.exit(0 if d["verdict"]=="firing" and any(f["check"]=="guard-fail" and "check-a.sh" in f["detail"] for f in d["firing"]) and any(c["check"]=="guard-fail:check-a.sh" and c["state"]=="firing" for c in d["checks"]) else 1)' <<< "$OUT"
+then ok "S8 --json carries the red member in firing[] and checks[]"
+else bad "S8 json" "rc=$RC: $OUT"; fi
+unset GUARD_FAIL_LEDGER
+
 echo ""
 echo "release-publication canary fixtures: $PASS passed, $FAIL failed"
 [ "$FAIL" = "0" ] || exit 1

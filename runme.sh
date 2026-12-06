@@ -300,6 +300,11 @@ install_crontab file-shaped-posts-canary.crontab  "$CRON_DIR/termlink-file-shape
 # plus its 15-min liveness canary (a dead collector would silently shorten the 7-day run).
 install_crontab hub-outage-collector.crontab     "$CRON_DIR/termlink-hub-outage-collector"
 
+# T-3917 (operator ruling A, 2026-12-06) — the release canary's daily run now carries
+# --fail-sweep (the guard layer's FAIL class, reported by name). This crontab was installed
+# before runme existed and was never in this list, so a change to it had no way to /etc/cron.d.
+install_crontab release-publication-canary.crontab "$CRON_DIR/termlink-release-publication-canary"
+
 # T-3435 (arc-011 PH-2 row P3, OQ-f ruling D+) — supervision for project sidecars:
 # the systemd template unit (Restart=always, starts only while the project's
 # SIDECAR_KEEP_RUNNING is on and it was not explicitly stopped), the settings dir

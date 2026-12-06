@@ -20,4 +20,9 @@ TERMLINK_WORKER_CLASS=background
 PATH=/usr/local/bin:/usr/bin:/bin
 
 # Daily at 07:41 UTC — offset from the :39 dead-letter and :13 mirror canaries.
-41 7 * * * root cd /opt/termlink && bash scripts/check-release-publication-freshness.sh --quiet >> .context/working/.release-publication-canary.log 2>> .context/working/.release-publication-canary.log.stderr
+# T-3917 (operator ruling A, 2026-12-06): --fail-sweep also runs the guard layer's FAIL class
+# (run-guard-layer.sh --only-class fail, ~45 min of background CPU) and FIRES every member
+# that is not green BY NAME: NEW (red since this sweep) apart from STANDING (red since <date>,
+# clock in .context/checks/guard-fail-first-red). Before this the FAIL class ran only in GitHub
+# CI, where no session reads it; a ratchet was red 18 days and a fixture 17 unseen.
+41 7 * * * root cd /opt/termlink && bash scripts/check-release-publication-freshness.sh --quiet --fail-sweep >> .context/working/.release-publication-canary.log 2>> .context/working/.release-publication-canary.log.stderr

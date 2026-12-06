@@ -711,6 +711,54 @@ release (re-run `release.yml` for the tag, or cut the next tag once CI is green)
 a stale workflow, open its latest run on main and fix it. Pair with the canaries
 above — same "empty-log = healthy" convention.
 
+#### (d) FAIL-class sweep — `--fail-sweep` (T-3917, operator ruling A 2026-12-06)
+
+**Why.** A FAIL-class guard-layer member had no local, scheduled, surfaced run between
+releases. `run-guard-layer.sh` does not schedule itself; its only callers were GitHub
+workflows (release tags, doc-lint), whose results live on the mirror no session reads, and
+(c) above re-runs the WARN class only. `check-pipefail-grep-q.sh` fired for up to 18 days
+(T-3912) and a commit-pending fixture was red for ~17 (T-3914) with no task, alert or canary
+line. The first measured sweep (2026-12-06) found 7 FAIL and 1 ERROR.
+
+**What.** The daily cron line passes `--fail-sweep` (no new cron, guard cap unchanged). The
+canary then runs `run-guard-layer.sh --only-class fail --quiet --jsonl
+.context/working/.guard-fail-sweep.jsonl` (226 members, ~45 min of background CPU:
+fixture suites ~22 min, static checks ~8, the runme suite ~25 under its own 1800 s limit)
+and hands the per-member result to `scripts/guard-fail-ledger.sh`. Every member that is not
+green FIRES by name:
+
+| Line | Meaning |
+|---|---|
+| `NEW: FAIL-class guard <m> is FAIL\|ERROR (first red on this sweep)` | turned red since the last recorded sweep |
+| `FAIL-class guard <m> is FAIL\|ERROR, red since <UTC> (<n>d)` | standing red, with its age |
+| `FAIL-class guard <m> did not run on this sweep; last known red since …` | on the ledger, absent from the run: never assumed green |
+
+NEW is kept apart from standing on purpose: a line that is red from day one and says the
+same thing every day is how a signal gets ignored. The first-red clock is the git-tracked
+`.context/checks/guard-fail-first-red` (`<member>  <first-red UTC>  <verdict>`), written only
+by the helper on the host; a changed ledger is recorded in the pending-commit manifest
+(T-3269) for the next session to commit. Do not hand-edit a date.
+
+**Exit / status.** Any red member = FIRING (1). A sweep that produced no usable result
+(missing, empty or unparseable `--jsonl`, unreadable ledger) = tooling (2), ERRORING on
+`/canaries`; it is never reported clean. A member that ERRORs (a suite that cannot finish
+inside its limit) is a red member, not a tooling error of the canary. Without `--fail-sweep`
+nothing is run, said or written, so an ad-hoc run stays fast.
+
+**Acting on a line.** Run the member by name (`bash scripts/<name>` or `bash tests/<name>`)
+and fix what it reports, each under its own task. A member that should not block belongs in
+the WARN tier with a reason, which is the operator's call (see *Severity tiers*).
+
+Seams (fixtures only): with `RELEASE_PUB_TEST_DIR` the layer is never run and the canned
+result is `$TD/guard-fail.jsonl`; `GUARD_FAIL_LEDGER`, `GUARD_FAIL_HELPER`, `GUARD_FAIL_JSONL`.
+Fixtures: `bash tests/guard-fail-ledger-fixtures.sh` (15, with a mutant that treats a
+member that did not run as green) and cases S0–S8 in
+`bash tests/release-publication-canary-fixtures.sh` (40 in all).
+
+A related runner bug was found on the way (T-3918): `--only-class` did not filter the
+declared-timeout array with the others, so `# guard-layer-timeout:` declarations landed on
+the wrong members; `runme-fixtures.sh` (declared 900 s) was cut at 300 s.
+
 ### Arc-claim-drift canary (T-3288, G-019 for T-3066 — the check that could never run)
 
 `check-arc-claim-drift.sh` (T-3066) re-runs the prover bound to each CLOSED arc's

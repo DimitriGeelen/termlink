@@ -37,7 +37,8 @@
 # FLAGS: --json · --quiet (silent when healthy; firing entries open with a dated
 #        `=== <UTC> ===` frame, T-3002) · --no-heartbeat · --max-age-days N ·
 #        --workflows "a.yml b.yml" · --repo OWNER/NAME · --no-warn-refresh (T-3260) ·
-#        --no-file-tasks (T-3267)
+#        --no-file-tasks (T-3267) · --fail-sweep (T-3917: also run the guard layer's FAIL
+#        class, ~45 min, and FIRE each red member by name; the daily cron passes it)
 #
 # TEST SEAM (PL-213 — no network): RELEASE_PUB_TEST_DIR=<dir> containing
 #   tag.txt                      newest v* tag (empty file = no tag)
@@ -74,6 +75,10 @@ WARN_ESC_DAYS="${GUARD_WARN_ESCALATE_DAYS:-14}"
 WARN_MAX_RED="${GUARD_WARN_MAX_RED:-5}"
 WARN_FILER="${WARN_ESC_FILER:-scripts/warn-escalation-file.sh}"
 FILE_TASKS=1
+FAIL_SWEEP=0   # T-3917: the FAIL-class sweep runs only with --fail-sweep (~45 min)
+FAIL_LEDGER="${GUARD_FAIL_LEDGER:-.context/checks/guard-fail-first-red}"
+FAIL_HELPER="${GUARD_FAIL_HELPER:-scripts/guard-fail-ledger.sh}"
+FAIL_JSONL="${GUARD_FAIL_JSONL:-.context/working/.guard-fail-sweep.jsonl}"
 MAX_AGE_DAYS="${RELEASE_PUB_MAX_AGE_DAYS:-7}"
 WORKFLOWS="${RELEASE_PUB_WORKFLOWS:-install-check.yml doc-lint.yml}"
 REPO="${RELEASE_PUB_REPO:-}"
@@ -94,6 +99,7 @@ while [ $# -gt 0 ]; do
         --repo)          REPO="${2:-}"; shift 2 ;;
         --no-warn-refresh) WARN_REFRESH=0; shift ;;
         --no-file-tasks) FILE_TASKS=0; shift ;;
+        --fail-sweep)    FAIL_SWEEP=1; shift ;;
         -h|--help)       usage; exit 0 ;;
         *) echo "check-release-publication: unknown arg: $1" >&2; exit 2 ;;
     esac
@@ -230,6 +236,62 @@ if [ "$FILE_TASKS" -eq 1 ] && { [ -z "$TD" ] || [ "${RELEASE_PUB_TEST_FILE_TASKS
     rm -f "$ferr"
 fi
 
+# ---- (d) FAIL-CLASS SWEEP (T-3917, operator ruling A 2026-12-06) -------------
+# A FAIL-class guard-layer member had no local scheduled run between releases:
+# check-pipefail-grep-q fired for up to 18 days (T-3912) and a fixture was red for
+# ~17 (T-3914) with nothing showing it; the first measured sweep found 7 FAIL + 1
+# ERROR. With --fail-sweep (the host's daily cron passes it; a plain run stays fast)
+# this canary runs `run-guard-layer.sh --only-class fail` (~45 min) and hands the
+# per-member result to scripts/guard-fail-ledger.sh, which keeps the first-red clock
+# in .context/checks/guard-fail-first-red. Every member that is not green FIRES by
+# name: NEW (turned red since the last recorded sweep) apart from STANDING (red since
+# <date>), so a red from day one is not the only thing the line ever says. A member
+# on the ledger that did not run is reported, never assumed green. A sweep that
+# produced no usable result is a tooling error (exit 2), never clean.
+# Test seam: with RELEASE_PUB_TEST_DIR the layer is never run; the canned result is
+# $TD/guard-fail.jsonl. Seams GUARD_FAIL_LEDGER, GUARD_FAIL_HELPER, GUARD_FAIL_JSONL.
+if [ "$FAIL_SWEEP" -eq 1 ]; then
+    if [ -n "$TD" ]; then
+        fsj="$TD/guard-fail.jsonl"
+    else
+        fsj="$FAIL_JSONL"
+        [ -f scripts/run-guard-layer.sh ] || tooling "scripts/run-guard-layer.sh not found — cannot run the FAIL-class sweep"
+        # rc 1 (a member fired) and rc 2 (a member errored) are FINDINGS the ledger names;
+        # only a missing or empty result file means the sweep itself did not happen.
+        bash scripts/run-guard-layer.sh --only-class fail --quiet --jsonl "$fsj" >/dev/null 2>&1
+    fi
+    fserr="$(mktemp)"
+    fs_sha() { if [ -f "$FAIL_LEDGER" ]; then sha256sum < "$FAIL_LEDGER"; else echo absent; fi; }   # no redirect from a file that may not exist yet
+    fsbefore="$(fs_sha)"
+    fsout="$(bash "$FAIL_HELPER" --jsonl "$fsj" --ledger "$FAIL_LEDGER" --now "$NOW" 2>"$fserr")"; fsrc=$?
+    if [ "$fsrc" -eq 2 ]; then
+        fsmsg="$(tail -1 "$fserr")"; rm -f "$fserr"
+        tooling "FAIL-class sweep gave no usable result: ${fsmsg:-guard-fail-ledger.sh rc=2}"
+    fi
+    rm -f "$fserr"
+    fs_n=0
+    while IFS=$'\t' read -r fk fm fv fts fage; do
+        [ -n "$fk" ] || continue
+        case "$fk" in
+            NEW)      FIRING+=("guard-fail	NEW: FAIL-class guard $fm is $fv (first red on this sweep)")
+                      CHECKS+=("guard-fail:$fm	firing	NEW $fv"); fs_n=$((fs_n+1)) ;;
+            STANDING) FIRING+=("guard-fail	FAIL-class guard $fm is $fv, red since $fts (${fage}d)")
+                      CHECKS+=("guard-fail:$fm	firing	$fv, red since $fts (${fage}d)"); fs_n=$((fs_n+1)) ;;
+            UNKNOWN)  FIRING+=("guard-fail	FAIL-class guard $fm did not run on this sweep; last known red since $fts (${fage}d)")
+                      CHECKS+=("guard-fail:$fm	firing	did not run; red since $fts (${fage}d)"); fs_n=$((fs_n+1)) ;;
+            CLEARED)  CHECKS+=("guard-fail:$fm	ok	green again (had been red since $fts)") ;;
+        esac
+    done <<< "$fsout"
+    [ "$fs_n" -gt 0 ] || CHECKS+=("guard-fail	ok	no FAIL-class member red ($(grep -c . "$fsj" 2>/dev/null || echo 0) ran)")
+    # T-3269 (SQ-22 option C): a sweep that changed the ledger is an unattended write;
+    # record it so the next session commits it by name (never committed from here).
+    if [ -z "$TD" ] && [ "$(fs_sha)" != "$fsbefore" ]; then
+        "${RELEASE_PUB_PENDING_CMD:-scripts/commit-pending.sh}" add T-3917 \
+            "FAIL first-red ledger refreshed by the release canary (--fail-sweep)" "$FAIL_LEDGER" \
+            || FIRING+=("guard-fail-ledger	ledger changed but could not be recorded in the pending-commit manifest — commit $FAIL_LEDGER by hand")
+    fi
+fi   # without --fail-sweep nothing is added: a plain run's output is unchanged
+
 # ---- (a) RELEASE -----------------------------------------------------------
 if [ -n "$TD" ]; then
     TAG="$(head -1 "$TD/tag.txt" 2>/dev/null | tr -d '[:space:]')"
@@ -323,7 +385,9 @@ elif [ "${#FIRING[@]}" -gt 0 ]; then
     for f in "${FIRING[@]}"; do echo "  FIRING  ${f#*	}"; done
     echo "  operator: publish the release (re-run release.yml for $TAG, or cut the next tag"
     echo "            once CI is green); for a stale workflow, open its latest run and fix main;"
-    echo "            for an escalated WARN guard, fix it or ask the operator to reclassify it."
+    echo "            for an escalated WARN guard, fix it or ask the operator to reclassify it;"
+    echo "            for a FAIL-class guard, run it by name (scripts/<name> or tests/<name>) and fix"
+    echo "            what it reports: NEW means it turned red since the last sweep."
     echo "  SCOPE: $SCOPE"
 elif [ "$QUIET" -eq 0 ]; then
     echo "check-release-publication: healthy"
