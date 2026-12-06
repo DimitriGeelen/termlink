@@ -348,18 +348,22 @@ if [ "$WITH_TESTS" -eq 1 ]; then
 fi
 
 if [ -n "$ONLY_CLASS" ]; then
-    f_name=(); f_kind=(); f_cmd=(); f_class=(); f_reason=()
+    # T-3918: m_timeout is filtered WITH the others. It was left out, so after filtering
+    # m_timeout[i] belonged to another member: runme-fixtures.sh (declares 900 s) ran under
+    # the 300 s default and was reported ERROR on every --only-class fail run. Every array
+    # add_member appends to must be rebuilt here, or the indices drift apart.
+    f_name=(); f_kind=(); f_cmd=(); f_class=(); f_reason=(); f_timeout=()
     j=0
     while [ "$j" -lt "${#m_name[@]}" ]; do
         if [ "${m_class[$j]}" = "$ONLY_CLASS" ]; then
             f_name+=("${m_name[$j]}"); f_kind+=("${m_kind[$j]}"); f_cmd+=("${m_cmd[$j]}")
-            f_class+=("${m_class[$j]}"); f_reason+=("${m_reason[$j]}")
+            f_class+=("${m_class[$j]}"); f_reason+=("${m_reason[$j]}"); f_timeout+=("${m_timeout[$j]:-}")
         fi
         j=$((j+1))
     done
     m_name=("${f_name[@]+"${f_name[@]}"}"); m_kind=("${f_kind[@]+"${f_kind[@]}"}")
     m_cmd=("${f_cmd[@]+"${f_cmd[@]}"}"); m_class=("${f_class[@]+"${f_class[@]}"}")
-    m_reason=("${f_reason[@]+"${f_reason[@]}"}")
+    m_reason=("${f_reason[@]+"${f_reason[@]}"}"); m_timeout=("${f_timeout[@]+"${f_timeout[@]}"}")
 fi
 
 total=${#m_name[@]}

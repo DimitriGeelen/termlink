@@ -175,6 +175,23 @@ printf '#!/usr/bin/env bash\n# guard-layer-timeout: 5  # slow suite\nsleep 2\n' 
 rc="$(GUARD_LAYER_SCRIPTS_DIR="$S" GUARD_LAYER_TESTS_DIR="$T" GUARD_LAYER_TIMEOUT=1 \
     bash "$RUNNER" >/dev/null 2>&1; echo $?)"
 assert_rc "a fixture suite's declared timeout is honoured" 0 "$rc"
+# T-3918: the declared limit follows its member through --only-class. A WARN member sorts
+# BEFORE the FAIL member that declares 5 s; with --only-class fail the old filter dropped
+# m_timeout out of step, the slow member ran under the 1 s default and timed out (rc 2).
+# This is how runme-fixtures.sh (declares 900 s) was cut at 300 s on 2026-12-06.
+reset
+printf '#!/usr/bin/env bash\n# guard-layer: source warn  # advisory for the fixture\nexit 0\n' > "$S/check-a-warn.sh"
+printf '#!/usr/bin/env bash\n# guard-layer: source\n# guard-layer-timeout: 5  # slow but bounded\nsleep 2\n' > "$S/check-slow.sh"
+rc="$(GUARD_LAYER_SCRIPTS_DIR="$S" GUARD_LAYER_TESTS_DIR="$T" GUARD_LAYER_TIMEOUT=1 \
+    bash "$RUNNER" --only-class fail >/dev/null 2>&1; echo $?)"
+assert_rc "T-3918: --only-class keeps a member's declared timeout on that member" 0 "$rc"
+# And the mirror: the declaration must not leak onto a neighbour. The WARN member declares
+# 5 s; the FAIL member declares nothing and sleeps 2 s under the 1 s default: it must time out.
+printf '#!/usr/bin/env bash\n# guard-layer: source warn  # advisory for the fixture\n# guard-layer-timeout: 5  # slow advisory\nexit 0\n' > "$S/check-a-warn.sh"
+printf '#!/usr/bin/env bash\n# guard-layer: source\nsleep 2\n' > "$S/check-slow.sh"
+rc="$(GUARD_LAYER_SCRIPTS_DIR="$S" GUARD_LAYER_TESTS_DIR="$T" GUARD_LAYER_TIMEOUT=1 \
+    bash "$RUNNER" --only-class fail >/dev/null 2>&1; echo $?)"
+assert_rc "T-3918: a filtered-out member's timeout does not land on its neighbour" 2 "$rc"
 
 # --- fixture 11: fixture suites are discovered by naming convention ------------
 reset

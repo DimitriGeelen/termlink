@@ -384,6 +384,12 @@ bvp_scores_proposed:
   - ERROR runme-fixtures.sh: timed out at the runner's 300 s per-member cap (GUARD_LAYER_TIMEOUT; release.yml sets 600). The suite needs ~25 min here, so it can never finish inside the layer, locally or in CI: the 510-case runme suite is effectively outside the guard layer.
 - **Consequence for the design:** a daily run that just says "FIRING" would be red from day one and every day after, which is how a signal gets ignored. The report has to separate "turned red since the last run" from "standing red since <date>", as the WARN first-red ledger (.context/checks/guard-warn-first-red, T-3260) already does for the WARN class.
 
+### 2026-12-06 — operator ruling: how the FAIL class is run and reported
+- **Asked:** A. full FAIL class daily inside the existing release canary (no new cron, ~30 min background CPU a day), session start shows NEW reds by name and standing reds with their age, the runme suite gets a limit it can finish in / B. static checks daily, fixture suites weekly / C. schedule nothing until today's seven reds are worked off.
+- **Operator's words:** "A"
+- **Chose:** A.
+- **Found while starting:** `runme-fixtures.sh` already declares `# guard-layer-timeout: 900` and was still cut at 300 s. Cause: `--only-class` filters m_name/m_kind/m_cmd/m_class/m_reason but not m_timeout (scripts/run-guard-layer.sh:350-363), so declared limits land on the wrong members after filtering. Own bug, own task (T-3918); it must be fixed first, since A runs `--only-class fail`.
+
 <!-- Record decisions ONLY when choosing between alternatives.
      Skip for tasks with no meaningful choices.
      Format:
