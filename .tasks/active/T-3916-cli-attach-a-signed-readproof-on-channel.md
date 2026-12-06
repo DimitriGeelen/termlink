@@ -55,7 +55,7 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-05T20:59:02Z
-last_update: 2026-12-06T21:40:47Z
+last_update: 2026-12-06T21:43:32Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -94,13 +94,20 @@ bvp_scores_proposed:
 
 ### Agent
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
-- [ ] `channel subscribe` and `channel claim` accept `--read-proof-agent <name>` with `--read-proof-instance <id>` (each requires the other) and send `params.read_proof` {agent, instance, ts_ms, signer_pk, sig} over the bytes of `termlink_session::inbox_read::read_sign_bytes` with the hub id the target hub states, the topic, the method, and the cursor / offset actually sent
-- [ ] The key is the identity in use (same precedence as posting: TERMLINK_IDENTITY_FILE first); a missing key is an error, never minted for a proof
-- [ ] Refused before any read: a non-`inbox:` topic, a hub that states no hub id, and the subscribe modes that read by another path (`--from-latest`, `--push`, `--show-parent`)
-- [ ] In `--follow`, every poll carries a fresh proof for its own cursor; a hub refusal of the proof (bad signature, card mismatch, revoked key, malformed proof) ends the command with the hub's message and is never retried, with or without the proof
-- [ ] Without the flags the request params are byte-identical to before (unit test)
-- [ ] Round trip against a real test hub (temp runtime dir, `supervisor`-free): with a card for the key the reader is listed `proven` by `inbox.consumers`; without a card it is `claimed` with reason "no key card"; for both subscribe and claim
-- [ ] `cargo test` for the touched crates passes; `docs/operations/termlink-skills-reference.md` names the flags and the one-key-one-card limit
+- [x] `channel subscribe` and `channel claim` accept `--read-proof-agent <name>` with `--read-proof-instance <id>` (each requires the other) and send `params.read_proof` {agent, instance, ts_ms, signer_pk, sig} over the bytes of `termlink_session::inbox_read::read_sign_bytes` with the hub id the target hub states, the topic, the method, and the cursor / offset actually sent
+  - Evidence: `inbox_read::read_proof` + its unit test; the hub verifying the CLI's proof as `proven` in `tests/t3916_read_proof.rs` proves the bytes match on both methods.
+- [x] The key is the identity in use (same precedence as posting: TERMLINK_IDENTITY_FILE first); a missing key is an error, never minted for a proof
+  - Evidence: `ReadProofCtx::resolve` uses `load_identity_no_create`; the integration test names an absent key file, gets "no identity key", and asserts the file was not created.
+- [x] Refused before any read: a non-`inbox:` topic, a hub that states no hub id, and the subscribe modes that read by another path (`--from-latest`, `--push`, `--show-parent`)
+  - Evidence: integration test `the_flags_are_refused_where_they_would_mean_nothing` (topic, single flag, three modes; ends by asserting the inbox has 0 recorded readers). NOT covered by a test: the no-hub-id refusal (every hub built from this tree states one; the branch is code only).
+- [x] In `--follow`, every poll carries a fresh proof for its own cursor; a hub refusal of the proof (bad signature, card mismatch, revoked key, malformed proof) ends the command with the hub's message and is never retried, with or without the proof
+  - Evidence: the proof is built inside the poll loop from the loop's `cursor`; the integration test runs `--follow` with the wrong key and asserts a non-zero exit within 20 s carrying "not retried". Tested with card mismatch only; the other three codes are covered by the unit test of `is_read_proof_refusal`.
+- [x] Without the flags the request params are byte-identical to before (unit test)
+  - Evidence: `t3916_params_untouched_without_a_proof_and_refusal_codes_are_final` (subscribe) and `t3916_claim_params_are_unchanged_without_a_proof_and_carry_it_with_one` (claim).
+- [x] Round trip against a real test hub (temp runtime dir, `supervisor`-free): with a card for the key the reader is listed `proven` by `inbox.consumers`; without a card it is `claimed` with reason "no key card"; for both subscribe and claim
+  - Evidence: `cli_reads_and_claims_are_proven_with_a_card_and_claimed_without`, a real `termlink hub start` in a TestDir; the evidence read is the hub's `inbox.consumers` answer.
+- [x] `cargo test` for the touched crates passes; `docs/operations/termlink-skills-reference.md` names the flags and the one-key-one-card limit
+  - Evidence: `cargo test -p termlink -p termlink-session` rc 0, 25 result lines all ok (2026-12-06); clippy clean on both crates; doc row "Proven inbox reader from the CLI".
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -304,6 +311,14 @@ bvp_scores_proposed:
 # reports a FAIL ("Enforcement baseline CHANGED") that accumulates silently.
 # Origin: T-1849/T-1730/T-1731 each added a legitimate hook without refreshing
 # the baseline — FAIL sat for multiple sessions until T-1886 cleaned up.
+
+cargo test -p termlink --test t3916_read_proof > .context/working/.t3916-it.out 2>&1 && grep -q 'test result: ok. 2 passed' .context/working/.t3916-it.out
+cargo test -p termlink t3916_params_untouched > .context/working/.t3916-ut.out 2>&1 && grep -q 't3916_params_untouched_without_a_proof_and_refusal_codes_are_final ... ok' .context/working/.t3916-ut.out
+cargo test -p termlink-session t3916 > .context/working/.t3916-st.out 2>&1 && grep -q 't3916_read_proof_signs_the_read_bytes_and_nothing_else ... ok' .context/working/.t3916-st.out && grep -q 't3916_claim_params_are_unchanged_without_a_proof_and_carry_it_with_one ... ok' .context/working/.t3916-st.out
+grep -q 'read-proof-agent' docs/operations/termlink-skills-reference.md
+# Shipped == live: the INSTALLED binary (what AEF's sidecar shells out to) has the flags. Red until runme action 4 has installed this build.
+termlink channel subscribe --help > .context/working/.t3916-help.out 2>&1 && grep -q -- '--read-proof-agent' .context/working/.t3916-help.out
+termlink channel claim --help > .context/working/.t3916-help2.out 2>&1 && grep -q -- '--read-proof-instance' .context/working/.t3916-help2.out
 
 ## RCA
 

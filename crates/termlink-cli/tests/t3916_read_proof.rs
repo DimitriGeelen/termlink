@@ -127,6 +127,8 @@ fn cli_reads_and_claims_are_proven_with_a_card_and_claimed_without() {
     // --- claim, key on the card: proven. One post so offset 0 exists.
     let posted = cmd(&dir, Some(&carded_key), &["channel", "post", topic, "--payload", "hello", "--json"]).output().unwrap();
     assert!(posted.status.success(), "post: {}", err(&posted));
+    let posted = cmd(&dir, Some(&carded_key), &["channel", "post", topic, "--payload", "again", "--json"]).output().unwrap();
+    assert!(posted.status.success(), "post 2: {}", err(&posted));
     let o = cmd(
         &dir,
         Some(&carded_key),
@@ -139,6 +141,20 @@ fn cli_reads_and_claims_are_proven_with_a_card_and_claimed_without() {
     let c = find(&list, "fx-a", "claim-1").unwrap_or_else(|| panic!("fx-a/claim-1 not listed: {list:?}"));
     assert_eq!(c["strength"], "proven", "{c}");
     assert!(c["actions"].to_string().contains("claim"), "recorded as a claim: {c}");
+
+    // --- claim by an agent with no card: recorded, but only claimed
+    let o = cmd(
+        &dir,
+        Some(&plain_key),
+        &["channel", "claim", topic, "1", "--claimer", "w3", "--read-proof-agent", "fx-nocard", "--read-proof-instance", "claim-2", "--json"],
+    )
+    .output()
+    .unwrap();
+    assert!(o.status.success(), "uncarded claim: {}", err(&o));
+    let list = consumers(&sock, topic);
+    let c = find(&list, "fx-nocard", "claim-2").unwrap_or_else(|| panic!("fx-nocard/claim-2 not listed: {list:?}"));
+    assert_eq!(c["strength"], "claimed", "{c}");
+    assert!(c.to_string().contains("no key card"), "{c}");
 
     // --- claim with the wrong key for fx-a: refused, and the offset is NOT claimed by it
     let o = cmd(

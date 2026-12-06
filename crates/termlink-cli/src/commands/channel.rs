@@ -4845,6 +4845,15 @@ pub(crate) fn is_read_proof_refusal(code: i64) -> bool {
     code == ec::CHANNEL_SIGNATURE_INVALID || code == ec::CHANNEL_KEY_CARD_MISMATCH || code == ec::KEY_REVOKED || code == -32602
 }
 
+/// T-3916: add a read proof to request params. With `None` the params come back untouched, so a
+/// read without the flags sends exactly what it always sent.
+pub(crate) fn with_read_proof(mut params: Value, proof: Option<Value>) -> Value {
+    if let (Some(p), Some(obj)) = (proof, params.as_object_mut()) {
+        obj.insert("read_proof".to_string(), p);
+    }
+    params
+}
+
 /// T-3916: what a CLI reader needs to sign its reads of one inbox on one hub.
 pub(crate) struct ReadProofCtx {
     identity: Identity,
@@ -10208,11 +10217,8 @@ pub(crate) async fn cmd_channel_subscribe(
         {
             obj.insert("reader".to_string(), json!(r));
         }
-        if let Some(c) = &proof_ctx
-            && let Some(obj) = params.as_object_mut()
-        {
-            obj.insert("read_proof".to_string(), c.proof(topic, method::CHANNEL_SUBSCRIBE, cursor));
-        }
+        let params = with_read_proof(params, proof_ctx.as_ref().map(|c| c.proof(topic, method::CHANNEL_SUBSCRIBE, cursor)));
+        let mut params = params;
         if let Some(cid) = conversation_id
             && let Some(obj) = params.as_object_mut()
         {
@@ -13972,6 +13978,26 @@ mod tests {
     /// `claim_auth` must not try to resolve a token there; a TCP address with no
     /// matching hubs.toml profile must fail loudly rather than fall back to `None`
     /// (which would silently send the unauthenticated call that got -32009).
+    /// T-3916: no flags, no change to what is sent; refusals are told apart from transient errors.
+    #[test]
+    fn t3916_params_untouched_without_a_proof_and_refusal_codes_are_final() {
+        use termlink_protocol::control::error_code as ec;
+        let base = json!({"topic": "inbox:h/a", "cursor": 4, "limit": 100, "reader": "x"});
+        assert_eq!(with_read_proof(base.clone(), None).to_string(), base.to_string());
+        let with = with_read_proof(base.clone(), Some(json!({"agent": "a"})));
+        assert_eq!(with["read_proof"]["agent"], "a");
+        assert_eq!(with["cursor"], 4);
+        for c in [ec::CHANNEL_SIGNATURE_INVALID, ec::CHANNEL_KEY_CARD_MISMATCH, ec::KEY_REVOKED, -32602] {
+            assert!(is_read_proof_refusal(c), "{c}");
+        }
+        // unknown topic (-32013) and rate limiting stay retryable for --follow
+        assert!(!is_read_proof_refusal(-32013));
+        assert!(!is_read_proof_refusal(ec::RATE_LIMITED));
+        assert!(read_proof_topic_check("inbox:h/a").is_ok());
+        assert!(read_proof_topic_check("dm:a:b").is_err());
+        assert!(read_proof_topic_check("agent-chat-arc").is_err());
+    }
+
     #[test]
     fn claim_auth_none_on_unix_and_never_silent_none_on_tcp() {
         let unix = TransportAddr::unix(std::path::PathBuf::from("/nonexistent/hub.sock"));
