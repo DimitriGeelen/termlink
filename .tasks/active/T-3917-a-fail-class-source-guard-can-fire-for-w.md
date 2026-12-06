@@ -1,13 +1,27 @@
 ---
 id: T-3917
-name: "A FAIL-class source guard can fire for weeks unseen: run-guard-layer.sh runs only in GitHub CI (release tags, doc-lint), and the daily canary re-runs WARN-class checks only"
+name: "A FAIL-class source guard can fire for weeks unseen: run-guard-layer.sh runs
+  only in GitHub CI (release tags, doc-lint), and the daily canary re-runs WARN-class
+  checks only"
 description: >
-  Found by T-3912 (2026-12-05): scripts/check-pipefail-grep-q.sh (FAIL class, '# guard-layer: source') was firing on 9 sites added 2026-11-17..12-01 and no task, alert or canary showed it. scripts/run-guard-layer.sh 'does not schedule itself' (its header); the only callers are .github/workflows/release.yml (--gate release, on v* tags) and doc-lint.yml, whose results live on the GitHub mirror that no session reads; the daily release-publication canary runs 'run-guard-layer.sh --only-class warn --record-warn' (docs/operations/guard-layer-and-canaries.md:694), so FAIL-class static checks have no local, scheduled, surfaced run between releases (528 commits since v0.12.13). Same shape as T-3914 (a red fixture unseen for 17 days). Question to settle before building: extend an existing cron (the release canary, or the daily audit) to run the FAIL class and report FIRING through canary-status / session-start-alerts, within the guard cap (DP-3: no new cron without retiring one); cost is minutes per run, fixtures suites up to 25 min (runme) may need a tier.
+  Found by T-3912 (2026-12-05): scripts/check-pipefail-grep-q.sh (FAIL class, '# guard-layer:
+  source') was firing on 9 sites added 2026-11-17..12-01 and no task, alert or canary
+  showed it. scripts/run-guard-layer.sh 'does not schedule itself' (its header); the
+  only callers are .github/workflows/release.yml (--gate release, on v* tags) and
+  doc-lint.yml, whose results live on the GitHub mirror that no session reads; the
+  daily release-publication canary runs 'run-guard-layer.sh --only-class warn --record-warn'
+  (docs/operations/guard-layer-and-canaries.md:694), so FAIL-class static checks have
+  no local, scheduled, surfaced run between releases (528 commits since v0.12.13).
+  Same shape as T-3914 (a red fixture unseen for 17 days). Question to settle before
+  building: extend an existing cron (the release canary, or the daily audit) to run
+  the FAIL class and report FIRING through canary-status / session-start-alerts, within
+  the guard cap (DP-3: no new cron without retiring one); cost is minutes per run,
+  fixtures suites up to 25 min (runme) may need a tier.
 
-status: captured
+status: started-work
 workflow_type: build
 owner: agent
-horizon: next
+horizon: now
 tags: []
 components: []
 related_tasks: []
@@ -38,8 +52,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-05T22:12:12Z
-last_update: 2026-12-05T22:37:47Z
-date_finished: null
+last_update: 2026-12-06T13:28:17Z
+date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -50,20 +64,37 @@ date_finished: null
 #                                 # from bvp_scores: on any driver (M3 v2-delta). Shape: list of timestamped entries.
 # cost_estimate:                  # F8 composite: 0.6×blast_radius + 0.3×tier + 0.1×effort.
 #                                 # Q2 fallback: T-shirt S/M/L/XL mapped to 2/4/6/8 when blast_radius is not yet computable.
+bvp_scores_proposed:
+  - ts: '2026-12-06T12:56:29Z'
+    estimator: bvp-estimator-v1-heuristic
+    scores:
+      D1: 0
+      D2: 0
+      D3: 0
+      D4: 0
+      F-RECALL: 0
+    rationale: D1=0 (no-signal); D2=0 (no-signal); D3=0 (no-signal); D4=0 
+      (no-signal); F-RECALL=0 (no-signal)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3917: A FAIL-class source guard can fire for weeks unseen: run-guard-layer.sh runs only in GitHub CI (release tags, doc-lint), and the daily canary re-runs WARN-class checks only
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+**Background / trigger:** T-3912 (2026-12-05): `scripts/check-pipefail-grep-q.sh`, a FAIL-class member of the guard layer, had been firing on nine sites added 2026-11-17..12-01 and nothing showed it. Same week: T-3914, a commit-pending fixture red since the be.59 re-vendor (~17 days), found only by running fixtures by hand.
+**Problem / hypothesis:** `scripts/run-guard-layer.sh` "does not schedule itself". Its only callers are GitHub workflows (release.yml on v* tags, doc-lint.yml); their results live on the GitHub mirror, which no session reads, and no release was tagged in the window (528 commits since v0.12.13). The host's daily release-publication canary runs `--only-class warn --record-warn` only. So a FAIL-class static check or fixture suite has no local, scheduled, surfaced run between releases.
+**Goal:** a red FAIL-class guard member is named at the next session start (session-start-alerts / canary-status), from a local scheduled run, without adding a cron (guard cap DP-3: one in, one out).
+**Expected outcome:** with a member deliberately red in a fixture, the scheduled path reports FIRING naming that member; with all green it reports healthy; a run that could not complete reports ERRORING, never clean.
 
 ## Acceptance Criteria
 
 ### Agent
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
-- [ ] [First criterion]
-- [ ] [Second criterion]
+- [ ] Measured first: what the FAIL class contains and what one run costs (per member, total), and which existing daily job can carry it; the choice and the numbers are recorded in Decisions before any script is changed
+- [ ] An existing scheduled job (no new cron; guard cap unchanged) runs the FAIL-class members locally at least daily and records each red member by name where session start reads it
+- [ ] Exit / status contract: all green = healthy; a red member = FIRING naming it; a run that timed out or could not enumerate = ERRORING, never clean. Fixture cases for the three, hermetic
+- [ ] Shown working on this host: the job's next (or a forced) run produces a result that `bash scripts/canary-status.sh` or `scripts/session-start-alerts.sh` displays; docs/operations/guard-layer-and-canaries.md updated
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -339,6 +370,20 @@ date_finished: null
 
 ## Decisions
 
+### 2026-12-06 — measurement (before any script change)
+`bash scripts/run-guard-layer.sh --only-class fail --quiet --jsonl …` on .107, 12:57:30Z to 13:27:32Z:
+- **Cost:** 226 FAIL-class members, 1797 s wall (30 min). fixture-suite 175 members / 1299 s; static-check 38 / 494 s; suite 13 / 2 s. Slowest: runme-fixtures (cut at 300 s), check-unpaired-capture 180 s, check-vacuous-verification 142 s, b25-lease 121 s, b11-enckey 80 s.
+- **State today: rc 1, 218 PASS, 7 FAIL, 1 ERROR.** None was visible anywhere before this run.
+  - FAIL check-drain-sink-caps.sh: 1 unbounded drain-sink site with no cap / allowlist ack
+  - FAIL check-platform-lock.sh: 3 platform-locked sites with no acknowledgement
+  - FAIL check-unpaired-capture.sh: 312 ACTIVE unpaired captures in task Verification blocks
+  - FAIL check-vacuous-verification.sh
+  - FAIL check-workflow-adoption.sh: designer project aef-inception-lifecycle not in .fabric/workflow-adoption.yaml
+  - FAIL b11-enckey-fixtures.sh: e144_e48_register_check_runs_at_start missing or failed (E-48, E-144)
+  - FAIL commit-pending-fixtures.sh: W1 resume.md not wired (already T-3914)
+  - ERROR runme-fixtures.sh: timed out at the runner's 300 s per-member cap (GUARD_LAYER_TIMEOUT; release.yml sets 600). The suite needs ~25 min here, so it can never finish inside the layer, locally or in CI: the 510-case runme suite is effectively outside the guard layer.
+- **Consequence for the design:** a daily run that just says "FIRING" would be red from day one and every day after, which is how a signal gets ignored. The report has to separate "turned red since the last run" from "standing red since <date>", as the WARN first-red ledger (.context/checks/guard-warn-first-red, T-3260) already does for the WARN class.
+
 <!-- Record decisions ONLY when choosing between alternatives.
      Skip for tasks with no meaningful choices.
      Format:
@@ -364,3 +409,7 @@ date_finished: null
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-3917-a-fail-class-source-guard-can-fire-for-w.md
 - **Context:** Initial task creation
+
+### 2026-12-06T12:56:28Z — status-update [task-update-agent]
+- **Change:** status: captured → started-work
+- **Change:** horizon: next → now (auto-sync)
