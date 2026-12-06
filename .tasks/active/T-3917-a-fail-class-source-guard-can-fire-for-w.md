@@ -52,7 +52,7 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-05T22:12:12Z
-last_update: 2026-12-06T16:05:34Z
+last_update: 2026-12-06T21:29:26Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -91,10 +91,14 @@ bvp_scores_proposed:
 
 ### Agent
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
-- [ ] Measured first: what the FAIL class contains and what one run costs (per member, total), and which existing daily job can carry it; the choice and the numbers are recorded in Decisions before any script is changed
-- [ ] An existing scheduled job (no new cron; guard cap unchanged) runs the FAIL-class members locally at least daily and records each red member by name where session start reads it
-- [ ] Exit / status contract: all green = healthy; a red member = FIRING naming it; a run that timed out or could not enumerate = ERRORING, never clean. Fixture cases for the three, hermetic
-- [ ] Shown working on this host: the job's next (or a forced) run produces a result that `bash scripts/canary-status.sh` or `scripts/session-start-alerts.sh` displays; docs/operations/guard-layer-and-canaries.md updated
+- [x] Measured first: what the FAIL class contains and what one run costs (per member, total), and which existing daily job can carry it; the choice and the numbers are recorded in Decisions before any script is changed
+  - Evidence: Decisions "measurement" (226 members, 1797 s, 7 FAIL + 1 ERROR) precedes the first script commit (b13f7b040).
+- [x] An existing scheduled job (no new cron; guard cap unchanged) runs the FAIL-class members locally at least daily and records each red member by name where session start reads it
+  - Evidence: the release-publication canary's existing 07:41 UTC cron line carries `--fail-sweep`; installed by runme run 20261206T151703Z (rc 0), `/etc/cron.d/termlink-release-publication-canary:28`. No cron or check added. Ledger `.context/checks/guard-fail-first-red`.
+- [x] Exit / status contract: all green = healthy; a red member = FIRING naming it; a run that timed out or could not enumerate = ERRORING, never clean. Fixture cases for the three, hermetic
+  - Evidence: `tests/release-publication-canary-fixtures.sh` S0–S9 (41 pass) and `tests/guard-fail-ledger-fixtures.sh` (15 pass, one mutant killed). A member that timed out is verdict ERROR and counts as red by name; a sweep that could not produce or parse its jsonl exits 2.
+- [x] Shown working on this host: the job's next (or a forced) run produces a result that `bash scripts/canary-status.sh` or `scripts/session-start-alerts.sh` displays; docs/operations/guard-layer-and-canaries.md updated
+  - Evidence: two real sweeps on .107 (15:09Z first, 16:05–16:52Z second, 47 min, rc 1). `session-start-alerts.sh` then printed `FIRING release-publication-canary ↳ FAIL-class red 6: standing drain-sink-caps 0d, platform-lock 0d, unpaired-capture 0d, vacuous-verification 0d, workflo…`. runme-fixtures finished inside the layer (1725 s, then 1408 s; limit 1800 s). Doc section "(d) FAIL-class sweep" added.
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -299,7 +303,21 @@ bvp_scores_proposed:
 # Origin: T-1849/T-1730/T-1731 each added a legitimate hook without refreshing
 # the baseline — FAIL sat for multiple sessions until T-1886 cleaned up.
 
+# The real 47-minute sweep is not re-run here; its result is the evidence under the fourth criterion.
+bash tests/guard-fail-ledger-fixtures.sh > .context/working/.t3917-ledger.out 2>&1 && grep -q ' 0 failed' .context/working/.t3917-ledger.out
+bash tests/release-publication-canary-fixtures.sh > .context/working/.t3917-canary.out 2>&1 && ! grep -q '^  FAIL ' .context/working/.t3917-canary.out
+grep -q -- '--quiet --fail-sweep' .context/cron/release-publication-canary.crontab
+cmp -s .context/cron/release-publication-canary.crontab /etc/cron.d/termlink-release-publication-canary
+grep -q 'guard-layer-timeout: 1800' tests/runme-fixtures.sh
+grep -q 'FAIL-class sweep' docs/operations/guard-layer-and-canaries.md
+test -s .context/checks/guard-fail-first-red
+
 ## RCA
+
+**Symptom:** FAIL-class guard members were red for weeks (check-pipefail-grep-q on nine sites from 2026-11-17; a commit-pending fixture for ~17 days) and no alert, canary or task showed it. The first local run found 7 FAIL and 1 ERROR.
+**Root cause:** `scripts/run-guard-layer.sh` has no scheduled local caller for the FAIL class. Its callers are GitHub workflows on the mirror (release.yml on v* tags, doc-lint.yml), and the host's daily canary ran `--only-class warn` only.
+**Why structurally allowed:** the layer's results were assumed to be read in CI, but this project never reads the GitHub mirror and tags rarely (528 commits since v0.12.13). The WARN class had a first-red ledger and a daily run (T-3260); the FAIL class had neither. In addition `runme-fixtures.sh` could never finish inside the layer (T-3918: its declared limit was dropped by `--only-class`), so it reported ERROR wherever it ran.
+**Prevention:** the daily release canary now runs the whole FAIL class (`--fail-sweep`), fires each red member by name, separates NEW from standing with a first-red ledger, and treats an unreadable sweep as tooling (exit 2). Fixtures S0–S9 and the ledger suite pin the contract; the crontab is in runme's install list so the cron-install-drift check covers it.
 
 <!-- REQUIRED for bug-class tasks (workflow_type=build with bug-tag, OR title matches
      fix/bug/rca/broken/crash/error/regression/fail/hotfix).
@@ -389,6 +407,12 @@ bvp_scores_proposed:
 - **Operator's words:** "A"
 - **Chose:** A.
 - **Found while starting:** `runme-fixtures.sh` already declares `# guard-layer-timeout: 900` and was still cut at 300 s. Cause: `--only-class` filters m_name/m_kind/m_cmd/m_class/m_reason but not m_timeout (scripts/run-guard-layer.sh:350-363), so declared limits land on the wrong members after filtering. Own bug, own task (T-3918); it must be fixed first, since A runs `--only-class fail`.
+
+### 2026-12-06 — result, and what stays open
+- **Second sweep (16:05–16:52Z):** 6 red, all standing. `b11-enckey-fixtures.sh` failed in the measurement run and passed in both sweeps: possibly flaky, not on the ledger, watch for it turning up as NEW.
+- **Margin:** runme-fixtures took 1725 s and 1408 s against its 1800 s limit. A loaded host can push it over; it would then show as ERROR by name, not as clean.
+- **Display:** canary-status cuts the line at 120 characters, so the sixth name is cut off at session start. The log and the ledger hold the full list.
+- **The reds themselves are not this task:** T-3919 (drain-sink-caps), T-3920 (platform-lock), T-3921 (unpaired-capture), T-3922 (vacuous-verification), T-3923 (workflow-adoption); commit-pending-fixtures is T-3914.
 
 <!-- Record decisions ONLY when choosing between alternatives.
      Skip for tasks with no meaningful choices.
