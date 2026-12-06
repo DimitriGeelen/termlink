@@ -183,6 +183,16 @@ run "$W" --fail-sweep --json
 if [ "$RC" = "1" ] && python3 -c 'import json,sys; d=json.loads(sys.stdin.read()); sys.exit(0 if d["verdict"]=="firing" and any(f["check"]=="guard-fail" and "check-a.sh" in f["detail"] for f in d["firing"]) and any(c["check"]=="guard-fail:check-a.sh" and c["state"]=="firing" for c in d["checks"]) else 1)' <<< "$OUT"
 then ok "S8 --json carries the red member in firing[] and checks[]"
 else bad "S8 json" "rc=$RC: $OUT"; fi
+# S9: the LAST line of a firing run names the red FAIL-class guards (NEW apart from standing).
+# canary-status.sh and the session-start alert show the last signal-bearing line; before this
+# it was the generic SCOPE text and no guard was named where the operator looks.
+world s9; rm -f "$GUARD_FAIL_LEDGER"; { gj check-a.sh FAIL; gj b-fixtures.sh PASS; } > "$W/guard-fail.jsonl"
+run "$W" --fail-sweep >/dev/null
+{ gj check-a.sh FAIL; gj b-fixtures.sh FAIL; } > "$W/guard-fail.jsonl"
+NOW=$((NOW + 2*86400)); run "$W" --fail-sweep; NOW=$((NOW - 2*86400))
+last="$(printf '%s\n' "$OUT" | grep -v '^[[:space:]]*$' | tail -1)"
+if [ "$RC" = "1" ] && [ "$last" = "  FAIL-class red 2: NEW b-fixtures; standing a 2d" ]; then ok "S9 the last line names the red guards: NEW b-fixtures; standing a 2d"
+else bad "S9 last line" "rc=$RC last=[$last]"; fi
 unset GUARD_FAIL_LEDGER
 
 echo ""

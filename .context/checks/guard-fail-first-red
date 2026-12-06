@@ -1,0 +1,10 @@
+# guard-fail-first-red (T-3917) — FAIL-class guard-layer members currently red, with the
+# UTC time each was FIRST seen red and its last verdict. Written only by
+# scripts/guard-fail-ledger.sh from the host's daily release canary run.
+# Do not hand-edit a date: fix the member, or ask the operator to reclassify it.
+check-drain-sink-caps.sh  2026-12-06T15:09:48Z  FAIL
+check-platform-lock.sh  2026-12-06T15:09:48Z  FAIL
+check-unpaired-capture.sh  2026-12-06T15:09:48Z  FAIL
+check-vacuous-verification.sh  2026-12-06T15:09:48Z  FAIL
+check-workflow-adoption.sh  2026-12-06T15:09:48Z  FAIL
+commit-pending-fixtures.sh  2026-12-06T15:09:48Z  FAIL

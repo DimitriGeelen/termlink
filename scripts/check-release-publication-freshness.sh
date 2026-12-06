@@ -269,16 +269,17 @@ if [ "$FAIL_SWEEP" -eq 1 ]; then
         tooling "FAIL-class sweep gave no usable result: ${fsmsg:-guard-fail-ledger.sh rc=2}"
     fi
     rm -f "$fserr"
-    fs_n=0
+    fs_n=0; fs_new=""; fs_old=""
+    fs_short() { local x="${1%.sh}"; printf '%s' "${x#check-}"; }   # compact names for the one-line summary
     while IFS=$'\t' read -r fk fm fv fts fage; do
         [ -n "$fk" ] || continue
         case "$fk" in
             NEW)      FIRING+=("guard-fail	NEW: FAIL-class guard $fm is $fv (first red on this sweep)")
-                      CHECKS+=("guard-fail:$fm	firing	NEW $fv"); fs_n=$((fs_n+1)) ;;
+                      CHECKS+=("guard-fail:$fm	firing	NEW $fv"); fs_n=$((fs_n+1)); fs_new="${fs_new:+$fs_new, }$(fs_short "$fm")" ;;
             STANDING) FIRING+=("guard-fail	FAIL-class guard $fm is $fv, red since $fts (${fage}d)")
-                      CHECKS+=("guard-fail:$fm	firing	$fv, red since $fts (${fage}d)"); fs_n=$((fs_n+1)) ;;
+                      CHECKS+=("guard-fail:$fm	firing	$fv, red since $fts (${fage}d)"); fs_n=$((fs_n+1)); fs_old="${fs_old:+$fs_old, }$(fs_short "$fm") ${fage}d" ;;
             UNKNOWN)  FIRING+=("guard-fail	FAIL-class guard $fm did not run on this sweep; last known red since $fts (${fage}d)")
-                      CHECKS+=("guard-fail:$fm	firing	did not run; red since $fts (${fage}d)"); fs_n=$((fs_n+1)) ;;
+                      CHECKS+=("guard-fail:$fm	firing	did not run; red since $fts (${fage}d)"); fs_n=$((fs_n+1)); fs_old="${fs_old:+$fs_old, }$(fs_short "$fm") not-run" ;;
             CLEARED)  CHECKS+=("guard-fail:$fm	ok	green again (had been red since $fts)") ;;
         esac
     done <<< "$fsout"
@@ -389,6 +390,11 @@ elif [ "${#FIRING[@]}" -gt 0 ]; then
     echo "            for a FAIL-class guard, run it by name (scripts/<name> or tests/<name>) and fix"
     echo "            what it reports: NEW means it turned red since the last sweep."
     echo "  SCOPE: $SCOPE"
+    # T-3917: the LAST line names the red FAIL-class guards. canary-status.sh and the session-start
+    # alert show the last signal-bearing log line (120 chars); without this it was the SCOPE text.
+    if [ "${fs_n:-0}" -gt 0 ]; then
+        echo "  FAIL-class red ${fs_n}:${fs_new:+ NEW $fs_new}${fs_new:+${fs_old:+;}}${fs_old:+ standing $fs_old}"
+    fi
 elif [ "$QUIET" -eq 0 ]; then
     echo "check-release-publication: healthy"
     for c in "${CHECKS[@]}"; do IFS=$'\t' read -r n s d <<< "$c"; echo "  $s  $n: $d"; done
