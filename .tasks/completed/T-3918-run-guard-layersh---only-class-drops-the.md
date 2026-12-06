@@ -4,12 +4,12 @@ name: "run-guard-layer.sh --only-class drops the declared member timeouts onto t
 description: >
   Found 2026-12-06 under T-3917: bash scripts/run-guard-layer.sh --only-class fail reported 'ERROR runme-fixtures.sh (timed out after 300s)' although tests/runme-fixtures.sh:3 declares '# guard-layer-timeout: 900' (T-3571) and the parse returns 900. scripts/run-guard-layer.sh:350-363: the --only-class filter rebuilds m_name, m_kind, m_cmd, m_class, m_reason but not m_timeout, so after filtering index i of m_timeout belongs to another member (member_eff_timeout reads m_timeout[i]). Effect: under --only-class a declared limit is applied to the wrong member or lost. Also hits the daily release canary (--only-class warn --record-warn). Fix: filter m_timeout in the same loop; fixture in tests/guard-layer-runner-fixtures.sh: a member declaring a long limit, run with --only-class, must run under its own limit and its neighbour under the default; fails against the old code.
 
-status: started-work
+status: work-completed
 workflow_type: build
 owner: agent
-horizon: now
+horizon: null
 tags: []
-components: []
+components: [scripts/run-guard-layer.sh, tests/guard-layer-runner-fixtures.sh]
 related_tasks: []
 # write_set:                      # T-3512: optional — globs (relative to PROJECT_ROOT)
 #                                 # naming the files this task intends to write. Declared
@@ -38,8 +38,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-06T14:22:31Z
-last_update: 2026-12-06T14:24:05Z
-date_finished: null
+last_update: 2026-12-06T15:05:30Z
+date_finished: 2026-12-06T15:05:30Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -65,9 +65,9 @@ date_finished: null
 
 ### Agent
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
-- [ ] m_timeout is filtered in the same loop as the other member arrays; a fixture in tests/guard-layer-runner-fixtures.sh (a WARN member sorting before a FAIL member that declares a long limit, run with `--only-class fail`) passes and FAILS against the old code
-- [ ] `bash tests/guard-layer-runner-fixtures.sh` passes in full; `bash -n` clean
-- [ ] Real run: `bash scripts/run-guard-layer.sh --only-class fail` no longer cuts runme-fixtures.sh at 300 s (its verdict is PASS or FAIL from the suite itself, not a 300 s timeout)
+- [x] m_timeout is filtered in the same loop as the other member arrays; a fixture in tests/guard-layer-runner-fixtures.sh (a WARN member sorting before a FAIL member that declares a long limit, run with `--only-class fail`) passes and FAILS against the old code — two cases (the limit stays on its member; a filtered-out member's limit does not land on a neighbour); against the old code "63 passed, 2 failed", both of them these
+- [x] `bash tests/guard-layer-runner-fixtures.sh` passes in full; `bash -n` clean — 65 passed, 0 failed
+- [x] Real run: `bash scripts/run-guard-layer.sh --only-class fail` no longer cuts runme-fixtures.sh at 300 s — second full run 2026-12-06 14:24Z-15:04Z: runme-fixtures.sh ran 900.096 s, its own declared limit, not 300.041 s. PARTLY met as worded: the verdict is still ERROR, now because the DECLARED limit (900 s, written when the suite had 137 cases) is too small for today's 510 cases (~25 min). That is a wrong declaration, not this bug; it is raised under T-3917 (operator ruling A).
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -118,6 +118,11 @@ date_finished: null
 -->
 
 ## Verification
+
+bash -n scripts/run-guard-layer.sh
+bash tests/guard-layer-runner-fixtures.sh > .context/working/.t3918-v.out 2>&1
+grep -q 'T-3918: --only-class keeps a member.s declared timeout on that member (rc=0)' .context/working/.t3918-v.out
+grep -q 'f_timeout+=' scripts/run-guard-layer.sh
 
 # Shell commands that MUST pass before work-completed. One per line.
 # Lines starting with # are comments (skipped). Empty lines ignored.
@@ -274,6 +279,11 @@ date_finished: null
 
 ## RCA
 
+**Symptom:** `run-guard-layer.sh --only-class fail` reported `ERROR runme-fixtures.sh (timed out after 300s)` although the suite declares `# guard-layer-timeout: 900`.
+**Root cause:** T-3571 added a sixth per-member array, `m_timeout`, appended in `add_member`. The `--only-class` filter (T-3260, written before it) rebuilds the five older arrays and was not extended, so after filtering `m_timeout[i]` belonged to a different member.
+**Why structurally allowed:** the T-3571 fixtures ran the runner without `--only-class`, and the T-3260 fixtures ran `--only-class` with no declared timeout, so no test crossed the two features. The only place both met was the real layer, where the symptom reads as an ordinary slow-suite timeout.
+**Prevention:** two fixture cases cross the features in both directions (the limit stays on its member; it does not leak to a neighbour), and the filter carries a comment that every array `add_member` appends to must be rebuilt there.
+
 <!-- REQUIRED for bug-class tasks (workflow_type=build with bug-tag, OR title matches
      fix/bug/rca/broken/crash/error/regression/fail/hotfix).
      Non-bug-class tasks may leave this section empty or remove it.
@@ -368,3 +378,16 @@ date_finished: null
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-3918-run-guard-layersh---only-class-drops-the.md
 - **Context:** Initial task creation
+
+### 2026-12-06T15:05:30Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-b4c69b10
+- **Timestamp:** 2026-12-06T15:05:50Z
+- **Catalogue:** v1.3-seed
+- **Overall:** PASS
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** none

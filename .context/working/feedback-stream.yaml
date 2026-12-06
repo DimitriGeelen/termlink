@@ -26431,3 +26431,21 @@ scan_id: R-bc2d7c06
 task_id: T-3912
 payload:
   task_file: .tasks/active/T-3912-check-pipefail-grep-q-ratchet-is-firing-.md
+---
+kind: scan_emitted
+timestamp: '2026-12-06T15:05:50Z'
+scan_id: R-b4c69b10
+task_id: T-3918
+payload:
+  overall: PASS
+  finding_count: 0
+  suppressed_count: 0
+  auto_ticked_count: 0
+  catalogue_version: v1.3-seed
+---
+kind: verdict_recorded
+timestamp: '2026-12-06T15:05:50Z'
+scan_id: R-b4c69b10
+task_id: T-3918
+payload:
+  task_file: .tasks/active/T-3918-run-guard-layersh---only-class-drops-the.md

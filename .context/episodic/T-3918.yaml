@@ -1,0 +1,82 @@
+# ============================================================================
+# EPISODIC MEMORY - T-3918: run-guard-layer.sh --only-class drops the declared member timeouts onto the wrong members: m_timeout is not filtered with the other arrays (runme-fixtures declared 900 s, cut at 300 s)
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-06T15:05:59Z
+# ============================================================================
+
+task_id: T-3918
+task_name: "run-guard-layer.sh --only-class drops the declared member timeouts onto the wrong members: m_timeout is not filtered with the other arrays (runme-fixtures declared 900 s, cut at 300 s)"
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-12-06T14:22:31Z
+completed: 2026-12-06T15:05:30Z
+duration_days: 0
+updates_count: 2
+first_commit: 2026-12-06T15:24:05+01:00
+last_commit: 2026-12-06T15:24:05+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  run-guard-layer --only-class filters m_timeout with the other member arrays, so a declared limit stays on its member (runme-fixtures declared 900 s, ran under 300 s); two fixture cases that fail on the old code; runner fixtures 65/0
+
+# Key outcomes
+outcomes:
+  - 'm_timeout is filtered in the same loop as the other member arrays; a fixture in tests/guard-layer-runner-fixtures.sh (a WARN member sorting before a FAIL member that declares a long limit, run with `--only-class fail`) passes and FAILS against the old code — two cases (the limit stays on its member; a filtered-out member''s limit does not land on a neighbour); against the old code "63 passed, 2 failed", both of them these'
+  - '`bash tests/guard-layer-runner-fixtures.sh` passes in full; `bash -n` clean — 65 passed, 0 failed'
+  - 'Real run: `bash scripts/run-guard-layer.sh --only-class fail` no longer cuts runme-fixtures.sh at 300 s — second full run 2026-12-06 14:24Z-15:04Z: runme-fixtures.sh ran 900.096 s, its own declared limit, not 300.041 s. PARTLY met as worded: the verdict is still ERROR, now because the DECLARED limit (900 s, written when the suite had 137 cases) is too small for today''s 510 cases (~25 min). That is a wrong declaration, not this bug; it is raised under T-3917 (operator ruling A).'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  - description: 'run-guard-layer --only-class filters m_timeout with the other member arrays, so a declared limit stays on its member (runme-fixtures declared 900 s, ran under 300 s); two fixture cases that fail on the old code; runner fixtures 65/0'
+    source: git-mined
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.tasks/active/T-3917-a-fail-class-source-guard-can-fire-for-w.md'
+  - '.tasks/active/T-3918-run-guard-layersh---only-class-drops-the.md'
+  - 'scripts/run-guard-layer.sh'
+  - 'tests/guard-layer-runner-fixtures.sh'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-12-06T15:24:05'
+    action: 'T-3918: run-guard-layer --only-class filters m_timeout with the other member arrays, so a declared limit stays on its member (runme-fixtures declared 900 s, ran under 300 s); two fixture cases that fail on the old code; runner fixtures 65/0'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 1 commit(s), 42 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 42
+  commits: 2
+  files_changed: 7
+  lines_added: 531
+  lines_removed: 11
+  footprint_refreshed_at: '2026-12-06T15:06:02Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-3918-run-guard-layersh---only-class-drops-the.md
+generated_by: context-agent-hybrid
