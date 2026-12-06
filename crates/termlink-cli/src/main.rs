@@ -1182,6 +1182,8 @@ async fn real_main() -> Result<()> {
                 once,
                 then_live,
                 push,
+                read_proof_agent,
+                read_proof_instance,
             } => {
                 // T-2047: validate --from-latest sub-mode (clap conflicts_with handles
                 // most pairs but cannot express "if A then exactly one of B|C").
@@ -1224,6 +1226,7 @@ async fn real_main() -> Result<()> {
                     // T-3486: --verify implies --with-signature (it needs the fields).
                     with_signature || verify,
                     verify,
+                    read_proof_agent.as_deref().zip(read_proof_instance.as_deref()),
                 )
                 .await
             }
@@ -1776,6 +1779,8 @@ async fn real_main() -> Result<()> {
                 offset,
                 claimer,
                 ttl_ms,
+                read_proof_agent,
+                read_proof_instance,
                 hub,
                 json,
             } => {
@@ -1784,6 +1789,7 @@ async fn real_main() -> Result<()> {
                     offset,
                     &claimer,
                     ttl_ms,
+                    read_proof_agent.as_deref().zip(read_proof_instance.as_deref()),
                     hub.as_deref(),
                     json,
                 )

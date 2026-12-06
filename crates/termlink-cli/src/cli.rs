@@ -3175,6 +3175,19 @@ pub(crate) enum ChannelAction {
         #[arg(long)]
         push: bool,
 
+        /// T-3916: name the agent reading this inbox and sign the read, so the hub
+        /// lists it as a PROVEN consumer (`hub inbox consumers`). Only on an
+        /// `inbox:` topic; requires `--read-proof-instance`. The read is signed
+        /// with the identity key in use (TERMLINK_IDENTITY_FILE first), which must
+        /// be the key on that agent's key card on the hub; one key belongs to one
+        /// agent's card.
+        #[arg(long, value_name = "AGENT", requires = "read_proof_instance", conflicts_with_all = ["from_latest", "push", "show_parent"])]
+        read_proof_agent: Option<String>,
+
+        /// T-3916: the instance (session) of `--read-proof-agent` doing the read.
+        #[arg(long, value_name = "INSTANCE", requires = "read_proof_agent")]
+        read_proof_instance: Option<String>,
+
         /// Drop envelopes whose `ts > <ms>` from the printed output (T-1352).
         /// Closing pair to `--since`. Combine for an arbitrary
         /// `[since, until]` window. Same render-side semantics — pagination
@@ -4005,6 +4018,18 @@ pub(crate) enum ChannelAction {
         /// work, nack it, or renew the lease?".
         #[arg(long, default_value_t = 30_000)]
         ttl_ms: u32,
+        /// T-3916: name the agent reading this inbox and sign the read, so the hub
+        /// lists it as a PROVEN consumer (`hub inbox consumers`). Only on an
+        /// `inbox:` topic; requires `--read-proof-instance`. The read is signed
+        /// with the identity key in use (TERMLINK_IDENTITY_FILE first), which must
+        /// be the key on that agent's key card on the hub; one key belongs to one
+        /// agent's card.
+        #[arg(long, value_name = "AGENT", requires = "read_proof_instance")]
+        read_proof_agent: Option<String>,
+
+        /// T-3916: the instance (session) of `--read-proof-agent` doing the read.
+        #[arg(long, value_name = "INSTANCE", requires = "read_proof_agent")]
+        read_proof_instance: Option<String>,
         /// Target hub address (unix path or host:port). Default: local hub.
         #[arg(long)]
         hub: Option<String>,

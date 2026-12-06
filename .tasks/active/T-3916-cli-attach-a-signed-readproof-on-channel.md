@@ -1,10 +1,27 @@
 ---
 id: T-3916
-name: "CLI: attach a signed read_proof on channel subscribe / claim of an inbox (--read-proof-agent, --read-proof-instance), so a reader that shells out to termlink can be a PROVEN inbox consumer"
+name: "CLI: attach a signed read_proof on channel subscribe / claim of an inbox (--read-proof-agent,
+  --read-proof-instance), so a reader that shells out to termlink can be a PROVEN
+  inbox consumer"
 description: >
-  AEF msg 1a79529b (2026-12-05, their T-5597; follows our T-3903 IW-2 and T-3913): the hub records an inbox reader as proven only when channel.subscribe / channel.claim carries params.read_proof signed by the agent's key-card key (crates/termlink-hub/src/inbox_consumers.rs; bytes from termlink_session::inbox_read::read_sign_bytes: domain, hub id, topic, method, position, ts_ms, agent, instance). Only the Rust sidecar builds one (crates/termlink-sidecar/src/send.rs:308). The CLI has no way to attach it (0 mentions of read_proof in cli.rs and commands/channel.rs), so AEF's Python sidecar, which shells out to the CLI, is always '(unnamed) claimed: no reader named' (measured on .107 and, via T-3913, on .122). Build: flags on channel subscribe and channel claim (inbox:* topics only) naming agent and instance; sign with the identity key in use (TERMLINK_IDENTITY_FILE precedence, PL-236); hub id of the hub actually read (local or --hub); position = cursor / offset exactly as the hub verifies; refuse the flags on a non-inbox topic; an error from the hub (bad signature, card mismatch, revoked) is shown, never retried without the proof. Tests incl. a round trip against a test hub showing strength proven with a card and claimed 'no key card' without. Note for callers: a key belongs to ONE agent's card (key_card.rs:421), so projects sharing the host key cannot each be carded with it.
+  AEF msg 1a79529b (2026-12-05, their T-5597; follows our T-3903 IW-2 and T-3913):
+  the hub records an inbox reader as proven only when channel.subscribe / channel.claim
+  carries params.read_proof signed by the agent's key-card key (crates/termlink-hub/src/inbox_consumers.rs;
+  bytes from termlink_session::inbox_read::read_sign_bytes: domain, hub id, topic,
+  method, position, ts_ms, agent, instance). Only the Rust sidecar builds one (crates/termlink-sidecar/src/send.rs:308).
+  The CLI has no way to attach it (0 mentions of read_proof in cli.rs and commands/channel.rs),
+  so AEF's Python sidecar, which shells out to the CLI, is always '(unnamed) claimed:
+  no reader named' (measured on .107 and, via T-3913, on .122). Build: flags on channel
+  subscribe and channel claim (inbox:* topics only) naming agent and instance; sign
+  with the identity key in use (TERMLINK_IDENTITY_FILE precedence, PL-236); hub id
+  of the hub actually read (local or --hub); position = cursor / offset exactly as
+  the hub verifies; refuse the flags on a non-inbox topic; an error from the hub (bad
+  signature, card mismatch, revoked) is shown, never retried without the proof. Tests
+  incl. a round trip against a test hub showing strength proven with a card and claimed
+  'no key card' without. Note for callers: a key belongs to ONE agent's card (key_card.rs:421),
+  so projects sharing the host key cannot each be carded with it.
 
-status: captured
+status: started-work
 workflow_type: build
 owner: agent
 horizon: now
@@ -38,8 +55,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-05T20:59:02Z
-last_update: 2026-12-05T20:59:12Z
-date_finished: null
+last_update: 2026-12-06T21:40:47Z
+date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -50,20 +67,40 @@ date_finished: null
 #                                 # from bvp_scores: on any driver (M3 v2-delta). Shape: list of timestamped entries.
 # cost_estimate:                  # F8 composite: 0.6×blast_radius + 0.3×tier + 0.1×effort.
 #                                 # Q2 fallback: T-shirt S/M/L/XL mapped to 2/4/6/8 when blast_radius is not yet computable.
+bvp_scores_proposed:
+  - ts: '2026-12-06T21:32:00Z'
+    estimator: bvp-estimator-v1-heuristic
+    scores:
+      D1: 0
+      D2: 0
+      D3: 0
+      D4: 0
+      F-RECALL: 0
+    rationale: D1=0 (no-signal); D2=0 (no-signal); D3=0 (no-signal); D4=0 
+      (no-signal); F-RECALL=0 (no-signal)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3916: CLI: attach a signed read_proof on channel subscribe / claim of an inbox (--read-proof-agent, --read-proof-instance), so a reader that shells out to termlink can be a PROVEN inbox consumer
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+**Background / trigger:** AEF message 1a79529b (2026-12-05, their T-5597), following our T-3903 and T-3913. `hub inbox consumers` lists AEF's Python sidecar as "(unnamed) claimed: no reader named" on .107 and .122.
+**Problem / hypothesis:** the hub records an inbox reader as proven only when `channel.subscribe` / `channel.claim` carries `params.read_proof` signed by the agent's key-card key (T-3700). Only the Rust sidecar builds one. A reader that shells out to the `termlink` CLI cannot attach it, so it can never be a proven consumer, and "accepted, no proven reader" can never clear for it.
+**Goal:** `termlink channel subscribe` and `termlink channel claim` can attach a signed read proof for an `inbox:` topic, naming agent and instance, signed with the identity key in use, bound to the hub actually read.
+**Expected outcome:** against a test hub, a CLI read with the flags is listed as `proven` when the agent has a key card with that key, and as `claimed` ("no key card") when it has none; without the flags behaviour is unchanged. Focus check (arc-011): yes — one-main delivery needs the hub to know which reader of an inbox is the agent's own, and for every project whose sidecar drives the CLI this is the missing piece.
 
 ## Acceptance Criteria
 
 ### Agent
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
-- [ ] [First criterion]
-- [ ] [Second criterion]
+- [ ] `channel subscribe` and `channel claim` accept `--read-proof-agent <name>` with `--read-proof-instance <id>` (each requires the other) and send `params.read_proof` {agent, instance, ts_ms, signer_pk, sig} over the bytes of `termlink_session::inbox_read::read_sign_bytes` with the hub id the target hub states, the topic, the method, and the cursor / offset actually sent
+- [ ] The key is the identity in use (same precedence as posting: TERMLINK_IDENTITY_FILE first); a missing key is an error, never minted for a proof
+- [ ] Refused before any read: a non-`inbox:` topic, a hub that states no hub id, and the subscribe modes that read by another path (`--from-latest`, `--push`, `--show-parent`)
+- [ ] In `--follow`, every poll carries a fresh proof for its own cursor; a hub refusal of the proof (bad signature, card mismatch, revoked key, malformed proof) ends the command with the hub's message and is never retried, with or without the proof
+- [ ] Without the flags the request params are byte-identical to before (unit test)
+- [ ] Round trip against a real test hub (temp runtime dir, `supervisor`-free): with a card for the key the reader is listed `proven` by `inbox.consumers`; without a card it is `claimed` with reason "no key card"; for both subscribe and claim
+- [ ] `cargo test` for the touched crates passes; `docs/operations/termlink-skills-reference.md` names the flags and the one-key-one-card limit
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -364,3 +401,6 @@ date_finished: null
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-3916-cli-attach-a-signed-readproof-on-channel.md
 - **Context:** Initial task creation
+
+### 2026-12-06T21:31:59Z — status-update [task-update-agent]
+- **Change:** status: captured → started-work

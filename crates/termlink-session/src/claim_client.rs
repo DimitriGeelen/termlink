@@ -199,13 +199,36 @@ pub async fn channel_claim_authed(
     claimer: &str,
     ttl_ms: u32,
 ) -> Result<ClaimSummary, ClaimError> {
-    let params = json!({
+    channel_claim_authed_proof(addr, auth, topic, offset, claimer, ttl_ms, None).await
+}
+
+/// T-3916: the params of one `channel.claim`. Without a proof they are exactly the four fields the
+/// hub has always received; a proof is added as `read_proof` (the hub's `inbox_consumers::PROOF_FIELD`).
+pub fn claim_params(topic: &str, offset: u64, claimer: &str, ttl_ms: u32, read_proof: Option<serde_json::Value>) -> serde_json::Value {
+    let mut params = json!({
         "topic": topic,
         "offset": offset,
         "claimer": claimer,
         "ttl_ms": ttl_ms,
     });
-    let resp = call(addr, auth, method::CHANNEL_CLAIM, params).await?;
+    if let (Some(p), Some(obj)) = (read_proof, params.as_object_mut()) {
+        obj.insert("read_proof".to_string(), p);
+    }
+    params
+}
+
+/// T-3916: [`channel_claim_authed`] that can carry a signed read proof (see
+/// [`crate::inbox_read::read_proof`]), so the hub records the claimer of an inbox as a proven consumer.
+pub async fn channel_claim_authed_proof(
+    addr: &TransportAddr,
+    auth: Option<&str>,
+    topic: &str,
+    offset: u64,
+    claimer: &str,
+    ttl_ms: u32,
+    read_proof: Option<serde_json::Value>,
+) -> Result<ClaimSummary, ClaimError> {
+    let resp = call(addr, auth, method::CHANNEL_CLAIM, claim_params(topic, offset, claimer, ttl_ms, read_proof)).await?;
     parse_claim_response(resp)
 }
 
@@ -837,6 +860,17 @@ fn spawn_renew_task(
 
 #[cfg(test)]
 mod tests {
+    /// T-3916: without a proof the claim params are exactly what the hub has always received.
+    #[test]
+    fn t3916_claim_params_are_unchanged_without_a_proof_and_carry_it_with_one() {
+        let plain = claim_params("inbox:h/a", 3, "w1", 30_000, None);
+        assert_eq!(plain, json!({"topic": "inbox:h/a", "offset": 3, "claimer": "w1", "ttl_ms": 30_000}));
+        assert_eq!(plain.as_object().unwrap().len(), 4);
+        let with = claim_params("inbox:h/a", 3, "w1", 30_000, Some(json!({"agent": "a"})));
+        assert_eq!(with["read_proof"], json!({"agent": "a"}));
+        assert_eq!(with["offset"], 3);
+    }
+
     use super::*;
     use serde_json::json;
     use termlink_protocol::jsonrpc::{ErrorResponse, Response, RpcError};

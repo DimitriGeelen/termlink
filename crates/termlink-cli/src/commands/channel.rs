@@ -3344,6 +3344,7 @@ pub(crate) async fn cmd_channel_dm(
                 false, false, // T-2047: from_latest, then_live (default off)
                 false, // T-2309: push (dm-resume path uses poll, not WS)
                 false, false, // T-3486: with_signature, verify (dm-resume path: off)
+                None, // T-3916: no read proof (a dm: topic is not an inbox)
             )
             .await
         }
@@ -4824,6 +4825,66 @@ pub(crate) fn topic_flag_suffix(t: &Value) -> String {
         flags.push("over ceiling");
     }
     if flags.is_empty() { String::new() } else { format!("  ({})", flags.join(", ")) }
+}
+
+/// T-3916: a read proof only means something on an inbox; the hub ignores it elsewhere, so a
+/// caller who passes the flags on another topic would believe it is a proven reader when it is not.
+pub(crate) fn read_proof_topic_check(topic: &str) -> Result<()> {
+    if !topic.starts_with("inbox:") {
+        anyhow::bail!(
+            "--read-proof-agent / --read-proof-instance only apply to an inbox: topic; {topic:?} is not one (the hub records proven readers for inboxes only)"
+        );
+    }
+    Ok(())
+}
+
+/// T-3916: the hub answers that mean "this proof is not accepted" (bad signature, not the key on
+/// the agent's card, revoked key, malformed proof). They are final for the command.
+pub(crate) fn is_read_proof_refusal(code: i64) -> bool {
+    use termlink_protocol::control::error_code as ec;
+    code == ec::CHANNEL_SIGNATURE_INVALID || code == ec::CHANNEL_KEY_CARD_MISMATCH || code == ec::KEY_REVOKED || code == -32602
+}
+
+/// T-3916: what a CLI reader needs to sign its reads of one inbox on one hub.
+pub(crate) struct ReadProofCtx {
+    identity: Identity,
+    hub_id: String,
+    agent: String,
+    instance: String,
+}
+
+impl ReadProofCtx {
+    /// Load the identity key in use (never minted here: a fresh key is on nobody's card) and ask
+    /// the target hub for its id, which the signed bytes are bound to.
+    pub(crate) async fn resolve(addr: &TransportAddr, topic: &str, agent: &str, instance: &str) -> Result<Self> {
+        read_proof_topic_check(topic)?;
+        let (src, ident) = load_identity_no_create()?;
+        let identity = match ident {
+            Ok(i) => i,
+            Err(path) => anyhow::bail!(
+                "no identity key at {} ({src:?}): a read proof must be signed by the key on {agent:?}'s key card, and none is created for it",
+                path.display()
+            ),
+        };
+        let resp = rpc_call_authed(addr, "hub.version", json!({}))
+            .await
+            .context("asking the hub for its id (hub.version)")?;
+        let v = client::unwrap_result(resp).map_err(|e| anyhow!("hub.version: {e}"))?;
+        let hub_id = match v.get("hub_id").and_then(|h| h.as_str()).filter(|h| !h.is_empty()) {
+            Some(h) => h.to_string(),
+            None => anyhow::bail!(
+                "the hub states no hub_id, so a read proof cannot be bound to it (the hub would record this reader as claimed only); read without --read-proof-agent, or upgrade the hub"
+            ),
+        };
+        Ok(Self { identity, hub_id, agent: agent.to_string(), instance: instance.to_string() })
+    }
+
+    /// The `read_proof` for one read (`position` = the cursor) or claim (`position` = the offset).
+    pub(crate) fn proof(&self, topic: &str, method: &str, position: u64) -> Value {
+        termlink_session::inbox_read::read_proof(
+            &self.identity, &self.hub_id, topic, method, position, now_unix_ms(), &self.agent, &self.instance,
+        )
+    }
 }
 
 /// T-3309: the name this CLI reader reports to the hub for per-reader activity:
@@ -9987,8 +10048,14 @@ pub(crate) async fn cmd_channel_subscribe(
     // and prints a per-message verdict (implies `with_signature`).
     with_signature: bool,
     verify: bool,
+    // T-3916: `(agent, instance)` to name and sign every read of an `inbox:` topic.
+    read_proof: Option<(&str, &str)>,
 ) -> Result<()> {
     use std::fmt::Write as _;
+    // T-3916: refused before any hub contact when the topic cannot carry a proof.
+    if read_proof.is_some() {
+        read_proof_topic_check(topic)?;
+    }
     // T-3338: refuse at once, before any hub contact, when push cannot carry
     // this topic — the old behaviour was to wait forever and print nothing.
     if push && push_topic_mode(topic) == PushTopicMode::Unsupported {
@@ -10005,6 +10072,11 @@ pub(crate) async fn cmd_channel_subscribe(
     // complete output for one envelope (1+ lines, with trailing newlines).
     let mut env_outputs: Vec<String> = Vec::new();
     let sock = hub_socket_or_json_exit(hub, json_output)?;
+    // T-3916: resolve the signing key and the target hub's id once; each poll signs its own cursor.
+    let proof_ctx = match read_proof {
+        Some((agent, instance)) => Some(ReadProofCtx::resolve(&sock, topic, agent, instance).await?),
+        None => None,
+    };
     // T-2047: broadcast-with-replay. Override (cursor, limit, follow) to fetch
     // just the latest envelope; --then-live then continues streaming forward.
     // Empty-topic path returns immediately — late-joiner reads must NEVER block.
@@ -10136,6 +10208,11 @@ pub(crate) async fn cmd_channel_subscribe(
         {
             obj.insert("reader".to_string(), json!(r));
         }
+        if let Some(c) = &proof_ctx
+            && let Some(obj) = params.as_object_mut()
+        {
+            obj.insert("read_proof".to_string(), c.proof(topic, method::CHANNEL_SUBSCRIBE, cursor));
+        }
         if let Some(cid) = conversation_id
             && let Some(obj) = params.as_object_mut()
         {
@@ -10181,6 +10258,19 @@ pub(crate) async fn cmd_channel_subscribe(
         // records it collected plus a resume point. Deliver them and move on —
         // erroring would drop them, and a --follow retry of the same cursor
         // would hit the same deadline forever.
+        // T-3916: a refused proof is final. Retrying it (as --follow does for transient hub
+        // errors) would repeat the same refusal forever, and dropping the proof would turn a
+        // refused reader into an unnamed one.
+        if proof_ctx.is_some()
+            && let termlink_protocol::jsonrpc::RpcResponse::Error(e) = &resp
+            && is_read_proof_refusal(e.error.code)
+        {
+            anyhow::bail!(
+                "the hub refused the read proof for {topic}: {} (code {}); not retried",
+                e.error.message,
+                e.error.code
+            );
+        }
         let partial = client::deadline_partial_page(&resp);
         if let Some(p) = &partial {
             eprintln!(
@@ -12053,11 +12143,22 @@ pub(crate) async fn cmd_channel_claim(
     offset: u64,
     claimer: &str,
     ttl_ms: u32,
+    read_proof: Option<(&str, &str)>,
     hub: Option<&str>,
     json_output: bool,
 ) -> Result<()> {
+    if read_proof.is_some() {
+        read_proof_topic_check(topic)?;
+    }
     let addr = hub_socket(hub)?;
-    let s = termlink_session::claim_client::channel_claim_authed(&addr, claim_auth(&addr)?.as_deref(), topic, offset, claimer, ttl_ms)
+    // T-3916: the proof signs the offset being claimed, on the hub being asked.
+    let proof = match read_proof {
+        Some((agent, instance)) => {
+            Some(ReadProofCtx::resolve(&addr, topic, agent, instance).await?.proof(topic, method::CHANNEL_CLAIM, offset))
+        }
+        None => None,
+    };
+    let s = termlink_session::claim_client::channel_claim_authed_proof(&addr, claim_auth(&addr)?.as_deref(), topic, offset, claimer, ttl_ms, proof)
         .await
         .map_err(|e| claim_err_actionable("claim", e))?;
     if json_output {
