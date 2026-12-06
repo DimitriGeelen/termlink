@@ -1,0 +1,116 @@
+# ============================================================================
+# EPISODIC MEMORY - T-3917: A FAIL-class source guard can fire for weeks unseen: run-guard-layer.sh runs only in GitHub CI (release tags, doc-lint), and the daily canary re-runs WARN-class checks only
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-06T21:29:44Z
+# ============================================================================
+
+task_id: T-3917
+task_name: "A FAIL-class source guard can fire for weeks unseen: run-guard-layer.sh runs only in GitHub CI (release tags, doc-lint), and the daily canary re-runs WARN-class checks only"
+workflow_type: build
+enrichment_status: complete  # AC checked + decisions recorded
+
+# Timeline
+created: 2026-12-05T22:12:12Z
+completed: 2026-12-06T21:29:27Z
+duration_days: 1
+updates_count: 3
+first_commit: 2026-12-05T23:37:47+01:00
+last_commit: 2026-12-06T22:29:26+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  filed — a FAIL-class source guard has no local scheduled run between releases (found by T-3912). measurement — a full FAIL-class guard run takes 30 min and is RED today: 7 FAIL + 1 ERROR (runme-fixtures cannot finish inside the 300 s member cap), none visible before. guard-fail-ledger.sh — first-red ledger for FAIL-class guard members from the runner's --jsonl (NEW / STANDING / UNKNOWN / CLEARED; a member that did not run is never assumed green; tooling rc 2); fixtures 15/0 with a mutant. the release canary's daily run sweeps the guard layer's FAIL class (--fail-sweep) and fires each red member by name, NEW apart from STANDING (ledger via guard-fail-ledger.sh); crontab carries the flag and joins runme's install list; runme-fixtures limit 900 -> 1800 s; canary fixtures 40/0; doc. the canary's last line names the red FAIL-class guards (NEW apart from standing), because canary-status and session start show the last signal line and it was the SCOPE text; fixture S9; ledger seeded by the first real sweep (6 red). criteria ticked with the two real sweeps as evidence, verification and RCA written; the five red guards without a task are filed (T-3919..T-3923)
+
+# Key outcomes
+outcomes:
+  - 'Measured first: what the FAIL class contains and what one run costs (per member, total), and which existing daily job can carry it; the choice and the numbers are recorded in Decisions before any script is changed'
+  - 'An existing scheduled job (no new cron; guard cap unchanged) runs the FAIL-class members locally at least daily and records each red member by name where session start reads it'
+  - 'Exit / status contract: all green = healthy; a red member = FIRING naming it; a run that timed out or could not enumerate = ERRORING, never clean. Fixture cases for the three, hermetic'
+  - 'Shown working on this host: the job''s next (or a forced) run produces a result that `bash scripts/canary-status.sh` or `scripts/session-start-alerts.sh` displays; docs/operations/guard-layer-and-canaries.md updated'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  - description: 'the canary''s last line names the red FAIL-class guards (NEW apart from standing), because canary-status and session start show the last signal line and it was the SCOPE text; fixture S9; ledger seeded by the first real sweep (6 red)'
+    source: git-mined
+  - description: 'the release canary''s daily run sweeps the guard layer''s FAIL class (--fail-sweep) and fires each red member by name, NEW apart from STANDING (ledger via guard-fail-ledger.sh); crontab carries the flag and joins runme''s install list; runme-fixtures limit 900 -> 1800 s; canary fixtures 40/0; doc'
+    source: git-mined
+  - description: 'guard-fail-ledger.sh — first-red ledger for FAIL-class guard members from the runner''s --jsonl (NEW / STANDING / UNKNOWN / CLEARED; a member that did not run is never assumed green; tooling rc 2); fixtures 15/0 with a mutant'
+    source: git-mined
+  - description: 'measurement — a full FAIL-class guard run takes 30 min and is RED today: 7 FAIL + 1 ERROR (runme-fixtures cannot finish inside the 300 s member cap), none visible before'
+    source: git-mined
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  - decision: '2026-12-06 — measurement (before any script change)'
+  - decision: '2026-12-06 — operator ruling: how the FAIL class is run and reported'
+    chose: 'A. - **Found while starting:** `runme-fixtures.sh` already declares `# guard-layer-timeout: 900` and was still cut at 300 s. Cause: `--only-class` filters m_name/m_kind/m_cmd/m_class/m_reason but not m_timeout (scripts/run-guard-layer.sh:350-363), so declared limits land on the wrong members after filtering. Own bug, own task (T-3918); it must be fixed first, since A runs `--only-class fail`.'
+  - decision: '2026-12-06 — result, and what stays open'
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.context/checks/guard-fail-first-red'
+  - '.context/cron/release-publication-canary.crontab'
+  - '.fabric/components/scripts-guard-fail-ledger.yaml'
+  - '.tasks/.id-highwater'
+  - '.tasks/.id-ledger.jsonl'
+  - '.tasks/active/T-3917-a-fail-class-source-guard-can-fire-for-w.md'
+  - '.tasks/active/T-3919-check-drain-sink-caps-red-tofurs-loopbac.md'
+  - '.tasks/active/T-3920-check-platform-lock-red-procinfors-reads.md'
+  - '.tasks/active/T-3921-check-unpaired-capture-red-312-active-un.md'
+  - '.tasks/active/T-3922-check-vacuous-verification-red-find-what.md'
+  - '.tasks/active/T-3923-check-workflow-adoption-red-designer-pro.md'
+  - 'docs/operations/guard-layer-and-canaries.md'
+  - 'runme.sh'
+  - 'scripts/check-release-publication-freshness.sh'
+  - 'scripts/guard-fail-ledger.sh'
+  - 'tests/guard-fail-ledger-fixtures.sh'
+  - 'tests/release-publication-canary-fixtures.sh'
+  - 'tests/runme-fixtures.sh'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-12-05T23:37:47'
+    action: 'T-3917: filed — a FAIL-class source guard has no local scheduled run between releases (found by T-3912)'
+  - time: '2026-12-06T14:28:17'
+    action: 'T-3917: measurement — a full FAIL-class guard run takes 30 min and is RED today: 7 FAIL + 1 ERROR (runme-fixtures cannot finish inside the 300 s member cap), none visible before'
+  - time: '2026-12-06T15:25:47'
+    action: 'T-3917: guard-fail-ledger.sh — first-red ledger for FAIL-class guard members from the runner''s --jsonl (NEW / STANDING / UNKNOWN / CLEARED; a member that did not run is never assumed green; tooling rc 2); fixtures 15/0 with a mutant'
+  - time: '2026-12-06T16:09:39'
+    action: 'T-3917: the release canary''s daily run sweeps the guard layer''s FAIL class (--fail-sweep) and fires each red member by name, NEW apart from STANDING (ledger via guard-fail-ledger.sh); crontab carries the flag and joins runme''s install list; runme-fixtures limit 900 -> 1800 s; canary fixtures 40/0; doc'
+  - time: '2026-12-06T17:05:34'
+    action: 'T-3917: the canary''s last line names the red FAIL-class guards (NEW apart from standing), because canary-status and session start show the last signal line and it was the SCOPE text; fixture S9; ledger seeded by the first real sweep (6 red)'
+  - time: '2026-12-06T22:29:26'
+    action: 'T-3917: criteria ticked with the two real sweeps as evidence, verification and RCA written; the five red guards without a task are filed (T-3919..T-3923)'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 6 commit(s), 1397 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 1397
+  commits: 7
+  files_changed: 21
+  lines_added: 2927
+  lines_removed: 32
+  footprint_refreshed_at: '2026-12-06T21:29:56Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-3917-a-fail-class-source-guard-can-fire-for-w.md
+generated_by: context-agent-hybrid

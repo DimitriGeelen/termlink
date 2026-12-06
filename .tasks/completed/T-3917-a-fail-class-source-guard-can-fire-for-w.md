@@ -18,12 +18,12 @@ description: >
   the guard cap (DP-3: no new cron without retiring one); cost is minutes per run,
   fixtures suites up to 25 min (runme) may need a tier.
 
-status: started-work
+status: work-completed
 workflow_type: build
 owner: agent
-horizon: now
+horizon: null
 tags: []
-components: []
+components: [runme.sh, scripts/check-release-publication-freshness.sh, scripts/guard-fail-ledger.sh, tests/release-publication-canary-fixtures.sh, tests/runme-fixtures.sh]
 related_tasks: []
 # write_set:                      # T-3512: optional — globs (relative to PROJECT_ROOT)
 #                                 # naming the files this task intends to write. Declared
@@ -52,8 +52,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-05T22:12:12Z
-last_update: 2026-12-06T21:29:26Z
-date_finished:
+last_update: 2026-12-06T21:29:27Z
+date_finished: 2026-12-06T21:29:27Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -443,3 +443,21 @@ test -s .context/checks/guard-fail-first-red
 ### 2026-12-06T12:56:28Z — status-update [task-update-agent]
 - **Change:** status: captured → started-work
 - **Change:** horizon: next → now (auto-sync)
+
+### 2026-12-06T21:29:27Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-fd98984d
+- **Timestamp:** 2026-12-06T21:29:35Z
+- **Catalogue:** v1.3-seed
+- **Overall:** CONCERN
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** 1
+
+**Per-AC findings:**
+
+- **AC#4 (Agent)** — Shown working on this host: the job's next (or a forced) run produces a result that `bash scripts/canary-status.sh` or `scripts/session-start-alerts.sh` displays; docs/operations/guard-layer-and-canar
+  - **AC-verify-mismatch** (narrow, heuristic) — `path=scripts/canary-status.sh in: Shown working on this host: the job's next (or a forced) run produces a result that `bash scripts/canary-status.sh` or `scripts/session-start-alerts.s`

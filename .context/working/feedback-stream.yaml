@@ -26449,3 +26449,21 @@ scan_id: R-b4c69b10
 task_id: T-3918
 payload:
   task_file: .tasks/active/T-3918-run-guard-layersh---only-class-drops-the.md
+---
+kind: scan_emitted
+timestamp: '2026-12-06T21:29:35Z'
+scan_id: R-fd98984d
+task_id: T-3917
+payload:
+  overall: CONCERN
+  finding_count: 1
+  suppressed_count: 0
+  auto_ticked_count: 0
+  catalogue_version: v1.3-seed
+---
+kind: verdict_recorded
+timestamp: '2026-12-06T21:29:35Z'
+scan_id: R-fd98984d
+task_id: T-3917
+payload:
+  task_file: .tasks/active/T-3917-a-fail-class-source-guard-can-fire-for-w.md
