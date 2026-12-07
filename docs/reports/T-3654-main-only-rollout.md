@@ -26,3 +26,46 @@ operator runme 2026-11-02 17:22Z) + AEF v1.8.16-be.26 or later (T-5014 hook). No
 | fan-dashboard | .107 | LIVE | AEF HEAD cee5af07b (T-5014); main a06ea9fb gen 1; am-i 1/0 correct (msg 181fa697) |
 | ring20-dashboard | .121 | LIVE | be.26; main 5362761e@dashboard-agent gen 1; am-i 1/0 correct (msg 6f846691) |
 | claude-shared-toolkit | — | N/A (not an agent) | no agent reads its inbox (Pen msg e4fb4bc0); do not address it; toolkit matters go to 050 |
+
+## P-35 — lease tightening (P-4) and role-mail withhold (P-5), per project (opened 2026-12-07; operator: "A")
+
+The table above is the first rollout (November, the be.26 main lease) and is kept as history. This section is plan
+unit P-35. Rule (T-3654 criterion): a row is LIVE only when it links the project's OWN report and its
+`termlink main status` output, with `am-i` 0 for its main session and 1 for another id; origin is either reported or
+`absent` kept. A reading taken from 010-termlink is a measurement, not a report, and makes no row LIVE.
+
+What is already the same everywhere: the tightening and the withhold are in the `termlink` binary. 0.12.13+545 is
+installed on .107 and serves on ring20-management, ring20-dashboard and greenfield (runme 20261207T081549Z, rc=0).
+What differs per project: whether a main session is running, and whether its hooks report prompt origin. Switching a
+project to origin reporting is an operator ruling per project (T-3694 Decisions 2026-11-28: "Other projects come back
+to the operator separately"); none is switched by this unit.
+
+Measured from 010-termlink on 2026-12-07 ~19:30 UTC with `termlink main status --project <p> [--hub <its hub>]`.
+Report asked on conversation `p35-rollout-2026-12-07` the same day.
+
+| Project | Hub | Measured state | Origin | P-35 status | Own report |
+|---|---|---|---|---|---|
+| 010-termlink | .107 | held, generation 4, session d4c75921 | human | LIVE | this session, 2026-12-07: `main: this session is main of 010-termlink (generation 4)` / `origin: human \| last_human_at: 1796671783726 (6s ago) \| state: held`; `am-i --session d4c75921…` exit 0; `am-i --session 00000000-…` exit 1; termlink 0.12.13+545.g40610139e |
+| 999-Agentic-Engineering-Framework | .107 | held, generation 23, session 087d333f | human | ASKED | — |
+| 1409-sprind | .107 | held, generation 2, session 689bdb6d | absent | ASKED | — |
+| 832-Workflow-designer | .107 | held, generation 4, session d72e75dd | absent | ASKED | — |
+| proxmox-ring20-management | .122 | held, generation 23, session 74b293af | absent | ASKED | — |
+| aef-greenfield-test | .132 | held, generation 1, session b8ba80f5 | absent | ASKED | — |
+| 003-Vailliant-diagnosis | .107 | vacant, generation 1 | — | ASKED (lands at its next session) | — |
+| 050-email-archive | .107 | vacant, generation 1 | — | ASKED (lands at its next session) | — |
+| 0506-Voxtype-extention | .107 | vacant, generation 1 | — | ASKED (lands at its next session) | — |
+| 055-agentic-fleet-cockpit | .107 | vacant, generation 1 | — | ASKED (lands at its next session) | — |
+| 1023-portable-encrypted-chromium-vault | .107 | vacant, generation 1 | — | ASKED (lands at its next session) | — |
+| dimitri-mint-dev | .107 | vacant, generation 1 | — | ASKED (lands at its next session) | — |
+| fan-dashboard | .107 | vacant, generation 1 | — | ASKED (lands at its next session) | — |
+| ring20-dashboard | .121 | vacant, generation 3 | — | ASKED (lands at its next session) | — |
+| 0235-voice-features | .107 | vacant, generation 0 (never held) | — | ASKED (lands at its next session) | — |
+| 0909-aef-greenfield-v22 | .107 | vacant, generation 0 (never held) | — | ASKED (lands at its next session) | — |
+| 0909-boot-into-timeshift-snapshots | .107 | vacant, generation 0 (never held) | — | ASKED (lands at its next session) | — |
+
+Asks sent 2026-12-07 (`fw sidecar send`, conversation `p35-rollout-2026-12-07`; outcomes as the sender reported them):
+12 "delivered: RECEIVED" by the project's receiver (999, 1409, 832, 003, 050, 0506, 055, 1023, dimitri-mint-dev,
+fan-dashboard, 0235, 0909-boot-into-timeshift-snapshots); 4 "accepted, no proven reader" (proxmox-ring20-management on
+.122, aef-greenfield-test on .132, ring20-dashboard on .121: remote hubs, no receiver visible from here;
+0909-aef-greenfield-v22: no receiver registered on this host). RECEIVED means the receiver took it, not that a
+session has read it.
