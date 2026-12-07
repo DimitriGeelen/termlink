@@ -45,7 +45,7 @@ depends_on: [T-3704, T-3696, T-3695]
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-11-03T20:28:11Z
-last_update: 2026-12-07T23:47:07Z
+last_update: 2026-12-07T23:50:41Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -407,6 +407,19 @@ Unblocks: P-36 (T-3715, live), P-57 (T-3730).
 - **Why:** a message's signature binds the inbox it was posted to and the recipient inside it, so a re-send by the sender can only land on the forwarder again; the sender drops its copy at the first STORED report, before any forward; the forwarder still holds the message, its signature and its claim.
 - **Gives up:** ARC4 7.3 names the sender as the party that re-resolves. That fits once senders address a role and look up the current main themselves; sending today fixes the address when the message is signed. Revisit if that changes. To be carried into the design document as a change request (not done here).
 - **Kept from the design:** FORWARDED is final for the copy's route, not for the message id; at most three reopenings, then delivered at the forwarder with a needs-attention entry; never left with no offerable copy.
+
+### 2026-12-08 — how an unanswered forward post is settled (agent's choice, deviation from ARC4 7.2.e; told to the operator, no ruling given)
+- **Chose:** the forwarder posts again with the same idempotency id until the hub answers; a stored answer means the forward is at the target. Past 60 s without one the copy is UNCERTAIN: recorded once, raised for attention, shown in status, never offered at the forwarder, never counted as forwarded; it settles when the hub answers.
+- **Rejected:** the design's read of the target's inbox by the forward id. Since T-3700 the hub records any reader of an inbox other than its owner as a second consumer and refuses it once the inbox is bound, so the read would raise an alarm at the main or fail.
+- **Why it is safe:** the hub answers a repeat of the id from its duplicate memory; a repeat it has forgotten is stored again and the receiver recognises the same message (FORWARD_IN once per message and digest, store dedupe by identity).
+- **Gives up:** a definite "not present" is never obtained, so an unanswered forward is never re-evaluated against a moved lease before it lands; it lands at the old target, which answers FORWARD_STALE, and the forwarder reopens it (ruling A).
+- **Not built:** an operator command to settle an UNCERTAIN forward by hand (hand-over UNCERTAIN has none either).
+- **Open:** the operator was told this is a deviation and may want it treated as a design ruling; both deviations still have to be written into the design document as change requests.
+
+### 2026-12-08 — mutants (each run with a rebuilt binary; the first run of slice 1 was void, the stale-binary guard failed every test)
+- Slice 1, 7 of 7 caught: no holder check at the main; hop rule off; exact-session rule off; forward on a vacant or unknown lease; forwarded copy still offered locally; intent after the post (E-165); unrostered forwarder accepted.
+- Slice 2, 5 caught: any agent may reopen; no limit on reopenings; a re-forward reuses the forward id; re-forward on the old lease read; no VIA. 1 survived: "a notice about an older forward reopens" — the guard is redundant (a reopening is recorded once per forward id), kept as defence in depth, not counted as tested.
+- Slice 3, 2 of 2 caught: gives up after the deadline and offers locally (the E-35.6 mutant); an unanswered post treated as not posted.
 
 ### 2026-12-08 — found while building (slices 1 and 2)
 - The original post's signature has to be kept at STORED time or there is nothing intact to forward. Messages stored before this build have none: delivered locally as before, and the forwarder says why.
