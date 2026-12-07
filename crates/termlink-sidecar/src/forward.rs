@@ -22,8 +22,10 @@
 //! forward at X is not behind the flag: a forward that is refused or ignored would be mail
 //! lost after the forwarder marked it final.
 //!
-//! Not built in this slice (tracked on T-3669): the VIA and FORWARD-STALE notices to the
-//! sender, the presence read that resolves an ambiguous post, UNCERTAIN, re-admission.
+//! Notices: VIA to the sender after a stored forward; FORWARD_STALE from a receiver that no
+//! longer holds main to the forwarder, which reopens its copy (operator ruling A, 2026-12-08).
+//! A post with no answer is retried with the same id until the hub answers; past
+//! [`FORWARD_DEADLINE_MS`] it is UNCERTAIN, shown, and still never offered here.
 
 use crate::lease::HolderRead;
 use crate::policy::Policy;
@@ -45,6 +47,11 @@ pub const FORWARD_IN: &str = "FORWARD_IN";
 pub const FORWARD_STALE: &str = "FORWARD_STALE";
 /// Notice from the forwarder to the sender: which main got the message (ARC4 7.2.c).
 pub const VIA: &str = "VIA";
+/// At the forwarder: a forward whose post has had no stored answer for [`FORWARD_DEADLINE_MS`].
+/// Shown to the operator; the copy is still never offered here (ARC4 7.2.e, FCW-71).
+pub const FORWARD_UNCERTAIN: &str = "FORWARD_UNCERTAIN";
+/// How long a forward post may stay without a stored answer before it is UNCERTAIN (E-35.6: 1 min).
+pub const FORWARD_DEADLINE_MS: u64 = 60_000;
 /// At the forwarder: a forwarded copy reopened because its target no longer held main.
 pub const FORWARD_READMIT: &str = "FORWARD_READMIT";
 /// A message id reopened this often is delivered at the forwarder and not forwarded again
@@ -166,6 +173,8 @@ pub struct Tick {
     pub forwarded: Vec<String>,
     /// Intents still open after this tick (the post's fate is unknown).
     pub open: Vec<String>,
+    /// Open intents past the deadline: UNCERTAIN, shown to the operator, still not offered here.
+    pub uncertain: Vec<String>,
     /// Forwards given up before anything could have left; the message is offerable here again.
     pub aborted: Vec<String>,
     /// Role messages left for local delivery, with the reason.
@@ -205,6 +214,7 @@ impl Forwarder {
                 "idle": t.idle,
                 "forwarded": t.forwarded.len(),
                 "open": t.open,
+                "uncertain": t.uncertain,
                 "aborted": t.aborted.len(),
                 "not_forwarded": t.not_forwarded.iter().map(|(id, why)| json!({"msg_id": id, "why": why})).collect::<Vec<_>>(),
             }),
@@ -389,9 +399,50 @@ impl Forwarder {
     }
 
     /// An open intent: post again to the SAME target with the same idempotency id until the
-    /// hub answers. It is never aborted here: an earlier post may have been stored.
+    /// hub answers. It is never aborted here: an earlier post may have been stored. The re-post
+    /// is also how presence is established: a stored answer means the forward is at the target,
+    /// whether this post or an earlier one put it there (the hub answers a repeat from its
+    /// duplicate memory; a repeat it has forgotten is deduplicated by the receiver). The design's
+    /// read of the target's inbox (ARC4 7.2.e) is not used: since T-3700 the hub records, and
+    /// when the inbox is bound refuses, any reader of an inbox other than its owner.
     #[allow(clippy::too_many_arguments)]
     fn retry(&self, t: &mut Tick, conv: &str, st: &ChainLine, attempt: u32, to_agent: &str, generation: u64, now_ms: u64) {
+        self.retry_post(t, conv, st, attempt, to_agent, generation, now_ms);
+        // Still open after this try, and older than the deadline: UNCERTAIN (ARC4 7.2.e). The system
+        // never settles it by its own choice: it is not offered here (the hub may have stored the
+        // forward) and it is not called forwarded (it may not have). The post is tried again each
+        // tick, so an answering hub settles it; until then the operator sees it by name.
+        if !t.open.contains(&st.msg_id) {
+            return;
+        }
+        let Ok(lines) = self.store.chain_lines(conv) else { return };
+        let mark = format!("attempt={attempt} to={to_agent} gen={generation}");
+        let since = lines
+            .iter()
+            .rev()
+            .find(|l| own(l) && l.event == FORWARD_INTENT && l.msg_id == st.msg_id && l.sender == st.sender && l.reason.as_deref().is_some_and(|r| r.starts_with(&mark)))
+            .and_then(|l| l.ts_ms);
+        let Some(since) = since else { return };
+        if now_ms.saturating_sub(since) < FORWARD_DEADLINE_MS {
+            return;
+        }
+        t.uncertain.push(st.msg_id.clone());
+        let reason = format!("{mark} no stored answer for {} s", FORWARD_DEADLINE_MS / 1000);
+        if self.line(conv, FORWARD_UNCERTAIN, st, &reason).is_ok() {
+            let _ = self.store.attention_coalesced(
+                "forward-uncertain",
+                &format!("{}.{attempt}", st.msg_id),
+                &format!(
+                    "UNCERTAIN: {conv}/{} was posted as a forward to {to_agent} and the hub has not confirmed it for {} s. It may or may not be at {to_agent}. It is not offered here and is not counted as forwarded; the post is retried every tick and settles itself when the hub answers.",
+                    st.msg_id,
+                    FORWARD_DEADLINE_MS / 1000
+                ),
+            );
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn retry_post(&self, t: &mut Tick, conv: &str, st: &ChainLine, attempt: u32, to_agent: &str, generation: u64, now_ms: u64) {
         let orig = self
             .store
             .read_record(conv, st.seq, &st.msg_id)

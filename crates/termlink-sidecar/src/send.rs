@@ -201,6 +201,25 @@ struct PumpMemory {
     held: Option<String>,
 }
 
+// T-3669 test seam (the `failpoints` feature only): make forward posts end without an answer.
+// `1` = the post is sent and stored, the reply is lost (E-35.6); `2` = nothing is sent and no
+// answer comes (a hub that hangs). `0` = off.
+// Per thread, so a test that arms it cannot affect another test running beside it.
+#[cfg(feature = "failpoints")]
+thread_local! {
+    static FORWARD_FAULT: std::cell::Cell<u8> = const { std::cell::Cell::new(0) };
+}
+#[cfg(feature = "failpoints")]
+pub fn arm_forward_fault(kind: u8) {
+    FORWARD_FAULT.with(|c| c.set(kind));
+}
+fn forward_fault() -> u8 {
+    #[cfg(feature = "failpoints")]
+    return FORWARD_FAULT.with(|c| c.get());
+    #[cfg(not(feature = "failpoints"))]
+    0
+}
+
 /// What the hub said to one forward post (T-3669).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ForwardPost {
@@ -611,7 +630,12 @@ impl Inner {
             Err(e) => return ForwardPost::NotPosted(format!("channel.create: {e}")),
         }
         // From here the request may have reached the hub: no answer is an AMBIGUOUS post, never "not posted".
+        let fault = forward_fault();
+        if fault == 2 {
+            return ForwardPost::Ambiguous("test seam: no answer".into());
+        }
         match self.rpc(method::CHANNEL_POST, post_params(&post)) {
+            Ok(_) if fault == 1 => ForwardPost::Ambiguous("test seam: the reply was lost".into()),
             Ok(RpcResponse::Success(_)) => ForwardPost::Stored,
             Ok(RpcResponse::Error(e)) => ForwardPost::Refused(format!("{} ({})", e.error.message, e.error.code)),
             Err(e) => ForwardPost::Ambiguous(e),

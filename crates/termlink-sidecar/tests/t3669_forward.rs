@@ -544,3 +544,76 @@ fn e33_6_after_three_reopenings_it_is_delivered_at_the_forwarder() {
     assert_eq!(frame_ids(&w.y.d.pull("S-y", "post-tool-use", Some("t1")).unwrap()), vec![id], "delivered at Y");
     assert_eq!(inbox(&w, "fx-x", wire::FORWARD_TYPE).len(), forward::MAX_READMITS, "three forwards, no fourth");
 }
+
+/// E-35.6 (FCW-71): the hub stores Y's forward and the reply is lost. Y never offers the copy
+/// locally, posts again with the same id, and there is exactly one hand-over, at the main.
+#[test]
+fn e35_6_a_lost_reply_never_leads_to_a_second_hand_over() {
+    let _fault = FaultGuard;
+    let w = world();
+    let s_fp = w.s.sender.fingerprint().to_owned();
+    lease_on(&[&w.y, &w.x], "fx-x", 7);
+    on(&w.y);
+    let (conv, id) = send_to_y(&w, "the reply to the forward post is lost");
+    termlink_sidecar::send::arm_forward_fault(1);
+    let t = w.y.fwd.tick(now_ms());
+    assert_eq!((t.forwarded.len(), t.open.clone()), (0, vec![id.clone()]), "{t:?}");
+    assert!(matches!(fstate(&w.y, &conv, &id, &s_fp), State::Open { .. }));
+    assert!(frame_ids(&w.y.d.pull("S-y", "post-tool-use", Some("t1")).unwrap()).is_empty(), "not offered at Y while the post is unanswered");
+    assert_eq!(inbox(&w, "fx-x", wire::FORWARD_TYPE).len(), 1, "the hub did store it");
+
+    // the hub answers again: the same id is posted once more and the forward stands
+    termlink_sidecar::send::arm_forward_fault(0);
+    assert_eq!(w.y.fwd.tick(now_ms()).forwarded, vec![id.clone()]);
+    assert_eq!(fstate(&w.y, &conv, &id, &s_fp), State::Forwarded);
+    assert!(matches!(w.x.rx.pass(), PassResult::CaughtUp { .. }));
+    assert_eq!(frame_ids(&w.x.d.pull("S-main", "post-tool-use", Some("t1")).unwrap()), vec![id.clone()], "one hand-over, at X");
+    assert!(frame_ids(&w.x.d.pull("S-main", "post-tool-use", Some("t2")).unwrap()).is_empty(), "a second copy of the forward, if the hub kept one, is the same message");
+    assert!(frame_ids(&w.y.d.pull("S-y", "post-tool-use", Some("t2")).unwrap()).is_empty(), "never at Y");
+    assert_eq!(count(&w.x, &conv, &id, "STORED"), 1);
+}
+
+/// ARC4 7.2.e: a forward post with no answer past the deadline is UNCERTAIN: shown by name,
+/// never offered at Y, never called forwarded, and settled when the hub answers.
+#[test]
+fn a_forward_with_no_answer_for_a_minute_is_uncertain_and_never_offered_locally() {
+    let _fault = FaultGuard;
+    let w = world();
+    let s_fp = w.s.sender.fingerprint().to_owned();
+    lease_on(&[&w.y, &w.x], "fx-x", 7);
+    on(&w.y);
+    let (conv, id) = send_to_y(&w, "the hub never answers the forward post");
+    termlink_sidecar::send::arm_forward_fault(2);
+    let t0 = now_ms();
+    let t = w.y.fwd.tick(t0);
+    assert_eq!(t.open, vec![id.clone()], "{t:?}");
+    assert!(t.uncertain.is_empty(), "not yet: {t:?}");
+    // just inside the deadline: still only open
+    assert!(w.y.fwd.tick(t0 + forward::FORWARD_DEADLINE_MS - 2_000).uncertain.is_empty());
+    // past it: UNCERTAIN, recorded once, shown, still not offered here
+    let late = t0 + forward::FORWARD_DEADLINE_MS + 2_000;
+    let t = w.y.fwd.tick(late);
+    assert_eq!(t.uncertain, vec![id.clone()], "{t:?}");
+    let _ = w.y.fwd.tick(late + 1_000);
+    assert_eq!(count(&w.y, &conv, &id, forward::FORWARD_UNCERTAIN), 1, "recorded once");
+    assert_eq!(w.y.store.attention_entries().iter().filter(|l| l.contains("forward-uncertain")).count(), 1, "shown once");
+    assert!(matches!(fstate(&w.y, &conv, &id, &s_fp), State::Open { .. }), "not called forwarded");
+    assert!(frame_ids(&w.y.d.pull("S-y", "post-tool-use", Some("t1")).unwrap()).is_empty(), "never offered at Y");
+    assert!(w.y.d.pending().is_empty());
+    assert_eq!(w.y.fwd.status_view()["uncertain"][0], id.as_str(), "status names it");
+    assert!(inbox(&w, "fx-x", wire::FORWARD_TYPE).is_empty(), "nothing reached X");
+
+    // the hub answers: it settles itself
+    termlink_sidecar::send::arm_forward_fault(0);
+    assert_eq!(w.y.fwd.tick(late + 2_000).forwarded, vec![id.clone()]);
+    assert!(matches!(w.x.rx.pass(), PassResult::CaughtUp { .. }));
+    assert_eq!(frame_ids(&w.x.d.pull("S-main", "post-tool-use", Some("t1")).unwrap()), vec![id]);
+}
+
+/// The forward-post fault seam is per thread; a test that arms it disarms on drop even when it fails.
+struct FaultGuard;
+impl Drop for FaultGuard {
+    fn drop(&mut self) {
+        termlink_sidecar::send::arm_forward_fault(0);
+    }
+}
