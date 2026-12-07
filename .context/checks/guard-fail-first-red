@@ -2,9 +2,18 @@
 # UTC time each was FIRST seen red and its last verdict. Written only by
 # scripts/guard-fail-ledger.sh from the host's daily release canary run.
 # Do not hand-edit a date: fix the member, or ask the operator to reclassify it.
+b11-enckey-fixtures.sh  2026-12-07T06:41:01Z  ERROR
+b16-doorbell-fixtures.sh  2026-12-07T06:41:01Z  ERROR
+b18-vendor-log-fixtures.sh  2026-12-07T06:41:01Z  ERROR
+b25-lease-fixtures.sh  2026-12-07T06:41:01Z  ERROR
+b27-followups-fixtures.sh  2026-12-07T06:41:01Z  ERROR
 check-drain-sink-caps.sh  2026-12-06T15:09:48Z  FAIL
 check-platform-lock.sh  2026-12-06T15:09:48Z  FAIL
 check-unpaired-capture.sh  2026-12-06T15:09:48Z  FAIL
 check-vacuous-verification.sh  2026-12-06T15:09:48Z  FAIL
 check-workflow-adoption.sh  2026-12-06T15:09:48Z  FAIL
 commit-pending-fixtures.sh  2026-12-06T15:09:48Z  FAIL
+p5-withhold-fixtures.sh  2026-12-07T06:41:01Z  ERROR
+t3701-b3-fixtures.sh  2026-12-07T06:41:01Z  ERROR
+t3702-b4-fixtures.sh  2026-12-07T06:41:01Z  ERROR
+t3757-from-fixtures.sh  2026-12-07T06:41:01Z  ERROR
