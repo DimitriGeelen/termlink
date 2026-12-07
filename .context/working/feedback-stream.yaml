@@ -26539,3 +26539,21 @@ scan_id: R-f82c0979
 task_id: T-3914
 payload:
   task_file: .tasks/active/T-3914-resume-lost-its-commit-pending-wiring-at.md
+---
+kind: scan_emitted
+timestamp: '2026-12-07T19:42:53Z'
+scan_id: R-72191b03
+task_id: T-3925
+payload:
+  overall: CONCERN
+  finding_count: 1
+  suppressed_count: 0
+  auto_ticked_count: 0
+  catalogue_version: v1.3-seed
+---
+kind: verdict_recorded
+timestamp: '2026-12-07T19:42:53Z'
+scan_id: R-72191b03
+task_id: T-3925
+payload:
+  task_file: .tasks/active/T-3925-fail-class-sweep-from-cron-reports-nine-.md
