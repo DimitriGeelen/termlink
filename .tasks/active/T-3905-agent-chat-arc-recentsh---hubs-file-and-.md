@@ -1,13 +1,21 @@
 ---
 id: T-3905
-name: "agent-chat-arc-recent.sh --hubs-file (and the MCP hubs_file param) cannot authenticate a hub that is not also in ~/.termlink/hubs.toml: the CLI resolves --hub only against the real file"
+name: "agent-chat-arc-recent.sh --hubs-file (and the MCP hubs_file param) cannot authenticate
+  a hub that is not also in ~/.termlink/hubs.toml: the CLI resolves --hub only against
+  the real file"
 description: >
-  Found by 150-skills-manager T-449 (msg cb7c5295, 2026-12-04): with 0.12.13+494 the subscribe says 'no hubs.toml profile matches TCP address 127.0.0.1:9100'. The script reads names/addresses from the override (scripts/agent-chat-arc-recent.sh:147-162) but authenticates through termlink channel subscribe --hub, which resolves only $HOME/.termlink/hubs.toml (crates/termlink-doctor/src/hubs_config.rs:34). Fix: make the override carry its secret_file through, or refuse/flag override hubs missing from the real file with that exact reason.
+  Found by 150-skills-manager T-449 (msg cb7c5295, 2026-12-04): with 0.12.13+494 the
+  subscribe says 'no hubs.toml profile matches TCP address 127.0.0.1:9100'. The script
+  reads names/addresses from the override (scripts/agent-chat-arc-recent.sh:147-162)
+  but authenticates through termlink channel subscribe --hub, which resolves only
+  $HOME/.termlink/hubs.toml (crates/termlink-doctor/src/hubs_config.rs:34). Fix: make
+  the override carry its secret_file through, or refuse/flag override hubs missing
+  from the real file with that exact reason.
 
-status: captured
+status: started-work
 workflow_type: build
 owner: agent
-horizon: next
+horizon: now
 tags: []
 components: []
 related_tasks: []
@@ -38,8 +46,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-04T21:19:25Z
-last_update: 2026-12-04T21:19:25Z
-date_finished: null
+last_update: 2026-12-07T09:38:48Z
+date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -50,20 +58,40 @@ date_finished: null
 #                                 # from bvp_scores: on any driver (M3 v2-delta). Shape: list of timestamped entries.
 # cost_estimate:                  # F8 composite: 0.6×blast_radius + 0.3×tier + 0.1×effort.
 #                                 # Q2 fallback: T-shirt S/M/L/XL mapped to 2/4/6/8 when blast_radius is not yet computable.
+bvp_scores_proposed:
+  - ts: '2026-12-07T09:37:34Z'
+    estimator: bvp-estimator-v1-heuristic
+    scores:
+      D1: 0
+      D2: 0
+      D3: 0
+      D4: 3
+      F-RECALL: 0
+    rationale: D1=0 (no-signal); D2=0 (no-signal); D3=0 (no-signal); D4=3 
+      (body:portability-abstraction); F-RECALL=0 (no-signal)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3905: agent-chat-arc-recent.sh --hubs-file (and the MCP hubs_file param) cannot authenticate a hub that is not also in ~/.termlink/hubs.toml: the CLI resolves --hub only against the real file
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+**Background / trigger:** 150-skills-manager T-449 (msg cb7c5295, 2026-12-04) pointed `agent-chat-arc-recent.sh --hubs-file` at its own hub list; a hub in that list failed and the report said reason "network".
+**Problem / hypothesis:** the script takes only names and addresses from the override file. Credentials come from `termlink channel ... --hub <addr>`, which matches the address against `~/.termlink/hubs.toml` only (`commands/channel.rs:527`). A hub that is in the override but not in the real file can never authenticate, and the failure is classified as "network", which sends the reader to check routes.
+**Goal:** such a hub is reported as failed with its own reason (`no-profile`) and a detail that names the cause and the fix; the help text says what the override file does and does not carry.
+**Expected outcome:** with a stub CLI printing the real error, the JSON shows `reason: "no-profile"` and the human output names it; other reasons are unchanged. Focus check (arc-011): no, not directly; it removes a misleading diagnosis for a peer project reading the fleet chat arc. Done because the operator chose it under ruling A (2026-12-06).
 
 ## Acceptance Criteria
 
 ### Agent
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
-- [ ] [First criterion]
-- [ ] [Second criterion]
+- [x] A hub whose read fails with the CLI's "no hubs.toml profile matches" error is reported with reason `no-profile` (not `network`), on both paths (info fails then read fails; `--hub` single-hub mode), with the CLI's line as detail
+  - Evidence: fixture cases 7b2 (`--hub` and `--hubs-file`), stub CLI printing the real multi-line error; the detail is the matching line, not the first line.
+- [x] Human output and `--help` say that `--hubs-file` supplies names and addresses only and that credentials come from `~/.termlink/hubs.toml` (`termlink remote profile add`)
+  - Evidence: two fixture cases (human line `only-in-override (no-profile: …)`, help text).
+- [x] Fixture case in `tests/chat-arc-recent-fixtures.sh`; the existing reason cases (auth, tls-pin, network, deadline, timeout) still pass
+  - Evidence: `chat-arc-recent-fixtures: ALL PASS` (4 new T-3905 cases); `scripts/test-agent-chat-arc-recent.sh` 8 pass / 0 fail; grep-q ratchet rc 0. Chosen: flag, not carry the secret through. Carrying it would open a second place credentials are read from (a trust-boundary change needing its own risk review); the cause is now named with its fix instead. Not changed: the sibling scripts that also take `--hubs-file` (agent-listeners-fleet, fleet-adoption-snapshot, chat-arc-broadcast, check-outbox, peer-presence-lookup, recent-dm, check-fleet-doorbell-mail-health) were not checked for the same misclassification.
+- [ ] 150-skills-manager is told, on its own hub, what changed and what it has to do
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -268,6 +296,9 @@ date_finished: null
 # Origin: T-1849/T-1730/T-1731 each added a legitimate hook without refreshing
 # the baseline — FAIL sat for multiple sessions until T-1886 cleaned up.
 
+bash tests/chat-arc-recent-fixtures.sh > .context/working/.t3905-fx.out 2>&1 && grep -q 'ALL PASS' .context/working/.t3905-fx.out && test "$(grep -c 'T-3905' .context/working/.t3905-fx.out)" -ge 4
+bash scripts/agent-chat-arc-recent.sh --help > .context/working/.t3905-help.out 2>&1 && grep -q 'no-profile' .context/working/.t3905-help.out
+
 ## RCA
 
 <!-- REQUIRED for bug-class tasks (workflow_type=build with bug-tag, OR title matches
@@ -364,3 +395,7 @@ date_finished: null
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-3905-agent-chat-arc-recentsh---hubs-file-and-.md
 - **Context:** Initial task creation
+
+### 2026-12-07T09:37:32Z — status-update [task-update-agent]
+- **Change:** status: captured → started-work
+- **Change:** horizon: next → now (auto-sync)

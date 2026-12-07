@@ -155,6 +155,47 @@ t3897_case auth "Error: Token validation failed: invalid signature" auth
 t3897_case tls "Error: TOFU violation: fingerprint changed for 127.0.0.1:9100" tls-pin
 t3897_case refused "Error: Connection refused (os error 111)" network
 
+# ---- Test 7b2 (T-3905): a hub with no profile in ~/.termlink/hubs.toml is "no-profile", not
+# "network", and the detail is the CLI's line even when it is not the first line of the error.
+MOCK_NOPROF="$WORK/termlink-no-profile"
+cat > "$MOCK_NOPROF" <<'NPEOF'
+#!/usr/bin/env bash
+echo "Error: Hub rpc_call failed" >&2
+echo "" >&2
+echo "Caused by:" >&2
+echo "    no hubs.toml profile matches TCP address 127.0.0.1:9100 — add one with \`termlink remote profile add\` or pass --hub <unix-path>" >&2
+exit 1
+NPEOF
+chmod +x "$MOCK_NOPROF"
+out_np="$(TERMLINK_BIN="$MOCK_NOPROF" bash "$SCRIPT" --hub "$HUB" --json 2>/dev/null)"
+if printf '%s' "$out_np" | jq -e '.summary.hubs_failed == 1 and .summary.failed_hubs[0].reason == "no-profile"
+      and (.summary.failed_hubs[0].detail | startswith("no hubs.toml profile matches TCP address 127.0.0.1:9100"))' >/dev/null 2>&1; then
+  pass "T-3905: no profile for the address → reason no-profile, detail = the CLI's line"
+else
+  bad "T-3905: expected reason no-profile with the CLI's line as detail"
+  printf '  failed_hubs: %s\n' "$(printf '%s' "$out_np" | jq -c '.summary.failed_hubs' 2>/dev/null)"
+fi
+# the same through --hubs-file: the override lists a hub the real file does not know
+printf '[hubs.only-in-override]\naddress = "127.0.0.1:9100"\n' > "$WORK/override.toml"
+out_np2="$(TERMLINK_BIN="$MOCK_NOPROF" bash "$SCRIPT" --hubs-file "$WORK/override.toml" --json 2>/dev/null)"
+if printf '%s' "$out_np2" | jq -e '.summary.failed_hubs[0].hub == "only-in-override" and .summary.failed_hubs[0].reason == "no-profile"' >/dev/null 2>&1; then
+  pass "T-3905: --hubs-file hub without a profile → named, reason no-profile"
+else
+  bad "T-3905: --hubs-file hub without a profile"
+  printf '  summary: %s\n' "$(printf '%s' "$out_np2" | jq -c '.summary' 2>/dev/null)"
+fi
+human_np="$(TERMLINK_BIN="$MOCK_NOPROF" bash "$SCRIPT" --hubs-file "$WORK/override.toml" 2>/dev/null)"
+if printf '%s' "$human_np" | grep -F "only-in-override (no-profile: no hubs.toml profile matches" >/dev/null; then
+  pass "T-3905: human output names the hub and the no-profile cause"
+else
+  bad "T-3905: human output lacks the no-profile cause"; printf '%s\n' "$human_np" | head -5
+fi
+if bash "$SCRIPT" --help 2>/dev/null | grep -F 'reason' >/dev/null && bash "$SCRIPT" --help 2>/dev/null | grep -F 'termlink remote profile add' >/dev/null; then
+  pass "T-3905: --help says the override carries no credentials"
+else
+  bad "T-3905: --help does not explain --hubs-file"
+fi
+
 # ---- Test 7c (T-3906): `channel info` works, then the FIRST read fails. This used to be accepted
 # as scanned-empty and reported nothing ("0 posts, hub not failed"). It is a failed hub, with the
 # reason and the error line; a hub read deadline is named as such, not as "network".

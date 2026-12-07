@@ -63,7 +63,12 @@ Options:
   --limit N            Posts to keep AFTER fleet merge (default 20, max 200)
   --since N            Look-back window in hours (default 24, clamp 1..720)
   --hub addr           Restrict to a single hub (bypasses hubs.toml walk)
-  --hubs-file P        Override default ~/.termlink/hubs.toml
+  --hubs-file P        Take the list of hubs (names and addresses) from P instead
+                       of ~/.termlink/hubs.toml. It supplies the list ONLY: the
+                       credential for each address still comes from
+                       ~/.termlink/hubs.toml. A TCP hub that is in P but has no
+                       profile there is reported as failed with reason
+                       "no-profile"; add it with `termlink remote profile add`.
   --filter-sender ID   Only include posts where metadata.agent_id == ID
   --filter-msg-type T  Narrow to a single msg_type. Default (unset) shows the
                        content set {post,chat,note} — every content type, no
@@ -382,6 +387,12 @@ for i in "${!hub_names[@]}"; do
         fh_detail="$(grep -m1 -v '^[[:space:]]*$' "$err_file" 2>/dev/null | tr -d '|' | cut -c1-200)"
         if [ "$sub_rc" = "124" ]; then
             fh_reason=timeout
+        elif grep -qiE 'no hubs\.toml profile matches' "$err_file" 2>/dev/null; then
+            # T-3905: the hub was named (by --hubs-file or --hub) but the CLI found no profile for
+            # its address in ~/.termlink/hubs.toml, so it had no credential to present. This used
+            # to read "network". The matching line is the detail, wherever it sits in the error.
+            fh_reason=no-profile
+            fh_detail="$(grep -m1 -iE 'no hubs\.toml profile matches' "$err_file" | sed 's/^[[:space:]]*//' | tr -d '|' | cut -c1-200)"
         elif grep -qiE 'WALK_DEADLINE|walk deadline|deadline exceeded' "$err_file" 2>/dev/null; then
             fh_reason=deadline   # T-3906: the hub's own read deadline (T-2355), not the network
         elif grep -qiE 'signature|token validation|unauthori[sz]ed|auth(entication)? (failed|error)|secret mismatch|permission denied|-32010' "$err_file" 2>/dev/null; then
