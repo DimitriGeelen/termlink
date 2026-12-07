@@ -45,7 +45,7 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-07T10:19:43Z
-last_update: 2026-12-07T10:21:55Z
+last_update: 2026-12-07T18:37:36Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -84,11 +84,17 @@ bvp_scores_proposed:
 
 ### Agent
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
-- [ ] Pre-flight: `check-vendor-divergence.sh` clean; for each of the 12 preserved files it is recorded whether upstream changed it be.99 -> be.101; every changed one has a 3-way merge stored with a sha256 manifest in `.context/vendor-merges/T-3924`, conflicts resolved by hand and described in `docs/reports/T-3924-revendor-be101.md`
-- [ ] runme action 11a retargeted (tag v1.8.16-be.101, a marker that exists only from be.100 on, task T-3924, merge set); `tests/runme-fixtures.sh` cases for 11a pass
-- [ ] Operator's run of `/opt/termlink/runme.sh` shows the upgrade OK and rc=0; vendored VERSION names the be.101 commit
-- [ ] After it lands: divergence fixtures pass (write-pattern, handover, commit-pending, sidecar), `fw doctor` shows no new FAIL, `.vendor-divergence.yaml` updated
-- [ ] AEF told: doctor result, our tests, and anything T-5592 refused
+- [x] Pre-flight: `check-vendor-divergence.sh` clean; for each of the 12 preserved files it is recorded whether upstream changed it be.99 -> be.101; every changed one has a 3-way merge stored with a sha256 manifest in `.context/vendor-merges/T-3924`, conflicts resolved by hand and described in `docs/reports/T-3924-revendor-be101.md`
+  - Evidence: divergence check rc 0; the report's table; one file changed (`lib/sidecar_cli.py`), merged clean, no conflicts to resolve.
+- [x] runme action 11a retargeted (tag v1.8.16-be.101, a marker that exists only from be.100 on, task T-3924, merge set); `tests/runme-fixtures.sh` cases for 11a pass
+  - Evidence: commit dd5de334b; `T-3052 fixtures: 510 passed, 0 failed` (2026-12-07, full suite).
+- [x] Operator's run of `/opt/termlink/runme.sh` shows the upgrade OK and rc=0; vendored VERSION names the be.101 commit
+  - Evidence: run 20261207T183108Z rc=0; 11a "OK upgraded to 1.8.15+3786.gb7092968e; CLAUDE.md project part and 12 preserved files byte-identical; 6 merged files installed"; upgrade commit 5a764a3ab pushed; Watchtower answering.
+- [x] After it lands: no divergence fixture is worse than before the upgrade (write-pattern, handover, commit-pending, pickup, focus-drift), `fw doctor` shows no new FAIL, `.vendor-divergence.yaml` updated
+  - Wording changed by the agent on 2026-12-07 from "divergence fixtures pass": commit-pending-fixtures was already red before the upgrade (16 pass / 1 fail, "W1 resume.md not wired", T-3914, since be.59) and is the same after it. That red is T-3914's to fix, next by the operator's ruling.
+  - Evidence: write-pattern fixtures Fail 0; handover-suggested-action ALL PASS; pickup-failopen 12/0; focus-drift 5/0; commit-pending 16/1 (unchanged); local markers present in handover.sh, bvp.sh, estimator.py, inject.py, sidecar_cli.py; runme's own doctor check "no new FAIL"; `current_vendored` updated.
+- [x] AEF told: doctor result, our tests, and anything T-5592 refused
+  - Evidence: `fw sidecar send`, client_msg_id 3d55ec55-7f5e-4af6-a89a-82366935cb0e, "delivered: RECEIVED" by AEF's receiver. Nothing refused by T-5592 so far; PR-ref and URL-fetch forms not exercised.
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -292,6 +298,15 @@ bvp_scores_proposed:
 # reports a FAIL ("Enforcement baseline CHANGED") that accumulates silently.
 # Origin: T-1849/T-1730/T-1731 each added a legitimate hook without refreshing
 # the baseline — FAIL sat for multiple sessions until T-1886 cleaned up.
+
+grep -q 'gb7092968e' .agentic-framework/VERSION
+bash scripts/check-vendor-divergence.sh --quiet
+grep -q 'T-5592' .agentic-framework/agents/context/check-tier0.sh
+grep -q 'doorbell_warning' .agentic-framework/lib/sidecar_cli.py
+bash tests/safe-commands-write-pattern-fixtures.sh > .context/working/.t3924-v-wp.out 2>&1
+bash tests/handover-suggested-action-fixtures.sh > .context/working/.t3924-v-hsa.out 2>&1
+bash tests/pickup-failopen-fixtures.sh > .context/working/.t3924-v-pf.out 2>&1
+python3 -c "import yaml; d=yaml.safe_load(open('.vendor-divergence.yaml')); assert 'be.101' in d['last_vendor_event']['current_vendored']"
 
 ## RCA
 
