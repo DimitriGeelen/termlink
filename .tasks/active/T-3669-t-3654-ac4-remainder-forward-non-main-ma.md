@@ -8,10 +8,10 @@ description: >
   X; main is Y (gen N)'. No trigger today: every project in docs/reports/T-3654-main-only-rollout.md
   runs on one host. Build when a project runs sessions of one identity on two hosts.
 
-status: captured
+status: started-work
 workflow_type: build
 owner: agent
-horizon: next
+horizon: now
 tags: [arc:arc-011]
 components: []
 related_tasks: [T-3357, T-3654, T-3704, T-3696, T-3695]
@@ -45,7 +45,7 @@ depends_on: [T-3704, T-3696, T-3695]
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-11-03T20:28:11Z
-last_update: '2026-11-23T14:45:31Z'
+last_update: 2026-12-07T20:26:43Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -430,3 +430,7 @@ Unblocks: P-36 (T-3715, live), P-57 (T-3730).
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-3669-t-3654-ac4-remainder-forward-non-main-ma.md
 - **Context:** Initial task creation
+
+### 2026-12-07T20:19:08Z — status-update [task-update-agent]
+- **Change:** status: captured → started-work
+- **Change:** horizon: next → now (auto-sync)
