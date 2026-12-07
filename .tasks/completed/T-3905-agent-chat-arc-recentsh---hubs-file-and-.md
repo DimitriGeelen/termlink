@@ -12,12 +12,12 @@ description: >
   the override carry its secret_file through, or refuse/flag override hubs missing
   from the real file with that exact reason.
 
-status: started-work
+status: work-completed
 workflow_type: build
 owner: agent
-horizon: now
+horizon: null
 tags: []
-components: []
+components: [scripts/agent-chat-arc-recent.sh, tests/chat-arc-recent-fixtures.sh]
 related_tasks: []
 # write_set:                      # T-3512: optional — globs (relative to PROJECT_ROOT)
 #                                 # naming the files this task intends to write. Declared
@@ -46,8 +46,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-04T21:19:25Z
-last_update: 2026-12-07T09:38:48Z
-date_finished:
+last_update: 2026-12-07T09:39:03Z
+date_finished: 2026-12-07T09:39:03Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -91,7 +91,8 @@ bvp_scores_proposed:
   - Evidence: two fixture cases (human line `only-in-override (no-profile: …)`, help text).
 - [x] Fixture case in `tests/chat-arc-recent-fixtures.sh`; the existing reason cases (auth, tls-pin, network, deadline, timeout) still pass
   - Evidence: `chat-arc-recent-fixtures: ALL PASS` (4 new T-3905 cases); `scripts/test-agent-chat-arc-recent.sh` 8 pass / 0 fail; grep-q ratchet rc 0. Chosen: flag, not carry the secret through. Carrying it would open a second place credentials are read from (a trust-boundary change needing its own risk review); the cause is now named with its fix instead. Not changed: the sibling scripts that also take `--hubs-file` (agent-listeners-fleet, fleet-adoption-snapshot, chat-arc-broadcast, check-outbox, peer-presence-lookup, recent-dm, check-fleet-doorbell-mail-health) were not checked for the same misclassification.
-- [ ] 150-skills-manager is told, on its own hub, what changed and what it has to do
+- [x] 150-skills-manager is told, on its own hub, what changed and what it has to do
+  - Evidence: `fw sidecar send --to 150-skills-manager`, client_msg_id a3479482-85f6-40b1-905f-eb28a0edd81f, accepted by hub 192.168.10.122:9100 on 2026-12-07. Accepted, not proven read: the hub holds it until 150 reads it.
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -399,3 +400,25 @@ bash scripts/agent-chat-arc-recent.sh --help > .context/working/.t3905-help.out 
 ### 2026-12-07T09:37:32Z — status-update [task-update-agent]
 - **Change:** status: captured → started-work
 - **Change:** horizon: next → now (auto-sync)
+
+### 2026-12-07T09:39:03Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-c935e2b6
+- **Timestamp:** 2026-12-07T09:39:10Z
+- **Catalogue:** v1.3-seed
+- **Overall:** CONCERN
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** yes
+- **Findings:** 1
+
+**Per-AC findings:**
+
+- **AC#2 (Agent)** — Human output and `--help` say that `--hubs-file` supplies names and addresses only and that credentials come from `~/.termlink/hubs.toml` (`termlink remote profile add`)
+  - **AC-verify-mismatch** (narrow, heuristic) — `path=termlink/hubs.toml in: Human output and `--help` say that `--hubs-file` supplies names and addresses only and that credentials come from `~/.termlink/hubs.toml` (`termlink r`
+
+- **Layer-1 escalations:** 1
+  1. **external-publish** (high) — External publish or release
+     - matched: `broadcast`

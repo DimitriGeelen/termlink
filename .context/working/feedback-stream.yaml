@@ -26485,3 +26485,21 @@ scan_id: R-71fcc86e
 task_id: T-3916
 payload:
   task_file: .tasks/active/T-3916-cli-attach-a-signed-readproof-on-channel.md
+---
+kind: scan_emitted
+timestamp: '2026-12-07T09:39:10Z'
+scan_id: R-c935e2b6
+task_id: T-3905
+payload:
+  overall: CONCERN
+  finding_count: 1
+  suppressed_count: 0
+  auto_ticked_count: 0
+  catalogue_version: v1.3-seed
+---
+kind: verdict_recorded
+timestamp: '2026-12-07T09:39:10Z'
+scan_id: R-c935e2b6
+task_id: T-3905
+payload:
+  task_file: .tasks/active/T-3905-agent-chat-arc-recentsh---hubs-file-and-.md

@@ -1,0 +1,82 @@
+# ============================================================================
+# EPISODIC MEMORY - T-3905: agent-chat-arc-recent.sh --hubs-file (and the MCP hubs_file param) cannot authenticate a hub that is not also in ~/.termlink/hubs.toml: the CLI resolves --hub only against the real file
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-07T09:39:30Z
+# ============================================================================
+
+task_id: T-3905
+task_name: "agent-chat-arc-recent.sh --hubs-file (and the MCP hubs_file param) cannot authenticate a hub that is not also in ~/.termlink/hubs.toml: the CLI resolves --hub only against the real file"
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-12-04T21:19:25Z
+completed: 2026-12-07T09:39:03Z
+duration_days: 3
+updates_count: 3
+first_commit: 2026-12-07T10:38:48+01:00
+last_commit: 2026-12-07T10:38:48+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  a hub named by --hubs-file / --hub with no profile in ~/.termlink/hubs.toml is reported as no-profile with the CLI's line (was: network); --help says the override carries no credentials; 4 fixture cases
+
+# Key outcomes
+outcomes:
+  - 'A hub whose read fails with the CLI''s "no hubs.toml profile matches" error is reported with reason `no-profile` (not `network`), on both paths (info fails then read fails; `--hub` single-hub mode), with the CLI''s line as detail'
+  - 'Human output and `--help` say that `--hubs-file` supplies names and addresses only and that credentials come from `~/.termlink/hubs.toml` (`termlink remote profile add`)'
+  - 'Fixture case in `tests/chat-arc-recent-fixtures.sh`; the existing reason cases (auth, tls-pin, network, deadline, timeout) still pass'
+  - '150-skills-manager is told, on its own hub, what changed and what it has to do'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  - description: 'a hub named by --hubs-file / --hub with no profile in ~/.termlink/hubs.toml is reported as no-profile with the CLI''s line (was: network); --help says the override carries no credentials; 4 fixture cases'
+    source: git-mined
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.tasks/active/T-3905-agent-chat-arc-recentsh---hubs-file-and-.md'
+  - 'scripts/agent-chat-arc-recent.sh'
+  - 'tests/chat-arc-recent-fixtures.sh'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-12-07T10:38:48'
+    action: 'T-3905: a hub named by --hubs-file / --hub with no profile in ~/.termlink/hubs.toml is reported as no-profile with the CLI''s line (was: network); --help says the override carries no credentials; 4 fixture cases'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 1 commit(s), 3619 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 3619
+  commits: 2
+  files_changed: 6
+  lines_added: 227
+  lines_removed: 17
+  footprint_refreshed_at: '2026-12-07T09:39:42Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-3905-agent-chat-arc-recentsh---hubs-file-and-.md
+generated_by: context-agent-hybrid
