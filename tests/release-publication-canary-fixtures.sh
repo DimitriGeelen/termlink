@@ -159,6 +159,8 @@ echo "== FAIL-class sweep (T-3917) =="
 # result is $W/guard-fail.jsonl. The ledger is a scratch file, never the real one.
 gj() { printf '{"name":"%s","kind":"static-check","rc":0,"verdict":"%s","elapsed_s":1.0,"output":""}\n' "$1" "$2"; }
 export GUARD_FAIL_LEDGER="$TMP/fail-ledger"
+# T-3925: the cargo probe is pinned to a command every host has, so S0-S9 do not depend on this host's toolchain.
+export GUARD_FAIL_CARGO_PROBE=bash
 world s0; { gj check-a.sh FAIL; gj b-fixtures.sh PASS; } > "$W/guard-fail.jsonl"
 run "$W"
 if [ "$RC" = "0" ] && ! grep -- 'guard-fail' <<< "$OUT" >/dev/null && [ ! -e "$GUARD_FAIL_LEDGER" ]; then ok "S0 without --fail-sweep nothing is run, said or written (a plain run is unchanged)"
@@ -193,7 +195,15 @@ NOW=$((NOW + 2*86400)); run "$W" --fail-sweep; NOW=$((NOW - 2*86400))
 last="$(printf '%s\n' "$OUT" | grep -v '^[[:space:]]*$' | tail -1)"
 if [ "$RC" = "1" ] && [ "$last" = "  FAIL-class red 2: NEW b-fixtures; standing a 2d" ]; then ok "S9 the last line names the red guards: NEW b-fixtures; standing a 2d"
 else bad "S9 last line" "rc=$RC last=[$last]"; fi
-unset GUARD_FAIL_LEDGER
+# S10 (T-3925): no cargo for the sweep => one FIRING line naming that cause, even with every member green.
+world s10; rm -f "$GUARD_FAIL_LEDGER"; { gj check-a.sh PASS; } > "$W/guard-fail.jsonl"; mkdir -p "$TMP/no-cargo-dir"
+GUARD_FAIL_CARGO_PROBE=no-such-cargo-t3925 GUARD_FAIL_CARGO_DIR="$TMP/no-cargo-dir" run "$W" --fail-sweep
+expect "S10 cargo not found for the sweep: FIRES naming the cause" 1 "cargo is not on the sweep's PATH"
+# S11 (T-3925): the cargo dir is put on the PATH the layer runs under (a stub named like the probe is found there).
+mkdir -p "$TMP/cargo-dir"; printf '#!/bin/sh\nexit 0\n' > "$TMP/cargo-dir/stub-cargo-t3925"; chmod +x "$TMP/cargo-dir/stub-cargo-t3925"
+GUARD_FAIL_CARGO_PROBE=stub-cargo-t3925 GUARD_FAIL_CARGO_DIR="$TMP/cargo-dir" run "$W" --fail-sweep
+expect "S11 a cargo that exists only in the cargo dir is found: healthy" 0 "guard-fail: no FAIL-class member red (1 ran)"
+unset GUARD_FAIL_LEDGER GUARD_FAIL_CARGO_PROBE
 
 echo ""
 echo "release-publication canary fixtures: $PASS passed, $FAIL failed"

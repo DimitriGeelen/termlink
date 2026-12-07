@@ -4686,3 +4686,9 @@ learnings:
   task: T-3902
   date: 2026-12-04
   context: Added via context agent
+- id: PL-415
+  learning: "A change to a cron-run job is proven only under the job's own environment (env -i with the crontab's PATH/HOME), never from a session shell: T-3917's FAIL-class sweep was 'shown working' twice from an interactive shell and its first real cron run reported nine cargo-building fixture suites as ERROR because cron's PATH has no ~/.cargo/bin"
+  source: P-001
+  task: T-3925
+  date: 2026-12-07
+  context: Added via context agent

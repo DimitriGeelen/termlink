@@ -733,6 +733,16 @@ green FIRES by name:
 | `FAIL-class guard <m> is FAIL\|ERROR, red since <UTC> (<n>d)` | standing red, with its age |
 | `FAIL-class guard <m> did not run on this sweep; last known red since …` | on the ledger, absent from the run: never assumed green |
 
+**The sweep's PATH (T-3925).** The crontab sets `PATH=/usr/local/bin:/usr/bin:/bin`, which has
+no `cargo`; nine fixture suites build with it. The first cron-driven sweep (2026-12-07)
+reported all nine as ERROR ("cargo: command not found"), while the sweeps that "showed it
+working" had been run from an interactive shell. The canary therefore runs the layer with
+`${CARGO_HOME:-$HOME/.cargo}/bin` put first on PATH when that directory exists, and when
+`cargo` still cannot be resolved it adds one line, `cargo is not on the sweep's PATH …`,
+beside the suites' own ERRORs. Seams `GUARD_FAIL_CARGO_DIR`, `GUARD_FAIL_CARGO_PROBE`
+(fixtures S10, S11). Rule for any change to a scheduled job: prove it under the job's own
+environment (`env -i HOME=… PATH=<the crontab's PATH> …`), not from a session shell.
+
 NEW is kept apart from standing on purpose: a line that is red from day one and says the
 same thing every day is how a signal gets ignored. The first-red clock is the git-tracked
 `.context/checks/guard-fail-first-red` (`<member>  <first-red UTC>  <verdict>`), written only

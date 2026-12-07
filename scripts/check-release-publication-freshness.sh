@@ -251,6 +251,12 @@ fi
 # Test seam: with RELEASE_PUB_TEST_DIR the layer is never run; the canned result is
 # $TD/guard-fail.jsonl. Seams GUARD_FAIL_LEDGER, GUARD_FAIL_HELPER, GUARD_FAIL_JSONL.
 if [ "$FAIL_SWEEP" -eq 1 ]; then
+    # T-3925: the crontab's PATH (/usr/local/bin:/usr/bin:/bin) has no cargo, and nine fixture suites
+    # build with it: the first cron-driven sweep reported all nine as ERROR ("cargo: command not found").
+    # Put cargo's bin dir on the PATH the layer runs under. Seams: GUARD_FAIL_CARGO_DIR, GUARD_FAIL_CARGO_PROBE.
+    fs_cargo_dir="${GUARD_FAIL_CARGO_DIR:-${CARGO_HOME:-${HOME:-/root}/.cargo}/bin}"
+    fs_path="$PATH"; [ -d "$fs_cargo_dir" ] && fs_path="$fs_cargo_dir:$PATH"
+    fs_no_cargo=0; PATH="$fs_path" command -v "${GUARD_FAIL_CARGO_PROBE:-cargo}" >/dev/null 2>&1 || fs_no_cargo=1   # seam: the name probed
     if [ -n "$TD" ]; then
         fsj="$TD/guard-fail.jsonl"
     else
@@ -258,7 +264,7 @@ if [ "$FAIL_SWEEP" -eq 1 ]; then
         [ -f scripts/run-guard-layer.sh ] || tooling "scripts/run-guard-layer.sh not found — cannot run the FAIL-class sweep"
         # rc 1 (a member fired) and rc 2 (a member errored) are FINDINGS the ledger names;
         # only a missing or empty result file means the sweep itself did not happen.
-        bash scripts/run-guard-layer.sh --only-class fail --quiet --jsonl "$fsj" >/dev/null 2>&1
+        PATH="$fs_path" bash scripts/run-guard-layer.sh --only-class fail --quiet --jsonl "$fsj" >/dev/null 2>&1
     fi
     fserr="$(mktemp)"
     fs_sha() { if [ -f "$FAIL_LEDGER" ]; then sha256sum < "$FAIL_LEDGER"; else echo absent; fi; }   # no redirect from a file that may not exist yet
@@ -283,6 +289,10 @@ if [ "$FAIL_SWEEP" -eq 1 ]; then
             CLEARED)  CHECKS+=("guard-fail:$fm	ok	green again (had been red since $fts)") ;;
         esac
     done <<< "$fsout"
+    if [ "$fs_no_cargo" -eq 1 ]; then   # T-3925: say the cause once, beside the suites' own ERROR lines
+        FIRING+=("guard-fail-env	cargo is not on the sweep's PATH (looked in $fs_cargo_dir and PATH): every suite that builds reports ERROR for that reason, not for its own")
+        CHECKS+=("guard-fail-env	firing	cargo not found for the sweep")
+    fi
     [ "$fs_n" -gt 0 ] || CHECKS+=("guard-fail	ok	no FAIL-class member red ($(grep -c . "$fsj" 2>/dev/null || echo 0) ran)")
     # T-3269 (SQ-22 option C): a sweep that changed the ledger is an unattended write;
     # record it so the next session commits it by name (never committed from here).
