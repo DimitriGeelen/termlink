@@ -2447,7 +2447,7 @@ seam AEFU_WORKROOT RUNME_AEFU_WORKROOT "/var/tmp"
 seam AEFU_DIVCHECK RUNME_AEFU_DIVCHECK "$PROJECT_ROOT/scripts/check-vendor-divergence.sh"
 seam AEFU_URL RUNME_AEFU_URL "http://192.168.10.107:3003"
 seam AEFU_CURL RUNME_AEFU_CURL "curl"
-seam AEFU_MERGES RUNME_AEFU_MERGES "$PROJECT_ROOT/.context/vendor-merges/T-3911"
+seam AEFU_MERGES RUNME_AEFU_MERGES "$PROJECT_ROOT/.context/vendor-merges/T-3924"
 # T-3794: retargeted be.49 -> be.51 (AEF T-5137, the send-guard fix from our T-3790). The tag,
 # the marker that proves the wanted fix landed, and the task the commit names are seams, so the
 # fixtures keep their be.49 scenario while a real run takes be.51.
@@ -2481,10 +2481,16 @@ seam AEFU_MERGES RUNME_AEFU_MERGES "$PROJECT_ROOT/.context/vendor-merges/T-3911"
 # upstream; five merged clean (local delta unchanged), safe-commands.sh had 3 conflicts resolved to upstream's T-5572
 # rules plus one local rule kept (a line ending in `>` is a write). Merges + manifest in .context/vendor-merges/T-3911.
 # The marker is T-5548 in an unmerged file: our merged safe-commands.sh would carry "T-5572" whatever upstream did.
-seam AEFU_TAG RUNME_AEFU_TAG "v1.8.16-be.99"
-seam AEFU_MARK_FILE RUNME_AEFU_MARK_FILE "lib/sidecar/addressing.py"
-seam AEFU_MARK RUNME_AEFU_MARK "T-5548"
-seam AEFU_TASK RUNME_AEFU_TASK "T-3911"
+# T-3924 retarget be.99 -> be.101 (b7092968e; operator ruling "D, then A", 2026-12-07): AEF T-5592 + T-5605 (the Tier 0
+# gate refuses bringing an outside pull request's code onto the host; push-URL-only remote changes pass), T-5599 (git
+# credential commands gated), T-5604, T-5590 (sidecar send asks a remote hub for a proven reader). One preserved file
+# changed upstream (lib/sidecar_cli.py): 3-way merged clean (base be.99, the T-3533 doorbell lines kept) into
+# .context/vendor-merges/T-3924, which also restates the five other installed merges. The marker is T-5592 in
+# check-tier0.sh (absent at be.99, an unmerged file); it is present from be.100 on, the tag commit pins be.101.
+seam AEFU_TAG RUNME_AEFU_TAG "v1.8.16-be.101"
+seam AEFU_MARK_FILE RUNME_AEFU_MARK_FILE "agents/context/check-tier0.sh"
+seam AEFU_MARK RUNME_AEFU_MARK "T-5592"
+seam AEFU_TASK RUNME_AEFU_TASK "T-3924"
 AEFU_PATHS=".agentic-framework CLAUDE.md .framework.yaml .claude/settings.json"
 
 aefu_fw()  { (cd "$AEFU_PROJECT" && "$AEFU_PROJECT/.agentic-framework/bin/fw" "$@"); }
