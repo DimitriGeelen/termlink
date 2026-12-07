@@ -1,0 +1,93 @@
+# ============================================================================
+# EPISODIC MEMORY - T-3916: CLI: attach a signed read_proof on channel subscribe / claim of an inbox (--read-proof-agent, --read-proof-instance), so a reader that shells out to termlink can be a PROVEN inbox consumer
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-07T08:28:48Z
+# ============================================================================
+
+task_id: T-3916
+task_name: "CLI: attach a signed read_proof on channel subscribe / claim of an inbox (--read-proof-agent, --read-proof-instance), so a reader that shells out to termlink can be a PROVEN inbox consumer"
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-12-05T20:59:02Z
+completed: 2026-12-07T08:27:38Z
+duration_days: 2
+updates_count: 3
+first_commit: 2026-12-05T21:59:12+01:00
+last_commit: 2026-12-06T22:43:32+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  filed — CLI read_proof on channel subscribe/claim so a CLI-driven reader can be a proven inbox consumer (AEF T-5597). channel subscribe / claim can attach a signed read proof (--read-proof-agent, --read-proof-instance), so a reader that shells out to the CLI is listed as a proven inbox consumer; refused off inbox topics and on a refused proof (never retried); round trip against a real test hub. tests for unchanged subscribe params and an uncarded claim; criteria ticked with evidence; verification includes the installed binary (red until runme installs this build)
+
+# Key outcomes
+outcomes:
+  - '`channel subscribe` and `channel claim` accept `--read-proof-agent <name>` with `--read-proof-instance <id>` (each requires the other) and send `params.read_proof` {agent, instance, ts_ms, signer_pk, sig} over the bytes of `termlink_session::inbox_read::read_sign_bytes` with the hub id the target hub states, the topic, the method, and the cursor / offset actually sent'
+  - 'The key is the identity in use (same precedence as posting: TERMLINK_IDENTITY_FILE first); a missing key is an error, never minted for a proof'
+  - 'Refused before any read: a non-`inbox:` topic, a hub that states no hub id, and the subscribe modes that read by another path (`--from-latest`, `--push`, `--show-parent`)'
+  - 'In `--follow`, every poll carries a fresh proof for its own cursor; a hub refusal of the proof (bad signature, card mismatch, revoked key, malformed proof) ends the command with the hub''s message and is never retried, with or without the proof'
+  - 'Without the flags the request params are byte-identical to before (unit test)'
+  - 'Round trip against a real test hub (temp runtime dir, `supervisor`-free): with a card for the key the reader is listed `proven` by `inbox.consumers`; without a card it is `claimed` with reason "no key card"; for both subscribe and claim'
+  - '`cargo test` for the touched crates passes; `docs/operations/termlink-skills-reference.md` names the flags and the one-key-one-card limit'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  # No challenges detected in commit messages
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.tasks/active/T-3916-cli-attach-a-signed-readproof-on-channel.md'
+  - 'crates/termlink-cli/src/cli.rs'
+  - 'crates/termlink-cli/src/commands/channel.rs'
+  - 'crates/termlink-cli/src/main.rs'
+  - 'crates/termlink-cli/tests/t3916_read_proof.rs'
+  - 'crates/termlink-session/src/claim_client.rs'
+  - 'crates/termlink-session/src/inbox_read.rs'
+  - 'docs/operations/termlink-skills-reference.md'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-12-05T21:59:12'
+    action: 'T-3916: filed — CLI read_proof on channel subscribe/claim so a CLI-driven reader can be a proven inbox consumer (AEF T-5597)'
+  - time: '2026-12-06T22:40:47'
+    action: 'T-3916: channel subscribe / claim can attach a signed read proof (--read-proof-agent, --read-proof-instance), so a reader that shells out to the CLI is listed as a proven inbox consumer; refused off inbox topics and on a refused proof (never retried); round trip against a real test hub'
+  - time: '2026-12-06T22:43:32'
+    action: 'T-3916: tests for unchanged subscribe params and an uncarded claim; criteria ticked with evidence; verification includes the installed binary (red until runme installs this build)'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 3 commit(s), 2128 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 2128
+  commits: 4
+  files_changed: 11
+  lines_added: 1029
+  lines_removed: 30
+  footprint_refreshed_at: '2026-12-07T08:29:10Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-3916-cli-attach-a-signed-readproof-on-channel.md
+generated_by: context-agent-hybrid

@@ -26467,3 +26467,21 @@ scan_id: R-fd98984d
 task_id: T-3917
 payload:
   task_file: .tasks/active/T-3917-a-fail-class-source-guard-can-fire-for-w.md
+---
+kind: scan_emitted
+timestamp: '2026-12-07T08:28:40Z'
+scan_id: R-71fcc86e
+task_id: T-3916
+payload:
+  overall: PASS
+  finding_count: 0
+  suppressed_count: 0
+  auto_ticked_count: 0
+  catalogue_version: v1.3-seed
+---
+kind: verdict_recorded
+timestamp: '2026-12-07T08:28:40Z'
+scan_id: R-71fcc86e
+task_id: T-3916
+payload:
+  task_file: .tasks/active/T-3916-cli-attach-a-signed-readproof-on-channel.md
