@@ -47,7 +47,7 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-07T18:45:15Z
-last_update: 2026-12-07T18:48:13Z
+last_update: 2026-12-07T19:42:44Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -86,10 +86,14 @@ bvp_scores_proposed:
 
 ### Agent
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
-- [ ] The canary's FAIL sweep runs the guard layer with cargo's bin dir (`${CARGO_HOME:-$HOME/.cargo}/bin`) on PATH when that dir exists; shown under the crontab's exact PATH: `cargo` resolves and `tests/b16-doorbell-fixtures.sh` passes
-- [ ] When `cargo` cannot be resolved even so, the canary adds one FIRING line naming that cause (the suites' own ERRORs still stand); fixture case
-- [ ] Canary fixtures pass; the doc's FAIL-sweep section names the PATH rule
-- [ ] RCA: why T-3917 closed with this defect
+- [x] The canary's FAIL sweep runs the guard layer with cargo's bin dir (`${CARGO_HOME:-$HOME/.cargo}/bin`) on PATH when that dir exists; shown under the crontab's exact PATH: `cargo` resolves and `tests/b16-doorbell-fixtures.sh` passes
+  - Evidence: full canary run 2026-12-07 with `env -i HOME=/root SHELL=/bin/bash PATH=/usr/local/bin:/usr/bin:/bin … --quiet --fail-sweep`: 227 members ran; the nine suites that read ERROR in the morning all PASS (b16-doorbell 63 s); runme-fixtures PASS 1512 s; last line `FAIL-class red 5: standing drain-sink-caps 1d, platform-lock 1d, unpaired-capture 1d, vacuous-verification 1d, workflow-adoption 1d`. The ledger holds those five only (T-3919..T-3923); commit-pending-fixtures cleared by T-3914.
+- [x] When `cargo` cannot be resolved even so, the canary adds one FIRING line naming that cause (the suites' own ERRORs still stand); fixture case
+  - Evidence: fixture S10 (rc 1, "cargo is not on the sweep's PATH"); S11 shows a tool present only in the cargo dir is found.
+- [x] Canary fixtures pass; the doc's FAIL-sweep section names the PATH rule
+  - Evidence: `release-publication canary fixtures: 43 passed, 0 failed`; doc paragraph "The sweep's PATH (T-3925)".
+- [x] RCA: why T-3917 closed with this defect
+  - Evidence: `## RCA` below; learning recorded (prove a cron job under the job's own environment).
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -294,7 +298,18 @@ bvp_scores_proposed:
 # Origin: T-1849/T-1730/T-1731 each added a legitimate hook without refreshing
 # the baseline — FAIL sat for multiple sessions until T-1886 cleaned up.
 
+# The full 50-minute sweep under cron's environment is the evidence under the first criterion; not re-run here.
+bash tests/release-publication-canary-fixtures.sh > .context/working/.t3925-fx.out 2>&1 && grep -q ' 0 failed' .context/working/.t3925-fx.out && grep -q 'ok   S10' .context/working/.t3925-fx.out && grep -q 'ok   S11' .context/working/.t3925-fx.out
+env -i HOME=/root PATH=/usr/local/bin:/usr/bin:/bin bash -c 'd="${CARGO_HOME:-${HOME:-/root}/.cargo}/bin"; [ -d "$d" ] && PATH="$d:$PATH"; command -v cargo' > .context/working/.t3925-cargo.out 2>&1
+grep -q 'PATH="\$fs_path" bash scripts/run-guard-layer.sh --only-class fail' scripts/check-release-publication-freshness.sh
+test -f .context/checks/guard-fail-first-red && ! grep -q 'ERROR$' .context/checks/guard-fail-first-red
+
 ## RCA
+
+**Symptom:** the first FAIL-class sweep that cron itself ran (2026-12-07 07:41 UTC) recorded nine fixture suites as ERROR and the daily line named them as newly red.
+**Root cause:** the release canary's crontab sets `PATH=/usr/local/bin:/usr/bin:/bin`; cargo lives in `/root/.cargo/bin`. Every suite that builds with cargo ended "cargo: command not found".
+**Why structurally allowed:** T-3917's criterion "shown working on this host" was met with two sweeps started from an interactive session, whose PATH has cargo. Nothing required the proof to run under the scheduled job's environment, and the canary fixtures replace the layer with a canned result, so they cannot see the runner's environment.
+**Prevention:** the canary now builds the sweep's PATH itself and names a missing cargo in one line (fixtures S10, S11); the doc carries the rule to prove a scheduled job with `env -i` and the crontab's PATH; the learning is recorded. The mechanism's own contract held throughout: could-not-run was reported as ERROR by name, never as clean.
 
 <!-- REQUIRED for bug-class tasks (workflow_type=build with bug-tag, OR title matches
      fix/bug/rca/broken/crash/error/regression/fail/hotfix).
