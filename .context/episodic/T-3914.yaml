@@ -1,0 +1,88 @@
+# ============================================================================
+# EPISODIC MEMORY - T-3914: /resume lost its commit-pending wiring at the be.59 re-vendor (T-3824): commit-pending fixture W1 has been red since; the registered T-3269 divergence on .claude/commands/resume.md was deleted unnoticed
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-07T18:43:44Z
+# ============================================================================
+
+task_id: T-3914
+task_name: "/resume lost its commit-pending wiring at the be.59 re-vendor (T-3824): commit-pending fixture W1 has been red since; the registered T-3269 divergence on .claude/commands/resume.md was deleted unnoticed"
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-12-05T19:40:54Z
+completed: 2026-12-07T18:42:44Z
+duration_days: 2
+updates_count: 3
+first_commit: 2026-12-05T20:56:10+01:00
+last_commit: 2026-12-07T19:42:43+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  filed (with T-3915) — two reds older than be.99: /resume lost its commit-pending steps at be.59; doorbell test golden predates the typed stamp. session start names pending unattended writes and the commit command from session-start-alerts.sh (ours), because fw upgrade rewrites resume.md and deleted the step at be.59; W1 re-pointed, commit-pending fixtures 17/0; register corrected
+
+# Key outcomes
+outcomes:
+  - '`scripts/session-start-alerts.sh` prints, directly after the focus lines, the count of pending unattended writes, each entry by name (path, task, reason) and, when there is at least one, the line telling the agent to commit them first with `bash scripts/commit-pending.sh commit`; `--json` carries them as `pending_writes`'
+  - 'A manifest that exists but cannot be read is reported as CHECK FAILED / in `errors`, never as zero'
+  - 'Fixture cases in `tests/session-start-alerts-fixtures.sh` (none, two entries, unreadable) through the `PENDING_COMMIT_LIST` seam; W1 in `tests/commit-pending-fixtures.sh` asserts the new wiring; both suites pass'
+  - '`.vendor-divergence.yaml`''s T-3269 entry no longer claims a local change in `.claude/commands/resume.md`; `docs/operations/guard-layer-and-canaries.md` or the script header says where the step lives and why'
+  - 'RCA written: why the red fixture went unseen for ~17 days'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  - description: 'session start names pending unattended writes and the commit command from session-start-alerts.sh (ours), because fw upgrade rewrites resume.md and deleted the step at be.59; W1 re-pointed, commit-pending fixtures 17/0; register corrected'
+    source: git-mined
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.tasks/active/T-3914-resume-lost-its-commit-pending-wiring-at.md'
+  - '.tasks/active/T-3915-sidecar-doorbell-test-expects-the-pre-t-.md'
+  - '.vendor-divergence.yaml'
+  - 'scripts/session-start-alerts.sh'
+  - 'tests/commit-pending-fixtures.sh'
+  - 'tests/session-start-alerts-fixtures.sh'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-12-05T20:56:10'
+    action: 'T-3914: filed (with T-3915) — two reds older than be.99: /resume lost its commit-pending steps at be.59; doorbell test golden predates the typed stamp'
+  - time: '2026-12-07T19:42:43'
+    action: 'T-3914: session start names pending unattended writes and the commit command from session-start-alerts.sh (ours), because fw upgrade rewrites resume.md and deleted the step at be.59; W1 re-pointed, commit-pending fixtures 17/0; register corrected'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 2 commit(s), 2821 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 2821
+  commits: 3
+  files_changed: 9
+  lines_added: 988
+  lines_removed: 23
+  footprint_refreshed_at: '2026-12-07T18:43:53Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-3914-resume-lost-its-commit-pending-wiring-at.md
+generated_by: context-agent-hybrid

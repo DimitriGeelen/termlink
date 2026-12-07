@@ -26521,3 +26521,21 @@ scan_id: R-f19cc2e3
 task_id: T-3924
 payload:
   task_file: .tasks/active/T-3924-re-vendor-the-framework-be99---be101-aef.md
+---
+kind: scan_emitted
+timestamp: '2026-12-07T18:43:31Z'
+scan_id: R-f82c0979
+task_id: T-3914
+payload:
+  overall: CONCERN
+  finding_count: 1
+  suppressed_count: 0
+  auto_ticked_count: 0
+  catalogue_version: v1.3-seed
+---
+kind: verdict_recorded
+timestamp: '2026-12-07T18:43:31Z'
+scan_id: R-f82c0979
+task_id: T-3914
+payload:
+  task_file: .tasks/active/T-3914-resume-lost-its-commit-pending-wiring-at.md
