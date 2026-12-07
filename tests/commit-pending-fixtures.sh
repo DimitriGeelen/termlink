@@ -117,9 +117,17 @@ mut prune   C2 's/^    \[ "\$dry" -eq 1 \] || with_lock _prune/    :/'
 mut missing C3 's/if \[ ! -e "\$p" \]; then/if false; then/'
 
 echo "== wiring =="
-grep -q 'commit-pending.sh list' "$REPO_ROOT/.claude/commands/resume.md" \
-    && grep -q 'commit-pending.sh commit' "$REPO_ROOT/.claude/commands/resume.md" \
-    && ok "W1 /resume Step 1 lists pending entries by name; Step 3 runs the helper" || bad "W1" "resume.md not wired"
+# T-3914: W1 used to grep .claude/commands/resume.md, which `fw upgrade` rewrites from the framework template
+# (the be.59 upgrade deleted the two steps; red for 17 days). The step now lives in session-start-alerts.sh,
+# which /resume runs and no upgrade touches: run it against a manifest and require the entry and the command.
+W1D="$(mktemp -d)"; printf '.context/checks/w1-ledger\tT-0001\tw1 reason\t2026-01-01T00:00:00Z\n' > "$W1D/list"
+W1O="$(PENDING_COMMIT_LIST="$W1D/list" bash "$REPO_ROOT/scripts/session-start-alerts.sh" --json 2>/dev/null)"
+W1T="$(PENDING_COMMIT_LIST="$W1D/list" bash "$REPO_ROOT/scripts/session-start-alerts.sh" --limit 1 2>/dev/null)"
+if printf '%s' "$W1O" | jq -e '.pending_writes[0].path == ".context/checks/w1-ledger" and .pending_writes[0].task == "T-0001"' >/dev/null 2>&1 \
+   && grep -F 'bash scripts/commit-pending.sh commit' <<<"$W1T" >/dev/null; then
+    ok "W1 session start names pending entries and the commit command (session-start-alerts.sh)"
+else bad "W1" "session-start-alerts.sh does not name pending writes"; fi
+rm -rf "$W1D"
 grep -q 'commit-pending.sh' "$REPO_ROOT/scripts/run-procasfit-round.sh" \
     && ok "W2 procAsFit round prompt carries the helper as a first step" || bad "W2" "run-procasfit-round.sh not wired"
 # T-3784: AEF be.49 commits through `_commit_handover_files "$COMMIT_TASK: Session handover ..."`; older copies

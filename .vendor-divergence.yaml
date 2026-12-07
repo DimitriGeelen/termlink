@@ -354,7 +354,7 @@ divergences:
       pre-compact/handover commit, and it belongs in the FRAMEWORK too.
     date: 2026-09-30
     file: .agentic-framework/agents/handover/handover.sh
-    also: .claude/commands/resume.md (project copy of the vendored template lib/templates/resume-md.md — the template is NOT patched, so a re-install of the command from the template also drops Step 1 item 7 and the Step 3 standing first step)
+    also: "NOT .claude/commands/resume.md any more (T-3914, 2026-12-07). fw upgrade rewrites that file from lib/templates/resume-md.md at every re-vendor; the be.59 upgrade (851f1e419) deleted our two steps and nothing noticed for 17 days. The /resume half of this mechanism now lives in scripts/session-start-alerts.sh (ours, run by every /resume copy, never touched by an upgrade): it names pending unattended writes and the commit command. Only handover.sh remains a vendored-file divergence."
     status: local-only
     aef_t5571: "DECLINED upstream with the decision recorded (AEF T-5571, 2026-12-05); stays local by our operator ruling, re-apply at every re-vendor"
     filed_at: "framework:pickup offset 245 (read-back verified 2026-09-30, sha256 08193fa194bc8049, 24202 bytes — byte-identical to the source bar the trailing newline bash $(cat ...) strips; carries scripts/commit-pending.sh in full plus the handover.sh, resume.md and writer diffs)"

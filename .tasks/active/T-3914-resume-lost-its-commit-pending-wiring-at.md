@@ -1,13 +1,24 @@
 ---
 id: T-3914
-name: "/resume lost its commit-pending wiring at the be.59 re-vendor (T-3824): commit-pending fixture W1 has been red since; the registered T-3269 divergence on .claude/commands/resume.md was deleted unnoticed"
+name: "/resume lost its commit-pending wiring at the be.59 re-vendor (T-3824): commit-pending
+  fixture W1 has been red since; the registered T-3269 divergence on .claude/commands/resume.md
+  was deleted unnoticed"
 description: >
-  Found 2026-12-05 running the kept-divergence fixtures after T-3911: tests/commit-pending-fixtures.sh 16 passed, 1 failed: 'W1 — resume.md not wired' (needs 'commit-pending.sh list' in Step 1 and 'commit-pending.sh commit' in Step 3 of .claude/commands/resume.md). git log -S shows the lines were removed by 851f1e419 (T-3824, fw upgrade to be.59), not by T-3911. .vendor-divergence.yaml's T-3269 entry names resume.md under 'also:', but resume.md is not in .fwvendor-preserve.yaml and runme 11a does not check it. Also: /root/.claude/commands/resume.md (user level, the copy that actually runs, see T-3316) has no commit-pending step either. Fix: restore the two steps, decide how the project copy is protected at a re-vendor (preserve list or an 11a check), and ask why a red fixture went unseen for ~17 days.
+  Found 2026-12-05 running the kept-divergence fixtures after T-3911: tests/commit-pending-fixtures.sh
+  16 passed, 1 failed: 'W1 — resume.md not wired' (needs 'commit-pending.sh list'
+  in Step 1 and 'commit-pending.sh commit' in Step 3 of .claude/commands/resume.md).
+  git log -S shows the lines were removed by 851f1e419 (T-3824, fw upgrade to be.59),
+  not by T-3911. .vendor-divergence.yaml's T-3269 entry names resume.md under 'also:',
+  but resume.md is not in .fwvendor-preserve.yaml and runme 11a does not check it.
+  Also: /root/.claude/commands/resume.md (user level, the copy that actually runs,
+  see T-3316) has no commit-pending step either. Fix: restore the two steps, decide
+  how the project copy is protected at a re-vendor (preserve list or an 11a check),
+  and ask why a red fixture went unseen for ~17 days.
 
-status: captured
+status: started-work
 workflow_type: build
 owner: agent
-horizon: next
+horizon: now
 tags: []
 components: []
 related_tasks: []
@@ -38,8 +49,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-05T19:40:54Z
-last_update: 2026-12-05T19:56:09Z
-date_finished: null
+last_update: 2026-12-07T18:42:43Z
+date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -50,20 +61,43 @@ date_finished: null
 #                                 # from bvp_scores: on any driver (M3 v2-delta). Shape: list of timestamped entries.
 # cost_estimate:                  # F8 composite: 0.6×blast_radius + 0.3×tier + 0.1×effort.
 #                                 # Q2 fallback: T-shirt S/M/L/XL mapped to 2/4/6/8 when blast_radius is not yet computable.
+bvp_scores_proposed:
+  - ts: '2026-12-07T18:39:13Z'
+    estimator: bvp-estimator-v1-heuristic
+    scores:
+      D1: 0
+      D2: 0
+      D3: 0
+      D4: 0
+      F-RECALL: 0
+    rationale: D1=0 (no-signal); D2=0 (no-signal); D3=0 (no-signal); D4=0 
+      (no-signal); F-RECALL=0 (no-signal)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3914: /resume lost its commit-pending wiring at the be.59 re-vendor (T-3824): commit-pending fixture W1 has been red since; the registered T-3269 divergence on .claude/commands/resume.md was deleted unnoticed
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+**Background / trigger:** found 2026-12-05 after T-3911: `tests/commit-pending-fixtures.sh` case W1 is red ("resume.md not wired"). The T-3917 daily sweep now names it every day.
+**Problem / hypothesis:** T-3269 put two steps into `.claude/commands/resume.md`: list pending unattended writes by name, and commit them first. `fw upgrade` rewrites that file from the framework template at every re-vendor (`lib/upgrade.sh`), so the be.59 upgrade (851f1e419, T-3824) deleted both steps, and every later upgrade would delete them again. The file is not in `.fwvendor-preserve.yaml`. So since be.59 a session start has not told the agent that an unattended job left a file to commit.
+**Goal:** every session start names the pending unattended writes and the command that commits them, from a place no re-vendor rewrites.
+**Expected outcome:** `scripts/session-start-alerts.sh` (ours; every `/resume` copy already runs it) lists the entries first with `bash scripts/commit-pending.sh commit`; fixture W1 asserts that; the commit-pending suite is green and leaves the daily FAIL-class line. Focus check (arc-011): no; ruled by the operator ("D, then A", 2026-12-07).
 
 ## Acceptance Criteria
 
 ### Agent
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
-- [ ] [First criterion]
-- [ ] [Second criterion]
+- [x] `scripts/session-start-alerts.sh` prints, directly after the focus lines, the count of pending unattended writes, each entry by name (path, task, reason) and, when there is at least one, the line telling the agent to commit them first with `bash scripts/commit-pending.sh commit`; `--json` carries them as `pending_writes`
+  - Evidence: live run 2026-12-07 printed `Unattended writes waiting to be committed: 1` with the real T-3917 ledger entry and the commit line; fixtures below.
+- [x] A manifest that exists but cannot be read is reported as CHECK FAILED / in `errors`, never as zero
+  - Evidence: fixture "unreadable manifest => CHECK FAILED and in errors" (a directory in the manifest's place).
+- [x] Fixture cases in `tests/session-start-alerts-fixtures.sh` (none, two entries, unreadable) through the `PENDING_COMMIT_LIST` seam; W1 in `tests/commit-pending-fixtures.sh` asserts the new wiring; both suites pass
+  - Evidence: session-start-alerts fixtures 44 passed / 0 failed (5 new; the T-3655 "focus first" case now expects the new line 2); commit-pending fixtures 17 passed / 0 failed (was 16/1). The suite's `run` helper now pins the manifest to a non-existent path so no case reads the real one.
+- [x] `.vendor-divergence.yaml`'s T-3269 entry no longer claims a local change in `.claude/commands/resume.md`; `docs/operations/guard-layer-and-canaries.md` or the script header says where the step lives and why
+  - Evidence: the entry's `also:` line rewritten; the script header carries the T-3914 note ("Do not move it back into resume.md").
+- [x] RCA written: why the red fixture went unseen for ~17 days
+  - Evidence: `## RCA` below. Not done here: the user-level `/root/.claude/commands/resume.md` and the project copy were left as they are; neither needs the step any more.
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -268,7 +302,17 @@ date_finished: null
 # Origin: T-1849/T-1730/T-1731 each added a legitimate hook without refreshing
 # the baseline — FAIL sat for multiple sessions until T-1886 cleaned up.
 
+bash tests/commit-pending-fixtures.sh > .context/working/.t3914-cp.out 2>&1 && grep -q ' 0 failed' .context/working/.t3914-cp.out
+bash tests/session-start-alerts-fixtures.sh > .context/working/.t3914-ssa.out 2>&1 && grep -q 'failed: 0' .context/working/.t3914-ssa.out && test "$(grep -c 'ok   T-3914' .context/working/.t3914-ssa.out)" -eq 5
+bash scripts/check-vendor-divergence.sh --quiet
+bash scripts/check-pipefail-grep-q.sh > .context/working/.t3914-pf.out 2>&1
+
 ## RCA
+
+**Symptom:** since the be.59 re-vendor (851f1e419, 2026-11-18) `/resume` no longer listed pending unattended writes or told the agent to commit them first; fixture W1 was red from that day and nobody saw it until 2026-12-05.
+**Root cause:** T-3269 wired the step into `.claude/commands/resume.md`. `fw upgrade` regenerates that file from the framework template at every re-vendor, the template was never patched (AEF declined the change, T-5571), and the file was not in `.fwvendor-preserve.yaml`. The be.59 upgrade overwrote it.
+**Why structurally allowed:** two gaps. (1) The divergence register listed resume.md only under an `also:` note; `check-vendor-divergence.sh` and runme 11a guard the preserve list and the registered `file:` paths, not `also:` text. (2) The fixture that would have said so ran nowhere: FAIL-class guard members had no local scheduled run (T-3917), so a red suite stayed invisible between releases.
+**Prevention:** the step no longer lives in a file an upgrade rewrites: `scripts/session-start-alerts.sh` (project-owned) names the pending writes and the command, and W1 now runs that script. Gap (2) is closed by T-3917's daily FAIL-class sweep, which names a red suite at the next session start. Gap (1) in general (an `also:` note is not a guard) is recorded here but not fixed: no kept divergence relies on one today (checked 2026-12-07: the register has one other `also:` line, T-3198's `static_scan.py`, and that entry is landed upstream).
 
 <!-- REQUIRED for bug-class tasks (workflow_type=build with bug-tag, OR title matches
      fix/bug/rca/broken/crash/error/regression/fail/hotfix).
@@ -364,3 +408,7 @@ date_finished: null
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-3914-resume-lost-its-commit-pending-wiring-at.md
 - **Context:** Initial task creation
+
+### 2026-12-07T18:39:12Z — status-update [task-update-agent]
+- **Change:** status: captured → started-work
+- **Change:** horizon: next → now (auto-sync)

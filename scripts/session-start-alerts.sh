@@ -34,7 +34,14 @@
 #   SESSION_ALERTS_SIDECAR_BIN (termlink-sidecar), SESSION_ALERTS_SIDECAR_SOCKETS,
 #   SESSION_ALERTS_SIDECAR_LIST (the socket list file), SESSION_ALERTS_REMOTE (remote-inbox
 #   helper command, T-3653; its own seams: REMOTE_INBOX_HUBS_TOML, REMOTE_INBOX_LOCAL_HOSTS),
-#   SESSION_ALERTS_FOCUS (focus.sh command, T-3655; its own seams: FOCUS_ANCHOR, FOCUS_WORKING, FOCUS_TASKS_DIR).
+#   SESSION_ALERTS_FOCUS (focus.sh command, T-3655; its own seams: FOCUS_ANCHOR, FOCUS_WORKING, FOCUS_TASKS_DIR),
+#   PENDING_COMMIT_LIST (the commit-pending manifest, T-3914; same variable scripts/commit-pending.sh reads).
+#
+# T-3914: this script also names the PENDING UNATTENDED WRITES (files a cron job wrote and recorded with
+# scripts/commit-pending.sh for the next session to commit, T-3269) and the command that commits them. The
+# step used to live in .claude/commands/resume.md, which `fw upgrade` rewrites from the framework template
+# at every re-vendor; the be.59 upgrade deleted it and nothing said so for 17 days. It lives HERE because
+# every /resume copy runs this script and no upgrade touches it. Do not move it back into resume.md.
 set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -216,18 +223,37 @@ if [ "$mark" -eq 1 ]; then
     done
 fi
 
+# ---- pending unattended writes (T-3914, T-3269) -------------------------------
+pending_file="${PENDING_COMMIT_LIST:-$ROOT/.context/working/pending-commit.list}"
+pending="[]"; pending_err=""
+if [ -e "$pending_file" ]; then
+    if [ -f "$pending_file" ] && [ -r "$pending_file" ]; then
+        pending="$(jq -Rsc '[split("\n")[] | select(length > 0) | split("\t") | select(length >= 2)
+                              | {path: .[0], task: .[1], reason: (.[2] // ""), recorded: (.[3] // "")}]' "$pending_file" 2>/dev/null)"
+        [ -n "$pending" ] || { pending="[]"; pending_err="could not parse the pending-commit manifest $pending_file"; }
+    else
+        pending_err="the pending-commit manifest $pending_file exists but cannot be read"
+    fi
+fi
+
 # ---- output -------------------------------------------------------------------
 if [ "$json" -eq 1 ]; then
     jq -cn --argjson c "$canaries" --argjson m "$mail" --argjson p "$pins" --argjson h "$held" --arg hn "$held_note" \
         --argjson at "$att" --arg ce "$canary_err" --arg me "$mail_err" --arg pe "$pin_err" --arg he "$held_err" --arg ae "$att_err" \
         --argjson un "$unacted" --arg ue "$unacted_err" \
+        --argjson pw "$pending" --arg pwe "$pending_err" \
         --argjson rm "$remote_mail" --argjson rh "$remote_hubs" --arg re "$remote_err" \
         --arg fl "$focus_line" --arg fc "$focus_check" --argjson frc "$focus_rc" \
-        '{focus:{line:$fl, check:$fc, rc:$frc}, canaries:$c, mail:$m, remote_mail:$rm, remote_hubs:$rh, pin_events:$p, held:$h, held_note:$hn, attention:$at, unacted:$un, errors:([$ce,$me,$re,$pe,$he,$ae,$ue] | map(select(. != "")))}'
+        '{focus:{line:$fl, check:$fc, rc:$frc}, canaries:$c, mail:$m, remote_mail:$rm, remote_hubs:$rh, pin_events:$p, held:$h, held_note:$hn, attention:$at, unacted:$un, pending_writes:$pw, errors:([$ce,$me,$re,$pe,$he,$ae,$ue,$pwe] | map(select(. != "")))}'
     exit 0
 fi
 echo "$focus_line"
 [ -n "$focus_check" ] && echo "$focus_check"
+npw="$(printf '%s' "$pending" | jq 'length')"
+echo "Unattended writes waiting to be committed: $npw"
+printf '%s' "$pending" | jq -r '.[] | "  \(.path)  [\(.task)] \(.reason)" + (if .recorded != "" then " (recorded \(.recorded))" else "" end)'
+[ "$npw" -gt 0 ] && echo "      commit these FIRST: bash scripts/commit-pending.sh commit   (exactly these paths, one commit per task; report each committed / DROPPED / REFUSED line)"
+[ -n "$pending_err" ] && echo "  CHECK FAILED: $pending_err"
 nc="$(printf '%s' "$canaries" | jq 'length')"; nm="$(printf '%s' "$mail" | jq 'length')"
 echo "Canaries needing attention: $nc"
 printf '%s' "$canaries" | jq -r '.[] | "  \(.status)  \(.name)\n      ↳ \(.latest)"'

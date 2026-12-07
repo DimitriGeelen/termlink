@@ -78,7 +78,8 @@ printf -- '---\nid: T-0005\ntags: [arc:arc-777]\n---\n' > "$TD/active/T-0005-tag
 printf 'current_task: T-0001\n' > "$TMP/wf-anchor.yaml"
 focus_sh() { FOCUS_ANCHOR="${FA:-$TMP/anchor.yaml}" FOCUS_WORKING="${FW_:-$TMP/wf-anchor.yaml}" FOCUS_TASKS_DIR="$TD" \
         bash "$PROJECT_ROOT/scripts/focus.sh" "$@"; }
-run() { FOCUS_ANCHOR="${FA:-$TMP/anchor.yaml}" FOCUS_WORKING="${FW_:-$TMP/wf-anchor.yaml}" FOCUS_TASKS_DIR="$TD" \
+# T-3914: PL (default: a path that does not exist) keeps the real pending-commit manifest out of every case.
+run() { PENDING_COMMIT_LIST="${PL:-$TMP/no-pending.list}" FOCUS_ANCHOR="${FA:-$TMP/anchor.yaml}" FOCUS_WORKING="${FW_:-$TMP/wf-anchor.yaml}" FOCUS_TASKS_DIR="$TD" \
         SESSION_ALERTS_TL="$TMP/termlink" SESSION_ALERTS_CANARY_JSON="${CJ:-$TMP/canaries.json}" \
         SESSION_ALERTS_UNACTED="$TMP/unacted" FAKE_REMOTE="$TMP/remote" \
         REMOTE_INBOX_HUBS_TOML="${HUBS_TOML:-$TMP/hubs-none.toml}" REMOTE_INBOX_LOCAL_HOSTS=127.0.0.1 REMOTE_INBOX_TIMEOUT=5 \
@@ -225,7 +226,8 @@ printf '%s' "$j" | jq -e '.errors | any(test("could not read remote-hub inboxes"
 # ---- T-3655: focus anchor ------------------------------------------------------
 txt="$(run)"
 [ "$(head -1 <<< "$txt")" = "FOCUS: ship the widget | check: Does this ship the widget sooner?" ] \
-    && [ "$(sed -n 2p <<< "$txt")" = "Canaries needing attention: 3" ] \
+    && [ "$(sed -n 2p <<< "$txt")" = "Unattended writes waiting to be committed: 0" ] \
+    && [ "$(sed -n 3p <<< "$txt")" = "Canaries needing attention: 3" ] \
     && ok "focus: anchor goal and check question printed FIRST; aligned task => no mismatch line" || bad "focus shown: $(head -3 <<< "$txt")"
 for t in T-0002 T-0003 T-0005 WM-12; do
     printf 'current_task: %s\n' "$t" > "$TMP/wf-x.yaml"
@@ -248,6 +250,31 @@ rc=$?; [ "$rc" = 2 ] && ok "focus.sh check: missing anchor exits 2" || bad "focu
 printf 'goal: [unclosed\n' > "$TMP/bad-anchor.yaml"
 FA="$TMP/bad-anchor.yaml" focus_sh show >/dev/null
 rc=$?; [ "$rc" = 2 ] && ok "focus.sh show: unreadable anchor exits 2" || bad "focus.sh bad rc=$rc"
+
+# ---- T-3914: pending unattended writes are named at session start, with the command to commit them ----
+grep_all() { grep "$@" >/dev/null; }
+o="$(run)"
+printf '%s\n' "$o" | grep_all '^Unattended writes waiting to be committed: 0$' && ! printf '%s\n' "$o" | grep_all 'commit-pending.sh commit' \
+    && ok "T-3914: no manifest: count 0, no commit line" || bad "T-3914: none case"
+printf '.context/checks/ledger-a\tT-0101\tledger refreshed\t2026-01-01T00:00:00Z\n.context/checks/ledger-b\tT-0102\tescalation filed\t2026-01-02T00:00:00Z\n' > "$TMP/pending.list"
+o="$(PL="$TMP/pending.list" run)"
+if printf '%s\n' "$o" | grep_all '^Unattended writes waiting to be committed: 2$' \
+   && printf '%s\n' "$o" | grep_all '^  .context/checks/ledger-a  \[T-0101\] ledger refreshed (recorded 2026-01-01T00:00:00Z)$' \
+   && printf '%s\n' "$o" | grep_all '^  .context/checks/ledger-b  \[T-0102\] escalation filed' \
+   && printf '%s\n' "$o" | grep_all 'commit these FIRST: bash scripts/commit-pending.sh commit'; then ok "T-3914: two entries named with task and reason, and the commit command"
+else bad "T-3914: two entries"; printf '%s\n' "$o" | sed -n 1,8p; fi
+# the section comes before the canaries: it is the standing first step
+[ "$(printf '%s\n' "$o" | grep -n '^Unattended writes' | cut -d: -f1)" -lt "$(printf '%s\n' "$o" | grep -n '^Canaries needing attention' | cut -d: -f1)" ] \
+    && ok "T-3914: listed before the canaries" || bad "T-3914: order"
+j="$(PL="$TMP/pending.list" run --json)"
+printf '%s' "$j" | jq -e '(.pending_writes | length) == 2 and .pending_writes[0].task == "T-0101" and .pending_writes[1].path == ".context/checks/ledger-b"' >/dev/null \
+    && ok "T-3914: --json carries pending_writes" || bad "T-3914: json"
+# a manifest that exists but cannot be read (a directory in its place) is a failed check, never zero-and-quiet
+mkdir "$TMP/pending-dir.list"
+o="$(PL="$TMP/pending-dir.list" run)"; j="$(PL="$TMP/pending-dir.list" run --json)"
+printf '%s\n' "$o" | grep_all 'CHECK FAILED: the pending-commit manifest .* cannot be read' \
+   && printf '%s' "$j" | jq -e '[.errors[] | select(test("pending-commit manifest"))] | length == 1' >/dev/null \
+    && ok "T-3914: unreadable manifest => CHECK FAILED and in errors" || bad "T-3914: unreadable manifest"
 
 echo; echo "  passed: $PASS   failed: $FAIL"
 [ "$FAIL" -eq 0 ]
