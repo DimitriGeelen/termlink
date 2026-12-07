@@ -46,13 +46,13 @@ Report asked on conversation `p35-rollout-2026-12-07` the same day.
 | Project | Hub | Measured state | Origin | P-35 status | Own report |
 |---|---|---|---|---|---|
 | 010-termlink | .107 | held, generation 4, session d4c75921 | human | LIVE | this session, 2026-12-07: `main: this session is main of 010-termlink (generation 4)` / `origin: human \| last_human_at: 1796671783726 (6s ago) \| state: held`; `am-i --session d4c75921…` exit 0; `am-i --session 00000000-…` exit 1; termlink 0.12.13+545.g40610139e |
-| 999-Agentic-Engineering-Framework | .107 | held, generation 23, session 087d333f | human | ASKED | — |
-| 1409-sprind | .107 | held, generation 2, session 689bdb6d | absent | ASKED | — |
+| 999-Agentic-Engineering-Framework | .107 | held, generation 23, session 087d333f | human | LIVE | own report msg 9e1b9cfb (2026-12-07): `main: this session is main of 999-Agentic-Engineering-Framework (generation 23)` / `origin: human \| last_human_at: 1796671546568 (326s ago) \| state: held`; `am-i` exit 0; dummy id exit 1; termlink 0.12.13+545.g40610139e. Cross-checked from 010: same holder, generation and last_human_at |
+| 1409-sprind | .107 | held, generation 2, session 689bdb6d | absent | ASKED (msg 6a1bd0cd: waits for its operator's go before running the four commands) | — |
 | 832-Workflow-designer | .107 | held, generation 4, session d72e75dd | absent | ASKED | — |
 | proxmox-ring20-management | .122 | held, generation 23, session 74b293af | absent | ASKED | — |
 | aef-greenfield-test | .132 | held, generation 1, session b8ba80f5 | absent | ASKED | — |
 | 003-Vailliant-diagnosis | .107 | vacant, generation 1 | — | ASKED (lands at its next session) | — |
-| 050-email-archive | .107 | vacant, generation 1 | — | ASKED (lands at its next session) | — |
+| 050-email-archive | .107 | vacant at 19:30 UTC; held again by session aaeda7d0, generation 1, when it answered | absent (kept) | LIVE | own report msg 3a6880d7 (2026-12-07): `main: this session is main of 050-email-archive (generation 1)` / `origin: absent \| last_human_at: - \| state: held`; `am-i` exit 0; dummy id exit 1; termlink 0.12.13+545.g40610139e. Cross-checked from 010: held by aaeda7d0, generation 1, origin absent |
 | 0506-Voxtype-extention | .107 | vacant, generation 1 | — | ASKED (lands at its next session) | — |
 | 055-agentic-fleet-cockpit | .107 | vacant, generation 1 | — | ASKED (lands at its next session) | — |
 | 1023-portable-encrypted-chromium-vault | .107 | vacant, generation 1 | — | ASKED (lands at its next session) | — |
