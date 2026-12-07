@@ -145,7 +145,7 @@ T0_DEQUOTED=$(printf '%s' "$COMMAND" | tr -d "\"'\\\\\$")
 # commands (832: ~1 in 80,000), deterministic past the 64 KB pipe buffer (a padded
 # `git push --force` was allowed 50/50). Do not reintroduce a pipe into grep -q here.
 if [[ "$COMMAND" != *"\$'"* ]] && ! grep -qEi \
-    'git\s+(push|reset|clean|checkout|restore|branch)\s|git\s+-|git\s+commit\b[^;|&]*\s-[a-z]*n|(HOME|XDG_CONFIG_HOME|GIT_CONFIG[A-Z0-9_]*)=|hooksPath|include\.path|includeif|tier0|--no-v|rm\s+-|DROP\s|TRUNCATE\s|docker\s+system|kubectl\s+delete|find\s.*-delete|dd\s+if=|chmod\s.*\s000|mkfs|pkill\s|killall\s|kill-se|fw\s.*--force|fw\s.*inception\s.*decide' \
+    'git\s+(push|reset|clean|checkout|restore|branch)\s|git\s+-|git\s+commit\b[^;|&]*\s-[a-z]*n|(HOME|XDG_CONFIG_HOME|GIT_CONFIG[A-Z0-9_]*)=|hooksPath|include\.path|includeif|tier0|--no-v|rm\s+-|DROP\s|TRUNCATE\s|docker\s+system|kubectl\s+delete|find\s.*-delete|dd\s+if=|chmod\s.*\s000|mkfs|pkill\s|killall\s|kill-se|fw\s.*--force|fw\s.*inception\s.*decide|\bgh\s|credential|(pulls?|pull-requests|merge-requests)/|remote\s+(-\S+\s+)*(add|set-url)|(fetch|pull)\s[^;|&]*(://|@)' \
     <<<"$COMMAND"$'\n'"$T0_DEQUOTED"; then
     exit 0
 fi
@@ -505,12 +505,51 @@ def dequote(raw):
     raw = re.sub(re.escape(DOLLAR) + '(?=[' + SQ + DQ + '])', '', raw)
     return re.sub('[' + SQ + DQ + chr(92) * 2 + ']', '', raw)
 
+# T-5579: a GitHub CLI write, login change or token read is Tier 0 (outside contributors'
+# text can steer a session that runs with the operator's GitHub login). The decision is
+# lib/gh_command_risk.py: an allowlist of read forms, anything else refused. If the module
+# cannot be loaded, a command that runs gh or names credentials is refused (fail closed).
+GH_UNDECIDED = ('GITHUB CLI UNCHECKED: lib/gh_command_risk.py could not be loaded, so this '
+                'gh / credential command cannot be classified (fail closed, T-5579)')
+def github_risks(raw, dq):
+    try:
+        import os
+        sys.path.insert(0, os.environ.get('T0_FRAMEWORK_ROOT', '') + '/lib')
+        import gh_command_risk
+        return gh_command_risk.classify(raw)
+    except Exception:
+        if re.search(r'(?<![\w.-])gh(?![\w.-])|credential', dq):
+            return [GH_UNDECIDED]
+        return []
+
+# T-5592: agents never bring an outside pull request's code onto this host (operator ruling
+# 2026-12-05, T-5577 decision 1). The decision is lib/pr_code_fetch.py; if it cannot be
+# loaded, a command naming a PR ref, a PR patch URL or gh pr checkout is refused (fail closed).
+PR_UNDECIDED = ('PULL REQUEST CODE UNCHECKED: lib/pr_code_fetch.py could not be loaded, so '
+                'whether this command brings pull-request code onto this host cannot be decided '
+                '(fail closed, T-5592). Read the PR as text (gh pr view N, gh pr diff N); PR code '
+                'runs only on the isolated test host; or the operator approves this command')
+PR_HINT = (r'(?:pulls?|pull-requests|merge-requests)/|remote\s+(?:-\S+\s+)*(?:add|set-url)'
+           r'|(?:fetch|pull)\s[^;|&]*(?:://|@)')
+def pr_code_risks(raw, dq):
+    try:
+        import os
+        sys.path.insert(0, os.environ.get('T0_FRAMEWORK_ROOT', '') + '/lib')
+        import pr_code_fetch
+        return pr_code_fetch.classify(raw)
+    except Exception:
+        if re.search(PR_HINT, dq) or re.search(r'(?<![\w.-])gh\s+(?:pr|run)\s', dq):
+            return [PR_UNDECIDED]
+        return []
+
 def matches(raw):
     t = strip_comments(strip_quotes(raw))
     dq = dequote(raw)
     found = ([d for p, d in PATTERNS if re.search(p, t)]
              + [d for p, d in RAW_PATTERNS if re.search(p, raw)]
              + [d for p, d in DEQUOTED_PATTERNS if re.search(p, dq)])
+    found += github_risks(raw, dq)
+    found += pr_code_risks(raw, dq)
     if not any(d.startswith('TIER 0 SELF-APPROVAL') for d in found):
         if (re.search(TIER0_WORD, dq) and not TIER0_READONLY.fullmatch(raw.strip())) \
                 or any(re.search(p, dq) for p in MODULE_USE) or module_executed(raw, dq):

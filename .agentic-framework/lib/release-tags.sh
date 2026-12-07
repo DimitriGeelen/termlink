@@ -63,6 +63,29 @@ release_be_upgrade_notice() {
     echo "  Check your git hooks: be.3/be.1 commented out your own lines in .git/hooks (G-122); fw doctor names them — uncomment yours."
 }
 
+# release_be_announce_gate <tag>  — T-5595: may field projects be asked to test <tag>?
+#   Prints the verdict; returns 0 (yes), 1 (held: a merged outside change touches protected files
+#   and no passing throwaway run is recorded), 2 (held: cannot decide), 3 (usage / refused bypass).
+release_be_announce_gate() {
+    PROJECT_ROOT="${PROJECT_ROOT:-$(pwd)}" python3 "$(dirname "${BASH_SOURCE[0]}")/be_tag_gate.py" announce "$@"
+}
+
+# release_be_announce <tag> [--since REV] [--bypass --reason R [--i-am-human]] — fw release be-announce
+#   The announcement step: prints the field-project upgrade notice only when the gate allows it.
+release_be_announce() {
+    local tag="${1:-}"
+    case "$tag" in
+        ""|-h|--help)
+            echo "Usage: fw release be-announce <tag> [--since REV] [--bypass --reason \"<why>\"]"
+            echo "Prints the field-test notice for <tag> only when no throwaway run is needed or one passed (T-5595)."
+            [ -n "$tag" ]; return $? ;;
+    esac
+    local rc=0
+    release_be_announce_gate "$@" || rc=$?
+    [ "$rc" -eq 0 ] || return "$rc"
+    release_be_upgrade_notice "$tag"
+}
+
 # release_tag_remotes <root>  — every remote a release tag must reach (T-4673):
 #   all remotes, github included, except those whose push URL is the `no_push`
 #   sentinel. Branch pushes skip mirrors because OneDev's PushRepository job
@@ -108,13 +131,33 @@ release_tag_publish() {
     release_tag_verify_remotes "$root" "$tag"
 }
 
+# _release_be_head_published <root> <dev> <head> — T-5606: is HEAD already on <dev> at every
+#   remote the tag would be pushed to? A be-tag pushed ahead of its branch publishes a commit
+#   through the tag alone, and the outside-commit push check (lib/outside_commits.py) then
+#   judges that commit as content on GitHub outside any merged PR. Prints one line per remote
+#   that lacks HEAD (or cannot be read) and returns 1; returns 0 when every remote has it.
+_release_be_head_published() {
+    local root="$1" dev="$2" head="$3" r bad=0
+    while IFS= read -r r; do
+        [ -z "$r" ] && continue
+        if ! GIT_TERMINAL_PROMPT=0 timeout 60 git -C "$root" fetch -q "$r" "refs/heads/${dev}" 2>/dev/null; then
+            echo "  $r: could not read $dev from the remote" ; bad=1; continue
+        fi
+        if ! git -C "$root" merge-base --is-ancestor "$head" FETCH_HEAD 2>/dev/null; then
+            echo "  $r: ${head:0:12} is not on $r/$dev" ; bad=1
+        fi
+    done < <(release_tag_remotes "$root")
+    return $bad
+}
+
 # release_be_tag [--version X.Y.Z] [--dry-run] [--push] — fw release be-tag
 #   Creates an ANNOTATED vX.Y.Z-be.N tag on HEAD of the dev branch
 #   (FW_DEV_BRANCH, default bleeding-edge). X.Y.Z defaults to the patch after
 #   the latest release tag. Refuses on any other branch (master above all: it is
 #   the consumer install surface), on a detached HEAD, and when X.Y.Z is not
 #   above the latest release. Pushes only with --push: the tag only, to every
-#   remote (release_tag_publish, T-4673), verified with ls-remote.
+#   remote (release_tag_publish, T-4673), verified with ls-remote. With --push it
+#   refuses before tagging while HEAD is not on <dev> at every remote (T-5606).
 release_be_tag() {
     local root="${PROJECT_ROOT:-$(pwd)}"
     local ver="" dry_run=false push=false
@@ -164,8 +207,15 @@ release_be_tag() {
         return 1
     fi
 
-    local head existing
+    local head existing unpub
     head="$(git -C "$root" rev-parse HEAD)"
+    # T-5606: with --push, refuse before tagging when HEAD is not yet on the remote branch.
+    if [ "$push" = true ] && ! unpub="$(_release_be_head_published "$root" "$dev" "$head")"; then
+        echo -e "${RED}ERROR:${NC} HEAD ${head:0:12} is not on the remote $dev — push the branch first (git push), then re-run; a be-tag must never name an unpublished commit" >&2
+        echo "$unpub" >&2
+        [ "$dry_run" = true ] && echo "dry-run: would refuse --push (HEAD not on the remote $dev)"
+        return 1
+    fi
     existing="$(git -C "$root" tag -l "v${ver}-be.*" --points-at "$head" | head -1)"
     if [ -n "$existing" ]; then
         echo "HEAD is already tagged $existing — no new tag"
@@ -174,8 +224,8 @@ release_be_tag() {
             echo -e "${RED}$existing is NOT on every remote${NC}" >&2
             return 1
         fi
-        release_be_upgrade_notice "$existing"
-        return 0
+        _release_be_notice_or_hold "$existing"
+        return $?
     fi
 
     local tag
@@ -195,5 +245,17 @@ release_be_tag() {
     else
         echo "Push when ready: fw release be-tag --push (pushes $tag to every remote, github included)"
     fi
-    release_be_upgrade_notice "$tag"
+    _release_be_notice_or_hold "$tag"
+}
+
+# _release_be_notice_or_hold <tag> — T-5595: the be-tag output addresses field projects only when
+#   the announcement gate allows it; otherwise it prints the hold and returns 3 (tag made, notice held).
+_release_be_notice_or_hold() {
+    local rc=0
+    release_be_announce_gate "$1" || rc=$?
+    if [ "$rc" -ne 0 ]; then
+        echo "  ($1 is tagged; only the field-test notice is held. exit 3)" >&2
+        return 3
+    fi
+    release_be_upgrade_notice "$1"
 }
