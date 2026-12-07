@@ -140,6 +140,8 @@ pub struct ApiConfig {
     pub hook_errlog: Option<PathBuf>,
     /// B-16 (T-3697): the doorbell; `status` shows it as `doorbell`.
     pub doorbell: Option<Arc<crate::doorbell::Runner>>,
+    /// T-3669: forward-once of role mail; `status` shows whether it is on and why mail was not forwarded.
+    pub forwarder: Option<Arc<crate::forward::Forwarder>>,
 }
 
 impl ApiConfig {
@@ -159,6 +161,7 @@ impl ApiConfig {
             meter: None,
             hook_errlog: crate::hook::errlog_path(Some(&socket_path(runtime, agent, Scope::Send))),
             doorbell: None,
+            forwarder: None,
         }
     }
 }
@@ -350,7 +353,7 @@ fn report_reply(i: crate::meter::Intake) -> Value {
 fn handle(req: &Value, scope: Scope, sh: &Shared) -> Value {
     // The peer passed the owner check, so its uid is the owner's.
     let who = format!("admin-uid-{}", sh.cfg.owner_uid);
-    let ctx = Ctx { sender: sh.cfg.sender.as_deref(), deliverer: sh.cfg.deliverer.as_deref(), who: &who, book: sh.cfg.book.as_ref(), liveness: sh.cfg.liveness.as_ref().map(|(l, e)| (&**l, *e)), lease: sh.cfg.lease.as_deref(), mail_waiting: sh.cfg.mail_waiting.as_deref(), meter: sh.cfg.meter.as_deref(), hook_errlog: sh.cfg.hook_errlog.as_deref(), doorbell: sh.cfg.doorbell.as_deref() };
+    let ctx = Ctx { sender: sh.cfg.sender.as_deref(), deliverer: sh.cfg.deliverer.as_deref(), who: &who, book: sh.cfg.book.as_ref(), liveness: sh.cfg.liveness.as_ref().map(|(l, e)| (&**l, *e)), lease: sh.cfg.lease.as_deref(), mail_waiting: sh.cfg.mail_waiting.as_deref(), meter: sh.cfg.meter.as_deref(), hook_errlog: sh.cfg.hook_errlog.as_deref(), doorbell: sh.cfg.doorbell.as_deref(), forwarder: sh.cfg.forwarder.as_deref() };
     dispatch_inner(req, scope, &sh.store, &sh.cfg.agent, sh.cfg.hub_id.as_deref(), ctx)
 }
 
@@ -368,7 +371,7 @@ pub fn dispatch_with(
     hub_id: Option<&str>,
     sender: Option<&Sender>,
 ) -> Value {
-    dispatch_inner(req, scope, store, agent, hub_id, Ctx { sender, deliverer: None, who: "admin-direct", book: None, liveness: None, lease: None, mail_waiting: None, meter: None, hook_errlog: None, doorbell: None })
+    dispatch_inner(req, scope, store, agent, hub_id, Ctx { sender, deliverer: None, who: "admin-direct", book: None, liveness: None, lease: None, mail_waiting: None, meter: None, hook_errlog: None, doorbell: None, forwarder: None })
 }
 
 /// [`dispatch_with`] with the deliver path attached as well.
@@ -381,7 +384,7 @@ pub fn dispatch_full(
     sender: Option<&Sender>,
     deliverer: Option<&Deliverer>,
 ) -> Value {
-    dispatch_inner(req, scope, store, agent, hub_id, Ctx { sender, deliverer, who: "admin-direct", book: None, liveness: None, lease: None, mail_waiting: None, meter: None, hook_errlog: None, doorbell: None })
+    dispatch_inner(req, scope, store, agent, hub_id, Ctx { sender, deliverer, who: "admin-direct", book: None, liveness: None, lease: None, mail_waiting: None, meter: None, hook_errlog: None, doorbell: None, forwarder: None })
 }
 
 /// [`dispatch_full`] with the main lease view attached (P-5 tests: the non-main pull).
@@ -394,7 +397,7 @@ pub fn dispatch_leased(
     deliverer: Option<&Deliverer>,
     lease: Option<&crate::lease::Shared>,
 ) -> Value {
-    dispatch_inner(req, scope, store, agent, None, Ctx { sender, deliverer, who: "admin-direct", book: None, liveness: None, lease, mail_waiting: None, meter: None, hook_errlog: None, doorbell: None })
+    dispatch_inner(req, scope, store, agent, None, Ctx { sender, deliverer, who: "admin-direct", book: None, liveness: None, lease, mail_waiting: None, meter: None, hook_errlog: None, doorbell: None, forwarder: None })
 }
 
 #[derive(Clone, Copy)]
@@ -408,6 +411,7 @@ struct Ctx<'a> {
     mail_waiting: Option<&'a crate::mail_waiting::Runner>,
     meter: Option<&'a crate::meter::Meter>,
     doorbell: Option<&'a crate::doorbell::Runner>,
+    forwarder: Option<&'a crate::forward::Forwarder>,
     hook_errlog: Option<&'a Path>,
 }
 
@@ -467,6 +471,11 @@ fn dispatch_inner(req: &Value, scope: Scope, store: &Store, agent: &str, hub_id:
                 v["main"]["mail_waiting"] = match ctx.mail_waiting {
                     Some(m) => m.status_view(),
                     None => serde_json::json!({"state": "unknown", "why": "this sidecar reads no main lease"}),
+                };
+                // T-3669 (E-34 (f), E-165): whether forwarding is on, and why role mail was left here.
+                v["main"]["forward"] = match ctx.forwarder {
+                    Some(f) => f.status_view(),
+                    None => serde_json::json!({"on": false, "why": "this sidecar runs no forwarder"}),
                 };
                 // B-27 (6.14.5): per-session activity and conversation, fresh or unknown.
                 if let Some(m) = ctx.meter {

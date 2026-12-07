@@ -317,9 +317,9 @@ impl Sender {
     }
 
     /// T-3669: wrap a stored original post for the agent holding main, as this agent and instance.
-    pub fn wrap_forward(&self, to_agent: &str, generation: u64, ts_ms: i64, inner: &wire::Signed) -> wire::Forward {
+    pub fn wrap_forward(&self, to_agent: &str, generation: u64, attempt: u32, ts_ms: i64, inner: &wire::Signed) -> wire::Forward {
         let c = &self.inner.cfg;
-        wire::Forward::wrap(&c.identity, &c.agent, &c.instance, to_agent, generation, ts_ms, inner)
+        wire::Forward::wrap(&c.identity, &c.agent, &c.instance, to_agent, generation, u64::from(attempt), ts_ms, inner)
     }
 
     /// T-3669 (P-30, B-20): post one forward envelope to the main agent's inbox, synchronously.
@@ -687,6 +687,7 @@ impl Inner {
             stage: "REPLIED".into(),
             ts_ms: at as i64,
             chain_head: self.store.chain_head(conv).unwrap_or_default(),
+            detail: None,
         };
         self.post_stage(&orig.from_agent, &stage)?;
         Ok(sent)

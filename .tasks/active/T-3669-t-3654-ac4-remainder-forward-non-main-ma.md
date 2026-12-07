@@ -45,7 +45,7 @@ depends_on: [T-3704, T-3696, T-3695]
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-11-03T20:28:11Z
-last_update: 2026-12-07T20:45:46Z
+last_update: 2026-12-07T22:42:27Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -399,6 +399,20 @@ Unblocks: P-36 (T-3715, live), P-57 (T-3730).
 -->
 
 ## Decisions
+
+### 2026-12-08 — operator ruling: who acts on FORWARD-STALE (deviation from ARC4 7.3)
+- **Asked:** A. the old main tells the FORWARDER, which reopens its copy and applies the forward rule to the lease as it is now; the sender gets the notice for its record only / B. as designed: the notice goes to the sender, which re-sends, and every sender keeps each message until hand-over / C. raise a design change request first and build nothing.
+- **Operator's words:** "A" (2026-12-08), after "Why A and why not B." was answered and after a correction: the operator's "it's a good idea to give up the naming of the sender, so it becomes unidentifiable" rested on my wording; A does not hide or drop the sender, whose name, key and signature stay on every message. Confirmed "A" with that understanding.
+- **Chose:** A.
+- **Why:** a message's signature binds the inbox it was posted to and the recipient inside it, so a re-send by the sender can only land on the forwarder again; the sender drops its copy at the first STORED report, before any forward; the forwarder still holds the message, its signature and its claim.
+- **Gives up:** ARC4 7.3 names the sender as the party that re-resolves. That fits once senders address a role and look up the current main themselves; sending today fixes the address when the message is signed. Revisit if that changes. To be carried into the design document as a change request (not done here).
+- **Kept from the design:** FORWARDED is final for the copy's route, not for the message id; at most three reopenings, then delivered at the forwarder with a needs-attention entry; never left with no offerable copy.
+
+### 2026-12-08 — found while building (slices 1 and 2)
+- The original post's signature has to be kept at STORED time or there is nothing intact to forward. Messages stored before this build have none: delivered locally as before, and the forwarder says why.
+- The forwarder takes the same atomic claim a local hand-over takes, so one copy is never both handed over and forwarded.
+- A reopened copy forwarded again to the same holder in the same generation reused the forward id; the hub answered the second post from its duplicate memory and stored nothing (caught by a test: FORWARDED at the forwarder, nothing new at the main). Each forward attempt now has its own id, and a reopened copy is forwarded again only on a lease read made after it was reopened.
+- Accepting a forward is not behind the `forward-on` switch; only forwarding is.
 
 ### 2026-11-12 — plan G-0
 - **Chose:** extend as proposed in plan 08 v0.3 section 7.2 (approved by the operator 2026-11-12, ruling A, recorded in T-3357): this task is unit P-30, all of B-20 (VIA, FORWARD-STALE, re-admit, UNCERTAIN, H-24), needed live before W3.

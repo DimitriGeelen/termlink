@@ -33,7 +33,7 @@ pub const STAGE_ORDER: [&str; 4] = ["RECEIVED", "STORED", "HANDED_OVER", "REPLIE
 /// stored message not handed over, or a handed-over one not answered, while the
 /// recipient's agent is ready. They are not stages of the order above; each is
 /// recorded once.
-pub const NOTICES: [&str; 6] = [
+pub const NOTICES: [&str; 8] = [
     "HELD",
     "ADMITTED",
     "DENIED",
@@ -41,7 +41,18 @@ pub const NOTICES: [&str; 6] = [
     crate::deadline::OVERDUE_ANSWER,
     // T-3703 (FCW-99, FCW-200): the message was refused because its signing key is revoked.
     crate::revocation::REVOKED,
+    // T-3669 (ARC4 7.2.c, 7.3): a forwarder tells the sender which main got its message (VIA);
+    // a receiver that no longer holds main tells the forwarder, and the sender for its record.
+    crate::forward::VIA,
+    crate::forward::FORWARD_STALE,
 ];
+
+/// T-3669: the optional `detail` of a stage record (only VIA and FORWARD_STALE carry one): a
+/// few `key=value` words. Plain characters only, at most 160 bytes: it is another agent's text
+/// and ends on a chain line an operator reads.
+pub fn notice_detail_ok(d: &str) -> bool {
+    !d.is_empty() && d.len() <= 160 && d.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'.' | b'_' | b'-' | b'=' | b'/' | b' '))
+}
 
 /// The signed message body (section 5.1).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -461,6 +472,9 @@ pub struct Stage {
     pub ts_ms: i64,
     /// The receiver's conversation chain head right after the stage line.
     pub chain_head: String,
+    /// T-3669: `key=value` words of a VIA or FORWARD_STALE notice; absent on every other record,
+    /// so the bytes of the existing stages are unchanged.
+    pub detail: Option<String>,
 }
 
 impl Stage {
@@ -476,12 +490,19 @@ impl Stage {
         m.insert("stage".into(), self.stage.clone().into());
         m.insert("ts_ms".into(), Value::from(self.ts_ms));
         m.insert("chain_head".into(), self.chain_head.clone().into());
+        if let Some(d) = &self.detail {
+            m.insert("detail".into(), d.clone().into());
+        }
         Value::Object(m)
     }
 
     fn from_value(v: &Value) -> Result<Self, Refusal> {
         let o = v.as_object().ok_or(Refusal::Malformed("not an object"))?;
-        if o.len() != 10 {
+        let detail = match o.get("detail") {
+            None => None,
+            Some(d) => Some(d.as_str().filter(|d| notice_detail_ok(d)).ok_or(Refusal::Malformed("detail"))?.to_owned()),
+        };
+        if o.len() != 10 + usize::from(detail.is_some()) {
             return Err(Refusal::Malformed("unexpected field set"));
         }
         if o.get("v").and_then(Value::as_i64) != Some(WIRE_VERSION) {
@@ -512,6 +533,7 @@ impl Stage {
                 .and_then(Value::as_i64)
                 .ok_or(Refusal::Malformed("ts_ms"))?,
             chain_head: s("chain_head")?,
+            detail,
         })
     }
 
@@ -570,8 +592,12 @@ pub struct Forward {
     /// The lease generation the forwarder read.
     pub generation: u64,
     pub hop: u64,
-    /// Idempotency id of this forward ([`forward_id`]): the same message to the same holder
-    /// in the same generation is the same forward, however often it is posted.
+    /// Which forward of this message by this forwarder (its claim attempt). A copy that was
+    /// found stale and reopened is forwarded again under a NEW attempt, so it is a new forward
+    /// with a new id even to the same holder in the same generation: the hub would otherwise
+    /// answer the second post from its duplicate memory and store nothing.
+    pub attempt: u64,
+    /// Idempotency id of this forward ([`forward_id`]): one attempt, however often it is posted.
     pub fwd_id: String,
     pub ts_ms: i64,
     /// The original post: the topic it was signed for, its transport timestamp, signer key,
@@ -583,14 +609,15 @@ pub struct Forward {
     pub inner_b64: String,
 }
 
-/// `sha256(inner digest | to_agent | generation)`, first 32 hex chars.
-pub fn forward_id(inner_digest: &str, to_agent: &str, generation: u64) -> String {
-    digest_hex(format!("{inner_digest}\n{to_agent}\n{generation}").as_bytes())[..32].to_owned()
+/// `sha256(inner digest | to_agent | generation | attempt)`, first 32 hex chars.
+pub fn forward_id(inner_digest: &str, to_agent: &str, generation: u64, attempt: u64) -> String {
+    digest_hex(format!("{inner_digest}\n{to_agent}\n{generation}\n{attempt}").as_bytes())[..32].to_owned()
 }
 
 impl Forward {
     /// Wrap `inner` (a verified original post) for `to_agent` at lease `generation`.
-    pub fn wrap(id: &Identity, from_agent: &str, via: &str, to_agent: &str, generation: u64, ts_ms: i64, inner: &Signed) -> Forward {
+    #[allow(clippy::too_many_arguments)]
+    pub fn wrap(id: &Identity, from_agent: &str, via: &str, to_agent: &str, generation: u64, attempt: u64, ts_ms: i64, inner: &Signed) -> Forward {
         use base64::Engine as _;
         Forward {
             from: id.fingerprint().to_owned(),
@@ -599,7 +626,8 @@ impl Forward {
             to_agent: to_agent.to_owned(),
             generation,
             hop: FORWARD_HOP,
-            fwd_id: forward_id(&digest_hex(&inner.payload), to_agent, generation),
+            attempt,
+            fwd_id: forward_id(&digest_hex(&inner.payload), to_agent, generation, attempt),
             ts_ms,
             inner_topic: inner.topic.clone(),
             inner_ts_ms: inner.ts_ms,
@@ -619,6 +647,7 @@ impl Forward {
         m.insert("to_agent".into(), self.to_agent.clone().into());
         m.insert("generation".into(), Value::from(self.generation));
         m.insert("hop".into(), Value::from(self.hop));
+        m.insert("attempt".into(), Value::from(self.attempt));
         m.insert("fwd_id".into(), self.fwd_id.clone().into());
         m.insert("ts_ms".into(), Value::from(self.ts_ms));
         m.insert("inner_topic".into(), self.inner_topic.clone().into());
@@ -631,7 +660,7 @@ impl Forward {
 
     fn from_value(v: &Value) -> Result<Self, Refusal> {
         let o = v.as_object().ok_or(Refusal::Malformed("not an object"))?;
-        if o.len() != 15 {
+        if o.len() != 16 {
             return Err(Refusal::Malformed("unexpected field set"));
         }
         if o.get("v").and_then(Value::as_i64) != Some(WIRE_VERSION) {
@@ -650,6 +679,7 @@ impl Forward {
             to_agent: s("to_agent")?,
             generation: u("generation")?,
             hop: u("hop")?,
+            attempt: u("attempt")?,
             fwd_id: s("fwd_id")?,
             ts_ms: i("ts_ms")?,
             inner_topic: s("inner_topic")?,
@@ -764,7 +794,7 @@ pub fn verify_forward(s: &Signed, roster: &Roster, my_agent: &str, hub_id: &str)
         return Err(ForwardRefusal::InnerTopic { want, got: f.inner_topic.clone() });
     }
     let inner = f.inner().map_err(ForwardRefusal::Inner)?;
-    if f.fwd_id != forward_id(&digest_hex(&inner.payload), &f.to_agent, f.generation) {
+    if f.fwd_id != forward_id(&digest_hex(&inner.payload), &f.to_agent, f.generation, f.attempt) {
         return Err(ForwardRefusal::BadId);
     }
     let (msg, _signer) = verify_open(&inner, roster, &f.via).map_err(ForwardRefusal::Inner)?;
@@ -981,7 +1011,7 @@ mod wire_tests {
     #[test]
     fn t3669_forward_round_trip_keeps_the_original_bytes_and_signature() {
         let (s, y, _x, roster, orig) = forward_setup();
-        let f = Forward::wrap(&y, "bob", "inst-b", "carol", 7, 1_700_000_001_000, &orig);
+        let f = Forward::wrap(&y, "bob", "inst-b", "carol", 7, 1, 1_700_000_001_000, &orig);
         assert_eq!((f.hop, f.generation, f.via.as_str()), (1, 7, "inst-b"));
         let (got, inner, msg) = verify_forward(&posted(&y, &f), &roster, "carol", HUB).expect("accepted");
         assert_eq!(got, f);
@@ -989,58 +1019,60 @@ mod wire_tests {
         assert_eq!(inner.payload, msg_from(&s, "inst-b").payload_bytes(), "byte for byte");
         assert_eq!(msg.from, s.fingerprint(), "the original sender, not the forwarder");
         // the same message to the same holder in the same generation is the same forward
-        assert_eq!(f.fwd_id, Forward::wrap(&y, "bob", "inst-b", "carol", 7, 1_700_000_009_999, &orig).fwd_id);
-        assert_ne!(f.fwd_id, Forward::wrap(&y, "bob", "inst-b", "carol", 8, 1_700_000_001_000, &orig).fwd_id);
+        assert_eq!(f.fwd_id, Forward::wrap(&y, "bob", "inst-b", "carol", 7, 1, 1_700_000_009_999, &orig).fwd_id);
+        assert_ne!(f.fwd_id, Forward::wrap(&y, "bob", "inst-b", "carol", 8, 1, 1_700_000_001_000, &orig).fwd_id);
+        // a reopened copy forwarded again is a NEW forward, even to the same holder and generation
+        assert_ne!(f.fwd_id, Forward::wrap(&y, "bob", "inst-b", "carol", 7, 2, 1_700_000_001_000, &orig).fwd_id);
     }
 
     /// E-34 (a)..(d) at the wire: each refusal has its own reason.
     #[test]
     fn t3669_forward_refusals_each_have_their_reason() {
         let (s, y, _x, roster, orig) = forward_setup();
-        let good = Forward::wrap(&y, "bob", "inst-b", "carol", 7, 1_700_000_001_000, &orig);
+        let good = Forward::wrap(&y, "bob", "inst-b", "carol", 7, 1, 1_700_000_001_000, &orig);
         let check = |p: &Signed| verify_forward(p, &roster, "carol", HUB).map(|_| ());
         assert_eq!(check(&posted(&y, &good)), Ok(()));
 
         // (a) signed by a key outside the roster (a project-foreign signer), honest about itself
         let c = ident(14);
-        let mut by_c = Forward::wrap(&c, "mallory", "inst-b", "carol", 7, 1_700_000_001_000, &orig);
+        let mut by_c = Forward::wrap(&c, "mallory", "inst-b", "carol", 7, 1, 1_700_000_001_000, &orig);
         assert_eq!(check(&posted(&c, &by_c)), Err(ForwardRefusal::Outer(Refusal::NotInRoster)));
         // ... and claiming the forwarder's name with its own key
         by_c.from_agent = "bob".into();
         assert_eq!(check(&posted(&c, &by_c)), Err(ForwardRefusal::Outer(Refusal::NotInRoster)));
         // a roster member claiming another member's agent name
-        let as_alice = Forward::wrap(&y, "alice", "inst-b", "carol", 7, 1_700_000_001_000, &orig);
+        let as_alice = Forward::wrap(&y, "alice", "inst-b", "carol", 7, 1, 1_700_000_001_000, &orig);
         assert_eq!(check(&posted(&y, &as_alice)), Err(ForwardRefusal::Outer(Refusal::AgentKeyMismatch)));
 
         // (b) one inner byte flipped: the original sender's signature no longer verifies
         let mut flipped = orig.clone();
         let at = flipped.payload.iter().position(|b| *b == b'h').unwrap(); // "hello" in the body
         flipped.payload[at] = b'j';
-        let f = Forward::wrap(&y, "bob", "inst-b", "carol", 7, 1_700_000_001_000, &flipped);
+        let f = Forward::wrap(&y, "bob", "inst-b", "carol", 7, 1, 1_700_000_001_000, &flipped);
         assert_eq!(check(&posted(&y, &f)), Err(ForwardRefusal::Inner(Refusal::BadSignature)));
         // the E-32 mutant: the forwarder re-signs the content as itself (DR-10 option B)
         let resigned = sign(&y, &format!("inbox:{HUB}/bob"), orig.ts_ms, &msg_from(&s, "inst-b"));
-        let f = Forward::wrap(&y, "bob", "inst-b", "carol", 7, 1_700_000_001_000, &resigned);
+        let f = Forward::wrap(&y, "bob", "inst-b", "carol", 7, 1, 1_700_000_001_000, &resigned);
         assert_eq!(check(&posted(&y, &f)), Err(ForwardRefusal::Inner(Refusal::FromMismatch)));
 
         // (c) the inner message was signed for another topic than the forwarder's own inbox
         let elsewhere = sign(&s, &format!("inbox:{HUB}/dave"), 1_700_000_000_500, &msg_from(&s, "inst-b"));
-        let f = Forward::wrap(&y, "bob", "inst-b", "carol", 7, 1_700_000_001_000, &elsewhere);
+        let f = Forward::wrap(&y, "bob", "inst-b", "carol", 7, 1, 1_700_000_001_000, &elsewhere);
         assert!(matches!(check(&posted(&y, &f)), Err(ForwardRefusal::InnerTopic { .. })));
         // ... or addressed to another agent than the forwarder
         let mut m = msg_from(&s, "inst-b");
         m.to_agent = "dave".into();
-        let f = Forward::wrap(&y, "bob", "inst-b", "carol", 7, 1_700_000_001_000, &sign(&s, &format!("inbox:{HUB}/bob"), 1, &m));
+        let f = Forward::wrap(&y, "bob", "inst-b", "carol", 7, 1, 1_700_000_001_000, &sign(&s, &format!("inbox:{HUB}/bob"), 1, &m));
         assert!(matches!(check(&posted(&y, &f)), Err(ForwardRefusal::InnerAgent { .. })));
         // ... or to another instance than the one the forwarder names
-        let f = Forward::wrap(&y, "bob", "inst-other", "carol", 7, 1_700_000_001_000, &orig);
+        let f = Forward::wrap(&y, "bob", "inst-other", "carol", 7, 1, 1_700_000_001_000, &orig);
         assert!(matches!(check(&posted(&y, &f)), Err(ForwardRefusal::Inner(Refusal::WrongInstance { .. }))));
 
         // (d) a forward of a forward: by hop count, and by nesting an envelope as the inner message
         let mut hop2 = good.clone();
         hop2.hop = 2;
         assert_eq!(check(&posted(&y, &hop2)), Err(ForwardRefusal::Hop(2)));
-        let nested = Forward::wrap(&y, "bob", "inst-b", "carol", 7, 1_700_000_001_000, &sign_forward(&y, &format!("inbox:{HUB}/bob"), &good));
+        let nested = Forward::wrap(&y, "bob", "inst-b", "carol", 7, 1, 1_700_000_001_000, &sign_forward(&y, &format!("inbox:{HUB}/bob"), &good));
         assert!(matches!(check(&posted(&y, &nested)), Err(ForwardRefusal::Inner(Refusal::Malformed(_)))));
 
         // addressed to another agent; a wrong idempotency id; an altered envelope; a signature for another topic

@@ -221,6 +221,7 @@ fn resend_stage_records_are_not_held() {
         stage: "STORED".into(),
         ts_ms: now_ms() as i64,
         chain_head: String::new(),
+        detail: None,
     };
     r.sender.post_stage("agent-b", &st).unwrap();
     assert_eq!(r.sender.outbox_len(), 0);

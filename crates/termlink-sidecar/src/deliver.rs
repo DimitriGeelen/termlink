@@ -933,6 +933,7 @@ impl Deliverer {
             stage: HANDED_OVER.into(),
             ts_ms: line.ts_ms.unwrap_or(0) as i64,
             chain_head: head,
+            detail: None,
         };
         if let Err(e) = sender.post_stage(&msg.from_agent, &stage) {
             let _ = self.store.attention("stage-not-queued", &format!("HANDED_OVER for {}: {e}", it.msg_id));

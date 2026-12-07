@@ -43,6 +43,13 @@ pub const FORWARD_ABORTED: &str = "FORWARD_ABORTED";
 pub const FORWARD_IN: &str = "FORWARD_IN";
 /// At a receiver that is not (or no longer) main: a forward arrived for a lease it does not hold.
 pub const FORWARD_STALE: &str = "FORWARD_STALE";
+/// Notice from the forwarder to the sender: which main got the message (ARC4 7.2.c).
+pub const VIA: &str = "VIA";
+/// At the forwarder: a forwarded copy reopened because its target no longer held main.
+pub const FORWARD_READMIT: &str = "FORWARD_READMIT";
+/// A message id reopened this often is delivered at the forwarder and not forwarded again
+/// (the hop limit, PN-17 / ARC4 7.3.a).
+pub const MAX_READMITS: usize = 3;
 /// State prefix under which the original post's signature is kept for a stored message.
 pub const ORIG_PREFIX: &str = "orig-";
 const NONCE: &str = "forward";
@@ -71,11 +78,11 @@ pub fn state(lines: &[ChainLine], msg_id: &str, sender: &str) -> State {
     let last = lines
         .iter()
         .rev()
-        .find(|l| own(l) && l.msg_id == msg_id && l.sender == sender && [FORWARD_INTENT, FORWARDED, FORWARD_ABORTED].contains(&l.event.as_str()));
+        .find(|l| own(l) && l.msg_id == msg_id && l.sender == sender && [FORWARD_INTENT, FORWARDED, FORWARD_ABORTED, FORWARD_READMIT].contains(&l.event.as_str()));
     match last {
         None => State::None,
         Some(l) if l.event == FORWARDED => State::Forwarded,
-        Some(l) if l.event == FORWARD_ABORTED => State::None,
+        Some(l) if l.event == FORWARD_ABORTED || l.event == FORWARD_READMIT => State::None,
         Some(l) => {
             let r = l.reason.as_deref().unwrap_or("");
             match (word(r, "attempt=").and_then(|a| a.parse().ok()), word(r, "to="), word(r, "gen=").and_then(|g| g.parse().ok())) {
@@ -85,6 +92,33 @@ pub fn state(lines: &[ChainLine], msg_id: &str, sender: &str) -> State {
             }
         }
     }
+}
+
+/// The newest stored forward of `(msg_id, sender)`: (attempt, target agent, generation, forward id).
+pub fn forwarded_to(lines: &[ChainLine], msg_id: &str, sender: &str) -> Option<(u32, String, u64, String)> {
+    let l = lines.iter().rev().find(|l| own(l) && l.event == FORWARDED && l.msg_id == msg_id && l.sender == sender)?;
+    let r = l.reason.as_deref()?;
+    Some((word(r, "attempt=")?.parse().ok()?, word(r, "to=")?.to_owned(), word(r, "gen=")?.parse().ok()?, word(r, "id=")?.to_owned()))
+}
+
+/// How often this copy was reopened after a FORWARD_STALE.
+pub fn readmits(lines: &[ChainLine], msg_id: &str, sender: &str) -> usize {
+    lines.iter().filter(|l| own(l) && l.event == FORWARD_READMIT && l.msg_id == msg_id && l.sender == sender).count()
+}
+
+/// The `detail` words of a VIA notice, and the sentence a sender's record shows for them.
+pub fn via_detail(via_agent: &str, main_agent: &str, generation: u64) -> String {
+    format!("via={via_agent} main={main_agent} generation={generation}")
+}
+
+/// "delivered via Y; main is X (generation N)" from a VIA detail; `None` when it is not one.
+pub fn via_sentence(detail: &str) -> Option<String> {
+    Some(format!("delivered via {}; main is {} (generation {})", word(detail, "via=")?, word(detail, "main=")?, word(detail, "generation=")?.parse::<u64>().ok()?))
+}
+
+/// The `detail` words of a FORWARD_STALE notice: which forward it is about.
+pub fn stale_detail(forwarder: &str, generation: u64, fwd_id: &str) -> String {
+    format!("via={forwarder} generation={generation} id={fwd_id}")
 }
 
 /// True when this copy must not be handed over here: an open intent or a stored forward.
@@ -228,7 +262,10 @@ impl Forwarder {
                     continue;
                 }
                 match state(&lines, &st.msg_id, &st.sender) {
-                    State::Forwarded => continue,
+                    State::Forwarded => {
+                        self.ensure_via(&conv, &lines, st);
+                        continue;
+                    }
                     State::Open { attempt, to_agent, generation } => {
                         self.retry(&mut t, &conv, st, attempt, &to_agent, generation, now_ms);
                         continue;
@@ -243,6 +280,29 @@ impl Forwarder {
                 }
                 if arrived_as_forward(&lines, &st.msg_id, &st.sender) {
                     skip("it arrived as a forward (a forward is never forwarded)");
+                    continue;
+                }
+                // A reopened copy is forwarded again only on a lease read made AFTER it was reopened:
+                // the read that chose the stale target must not choose it a second time.
+                let reopened_at = lines
+                    .iter()
+                    .rev()
+                    .find(|l| own(l) && l.event == FORWARD_READMIT && l.msg_id == st.msg_id && l.sender == st.sender)
+                    .and_then(|l| l.ts_ms);
+                if let Some(at) = reopened_at
+                    && self.lease.read_at().is_none_or(|r| r <= at)
+                {
+                    skip("reopened after a stale forward: waiting for a lease read newer than that");
+                    continue;
+                }
+                if readmits(&lines, &st.msg_id, &st.sender) >= MAX_READMITS {
+                    // ARC4 7.3.a: never left with no offerable copy anywhere.
+                    let _ = self.store.attention_coalesced(
+                        "forward-limit",
+                        &st.msg_id,
+                        &format!("{conv}/{}: forwarded and found stale {MAX_READMITS} times; delivered here, not forwarded again", st.msg_id),
+                    );
+                    skip("reopened three times after stale forwards: delivered here");
                     continue;
                 }
                 let Ok((_, payload)) = self.store.read_record(&conv, st.seq, &st.msg_id) else {
@@ -295,7 +355,7 @@ impl Forwarder {
                         continue;
                     }
                 }
-                let f = self.sender.wrap_forward(to_agent, *generation, now_ms as i64, &orig);
+                let f = self.sender.wrap_forward(to_agent, *generation, attempt, now_ms as i64, &orig);
                 // E-165: the intent is durable BEFORE anything is posted. If it cannot be written
                 // nothing leaves, the claim is given back and the message stays offerable here.
                 let reason = format!("attempt={attempt} to={to_agent} gen={generation} id={}", f.fwd_id);
@@ -346,7 +406,7 @@ impl Forwarder {
             t.open.push(st.msg_id.clone());
             return;
         };
-        let f = self.sender.wrap_forward(to_agent, generation, now_ms as i64, &orig);
+        let f = self.sender.wrap_forward(to_agent, generation, attempt, now_ms as i64, &orig);
         let reason = format!("attempt={attempt} to={to_agent} gen={generation} id={}", f.fwd_id);
         match self.sender.post_forward(&f) {
             ForwardPost::Stored => self.stored(t, conv, st, &reason),
@@ -361,9 +421,32 @@ impl Forwarder {
         }
     }
 
+    /// The VIA notice to the sender (ARC4 7.2.c), once per stored forward: queued in the durable
+    /// outbox, then recorded on this chain. A notice that could not be queued is tried again on
+    /// the next tick; the forward itself stands either way.
+    fn ensure_via(&self, conv: &str, lines: &[ChainLine], st: &ChainLine) {
+        let Some((_, to_agent, generation, fwd_id)) = forwarded_to(lines, &st.msg_id, &st.sender) else { return };
+        let mark = format!("id={fwd_id}");
+        if lines.iter().any(|l| own(l) && l.event == VIA && l.msg_id == st.msg_id && l.sender == st.sender && l.reason.as_deref() == Some(mark.as_str())) {
+            return;
+        }
+        let Ok((_, payload)) = self.store.read_record(conv, st.seq, &st.msg_id) else { return };
+        let Ok(msg) = wire::parse_payload(&payload) else { return };
+        let detail = via_detail(&self.agent, &to_agent, generation);
+        let Ok(notice) = crate::pull::build_notice(&self.store, self.sender.fingerprint(), &self.agent, &msg.from_agent, conv, &st.msg_id, VIA, &detail) else { return };
+        if self.sender.post_stage(&msg.from_agent, &notice).is_ok() {
+            let _ = self.line(conv, VIA, st, &mark);
+        }
+    }
+
     fn stored(&self, t: &mut Tick, conv: &str, st: &ChainLine, reason: &str) {
         match self.line(conv, FORWARDED, st, reason) {
-            Ok(()) => t.forwarded.push(st.msg_id.clone()),
+            Ok(()) => {
+                t.forwarded.push(st.msg_id.clone());
+                if let Ok(lines) = self.store.chain_lines(conv) {
+                    self.ensure_via(conv, &lines, st);
+                }
+            }
             // The hub has it; only this copy's line is missing. The intent stays open, the next
             // tick posts again (the same id) and writes the line. Never offered here meanwhile.
             Err(_) => t.open.push(st.msg_id.clone()),

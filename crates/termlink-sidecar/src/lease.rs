@@ -144,6 +144,15 @@ impl Shared {
         Some((line, v.generation))
     }
 
+    /// T-3669: when the lease was last read successfully (ms), whatever its age.
+    pub fn read_at(&self) -> Option<u64> {
+        let g = self.inner.lock().ok()?;
+        match &g.last {
+            Some((at, Ok(_))) => Some(*at),
+            _ => None,
+        }
+    }
+
     /// T-3669 (P-30, ARC4 7.2): who holds main, for the forward decision. `Unknown` covers not
     /// read, unreadable and stale; a forwarder forwards only on `Held` by ANOTHER agent, and a
     /// receiver accepts a forward only while `Held` by its OWN agent.

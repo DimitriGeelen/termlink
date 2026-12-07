@@ -403,6 +403,7 @@ fn receive_hub_forged_or_stray_stage_records_are_ignored_and_shown() {
         stage: st.into(),
         ts_ms: 42,
         chain_head: "00".into(),
+        detail: None,
     };
     // 1 Signed by the host key (not rostered): claims STORED for a real message.
     let s1 = wire::sign_stage(&host, &topic_a, 42, &stage(&host, &s.msg_id, "STORED"));

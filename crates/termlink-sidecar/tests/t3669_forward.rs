@@ -126,14 +126,17 @@ struct World {
     s: Side,
     y: Side,
     x: Side,
+    /// A third agent of the project: the main a lease moves to.
+    z: Side,
 }
 
 fn world() -> World {
     let e = Estate::create().unwrap();
     let id = e.hub_id().unwrap();
-    let members = ["s", "y", "x"];
+    let members = ["s", "y", "x", "z"];
     let (s, y, x) = (side(&e, &id, "s", &members), side(&e, &id, "y", &members), side(&e, &id, "x", &members));
-    World { e, id, s, y, x }
+    let z = side(&e, &id, "z", &members);
+    World { e, id, s, y, x, z }
 }
 
 /// `fx-s` sends role mail to `fx-y`; Y reads its inbox. Returns (conv, msg_id).
@@ -150,6 +153,21 @@ fn events(s: &Side, conv: &str, id: &str) -> Vec<String> {
 
 fn fstate(s: &Side, conv: &str, id: &str, sender_fp: &str) -> State {
     forward::state(&s.store.chain_lines(conv).unwrap_or_default(), id, sender_fp)
+}
+
+/// The lines of `event` a PEER reported about `id`, as (peer fingerprint, reason).
+fn peer_lines(s: &Side, conv: &str, id: &str, event: &str) -> Vec<(String, String)> {
+    s.store
+        .chain_lines(conv)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|l| l.msg_id == id && l.peer_ts_ms.is_some() && l.event == event)
+        .map(|l| (l.sender, l.reason.unwrap_or_default()))
+        .collect()
+}
+
+fn count(s: &Side, conv: &str, id: &str, event: &str) -> usize {
+    events(s, conv, id).iter().filter(|e| e.as_str() == event).count()
 }
 
 fn frame_ids(p: &Pulled) -> Vec<String> {
@@ -228,6 +246,14 @@ fn e32_role_mail_is_forwarded_once_and_handed_over_only_at_the_main() {
         .map(|l| l.event)
         .collect();
     assert!(from_x.contains(&"STORED".to_string()), "X's STORED reaches the sender: {from_x:?}");
+    // E-32.4: the sender's record shows the VIA line, from Y, in this side's own words
+    w.y.sender.pump();
+    assert!(matches!(w.s.rx.pass(), PassResult::CaughtUp { .. }));
+    let via: Vec<String> = peer_lines(&w.s, &conv, &id, forward::VIA).into_iter().filter(|(from, _)| from == w.y.sender.fingerprint()).map(|(_, r)| r).collect();
+    assert_eq!(via, vec!["delivered via fx-y; main is fx-x (generation 7)".to_string()]);
+    // and Y's status says what the forwarder did
+    let sv = w.y.fwd.status_view();
+    assert_eq!(sv["on"], true, "{sv}");
 
     // X never forwards what arrived as a forward, even if the lease later names another agent
     on(&w.x);
@@ -311,14 +337,23 @@ fn e34_exact_instance_mail_stays_and_a_forward_for_a_lease_x_does_not_hold_is_no
 
     // a lease X cannot read: the forward is not judged, it stays on the hub for the next pass
     let (conv3, id3) = send_to_y(&w, "role mail, X's lease unknown");
+    std::thread::sleep(Duration::from_millis(3));
     lease_on(&[&w.y], "fx-x", 7);
-    assert_eq!(w.y.fwd.tick(now_ms()).forwarded, vec![id3.clone()]);
+    // (the stale message above was reopened at Y by X's FORWARD_STALE, so this tick forwards it again too)
+    let mut again = w.y.fwd.tick(now_ms()).forwarded;
+    again.sort();
+    let mut want = vec![id2.clone(), id3.clone()];
+    want.sort();
+    assert_eq!(again, want);
     w.x.lease.set(now_ms(), Err("hub down".into()));
     assert!(matches!(w.x.rx.pass(), PassResult::Stalled { .. }), "held, not dropped");
     lease_on(&[&w.x], "fx-x", 7);
     assert!(matches!(w.x.rx.pass(), PassResult::CaughtUp { .. }));
     assert!(events(&w.x, &conv3, &id3).contains(&"STORED".to_string()), "admitted once the lease is readable");
-    assert_eq!(frame_ids(&w.x.d.pull("S-main", "post-tool-use", Some("t2")).unwrap()), vec![id3]);
+    let mut handed = frame_ids(&w.x.d.pull("S-main", "post-tool-use", Some("t2")).unwrap());
+    handed.sort();
+    assert_eq!(handed, want, "both handed over at X, each once");
+    assert!(frame_ids(&w.x.d.pull("S-main", "post-tool-use", Some("t3")).unwrap()).is_empty());
 }
 
 #[test]
@@ -326,7 +361,7 @@ fn e34_a_forward_from_outside_the_roster_or_with_a_changed_message_is_refused_at
     let w = world();
     lease_on(&[&w.x], "fx-x", 7);
     // `fx-c` is not in the project's roster; it has hub access and its own key.
-    let c = side(&w.e, &w.id, "c", &["s", "y", "x", "c"]);
+    let c = side(&w.e, &w.id, "c", &["s", "y", "x", "z", "c"]);
     let orig = wire::sign(
         &w.e.identity("s").unwrap(),
         &format!("inbox:{}/fx-y", w.id),
@@ -346,13 +381,13 @@ fn e34_a_forward_from_outside_the_roster_or_with_a_changed_message_is_refused_at
         },
     );
     // (a) a valid original, wrapped and signed by the project-foreign `fx-c`
-    let by_c = c.sender.wrap_forward("fx-x", 7, now_ms() as i64, &orig);
+    let by_c = c.sender.wrap_forward("fx-x", 7, 1, now_ms() as i64, &orig);
     assert_eq!(c.sender.post_forward(&by_c), termlink_sidecar::send::ForwardPost::Stored, "the hub takes the post (cards are not enforced here)");
     // (b) Y's own envelope around a message with one byte changed
     let mut flipped = orig.clone();
     let at = flipped.payload.iter().position(|b| *b == b'o').unwrap();
     flipped.payload[at] = b'0';
-    let bad = w.y.sender.wrap_forward("fx-x", 7, now_ms() as i64, &flipped);
+    let bad = w.y.sender.wrap_forward("fx-x", 7, 1, now_ms() as i64, &flipped);
     assert_eq!(w.y.sender.post_forward(&bad), termlink_sidecar::send::ForwardPost::Stored);
 
     assert!(matches!(w.x.rx.pass(), PassResult::CaughtUp { handled: 2 }));
@@ -387,4 +422,125 @@ fn e165_a_forward_intent_that_cannot_be_written_means_no_forward() {
     assert_eq!(fstate(&w.y, &conv, &id, w.s.sender.fingerprint()), State::None);
     assert_eq!(w.y.d.pending(), vec![id.clone()], "the message is offerable at Y");
     assert_eq!(frame_ids(&w.y.d.pull("S-y", "post-tool-use", Some("t1")).unwrap()), vec![id], "and can be handed over there");
+}
+
+/// E-33 with operator ruling A (2026-12-08): the lease moves between Y's forward and X's read.
+/// X tells the forwarder; Y reopens its copy and forwards to the main the lease names now.
+/// Exactly one hand-over, at the new main.
+#[test]
+fn e33_a_stale_forward_is_reopened_by_the_forwarder_and_handed_over_once_at_the_new_main() {
+    let w = world();
+    let s_fp = w.s.sender.fingerprint().to_owned();
+    lease_on(&[&w.y, &w.x, &w.z], "fx-x", 7);
+    on(&w.y);
+    let (conv, id) = send_to_y(&w, "role mail, the main changes in flight");
+    assert_eq!(w.y.fwd.tick(now_ms()).forwarded, vec![id.clone()]);
+
+    // the lease moves to fx-z before X reads the forward
+    lease_on(&[&w.y, &w.x, &w.z], "fx-z", 8);
+    assert!(matches!(w.x.rx.pass(), PassResult::CaughtUp { .. }));
+    assert_eq!(count(&w.x, &conv, &id, forward::FORWARD_STALE), 1, "X records it");
+    assert!(frame_ids(&w.x.d.pull("S-x", "post-tool-use", Some("t1")).unwrap()).is_empty(), "no hand-over at X");
+    w.x.sender.pump();
+
+    // Y gets FORWARD_STALE from the agent it forwarded to, and reopens its copy
+    assert!(matches!(w.y.rx.pass(), PassResult::CaughtUp { .. }));
+    assert_eq!(count(&w.y, &conv, &id, forward::FORWARD_READMIT), 1, "{:?}", events(&w.y, &conv, &id));
+    assert_eq!(fstate(&w.y, &conv, &id, &s_fp), State::None, "reopened");
+    // the same notice again changes nothing (recorded once)
+    w.x.sender.post_stage(
+        "fx-y",
+        &termlink_sidecar::pull::build_notice(&w.x.store, w.x.sender.fingerprint(), "fx-x", "fx-y", &conv, &id, forward::FORWARD_STALE, &stale_detail_of(&w, &conv, &id, "fx-x")).unwrap(),
+    )
+    .unwrap();
+    w.x.sender.pump();
+    assert!(matches!(w.y.rx.pass(), PassResult::CaughtUp { .. }));
+    assert_eq!(count(&w.y, &conv, &id, forward::FORWARD_READMIT), 1);
+
+    // Y's lease read is older than the reopening: the read that chose the stale target is not used again
+    let t = w.y.fwd.tick(now_ms());
+    assert!(t.forwarded.is_empty(), "{t:?}");
+    assert!(t.not_forwarded.iter().any(|(i, why)| i == &id && why.contains("lease read newer")), "{t:?}");
+    // after a fresh read the next tick forwards it to the main the lease names now
+    std::thread::sleep(Duration::from_millis(3));
+    lease_on(&[&w.y], "fx-z", 8);
+    assert_eq!(w.y.fwd.tick(now_ms()).forwarded, vec![id.clone()]);
+    assert_eq!(inbox(&w, "fx-z", wire::FORWARD_TYPE).len(), 1);
+    assert!(matches!(w.z.rx.pass(), PassResult::CaughtUp { .. }));
+    assert_eq!(frame_ids(&w.z.d.pull("S-main", "post-tool-use", Some("t1")).unwrap()), vec![id.clone()], "handed over at the new main");
+    // exactly one hand-over across X, Y and Z
+    assert!(frame_ids(&w.x.d.pull("S-x", "post-tool-use", Some("t2")).unwrap()).is_empty());
+    assert!(frame_ids(&w.y.d.pull("S-y", "post-tool-use", Some("t2")).unwrap()).is_empty());
+    assert!(frame_ids(&w.z.d.pull("S-main", "post-tool-use", Some("t2")).unwrap()).is_empty());
+
+    // a late FORWARD_STALE about the FIRST forward (to X) reopens nothing now: only the newest forward can be stale
+    w.x.sender.post_stage(
+        "fx-y",
+        &termlink_sidecar::pull::build_notice(&w.x.store, w.x.sender.fingerprint(), "fx-x", "fx-y", &conv, &id, forward::FORWARD_STALE, &format!("{} again=1", stale_detail_of(&w, &conv, &id, "fx-x"))).unwrap(),
+    )
+    .unwrap();
+    w.x.sender.pump();
+    assert!(matches!(w.y.rx.pass(), PassResult::CaughtUp { .. }));
+    assert_eq!(fstate(&w.y, &conv, &id, &s_fp), State::Forwarded, "still forwarded to fx-z");
+    // ... and one from an agent the forward did not go to is ignored and shown
+    let newest = stale_detail_of(&w, &conv, &id, "fx-z");
+    w.x.sender
+        .post_stage("fx-y", &termlink_sidecar::pull::build_notice(&w.x.store, w.x.sender.fingerprint(), "fx-x", "fx-y", &conv, &id, forward::FORWARD_STALE, &newest).unwrap())
+        .unwrap();
+    w.x.sender.pump();
+    assert!(matches!(w.y.rx.pass(), PassResult::CaughtUp { .. }));
+    assert_eq!(fstate(&w.y, &conv, &id, &s_fp), State::Forwarded, "X cannot reopen a forward that went to Z");
+    assert!(w.y.store.attention_entries().iter().any(|l| l.contains("which that forward did not go to")));
+
+    // the sender's record: one FORWARD_STALE from X, and a VIA line for each forward
+    w.y.sender.pump();
+    assert!(matches!(w.s.rx.pass(), PassResult::CaughtUp { .. }));
+    assert_eq!(peer_lines(&w.s, &conv, &id, forward::FORWARD_STALE).len(), 1);
+    let via: Vec<String> = peer_lines(&w.s, &conv, &id, forward::VIA).into_iter().map(|(_, r)| r).collect();
+    assert_eq!(via, vec!["delivered via fx-y; main is fx-x (generation 7)".to_string(), "delivered via fx-y; main is fx-z (generation 8)".to_string()]);
+}
+
+/// The FORWARD_STALE detail for Y's stored forward of `id` to `to`, as that receiver would write it.
+fn stale_detail_of(w: &World, conv: &str, id: &str, to: &str) -> String {
+    let line = w
+        .y
+        .store
+        .chain_lines(conv)
+        .unwrap()
+        .into_iter()
+        .rev()
+        .find(|l| l.event == forward::FORWARDED && l.msg_id == id && l.reason.as_deref().is_some_and(|r| r.contains(&format!("to={to} "))))
+        .expect("a stored forward to that agent");
+    let r = line.reason.unwrap();
+    let word = |k: &str| r.split_whitespace().find_map(|x| x.strip_prefix(k)).unwrap().to_owned();
+    forward::stale_detail("fx-y", word("gen=").parse().unwrap(), &word("id="))
+}
+
+/// ARC4 7.3.a: a message found stale three times is delivered at the forwarder, shown, and
+/// never left with no offerable copy anywhere.
+#[test]
+fn e33_6_after_three_reopenings_it_is_delivered_at_the_forwarder() {
+    let w = world();
+    on(&w.y);
+    lease_on(&[&w.y], "fx-x", 1);
+    let (conv, id) = send_to_y(&w, "the main keeps changing");
+    for round in 1..=forward::MAX_READMITS as u64 {
+        // Y believes X is main at generation `round` (a read made after any reopening); X knows it is not
+        std::thread::sleep(Duration::from_millis(3));
+        lease_on(&[&w.y], "fx-x", round);
+        assert_eq!(w.y.fwd.tick(now_ms()).forwarded, vec![id.clone()], "round {round}");
+        lease_on(&[&w.x], "fx-z", round + 100);
+        assert!(matches!(w.x.rx.pass(), PassResult::CaughtUp { .. }));
+        w.x.sender.pump();
+        assert!(matches!(w.y.rx.pass(), PassResult::CaughtUp { .. }));
+        assert_eq!(count(&w.y, &conv, &id, forward::FORWARD_READMIT), round as usize, "round {round}");
+    }
+    std::thread::sleep(Duration::from_millis(3));
+    lease_on(&[&w.y], "fx-x", 9);
+    let t = w.y.fwd.tick(now_ms());
+    assert!(t.forwarded.is_empty(), "{t:?}");
+    assert!(t.not_forwarded.iter().any(|(i, why)| i == &id && why.contains("reopened three times")), "{t:?}");
+    assert!(w.y.store.attention_entries().iter().any(|l| l.contains("forward-limit")), "shown");
+    assert_eq!(frame_ids(&w.y.d.pull("S-y", "post-tool-use", Some("t1")).unwrap()), vec![id], "delivered at Y");
+    assert_eq!(inbox(&w, "fx-x", wire::FORWARD_TYPE).len(), forward::MAX_READMITS, "three forwards, no fourth");
 }

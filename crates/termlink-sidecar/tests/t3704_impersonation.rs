@@ -170,6 +170,7 @@ fn real_sidecar_msg_and_stage_pass_enforce_with_their_card_and_an_impostor_does_
         stage: "STORED".into(),
         ts_ms: 1_800_000_000_000,
         chain_head: "0".repeat(64),
+        detail: None,
     };
     a.post_stage("fx-b", &st).unwrap();
     let deadline = std::time::Instant::now() + Duration::from_secs(10);

@@ -677,12 +677,33 @@ impl Inner {
         self.admit(&inner_env, msg, false)
     }
 
-    /// A forward for a lease this agent does not hold (ARC4 7.3): recorded once, shown, never
-    /// handed over and never forwarded on. (The FORWARD-STALE notice to the sender, which makes
-    /// it re-resolve and re-send, is the next slice of T-3669.)
+    /// A forward for a lease this agent does not hold (ARC4 7.3): never handed over here and
+    /// never forwarded on. This agent tells the FORWARDER, which still holds the message, its
+    /// signature and its promise to the sender, so it reopens its copy and applies the forward
+    /// rule to the lease as it is now (operator ruling A, 2026-12-08: the design named the
+    /// sender, which no longer has the message and could only re-post it to the forwarder).
+    /// The sender gets the same notice for its record. Both are queued before the line is
+    /// written, so a pass that fails between them repeats the notices; receivers record each once.
     fn forward_stale(&self, env: &Envelope, f: &wire::Forward, msg: &Msg, who: &str) -> Outcome {
         let digest = msg.digest();
         let reason = format!("via={}/{} gen={} id={}", f.from_agent, f.via, f.generation, f.fwd_id);
+        let already = self
+            .store
+            .chain_lines(&msg.conv)
+            .map(|ls| ls.iter().any(|l| l.event == crate::forward::FORWARD_STALE && l.peer_ts_ms.is_none() && l.msg_id == msg.msg_id && l.reason.as_deref() == Some(reason.as_str())))
+            .unwrap_or(false);
+        if !already {
+            let detail = crate::forward::stale_detail(&f.from_agent, f.generation, &f.fwd_id);
+            for to in [f.from_agent.as_str(), msg.from_agent.as_str()] {
+                let notice = match build_notice(&self.store, self.me(), &self.cfg.agent, to, &msg.conv, &msg.msg_id, crate::forward::FORWARD_STALE, &detail) {
+                    Ok(n) => n,
+                    Err(e) => return Outcome::Retry(format!("FORWARD_STALE notice: {e}")),
+                };
+                if let Err(e) = self.sender.post_stage(to, &notice) {
+                    return Outcome::Retry(format!("FORWARD_STALE notice to {to} not queued: {e}"));
+                }
+            }
+        }
         let (id, from, r) = (msg.msg_id.clone(), msg.from.clone(), reason.clone());
         match self.store.append_event_unless(
             &msg.conv,
@@ -929,6 +950,14 @@ impl Inner {
             return self.ignore_stage(env, "conv, msg_id or from is not a valid name");
         }
         let me = self.me().to_owned();
+        // T-3669: a FORWARD_STALE about a message this sidecar FORWARDED (not one it sent).
+        if st.stage == crate::forward::FORWARD_STALE {
+            match self.readmit(&st) {
+                Ok(true) => return Outcome::Done,
+                Ok(false) => {} // not about a forward of ours: maybe a record for a message we sent
+                Err(e) => return Outcome::Retry(e),
+            }
+        }
         let sent: Option<ChainLine> = match self.store.chain_lines(&st.conv) {
             Ok(ls) => ls.into_iter().find(|l| l.event == "SENT" && l.msg_id == st.msg_id && l.sender == me),
             Err(e) => return Outcome::Retry(format!("chain: {e}")),
@@ -941,19 +970,81 @@ impl Inner {
         let (from, id) = (st.from.clone(), st.msg_id.clone());
         let ts = st.ts_ms.max(0) as u64;
         let event = st.stage.clone();
+        // T-3669: a notice with a detail is recorded with it, in words this side renders itself
+        // (VIA: "delivered via Y; main is X (generation N)"), once per distinct detail.
+        let shown_detail = st.detail.as_deref().map(|d| match st.stage.as_str() {
+            crate::forward::VIA => crate::forward::via_sentence(d).unwrap_or_else(|| d.to_owned()),
+            _ => d.to_owned(),
+        });
+        let dedupe_detail = shown_detail.clone();
         // Forward-only: a stage at or behind one already recorded from this peer
         // is a repeat (or arrived out of order) and changes nothing. A notice
         // (HELD, ADMITTED, DENIED) has no rank: it is recorded once.
-        match self.store.append_event_unless(&st.conv, &st.stage, &id, &from, &sent.digest, LineExtra { peer_ts_ms: Some(ts), ..Default::default() }, |ls| {
+        match self.store.append_event_unless(&st.conv, &st.stage, &id, &from, &sent.digest, LineExtra { peer_ts_ms: Some(ts), reason: shown_detail }, |ls| {
             let mine = ls.iter().filter(|l| l.msg_id == id && l.sender == from);
             match new_rank {
                 Some(n) => mine.filter_map(|l| rank(&l.event)).any(|r| r >= n),
-                None => mine.into_iter().any(|l| l.event == event),
+                None => mine.into_iter().any(|l| l.event == event && (dedupe_detail.is_none() || l.reason == dedupe_detail)),
             }
         }) {
             Ok(_) => Outcome::Done,
             Err(e) => Outcome::Retry(format!("stage not recorded: {e}")),
         }
+    }
+
+    /// T-3669 (ARC4 7.3.a, operator ruling A): the agent this sidecar forwarded a message to
+    /// says it does not hold main. Reopen the forwarded copy (FORWARDED -> offerable, recorded)
+    /// so the forwarder's next tick applies the rule to the lease as it is now: forward to the
+    /// current holder, or deliver here. `Ok(false)` when the notice is not about a stored
+    /// forward of this sidecar to that agent with that forward id.
+    fn readmit(&self, st: &wire::Stage) -> Result<bool, String> {
+        let lines = self.store.chain_lines(&st.conv).map_err(|e| format!("chain: {e}"))?;
+        let Some(stored) = lines.iter().find(|l| l.event == STORED && l.peer_ts_ms.is_none() && l.msg_id == st.msg_id) else {
+            return Ok(false);
+        };
+        let detail = st.detail.as_deref().unwrap_or("");
+        let about = detail.split_whitespace().find_map(|w| w.strip_prefix("id=")).unwrap_or("");
+        // every stored forward of this message, newest first: the notice names one by its id
+        let named = lines
+            .iter()
+            .rev()
+            .filter(|l| l.peer_ts_ms.is_none() && l.event == crate::forward::FORWARDED && l.msg_id == st.msg_id && l.sender == stored.sender)
+            .find(|l| l.reason.as_deref().is_some_and(|r| r.split_whitespace().any(|w| w.strip_prefix("id=") == Some(about))));
+        let Some(named) = named else { return Ok(false) };
+        let r = named.reason.clone().unwrap_or_default();
+        let word = |k: &str| r.split_whitespace().find_map(|w| w.strip_prefix(k)).map(str::to_owned);
+        // only the agent the forward went to may reopen it
+        if word("to=").as_deref() != Some(st.from_agent.as_str()) {
+            self.alert("stage-ignored", &format!("FORWARD_STALE for {}/{} from {}, which that forward did not go to", st.conv, st.msg_id, shown(&st.from_agent)));
+            return Ok(true);
+        }
+        let Some(attempt) = word("attempt=") else { return Ok(false) };
+        let mark = format!("stale from={} id={about}", st.from_agent);
+        let reopened_already = lines.iter().any(|l| {
+            l.peer_ts_ms.is_none() && l.event == crate::forward::FORWARD_READMIT && l.msg_id == st.msg_id && l.reason.as_deref() == Some(mark.as_str())
+        });
+        // A notice about an OLDER forward of this message (it has been forwarded again since, or is
+        // being forwarded now) reopens nothing: only the newest stored forward can be stale.
+        if !reopened_already {
+            let newest = crate::forward::forwarded_to(&lines, &st.msg_id, &stored.sender).map(|(_, _, _, id)| id);
+            if crate::forward::state(&lines, &st.msg_id, &stored.sender) != crate::forward::State::Forwarded || newest.as_deref() != Some(about) {
+                return Ok(true);
+            }
+        }
+        let line = |event: &'static str, reason: String| {
+            let (id, from, why) = (st.msg_id.clone(), stored.sender.clone(), reason.clone());
+            self.store
+                .append_event_unless(&st.conv, event, &st.msg_id, &stored.sender, &stored.digest, LineExtra { reason: Some(reason), ..Default::default() }, move |ls| {
+                    ls.iter().any(|l| l.event == event && l.msg_id == id && l.sender == from && l.reason.as_deref() == Some(why.as_str()))
+                })
+                .map_err(|e| format!("{event} not recorded: {e}"))
+        };
+        // READMIT turns the forward state back to "none"; ABSENT then closes the forward's claim so
+        // the copy can be claimed again (by the forwarder's next tick, or by a hand-over here). If
+        // the second line fails the pass retries: both lines are written at most once.
+        line(crate::forward::FORWARD_READMIT, mark)?;
+        line(crate::deliver::ABSENT, format!("attempt={attempt} forward found stale, copy reopened"))?;
+        Ok(true)
     }
 
     fn ignore_stage(&self, env: &Envelope, why: &str) -> Outcome {
@@ -989,6 +1080,26 @@ pub fn build_stage(store: &Store, me: &str, my_agent: &str, msg: &Msg, stage: &s
         stage: stage.to_owned(),
         ts_ms,
         chain_head: head,
+        detail: None,
+    })
+}
+
+/// T-3669: a VIA or FORWARD_STALE notice from this agent to `to_agent` about `conv/msg_id`.
+#[allow(clippy::too_many_arguments)]
+pub fn build_notice(store: &Store, me: &str, my_agent: &str, to_agent: &str, conv: &str, msg_id: &str, stage: &str, detail: &str) -> Result<Stage, String> {
+    if !wire::notice_detail_ok(detail) {
+        return Err(format!("notice detail {detail:?} is not plain"));
+    }
+    Ok(Stage {
+        from: me.to_owned(),
+        from_agent: my_agent.to_owned(),
+        to_agent: to_agent.to_owned(),
+        conv: conv.to_owned(),
+        msg_id: msg_id.to_owned(),
+        stage: stage.to_owned(),
+        ts_ms: crate::store::now_ms() as i64,
+        chain_head: store.chain_head(conv).map_err(|e| format!("chain head: {e}"))?,
+        detail: Some(detail.to_owned()),
     })
 }
 
