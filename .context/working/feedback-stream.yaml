@@ -26503,3 +26503,21 @@ scan_id: R-c935e2b6
 task_id: T-3905
 payload:
   task_file: .tasks/active/T-3905-agent-chat-arc-recentsh---hubs-file-and-.md
+---
+kind: scan_emitted
+timestamp: '2026-12-07T18:37:44Z'
+scan_id: R-f19cc2e3
+task_id: T-3924
+payload:
+  overall: CONCERN
+  finding_count: 2
+  suppressed_count: 0
+  auto_ticked_count: 0
+  catalogue_version: v1.3-seed
+---
+kind: verdict_recorded
+timestamp: '2026-12-07T18:37:44Z'
+scan_id: R-f19cc2e3
+task_id: T-3924
+payload:
+  task_file: .tasks/active/T-3924-re-vendor-the-framework-be99---be101-aef.md

@@ -1,0 +1,133 @@
+# ============================================================================
+# EPISODIC MEMORY - T-3924: Re-vendor the framework be.99 -> be.101 (AEF notice b474839c; operator: D, then A)
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-07T18:37:53Z
+# ============================================================================
+
+task_id: T-3924
+task_name: "Re-vendor the framework be.99 -> be.101 (AEF notice b474839c; operator: D, then A)"
+workflow_type: build
+enrichment_status: complete  # AC checked + decisions recorded
+
+# Timeline
+created: 2026-12-07T10:19:43Z
+completed: 2026-12-07T18:37:38Z
+duration_days: 0
+updates_count: 3
+first_commit: 2026-12-07T11:21:55+01:00
+last_commit: 2026-12-07T19:37:36+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  runme 11a retargeted be.99 -> be.101 (operator: D, then A); one preserved file changed upstream (lib/sidecar_cli.py), merged clean; merge set + manifest; pre-flight report. fw upgrade -> v1.8.16-be.101 (b7092968e, 101 commits; T-5592; runme 11a). be.101 landed (runme 20261207T183108Z rc=0, upgrade commit 5a764a3ab); register updated; criteria ticked with evidence; AEF told
+
+# Key outcomes
+outcomes:
+  - 'Pre-flight: `check-vendor-divergence.sh` clean; for each of the 12 preserved files it is recorded whether upstream changed it be.99 -> be.101; every changed one has a 3-way merge stored with a sha256 manifest in `.context/vendor-merges/T-3924`, conflicts resolved by hand and described in `docs/reports/T-3924-revendor-be101.md`'
+  - 'runme action 11a retargeted (tag v1.8.16-be.101, a marker that exists only from be.100 on, task T-3924, merge set); `tests/runme-fixtures.sh` cases for 11a pass'
+  - 'Operator''s run of `/opt/termlink/runme.sh` shows the upgrade OK and rc=0; vendored VERSION names the be.101 commit'
+  - 'After it lands: no divergence fixture is worse than before the upgrade (write-pattern, handover, commit-pending, pickup, focus-drift), `fw doctor` shows no new FAIL, `.vendor-divergence.yaml` updated'
+  - 'AEF told: doctor result, our tests, and anything T-5592 refused'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  # No challenges detected in commit messages
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  - decision: '2026-12-07 — operator ruling: re-vendor to be.101 first'
+    chose: 'D now, T-3914 after it.'
+  - decision: '2026-12-07 — pre-flight'
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.agentic-framework/.fw-vendor-stamp.json'
+  - '.agentic-framework/VERSION'
+  - '.agentic-framework/agents/audit/audit.sh'
+  - '.agentic-framework/agents/context/check-tier0.sh'
+  - '.agentic-framework/agents/termlink/termlink.sh'
+  - '.agentic-framework/agents/testhost/pr-checks.sh'
+  - '.agentic-framework/docs/generated/components/agents-testhost-pr-checks.md'
+  - '.agentic-framework/docs/generated/components/lib-be-throwaway-run.md'
+  - '.agentic-framework/docs/generated/components/lib-be_tag_gate.md'
+  - '.agentic-framework/docs/generated/components/lib-ci_credential_guard.md'
+  - '.agentic-framework/docs/generated/components/lib-gh_command_risk.md'
+  - '.agentic-framework/docs/generated/components/lib-pr_code_fetch.md'
+  - '.agentic-framework/docs/generated/components/lib-pr_grader.md'
+  - '.agentic-framework/docs/generated/components/lib-protected_paths.md'
+  - '.agentic-framework/docs/generated/components/lib-seat_github_credential.md'
+  - '.agentic-framework/docs/reports/T-5600-node1-drain.md'
+  - '.agentic-framework/lib/be-throwaway-run.sh'
+  - '.agentic-framework/lib/be_tag_gate.py'
+  - '.agentic-framework/lib/ci_credential_guard.py'
+  - '.agentic-framework/lib/gh_command_risk.py'
+  - '.agentic-framework/lib/hook-degraded.sh'
+  - '.agentic-framework/lib/outside_commits.py'
+  - '.agentic-framework/lib/pr_code_fetch.py'
+  - '.agentic-framework/lib/pr_grader.py'
+  - '.agentic-framework/lib/protected_paths.py'
+  - '.agentic-framework/lib/release-tags.sh'
+  - '.agentic-framework/lib/release.sh'
+  - '.agentic-framework/lib/review_policy.py'
+  - '.agentic-framework/lib/seat_github_credential.py'
+  - '.agentic-framework/lib/sidecar/inbox.py'
+  - '.agentic-framework/lib/sidecar_cli.py'
+  - '.agentic-framework/lib/templates/claude-project.md'
+  - '.agentic-framework/lib/upgrade.sh'
+  - '.context/vendor-merges/T-3924/MANIFEST.tsv'
+  - '.context/vendor-merges/T-3924/agents/context/lib/safe-commands.sh.merged'
+  - '.context/vendor-merges/T-3924/agents/handover/handover.sh.merged'
+  - '.context/vendor-merges/T-3924/agents/termlink/bvp-estimator/estimator.py.merged'
+  - '.context/vendor-merges/T-3924/lib/bvp.sh.merged'
+  - '.context/vendor-merges/T-3924/lib/sidecar/inject.py.merged'
+  - '.context/vendor-merges/T-3924/lib/sidecar_cli.py.merged'
+  - '.framework.yaml'
+  - '.tasks/.id-highwater'
+  - '.tasks/.id-ledger.jsonl'
+  - '.tasks/active/T-3924-re-vendor-the-framework-be99---be101-aef.md'
+  - '.vendor-divergence.yaml'
+  - 'CLAUDE.md'
+  - 'docs/reports/T-3924-revendor-be101.md'
+  - 'runme.sh'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-12-07T11:21:55'
+    action: 'T-3924: runme 11a retargeted be.99 -> be.101 (operator: D, then A); one preserved file changed upstream (lib/sidecar_cli.py), merged clean; merge set + manifest; pre-flight report'
+  - time: '2026-12-07T19:33:22'
+    action: 'T-3924: fw upgrade -> v1.8.16-be.101 (b7092968e, 101 commits; T-5592; runme 11a)'
+  - time: '2026-12-07T19:37:36'
+    action: 'T-3924: be.101 landed (runme 20261207T183108Z rc=0, upgrade commit 5a764a3ab); register updated; criteria ticked with evidence; AEF told'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 3 commit(s), 497 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 497
+  commits: 4
+  files_changed: 51
+  lines_added: 19213
+  lines_removed: 150
+  footprint_refreshed_at: '2026-12-07T18:38:01Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-3924-re-vendor-the-framework-be99---be101-aef.md
+generated_by: context-agent-hybrid
