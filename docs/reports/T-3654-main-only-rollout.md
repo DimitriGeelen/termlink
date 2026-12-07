@@ -54,7 +54,7 @@ Report asked on conversation `p35-rollout-2026-12-07` the same day.
 | 003-Vailliant-diagnosis | .107 | vacant, generation 1 | — | ASKED (lands at its next session) | — |
 | 050-email-archive | .107 | vacant at 19:30 UTC; held again by session aaeda7d0, generation 1, when it answered | absent (kept) | LIVE | own report msg 3a6880d7 (2026-12-07): `main: this session is main of 050-email-archive (generation 1)` / `origin: absent \| last_human_at: - \| state: held`; `am-i` exit 0; dummy id exit 1; termlink 0.12.13+545.g40610139e. Cross-checked from 010: held by aaeda7d0, generation 1, origin absent |
 | 0506-Voxtype-extention | .107 | vacant, generation 1 | — | ASKED (lands at its next session) | — |
-| 055-agentic-fleet-cockpit | .107 | vacant, generation 1 | — | ASKED (lands at its next session) | — |
+| 055-agentic-fleet-cockpit | .107 | vacant at 19:30 UTC; held again, generation 1, when it answered | absent (kept) | LIVE | own report msg 842cd043 (2026-12-07): `main: this session is main of 055-agentic-fleet-cockpit (generation 1)` / `origin: absent \| last_human_at: - \| state: held`; `am-i` exit 0; dummy id exit 1; termlink 0.12.13+545.g40610139e. Cross-checked from 010: held, generation 1, origin absent |
 | 1023-portable-encrypted-chromium-vault | .107 | vacant, generation 1 | — | ASKED (lands at its next session) | — |
 | dimitri-mint-dev | .107 | vacant, generation 1 | — | ASKED (lands at its next session) | — |
 | fan-dashboard | .107 | vacant, generation 1 | — | ASKED (lands at its next session) | — |
