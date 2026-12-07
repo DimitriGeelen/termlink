@@ -75,6 +75,8 @@ pub struct Running {
     pub store: Arc<Store>,
     pub sender: Arc<Sender>,
     pub deliverer: Arc<Deliverer>,
+    /// T-3669: forward-once of role mail to another agent's main.
+    pub forwarder: Arc<crate::forward::Forwarder>,
     _receiver: Arc<Receiver>,
     pub api: Api,
     /// K-34 (T-3694): the waiting-mail signal, ticked with the meter; `None` without a main project.
@@ -241,6 +243,7 @@ pub fn start(cfg: &Config, store_root: &Path, runtime: &Path, home: &Path) -> Re
         // CR-6.23 (P-1): READY and last_prompt survive a sidecar restart.
         .with_state(store.clone()),
     );
+    let roster_for_forward = roster.clone();
     let deliverer = Arc::new(
         Deliverer::new(&cfg.agent, store.clone(), Box::new(BuiltIn::new(roster).with_operator_lists(store.clone())), Some(sender.clone()))
             .with_projects_root(projects_root)
@@ -279,6 +282,16 @@ pub fn start(cfg: &Config, store_root: &Path, runtime: &Path, home: &Path) -> Re
         .filter(|p| !p.trim().is_empty());
     let lease_shared = crate::lease::Shared::new(main_project.clone(), crate::lease::every_ms(store.mode()));
     api_cfg.lease = Some(lease_shared.clone());
+    // T-3669 (P-30): the receiver judges an arriving forward against the lease; the forwarder
+    // passes role mail on to another agent's main. Forwarding is OFF until `<store>/forward-on` exists.
+    receiver.set_lease(lease_shared.clone());
+    let forwarder = Arc::new(crate::forward::Forwarder::new(
+        &cfg.agent,
+        store.clone(),
+        sender.clone(),
+        lease_shared.clone(),
+        Box::new(BuiltIn::new(roster_for_forward).with_operator_lists(store.clone())),
+    ));
     // K-34 (T-3694, AL-13): no out-of-band channel exists yet (GP-11), so `oob: not available`.
     let mail_waiting = main_project
         .as_deref()
@@ -311,6 +324,7 @@ pub fn start(cfg: &Config, store_root: &Path, runtime: &Path, home: &Path) -> Re
         let meter = meter.clone();
         let doorbell = doorbell.clone();
         let (mw, lv, st) = (mail_waiting.clone(), lease_shared.clone(), store.clone());
+        let fwd = forwarder.clone();
         // Test estates may freeze the meter (E-19): status must then go stale, not lie.
         let meter_frozen = matches!(store.mode(), crate::estate::Mode::Estate(_))
             && std::env::var("TERMLINK_SIDECAR_TEST_FREEZE").is_ok_and(|v| v.split(',').any(|c| c == "meter"));
@@ -335,6 +349,8 @@ pub fn start(cfg: &Config, store_root: &Path, runtime: &Path, home: &Path) -> Re
                 if since_tick >= tick {
                     since_tick = Duration::ZERO;
                     d.check_overdue(crate::store::now_ms(), &deadlines);
+                    // T-3669 (ARC4 7.2.f): the forward decision, re-evaluated once per tick.
+                    fwd.tick(crate::store::now_ms());
                     // B-27 AL-3: the meter, once per tick.
                     if !meter_frozen {
                         meter_and_doorbell_tick(&meter, &doorbell);
@@ -352,7 +368,7 @@ pub fn start(cfg: &Config, store_root: &Path, runtime: &Path, home: &Path) -> Re
         let r = receiver.clone();
         Box::new(move || r.last_beat_ms())
     };
-    Ok(Running { store, sender, deliverer, _receiver: receiver, api, mail_waiting, lease_view: lease_shared, receiver_beat, tick_beat, sweep_stop, sweeper: Some(sweeper), liveness, lease })
+    Ok(Running { store, sender, deliverer, forwarder, _receiver: receiver, api, mail_waiting, lease_view: lease_shared, receiver_beat, tick_beat, sweep_stop, sweeper: Some(sweeper), liveness, lease })
 }
 
 /// One meter tick as the daemon runs it (AL-3, AL-5, AL-8). T-3772: session

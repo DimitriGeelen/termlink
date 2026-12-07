@@ -201,6 +201,19 @@ struct PumpMemory {
     held: Option<String>,
 }
 
+/// What the hub said to one forward post (T-3669).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ForwardPost {
+    /// The hub stored it.
+    Stored,
+    /// The hub answered with an error: definitely not stored.
+    Refused(String),
+    /// The hub was not reached before anything was sent: definitely not stored.
+    NotPosted(String),
+    /// The request was sent and no answer came back: the hub may have stored it (ARC4 7.2.e).
+    Ambiguous(String),
+}
+
 pub struct Sender {
     inner: Arc<Inner>,
     thread: Option<JoinHandle<()>>,
@@ -301,6 +314,19 @@ impl Sender {
     /// of its own: the stage line is already in this agent's chain.
     pub fn post_stage(&self, to_agent: &str, st: &wire::Stage) -> Result<(), SendError> {
         self.inner.post_stage(to_agent, st)
+    }
+
+    /// T-3669: wrap a stored original post for the agent holding main, as this agent and instance.
+    pub fn wrap_forward(&self, to_agent: &str, generation: u64, ts_ms: i64, inner: &wire::Signed) -> wire::Forward {
+        let c = &self.inner.cfg;
+        wire::Forward::wrap(&c.identity, &c.agent, &c.instance, to_agent, generation, ts_ms, inner)
+    }
+
+    /// T-3669 (P-30, B-20): post one forward envelope to the main agent's inbox, synchronously.
+    /// Never queued: the forwarder must know whether the hub took it before it marks its own
+    /// copy forwarded (ARC4 7.2.c, 7.2.e).
+    pub fn post_forward(&self, f: &wire::Forward) -> ForwardPost {
+        self.inner.post_forward(f)
     }
 
     /// T-3700 (AL-30, ruling E): the signed `reader` object for one read or claim of `topic` at
@@ -549,6 +575,47 @@ impl Inner {
             RpcResponse::Error(e) => return Err(format!("channel.create: {}", e.error.message)),
         }
         unwrap_result(self.rpc(method::CHANNEL_POST, post_params(&post))?).map(|_| ())
+    }
+
+    fn post_forward(&self, f: &wire::Forward) -> ForwardPost {
+        match self.check_pin() {
+            Ok(()) => {}
+            Err(PinError::Unreachable(e)) => return ForwardPost::NotPosted(format!("hub unreachable: {e}")),
+            Err(PinError::Mismatch { declared, found }) => {
+                return ForwardPost::NotPosted(format!("hub id mismatch: declared {declared}, hub says {}", found.as_deref().unwrap_or("nothing")));
+            }
+        }
+        let me = &self.cfg.identity;
+        let topic = inbox_topic(&self.cfg.declared_hub_id, &f.to_agent);
+        let signed = wire::sign_forward(me, &topic, f);
+        let post = PendingPost {
+            topic,
+            msg_type: wire::FORWARD_TYPE.to_owned(),
+            payload: signed.payload,
+            artifact_ref: None,
+            ts_unix_ms: signed.ts_ms,
+            sender_id: me.fingerprint().to_owned(),
+            sender_pubkey_hex: signed.signer_pk.clone(),
+            signature_hex: signed.sig.clone(),
+            metadata: BTreeMap::from([(wire::META_PK.to_owned(), signed.signer_pk), (wire::META_SIG.to_owned(), signed.sig)]),
+            // the hub answers a repeat of this id with the first post's result while it remembers it;
+            // a repeat it has forgotten is deduplicated by the receiver (the same message id and bytes)
+            client_msg_id: Some(f.fwd_id.clone()),
+        };
+        // The main's inbox may never have been written to: create it first, as the pump does for any
+        // post. Nothing has been posted yet, so a failure here is a definite "not posted".
+        match self.rpc(method::CHANNEL_CREATE, json!({"name": post.topic})) {
+            Ok(RpcResponse::Success(_)) => {}
+            Ok(RpcResponse::Error(e)) if e.error.message.to_lowercase().contains("exist") => {}
+            Ok(RpcResponse::Error(e)) => return ForwardPost::NotPosted(format!("channel.create: {} ({})", e.error.message, e.error.code)),
+            Err(e) => return ForwardPost::NotPosted(format!("channel.create: {e}")),
+        }
+        // From here the request may have reached the hub: no answer is an AMBIGUOUS post, never "not posted".
+        match self.rpc(method::CHANNEL_POST, post_params(&post)) {
+            Ok(RpcResponse::Success(_)) => ForwardPost::Stored,
+            Ok(RpcResponse::Error(e)) => ForwardPost::Refused(format!("{} ({})", e.error.message, e.error.code)),
+            Err(e) => ForwardPost::Ambiguous(e),
+        }
     }
 
     fn post_stage(&self, to_agent: &str, st: &wire::Stage) -> Result<(), SendError> {

@@ -25,7 +25,9 @@ pub const MODE_FILE: &str = "key-card-check";
 pub const CARD_SCHEMA: &str = "termlink.key-card/1";
 pub const STORE_SCHEMA: &str = "termlink.key-cards/1";
 /// The arc-011 message types the check sees (design v2: liveness posts go to `liveness:*`).
-pub const GATED_TYPES: [&str; 2] = ["sidecar.msg.v1", "sidecar.stage.v1"];
+/// T-3669: a forward envelope is gated too: its `from_agent` is the forwarder, and the hub
+/// checks the outer signature against the forwarder's card like any other arc-011 post.
+pub const GATED_TYPES: [&str; 3] = ["sidecar.msg.v1", "sidecar.stage.v1", "sidecar.forward.v1"];
 pub const SIGNING_PREFIX: &str = "ed25519-pub:";
 pub const ENCRYPTION_PREFIX: &str = "x25519-pub:";
 

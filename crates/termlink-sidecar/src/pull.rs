@@ -109,6 +109,8 @@ struct Inner {
     beat: AtomicU64,
     /// T-3703 (AL-22): the revocation pull, run at the start of every pass.
     revocation: Mutex<crate::revocation::Tracker>,
+    /// T-3669: the main lease view, to judge an arriving forward (is this agent still main?).
+    lease: Mutex<Option<Arc<crate::lease::Shared>>>,
 }
 
 #[derive(Default)]
@@ -198,6 +200,7 @@ impl Receiver {
             stop: AtomicBool::new(false),
             beat: AtomicU64::new(crate::store::now_ms()),
             revocation,
+            lease: Mutex::new(None),
         });
         let thread = interval.map(|iv| {
             let i = inner.clone();
@@ -215,6 +218,14 @@ impl Receiver {
             })
         });
         Ok(Receiver { inner, thread })
+    }
+
+    /// T-3669: give the receiver the main lease view. Without one every forward is refused
+    /// (this sidecar cannot know whether its agent is main).
+    pub fn set_lease(&self, lease: Arc<crate::lease::Shared>) {
+        if let Ok(mut g) = self.inner.lease.lock() {
+            *g = Some(lease);
+        }
     }
 
     /// Read and handle everything new on the inbox (the background loop runs the same).
@@ -571,6 +582,7 @@ impl Inner {
         match env.msg_type.as_str() {
             wire::MSG_TYPE => self.handle_msg(env),
             wire::STAGE_TYPE => self.handle_stage(env),
+            wire::FORWARD_TYPE => self.handle_forward(env),
             other => {
                 self.alert(
                     "inbox-unknown-type",
@@ -592,6 +604,112 @@ impl Inner {
             Ok((m, _signer)) => m,
             Err(r) => return self.refuse(env, None, wire::refusal_code(&r), &r.to_string()),
         };
+        self.admit(env, msg, true)
+    }
+
+    // ---- forward envelopes (T-3669, P-30 / B-20; ARC4 7.3) ------------------
+
+    /// A forward envelope on this agent's inbox: role mail another agent's sidecar passed on
+    /// because the lease named THIS agent as main. Accepted only with a valid outer signature
+    /// by a roster member, the original sender's intact signature for the forwarder's own
+    /// inbox, hop 1, and this agent still holding main. Then the original message is admitted
+    /// exactly like one posted here directly (the same checks, stages and dedupe by identity).
+    fn handle_forward(&self, env: &Envelope) -> Outcome {
+        let Some(signed) = &env.signed else {
+            return self.refuse(env, None, "forward-outer", "forward envelope without a signature in the post metadata");
+        };
+        let (f, inner, msg) = match wire::verify_forward(signed, &self.cfg.roster, &self.cfg.agent, &self.cfg.declared_hub_id) {
+            Ok(x) => x,
+            Err(r) => return self.refuse(env, None, wire::forward_refusal_code(&r), &r.to_string()),
+        };
+        if !name_ok(&msg.conv) || !name_ok(&msg.msg_id) {
+            return self.refuse(env, None, "bad-name", "forwarded conv or msg_id is not a valid name");
+        }
+        // The forwarder's key: a revoked key forwards nothing (the inner signer is checked by `admit`).
+        match termlink_session::signed_state::fingerprint_of_hex(&signed.signer_pk) {
+            None => return self.refuse(env, Some(&msg), BAD_SIGNER_KEY, "forwarder key fingerprint cannot be derived"),
+            Some(fp) if crate::revocation::revoked(&self.store, &fp) => {
+                return self.refuse(env, Some(&msg), crate::revocation::REASON_REVOKED, &format!("forwarded by revoked key {fp}"));
+            }
+            Some(_) => {}
+        }
+        // Holder check (CR-6.13): this agent must still hold main. A generation change between two
+        // sessions of this agent is accepted and recorded on the FORWARD_IN line.
+        let lease = self.lease.lock().ok().and_then(|g| g.clone());
+        let Some(lease) = lease else {
+            return self.refuse(env, Some(&msg), "forward-no-lease", "this sidecar reads no main lease, so it cannot accept a forward");
+        };
+        let now_gen = match lease.holder_agent(crate::store::now_ms()) {
+            crate::lease::HolderRead::Held { agent, generation, .. } if agent == self.cfg.agent => generation,
+            crate::lease::HolderRead::Unknown => {
+                // Not judged on a doubtful lease: the envelope stays on the hub and the pass retries.
+                return Outcome::Retry("a forward arrived and the main lease is unknown or stale; not judged yet".into());
+            }
+            other => {
+                let who = match other {
+                    crate::lease::HolderRead::Held { display, generation, .. } => format!("main is {display} (generation {generation})"),
+                    _ => "main is vacant".to_owned(),
+                };
+                return self.forward_stale(env, &f, &msg, &who);
+            }
+        };
+        let digest = msg.digest();
+        let reason = format!("via={}/{} gen={} now={} id={}", f.from_agent, f.via, f.generation, now_gen, f.fwd_id);
+        let (id, from, d) = (msg.msg_id.clone(), msg.from.clone(), digest.clone());
+        if let Err(e) = self.store.append_event_unless(
+            &msg.conv,
+            crate::forward::FORWARD_IN,
+            &msg.msg_id,
+            &msg.from,
+            &digest,
+            LineExtra { reason: Some(reason), ..Default::default() },
+            move |ls| ls.iter().any(|l| l.event == crate::forward::FORWARD_IN && l.msg_id == id && l.sender == from && l.digest == d),
+        ) {
+            return Outcome::Retry(format!("FORWARD_IN not recorded: {e}"));
+        }
+        let inner_env = Envelope {
+            offset: env.offset,
+            msg_type: wire::MSG_TYPE.to_owned(),
+            sender_id: msg.from.clone(),
+            payload: inner.payload.clone(),
+            signed: Some(inner),
+        };
+        self.admit(&inner_env, msg, false)
+    }
+
+    /// A forward for a lease this agent does not hold (ARC4 7.3): recorded once, shown, never
+    /// handed over and never forwarded on. (The FORWARD-STALE notice to the sender, which makes
+    /// it re-resolve and re-send, is the next slice of T-3669.)
+    fn forward_stale(&self, env: &Envelope, f: &wire::Forward, msg: &Msg, who: &str) -> Outcome {
+        let digest = msg.digest();
+        let reason = format!("via={}/{} gen={} id={}", f.from_agent, f.via, f.generation, f.fwd_id);
+        let (id, from, r) = (msg.msg_id.clone(), msg.from.clone(), reason.clone());
+        match self.store.append_event_unless(
+            &msg.conv,
+            crate::forward::FORWARD_STALE,
+            &msg.msg_id,
+            &msg.from,
+            &digest,
+            LineExtra { reason: Some(reason), ..Default::default() },
+            move |ls| ls.iter().any(|l| l.event == crate::forward::FORWARD_STALE && l.msg_id == id && l.sender == from && l.reason.as_deref() == Some(r.as_str())),
+        ) {
+            Ok(Some(_)) => self.alert(
+                "forward-stale",
+                &format!(
+                    "inbox offset {}: {}/{} forwarded by {} for generation {}, but {who}; not handed over here",
+                    env.offset, msg.conv, msg.msg_id, f.from_agent, f.generation
+                ),
+            ),
+            Ok(None) => {}
+            Err(e) => return Outcome::Retry(format!("FORWARD_STALE not recorded: {e}")),
+        }
+        Outcome::Done
+    }
+
+    /// Everything after the signature check, shared by a message posted here and one that
+    /// arrived inside a forward. `direct` is false for a forwarded message: its original
+    /// signature is not kept again (a forward is never forwarded).
+    fn admit(&self, env: &Envelope, msg: Msg, direct: bool) -> Outcome {
         if !name_ok(&msg.conv) || !name_ok(&msg.msg_id) {
             return self.refuse(env, None, "bad-name", "conv or msg_id is not a valid name");
         }
@@ -653,6 +771,15 @@ impl Inner {
         }
         match self.store.put(from, conv, id, &env.payload) {
             Ok(PutOutcome::Stored { .. }) | Ok(PutOutcome::Duplicate { .. }) => {
+                // T-3669: keep the original post's signature, so this message can be forwarded intact
+                // if another agent turns out to hold main. Best effort: without it the message is
+                // simply delivered here, as before, and the forwarder says why.
+                if direct
+                    && let Some(s) = &env.signed
+                    && let Err(e) = crate::forward::keep_original(&self.store, id, &digest, s)
+                {
+                    eprintln!("termlink-sidecar: original signature of {conv}/{id} not kept: {e}");
+                }
                 if let Err(e) = self.report(&msg, STORED) {
                     return Outcome::Retry(e);
                 }

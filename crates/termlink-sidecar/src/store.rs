@@ -821,6 +821,16 @@ impl Store {
         Ok(ClaimOutcome::Won)
     }
 
+    /// T-3669 (E-165): give back a claim just taken, when what it was taken for could not even be
+    /// recorded and nothing left this sidecar. Removing a file needs no disk space, so this works
+    /// on the full disk that made the record fail. Never used once a chain line names the attempt.
+    pub fn unclaim(&self, msg_id: &str, attempt: u32) -> Result<()> {
+        check_name(msg_id)?;
+        fs::remove_file(self.dir.join("claims").join(format!("{msg_id}.{attempt}")))?;
+        fsync_dir(&self.dir.join("claims"))?;
+        Ok(())
+    }
+
     /// Every claim file as (msg_id, attempt).
     pub fn all_claims(&self) -> Result<Vec<(String, u32)>> {
         let mut v = vec![];

@@ -252,7 +252,9 @@ impl Deliverer {
                 continue;
             };
             let has = |ev: &str| lines.iter().any(|l| l.event == ev && own(l) && attempt_of(l) == Some(attempt));
-            if has(CLAIMED) || has(ABSENT) {
+            // T-3669: a claim taken by the forwarder is decided by its FORWARD_INTENT line and the
+            // forwarder's own tick, never closed here as an orphan (the forward may have been stored).
+            if has(CLAIMED) || has(ABSENT) || has(crate::forward::FORWARD_INTENT) {
                 continue;
             }
             let Some(st) = lines.iter().find(|l| l.event == "STORED" && own(l)) else { continue };
@@ -382,6 +384,11 @@ impl Deliverer {
                         .filter(move |l| l.event == ev && own(l) && l.msg_id == st.msg_id && l.sender == st.sender)
                 };
                 if mine(HANDED_OVER).next().is_some() || mine("REFUSED").next().is_some() {
+                    continue;
+                }
+                // T-3669 (ARC4 7.2.c): a copy with an open forward intent or a stored forward is
+                // never handed over here. (Its claim already keeps it out; this says so by name.)
+                if crate::forward::blocks_delivery(&lines, &st.msg_id, &st.sender) {
                     continue;
                 }
                 let Ok(attempts) = self.store.claims_for(&st.msg_id) else { continue };
@@ -567,7 +574,7 @@ impl Deliverer {
             for st in lines.iter().filter(|l| l.event == "STORED" && own(l)) {
                 let done = lines.iter().any(|l| {
                     own(l) && l.msg_id == st.msg_id && l.sender == st.sender && (l.event == HANDED_OVER || l.event == "REFUSED")
-                });
+                }) || crate::forward::state(&lines, &st.msg_id, &st.sender) == crate::forward::State::Forwarded;
                 if done {
                     continue;
                 }

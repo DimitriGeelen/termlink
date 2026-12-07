@@ -1,0 +1,390 @@
+//! T-3669 (arc-011 P-30, B-20; ARC4 7) at L4 on a real hub: forward-once of role mail.
+//!
+//! E-32 (happy path across two sidecars), the E-34 refusals that need a receiver (holder
+//! check, hop rule at Y, exact-instance mail, lease unknown / vacant), E-33.6 (b) (mail stored
+//! while the lease was vacant is forwarded on the first tick after it names another agent),
+//! E-165 (no intent, no forward), and the switch (off: nothing moves).
+//!
+//! Three agents of one project on one throwaway hub: `fx-s` sends, `fx-y` is not main, `fx-x`
+//! holds main. Each has its own store, sender and receiver. The lease VIEW each sidecar reads
+//! is set by the test (as tests/p5_withhold.rs does); the lease protocol itself is covered by
+//! termlink-session's main_lease tests.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use serde_json::{Value, json};
+use termlink_session::main_lease::{Folded, Holder, Row, Timing, View, fold, view};
+use termlink_sidecar::deliver::{Deliverer, Pulled};
+use termlink_sidecar::forward::{self, Forwarder, State};
+use termlink_sidecar::lease::Shared;
+use termlink_sidecar::policy::BuiltIn;
+use termlink_sidecar::pull::{PassResult, ReceiveConfig, Receiver};
+use termlink_sidecar::send::{SendConfig, Sender};
+use termlink_sidecar::store::{Store, now_ms};
+use termlink_sidecar::testkit::Estate;
+use termlink_sidecar::wire::{self, Roster};
+
+fn rpc(e: &Estate, method: &str, params: Value) -> Value {
+    let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+    let resp = rt
+        .block_on(termlink_session::client::rpc_call_addr_with_timeout(&e.hub_addr(), method, params, Duration::from_secs(10)))
+        .unwrap();
+    serde_json::to_value(&resp).unwrap()
+}
+
+struct Side {
+    store: Arc<Store>,
+    sender: Arc<Sender>,
+    rx: Receiver,
+    d: Deliverer,
+    fwd: Forwarder,
+    lease: Arc<Shared>,
+}
+
+/// The project's roster as every sidecar holds it: the three agents, bound by name.
+fn roster(e: &Estate, who: &[&str]) -> Roster {
+    let mut r = Roster::new();
+    for w in who {
+        r.bind(&format!("fx-{w}"), e.identity(w).unwrap().verifying_key());
+    }
+    r
+}
+
+fn side(e: &Estate, id: &str, who: &str, members: &[&str]) -> Side {
+    let agent = format!("fx-{who}");
+    let instance = format!("inst-{who}");
+    let root = e.store_root().join(&instance);
+    std::fs::create_dir_all(&root).unwrap();
+    let store = Arc::new(Store::open(&root, &agent).unwrap());
+    let sender = Arc::new(
+        Sender::new(
+            SendConfig {
+                agent: agent.clone(),
+                instance: instance.clone(),
+                identity: e.identity(who).unwrap(),
+                hub: e.hub_addr(),
+                declared_hub_id: id.to_string(),
+                queue_path: e.root().join(format!("outbox-{instance}.sqlite")),
+                timeout: Duration::from_secs(10),
+                pump_interval: None,
+            },
+            store.clone(),
+        )
+        .unwrap(),
+    );
+    let r = roster(e, members);
+    let rx = Receiver::new(
+        ReceiveConfig {
+            agent: agent.clone(),
+            instance,
+            hub: e.hub_addr(),
+            declared_hub_id: id.to_string(),
+            roster: r.clone(),
+            timeout: Duration::from_secs(10),
+            page: 50,
+            poll_interval: None,
+        },
+        store.clone(),
+        sender.clone(),
+        Box::new(BuiltIn::new(r.clone())),
+    )
+    .unwrap();
+    let lease = Shared::new(Some("proj-p".into()), 15_000);
+    rx.set_lease(lease.clone());
+    let d = Deliverer::new(&agent, store.clone(), Box::new(BuiltIn::new(r.clone())), Some(sender.clone()));
+    let fwd = Forwarder::new(&agent, store.clone(), sender.clone(), lease.clone(), Box::new(BuiltIn::new(r)));
+    Side { store, sender, rx, d, fwd, lease }
+}
+
+fn held_by(session: &str, agent: &str, generation: u64) -> View {
+    let h = Holder { session: session.into(), agent: agent.into(), host: "h".into(), pid: 1, start: 0 };
+    let mut f: Folded = fold(&[]);
+    f.generation = generation;
+    let row = Row { claim_id: "c".into(), claimer: h.claimer(), claimed_at: 0, claimed_until: i64::MAX };
+    view("proj-p", &f, Some(&row), 10, Timing::default())
+}
+
+fn vacant() -> View {
+    view("proj-p", &fold(&[]), None, 10, Timing::default())
+}
+
+/// Everyone's lease view names `agent` as main at `generation`.
+fn lease_on(sides: &[&Side], agent: &str, generation: u64) {
+    for s in sides {
+        s.lease.set(now_ms(), Ok(held_by("S-main", agent, generation)));
+    }
+}
+
+fn on(s: &Side) {
+    std::fs::write(s.store.dir().join(forward::FORWARD_ON_FLAG), b"").unwrap();
+}
+
+struct World {
+    e: Estate,
+    id: String,
+    s: Side,
+    y: Side,
+    x: Side,
+}
+
+fn world() -> World {
+    let e = Estate::create().unwrap();
+    let id = e.hub_id().unwrap();
+    let members = ["s", "y", "x"];
+    let (s, y, x) = (side(&e, &id, "s", &members), side(&e, &id, "y", &members), side(&e, &id, "x", &members));
+    World { e, id, s, y, x }
+}
+
+/// `fx-s` sends role mail to `fx-y`; Y reads its inbox. Returns (conv, msg_id).
+fn send_to_y(w: &World, body: &str) -> (String, String) {
+    let sent = w.s.sender.send("fx-y", "inst-y", None, body, None).expect("send");
+    w.s.sender.pump();
+    assert!(matches!(w.y.rx.pass(), PassResult::CaughtUp { .. }));
+    (sent.conv, sent.msg_id)
+}
+
+fn events(s: &Side, conv: &str, id: &str) -> Vec<String> {
+    s.store.chain_lines(conv).unwrap_or_default().into_iter().filter(|l| l.msg_id == id && l.peer_ts_ms.is_none()).map(|l| l.event).collect()
+}
+
+fn fstate(s: &Side, conv: &str, id: &str, sender_fp: &str) -> State {
+    forward::state(&s.store.chain_lines(conv).unwrap_or_default(), id, sender_fp)
+}
+
+fn frame_ids(p: &Pulled) -> Vec<String> {
+    match p {
+        Pulled::Nothing { .. } => vec![],
+        Pulled::Frame { frame, .. } => frame.msg_ids.clone(),
+    }
+}
+
+/// The posts of `msg_type` on `agent`'s inbox, as the hub holds them.
+fn inbox(w: &World, agent: &str, msg_type: &str) -> Vec<Value> {
+    let r = rpc(&w.e, "channel.subscribe", json!({"topic": format!("inbox:{}/{agent}", w.id), "cursor": 0, "limit": 200}));
+    r["result"]["messages"].as_array().cloned().unwrap_or_default().into_iter().filter(|m| m["msg_type"] == msg_type).collect()
+}
+
+fn payload_of(m: &Value) -> Vec<u8> {
+    use base64::Engine as _;
+    base64::engine::general_purpose::STANDARD.decode(m["payload_b64"].as_str().unwrap()).unwrap()
+}
+
+#[test]
+fn e32_role_mail_is_forwarded_once_and_handed_over_only_at_the_main() {
+    let w = world();
+    let s_fp = w.s.sender.fingerprint().to_owned();
+    lease_on(&[&w.y, &w.x], "fx-x", 7);
+    on(&w.y);
+    let (conv, id) = send_to_y(&w, "role mail for whoever is main");
+    assert!(events(&w.y, &conv, &id).contains(&"STORED".to_string()), "STORED at Y first");
+    let original = payload_of(&inbox(&w, "fx-y", wire::MSG_TYPE)[0]);
+
+    let t = w.y.fwd.tick(now_ms());
+    assert_eq!(t.forwarded, vec![id.clone()], "{t:?}");
+    assert_eq!(fstate(&w.y, &conv, &id, &s_fp), State::Forwarded);
+    assert!(frame_ids(&w.y.d.pull("S-y", "post-tool-use", Some("t1")).unwrap()).is_empty(), "final at Y: never handed over at Y");
+    assert!(w.y.d.pending().is_empty(), "and not counted as waiting mail at Y");
+
+    // exactly one FORWARD on X's inbox, signed by Y, carrying the original bytes and signature
+    let posts = inbox(&w, "fx-x", wire::FORWARD_TYPE);
+    assert_eq!(posts.len(), 1, "{posts:?}");
+    let env: Value = serde_json::from_slice(&payload_of(&posts[0])).unwrap();
+    assert_eq!((env["from_agent"].as_str(), env["via"].as_str(), env["to_agent"].as_str()), (Some("fx-y"), Some("inst-y"), Some("fx-x")));
+    assert_eq!((env["generation"].as_u64(), env["hop"].as_u64()), (Some(7), Some(1)));
+    assert_eq!(posts[0]["sender_id"], w.y.sender.fingerprint(), "the outer signer is Y");
+    {
+        use base64::Engine as _;
+        let inner = base64::engine::general_purpose::STANDARD.decode(env["inner_b64"].as_str().unwrap()).unwrap();
+        assert_eq!(inner, original, "inner bytes equal the original byte for byte");
+    }
+    assert_eq!(env["inner_topic"], format!("inbox:{}/fx-y", w.id), "the inner signature is for the original topic");
+
+    // a second tick posts nothing more
+    assert!(w.y.fwd.tick(now_ms()).forwarded.is_empty());
+    assert_eq!(inbox(&w, "fx-x", wire::FORWARD_TYPE).len(), 1);
+
+    // X admits it as its own message and hands it over once
+    assert!(matches!(w.x.rx.pass(), PassResult::CaughtUp { .. }));
+    let ev = events(&w.x, &conv, &id);
+    assert!(ev.contains(&forward::FORWARD_IN.to_string()) && ev.contains(&"STORED".to_string()), "{ev:?}");
+    let first = w.x.d.pull("S-main", "post-tool-use", Some("t1")).unwrap();
+    assert_eq!(frame_ids(&first), vec![id.clone()], "handed over at X");
+    assert!(frame_ids(&w.x.d.pull("S-main", "post-tool-use", Some("t2")).unwrap()).is_empty(), "once");
+    // what X stored is the sender's message, from the sender
+    let stored = w.x.store.chain_lines(&conv).unwrap().into_iter().find(|l| l.event == "STORED" && l.msg_id == id).unwrap();
+    assert_eq!(stored.sender, s_fp, "the original sender, not the forwarder");
+
+    // the sender hears from X (its stages name X's key), so it can see who has the message
+    w.x.sender.pump();
+    assert!(matches!(w.s.rx.pass(), PassResult::CaughtUp { .. }));
+    let from_x: Vec<String> = w
+        .s
+        .store
+        .chain_lines(&conv)
+        .unwrap()
+        .into_iter()
+        .filter(|l| l.msg_id == id && l.sender == w.x.sender.fingerprint())
+        .map(|l| l.event)
+        .collect();
+    assert!(from_x.contains(&"STORED".to_string()), "X's STORED reaches the sender: {from_x:?}");
+
+    // X never forwards what arrived as a forward, even if the lease later names another agent
+    on(&w.x);
+    lease_on(&[&w.x], "fx-y", 8);
+    // (a fresh copy for this check: the first one is handed over already)
+    let (conv2, id2) = send_to_y(&w, "second role mail");
+    lease_on(&[&w.y], "fx-x", 7);
+    assert_eq!(w.y.fwd.tick(now_ms()).forwarded, vec![id2.clone()]);
+    lease_on(&[&w.x], "fx-x", 7);
+    assert!(matches!(w.x.rx.pass(), PassResult::CaughtUp { .. }));
+    lease_on(&[&w.x], "fx-y", 8);
+    let t = w.x.fwd.tick(now_ms());
+    assert!(t.forwarded.is_empty(), "hop rule: {t:?}");
+    assert!(t.not_forwarded.iter().any(|(i, why)| i == &id2 && why.contains("arrived as a forward")), "{t:?}");
+    assert!(inbox(&w, "fx-y", wire::FORWARD_TYPE).is_empty(), "nothing bounced back to Y");
+    let _ = conv2;
+}
+
+#[test]
+fn nothing_is_forwarded_with_the_switch_off_or_on_a_lease_that_names_no_other_agent() {
+    let w = world();
+    let s_fp = w.s.sender.fingerprint().to_owned();
+    lease_on(&[&w.y, &w.x], "fx-x", 7);
+    let (conv, id) = send_to_y(&w, "waits at Y");
+
+    // switch off: nothing moves, and the tick says why
+    let t = w.y.fwd.tick(now_ms());
+    assert!(t.forwarded.is_empty() && t.idle.as_deref().unwrap_or("").contains("off"), "{t:?}");
+    assert!(inbox(&w, "fx-x", wire::FORWARD_TYPE).is_empty());
+    assert_eq!(w.y.d.pending(), vec![id.clone()], "offerable at Y as before");
+
+    on(&w.y);
+    // E-34 (f): lease unknown, stale, vacant, or held by this agent itself: delivered at Y as before
+    let unknown = Shared::new(Some("proj-p".into()), 15_000);
+    for (label, set) in [
+        ("unknown", Box::new(|| w.y.lease.set(now_ms(), Err("hub down".into()))) as Box<dyn Fn()>),
+        ("stale", Box::new(|| w.y.lease.set(now_ms().saturating_sub(10 * 60_000), Ok(held_by("S-main", "fx-x", 7))))),
+        ("vacant", Box::new(|| w.y.lease.set(now_ms(), Ok(vacant())))),
+        ("own", Box::new(|| w.y.lease.set(now_ms(), Ok(held_by("S-y", "fx-y", 7))))),
+    ] {
+        set();
+        let t = w.y.fwd.tick(now_ms());
+        assert!(t.forwarded.is_empty() && t.idle.is_some(), "{label}: {t:?}");
+        assert_eq!(fstate(&w.y, &conv, &id, &s_fp), State::None, "{label}");
+        assert_eq!(w.y.d.pending(), vec![id.clone()], "{label}: still offerable at Y");
+    }
+    assert!(inbox(&w, "fx-x", wire::FORWARD_TYPE).is_empty());
+    drop(unknown);
+
+    // E-33.6 (b): stored while the lease was vacant, forwarded on the first tick after it names X
+    lease_on(&[&w.y], "fx-x", 9);
+    assert_eq!(w.y.fwd.tick(now_ms()).forwarded, vec![id.clone()]);
+    let env: Value = serde_json::from_slice(&payload_of(&inbox(&w, "fx-x", wire::FORWARD_TYPE)[0])).unwrap();
+    assert_eq!(env["generation"], 9);
+}
+
+#[test]
+fn e34_exact_instance_mail_stays_and_a_forward_for_a_lease_x_does_not_hold_is_not_handed_over() {
+    let w = world();
+    lease_on(&[&w.y, &w.x], "fx-x", 7);
+    on(&w.y);
+
+    // (e) mail of a conversation bound to an exact session of Y is that session's: never forwarded
+    let (conv, id) = send_to_y(&w, "for one exact session");
+    assert!(w.y.d.bind(&conv, "S-y").unwrap());
+    let t = w.y.fwd.tick(now_ms());
+    assert!(t.forwarded.is_empty(), "{t:?}");
+    assert!(t.not_forwarded.iter().any(|(i, why)| i == &id && why.contains("bound to an exact session")), "{t:?}");
+    assert_eq!(frame_ids(&w.y.d.pull("S-y", "post-tool-use", Some("t1")).unwrap()), vec![id], "delivered at Y as addressed");
+
+    // the lease moves between Y's forward and X's read: X is no longer main
+    let (conv2, id2) = send_to_y(&w, "role mail, lease moves in flight");
+    assert_eq!(w.y.fwd.tick(now_ms()).forwarded, vec![id2.clone()]);
+    lease_on(&[&w.x], "fx-z", 8);
+    assert!(matches!(w.x.rx.pass(), PassResult::CaughtUp { .. }));
+    let ev = events(&w.x, &conv2, &id2);
+    assert!(ev.contains(&forward::FORWARD_STALE.to_string()), "{ev:?}");
+    assert!(!ev.contains(&"STORED".to_string()) && !ev.contains(&forward::FORWARD_IN.to_string()), "not admitted at X: {ev:?}");
+    assert!(frame_ids(&w.x.d.pull("S-x", "post-tool-use", Some("t1")).unwrap()).is_empty(), "no hand-over at X");
+    assert!(w.x.store.attention_entries().iter().any(|l| l.contains("forward-stale")), "and it is shown");
+
+    // a lease X cannot read: the forward is not judged, it stays on the hub for the next pass
+    let (conv3, id3) = send_to_y(&w, "role mail, X's lease unknown");
+    lease_on(&[&w.y], "fx-x", 7);
+    assert_eq!(w.y.fwd.tick(now_ms()).forwarded, vec![id3.clone()]);
+    w.x.lease.set(now_ms(), Err("hub down".into()));
+    assert!(matches!(w.x.rx.pass(), PassResult::Stalled { .. }), "held, not dropped");
+    lease_on(&[&w.x], "fx-x", 7);
+    assert!(matches!(w.x.rx.pass(), PassResult::CaughtUp { .. }));
+    assert!(events(&w.x, &conv3, &id3).contains(&"STORED".to_string()), "admitted once the lease is readable");
+    assert_eq!(frame_ids(&w.x.d.pull("S-main", "post-tool-use", Some("t2")).unwrap()), vec![id3]);
+}
+
+#[test]
+fn e34_a_forward_from_outside_the_roster_or_with_a_changed_message_is_refused_at_x() {
+    let w = world();
+    lease_on(&[&w.x], "fx-x", 7);
+    // `fx-c` is not in the project's roster; it has hub access and its own key.
+    let c = side(&w.e, &w.id, "c", &["s", "y", "x", "c"]);
+    let orig = wire::sign(
+        &w.e.identity("s").unwrap(),
+        &format!("inbox:{}/fx-y", w.id),
+        1_800_000_000_000,
+        &wire::Msg {
+            from: w.s.sender.fingerprint().to_owned(),
+            from_agent: "fx-s".into(),
+            from_instance: "inst-s".into(),
+            to_agent: "fx-y".into(),
+            to_instance: "inst-y".into(),
+            conv: "conv-forged".into(),
+            msg_id: "00112233445566778899aabbccddeeff".into(),
+            seq: 0,
+            priority: "0".into(),
+            ts_ms: 1,
+            body: "original".into(),
+        },
+    );
+    // (a) a valid original, wrapped and signed by the project-foreign `fx-c`
+    let by_c = c.sender.wrap_forward("fx-x", 7, now_ms() as i64, &orig);
+    assert_eq!(c.sender.post_forward(&by_c), termlink_sidecar::send::ForwardPost::Stored, "the hub takes the post (cards are not enforced here)");
+    // (b) Y's own envelope around a message with one byte changed
+    let mut flipped = orig.clone();
+    let at = flipped.payload.iter().position(|b| *b == b'o').unwrap();
+    flipped.payload[at] = b'0';
+    let bad = w.y.sender.wrap_forward("fx-x", 7, now_ms() as i64, &flipped);
+    assert_eq!(w.y.sender.post_forward(&bad), termlink_sidecar::send::ForwardPost::Stored);
+
+    assert!(matches!(w.x.rx.pass(), PassResult::CaughtUp { handled: 2 }));
+    assert!(w.x.d.pending().is_empty(), "nothing admitted");
+    assert!(frame_ids(&w.x.d.pull("S-main", "post-tool-use", Some("t1")).unwrap()).is_empty(), "no hand-over");
+    let refused: Vec<String> = w
+        .x
+        .store
+        .conversations()
+        .iter()
+        .flat_map(|c| w.x.store.chain_lines(c).unwrap_or_default())
+        .filter(|l| l.event == "REFUSED")
+        .filter_map(|l| l.reason)
+        .collect();
+    assert!(refused.contains(&"forward-outer".to_string()) && refused.contains(&"forward-inner".to_string()), "each recorded with its reason: {refused:?}");
+    assert_eq!(w.x.store.attention_entries().iter().filter(|l| l.contains("refused")).count(), 2, "and shown");
+}
+
+#[test]
+fn e165_a_forward_intent_that_cannot_be_written_means_no_forward() {
+    let w = world();
+    lease_on(&[&w.y, &w.x], "fx-x", 7);
+    on(&w.y);
+    let (conv, id) = send_to_y(&w, "the chain cannot take the intent");
+    // The chain refuses the next line (the store's own fault injector: the write that a full disk fails).
+    termlink_sidecar::store::arm(termlink_sidecar::store::Step::AppendChain);
+    let t = w.y.fwd.tick(now_ms());
+    termlink_sidecar::store::disarm();
+    assert!(t.forwarded.is_empty() && t.open.is_empty(), "{t:?}");
+    assert!(t.not_forwarded.iter().any(|(i, why)| i == &id && why.contains("intent could not be written")), "the tick says why: {t:?}");
+    assert!(inbox(&w, "fx-x", wire::FORWARD_TYPE).is_empty(), "no FORWARD posted");
+    assert_eq!(fstate(&w.y, &conv, &id, w.s.sender.fingerprint()), State::None);
+    assert_eq!(w.y.d.pending(), vec![id.clone()], "the message is offerable at Y");
+    assert_eq!(frame_ids(&w.y.d.pull("S-y", "post-tool-use", Some("t1")).unwrap()), vec![id], "and can be handed over there");
+}

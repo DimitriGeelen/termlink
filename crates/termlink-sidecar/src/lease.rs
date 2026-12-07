@@ -144,10 +144,31 @@ impl Shared {
         Some((line, v.generation))
     }
 
+    /// T-3669 (P-30, ARC4 7.2): who holds main, for the forward decision. `Unknown` covers not
+    /// read, unreadable and stale; a forwarder forwards only on `Held` by ANOTHER agent, and a
+    /// receiver accepts a forward only while `Held` by its OWN agent.
+    pub fn holder_agent(&self, now: u64) -> HolderRead {
+        let Some(v) = self.fresh(now) else { return HolderRead::Unknown };
+        match &v.holder {
+            None => HolderRead::Vacant,
+            // a holder record without an agent name (a pre-T-3654 claimer) names nobody to forward to
+            Some(h) if h.agent.is_empty() => HolderRead::Unknown,
+            Some(h) => HolderRead::Held { agent: h.agent.clone(), display: h.display(), generation: v.generation },
+        }
+    }
+
     /// True the first time `session` is told about `generation`.
     pub fn tell_once(&self, session: &str, generation: u64) -> bool {
         self.inner.lock().map(|mut g| g.told.insert((session.to_string(), generation))).unwrap_or(false)
     }
+}
+
+/// The lease as the forward decision reads it (T-3669).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HolderRead {
+    Unknown,
+    Vacant,
+    Held { agent: String, display: String, generation: u64 },
 }
 
 /// Read the lease every `every_ms` on its own thread (with its own runtime) until `stop`.

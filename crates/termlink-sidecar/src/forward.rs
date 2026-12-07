@@ -1,0 +1,396 @@
+//! Forward-once of role mail to the main behind another sidecar (T-3669, P-30 / B-20; ARC4 7).
+//!
+//! A sidecar Y holds role mail while the project's main lease names a session of ANOTHER agent
+//! X. Left alone that mail waits at Y for a main that never reads Y's inbox. The forwarder
+//! passes it on exactly once:
+//!
+//! 1. the message is STORED at Y (Y's promise, stays true);
+//! 2. Y takes the message's delivery claim (the same atomic claim a hand-over takes, so a
+//!    message is never both handed over at Y and forwarded);
+//! 3. Y writes the forward INTENT durably (E-165: no intent, no forward);
+//! 4. Y posts a [`wire::Forward`] envelope, signed by Y, carrying the original post unchanged,
+//!    to X's inbox on the home hub;
+//! 5. the hub stored it: Y's copy is FORWARDED, final at Y, never handed over at Y.
+//!
+//! What is never forwarded (ARC4 7.2.d): mail of a conversation bound to an exact session,
+//! a message that itself arrived as a forward (hop rule), and anything while the lease is
+//! unknown, stale, vacant or held by this agent. In those cases delivery at Y is unchanged
+//! and [`Forwarder::last`] says why.
+//!
+//! OFF unless `<store>/forward-on` exists (one-step rollback: remove the file and role mail
+//! waits at the non-main copy again, shown by the waiting-mail signal K-34). ACCEPTING a
+//! forward at X is not behind the flag: a forward that is refused or ignored would be mail
+//! lost after the forwarder marked it final.
+//!
+//! Not built in this slice (tracked on T-3669): the VIA and FORWARD-STALE notices to the
+//! sender, the presence read that resolves an ambiguous post, UNCERTAIN, re-admission.
+
+use crate::lease::HolderRead;
+use crate::policy::Policy;
+use crate::send::{ForwardPost, Sender};
+use crate::store::{ChainLine, ClaimOutcome, LineExtra, Store};
+use crate::wire::{self, Signed};
+use serde_json::{Value, json};
+use std::sync::{Arc, Mutex};
+
+/// The switch: forwarding runs only while this file exists in the store directory.
+pub const FORWARD_ON_FLAG: &str = "forward-on";
+/// Chain events (all on the message's own conversation chain, written by this store).
+pub const FORWARD_INTENT: &str = "FORWARD_INTENT";
+pub const FORWARDED: &str = "FORWARDED";
+pub const FORWARD_ABORTED: &str = "FORWARD_ABORTED";
+/// At the receiving main: this message arrived inside a forward envelope.
+pub const FORWARD_IN: &str = "FORWARD_IN";
+/// At a receiver that is not (or no longer) main: a forward arrived for a lease it does not hold.
+pub const FORWARD_STALE: &str = "FORWARD_STALE";
+/// State prefix under which the original post's signature is kept for a stored message.
+pub const ORIG_PREFIX: &str = "orig-";
+const NONCE: &str = "forward";
+
+/// Where the forward of one message stands at this sidecar.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum State {
+    /// Never forwarded, or the last forward was aborted before anything could have left.
+    None,
+    /// An intent is written and the post is not yet known to be stored.
+    Open { attempt: u32, to_agent: String, generation: u64 },
+    /// The hub stored the forward: final at this copy.
+    Forwarded,
+}
+
+fn own(l: &ChainLine) -> bool {
+    l.peer_ts_ms.is_none()
+}
+
+fn word<'a>(reason: &'a str, key: &str) -> Option<&'a str> {
+    reason.split_whitespace().find_map(|w| w.strip_prefix(key))
+}
+
+/// The forward state of `(msg_id, sender)` from its conversation's chain lines.
+pub fn state(lines: &[ChainLine], msg_id: &str, sender: &str) -> State {
+    let last = lines
+        .iter()
+        .rev()
+        .find(|l| own(l) && l.msg_id == msg_id && l.sender == sender && [FORWARD_INTENT, FORWARDED, FORWARD_ABORTED].contains(&l.event.as_str()));
+    match last {
+        None => State::None,
+        Some(l) if l.event == FORWARDED => State::Forwarded,
+        Some(l) if l.event == FORWARD_ABORTED => State::None,
+        Some(l) => {
+            let r = l.reason.as_deref().unwrap_or("");
+            match (word(r, "attempt=").and_then(|a| a.parse().ok()), word(r, "to="), word(r, "gen=").and_then(|g| g.parse().ok())) {
+                (Some(attempt), Some(to), Some(generation)) => State::Open { attempt, to_agent: to.to_owned(), generation },
+                // an intent line this code cannot read is treated as forwarded: never offered here
+                _ => State::Forwarded,
+            }
+        }
+    }
+}
+
+/// True when this copy must not be handed over here: an open intent or a stored forward.
+pub fn blocks_delivery(lines: &[ChainLine], msg_id: &str, sender: &str) -> bool {
+    state(lines, msg_id, sender) != State::None
+}
+
+/// True when the message reached this sidecar inside a forward envelope (hop rule).
+pub fn arrived_as_forward(lines: &[ChainLine], msg_id: &str, sender: &str) -> bool {
+    lines.iter().any(|l| own(l) && l.event == FORWARD_IN && l.msg_id == msg_id && l.sender == sender)
+}
+
+fn orig_name(msg_id: &str, digest: &str) -> String {
+    format!("{ORIG_PREFIX}{msg_id}-{}", &digest[..digest.len().min(16)])
+}
+
+/// Keep the original post's topic, timestamp, signer key and signature beside the stored
+/// payload, so the message can later be forwarded with its signature intact.
+pub fn keep_original(store: &Store, msg_id: &str, digest: &str, s: &Signed) -> Result<(), String> {
+    let v = json!({"topic": s.topic, "ts_ms": s.ts_ms, "pk": s.signer_pk, "sig": s.sig});
+    store.write_state(&orig_name(msg_id, digest), &v.to_string()).map_err(|e| e.to_string())
+}
+
+/// The original post of a stored message, when its signature was kept.
+pub fn original(store: &Store, msg_id: &str, digest: &str, payload: &[u8]) -> Option<Signed> {
+    let v: Value = serde_json::from_str(&store.read_state(&orig_name(msg_id, digest)).ok()??).ok()?;
+    Some(Signed {
+        topic: v.get("topic")?.as_str()?.to_owned(),
+        ts_ms: v.get("ts_ms")?.as_i64()?,
+        payload: payload.to_vec(),
+        signer_pk: v.get("pk")?.as_str()?.to_owned(),
+        sig: v.get("sig")?.as_str()?.to_owned(),
+    })
+}
+
+/// Is the switch on? A flag that cannot be read counts as OFF: forwarding fails toward the
+/// built behaviour (mail waits at this copy), never toward moving mail on a doubtful switch.
+pub fn enabled(store: &Store) -> bool {
+    std::fs::symlink_metadata(store.dir().join(FORWARD_ON_FLAG)).is_ok()
+}
+
+/// What one tick did.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Tick {
+    pub forwarded: Vec<String>,
+    /// Intents still open after this tick (the post's fate is unknown).
+    pub open: Vec<String>,
+    /// Forwards given up before anything could have left; the message is offerable here again.
+    pub aborted: Vec<String>,
+    /// Role messages left for local delivery, with the reason.
+    pub not_forwarded: Vec<(String, String)>,
+    /// Why nothing was considered at all (switch off, lease not naming another agent).
+    pub idle: Option<String>,
+}
+
+pub struct Forwarder {
+    agent: String,
+    store: Arc<Store>,
+    sender: Arc<Sender>,
+    lease: Arc<crate::lease::Shared>,
+    policy: Box<dyn Policy>,
+    last: Mutex<Option<Tick>>,
+}
+
+const NOT_MAIL: [&str; 2] = [crate::api::ADMIN_CONV, crate::pull::UNPARSED_CONV];
+
+impl Forwarder {
+    pub fn new(agent: &str, store: Arc<Store>, sender: Arc<Sender>, lease: Arc<crate::lease::Shared>, policy: Box<dyn Policy>) -> Self {
+        Forwarder { agent: agent.to_owned(), store, sender, lease, policy, last: Mutex::new(None) }
+    }
+
+    /// The last tick, for `status` ("status says why no forward", E-34 (f), E-165).
+    pub fn last(&self) -> Option<Tick> {
+        self.last.lock().ok().and_then(|g| g.clone())
+    }
+
+    /// `forward` for `status`.
+    pub fn status_view(&self) -> Value {
+        let on = enabled(&self.store);
+        match self.last() {
+            None => json!({"on": on, "last": Value::Null}),
+            Some(t) => json!({
+                "on": on,
+                "idle": t.idle,
+                "forwarded": t.forwarded.len(),
+                "open": t.open,
+                "aborted": t.aborted.len(),
+                "not_forwarded": t.not_forwarded.iter().map(|(id, why)| json!({"msg_id": id, "why": why})).collect::<Vec<_>>(),
+            }),
+        }
+    }
+
+    /// Re-evaluate every stored role message against the lease read now (ARC4 7.2.f): the
+    /// decision is taken each tick, not once, so mail stored while the lease was unknown or
+    /// vacant is forwarded on the first tick after a fresh lease names another agent.
+    pub fn tick(&self, now_ms: u64) -> Tick {
+        let t = self.run(now_ms);
+        if let Ok(mut g) = self.last.lock() {
+            *g = Some(t.clone());
+        }
+        t
+    }
+
+    fn run(&self, now_ms: u64) -> Tick {
+        let mut t = Tick::default();
+        if !enabled(&self.store) {
+            t.idle = Some("forwarding is off (no forward-on flag)".into());
+            return t;
+        }
+        // Intents already open are driven to an answer whatever the lease says now: the post
+        // may have been stored, and only its own target can tell.
+        let target = match self.lease.holder_agent(now_ms) {
+            HolderRead::Held { agent, generation, .. } if agent != self.agent => Some((agent, generation)),
+            HolderRead::Held { .. } => {
+                t.idle = Some("this agent holds main: role mail is delivered here".into());
+                None
+            }
+            HolderRead::Vacant => {
+                t.idle = Some("main is vacant: delivered here as before".into());
+                None
+            }
+            HolderRead::Unknown => {
+                t.idle = Some("the main lease is unknown or stale: delivered here as before".into());
+                None
+            }
+        };
+        for conv in self.store.conversations() {
+            if NOT_MAIL.contains(&conv.as_str()) {
+                continue;
+            }
+            let Ok(lines) = self.store.chain_lines(&conv) else { continue };
+            let bound = self
+                .store
+                .read_state(&format!("{}{conv}", crate::deliver::BOUND_PREFIX))
+                .ok()
+                .flatten()
+                .is_some_and(|s| !s.trim().is_empty());
+            for st in lines.iter().filter(|l| l.event == crate::pull::STORED && own(l)) {
+                let mine = |ev: &str| lines.iter().any(|l| l.event == ev && own(l) && l.msg_id == st.msg_id && l.sender == st.sender);
+                if mine(crate::deliver::HANDED_OVER) || mine(crate::pull::REFUSED) {
+                    continue;
+                }
+                match state(&lines, &st.msg_id, &st.sender) {
+                    State::Forwarded => continue,
+                    State::Open { attempt, to_agent, generation } => {
+                        self.retry(&mut t, &conv, st, attempt, &to_agent, generation, now_ms);
+                        continue;
+                    }
+                    State::None => {}
+                }
+                let Some((to_agent, generation)) = &target else { continue };
+                let mut skip = |why: &str| t.not_forwarded.push((st.msg_id.clone(), why.to_owned()));
+                if bound {
+                    skip("the conversation is bound to an exact session (never forwarded)");
+                    continue;
+                }
+                if arrived_as_forward(&lines, &st.msg_id, &st.sender) {
+                    skip("it arrived as a forward (a forward is never forwarded)");
+                    continue;
+                }
+                let Ok((_, payload)) = self.store.read_record(&conv, st.seq, &st.msg_id) else {
+                    skip("the stored record cannot be read");
+                    continue;
+                };
+                let Ok(msg) = wire::parse_payload(&payload) else {
+                    skip("the stored payload does not parse");
+                    continue;
+                };
+                if msg.from != st.sender || msg.msg_id != st.msg_id {
+                    skip("the stored payload does not match its chain line");
+                    continue;
+                }
+                if crate::revocation::revoked_from(&self.store, &msg.from) {
+                    skip("the sender's key is revoked");
+                    continue;
+                }
+                if self.policy.assess(&msg).withheld.is_some() {
+                    skip("held for or refused by this side's operator");
+                    continue;
+                }
+                let Some(orig) = original(&self.store, &st.msg_id, &st.digest, &payload) else {
+                    skip("its original signature was not kept (stored before forwarding existed)");
+                    continue;
+                };
+                let Ok(attempts) = self.store.claims_for(&st.msg_id) else {
+                    skip("its claims cannot be read");
+                    continue;
+                };
+                let closed: Vec<u32> = lines
+                    .iter()
+                    .filter(|l| l.event == crate::deliver::ABSENT && own(l) && l.msg_id == st.msg_id && l.sender == st.sender)
+                    .filter_map(|l| word(l.reason.as_deref().unwrap_or(""), "attempt=").and_then(|a| a.parse().ok()))
+                    .collect();
+                if attempts.iter().any(|a| !closed.contains(a)) {
+                    skip("a hand-over attempt is open here");
+                    continue;
+                }
+                let attempt = attempts.last().copied().unwrap_or(0) + 1;
+                // The atomic claim: from here no pull can frame this message.
+                match self.store.claim(&st.msg_id, attempt, NONCE, now_ms / 1000) {
+                    Ok(ClaimOutcome::Won) => {}
+                    Ok(ClaimOutcome::Held) => {
+                        skip("a hand-over claimed it first");
+                        continue;
+                    }
+                    Err(e) => {
+                        skip(&format!("the claim could not be written: {e}"));
+                        continue;
+                    }
+                }
+                let f = self.sender.wrap_forward(to_agent, *generation, now_ms as i64, &orig);
+                // E-165: the intent is durable BEFORE anything is posted. If it cannot be written
+                // nothing leaves, the claim is given back and the message stays offerable here.
+                let reason = format!("attempt={attempt} to={to_agent} gen={generation} id={}", f.fwd_id);
+                if let Err(e) = self.line(&conv, FORWARD_INTENT, st, &reason) {
+                    let back = self.store.unclaim(&st.msg_id, attempt);
+                    let why = match back {
+                        Ok(()) => format!("the forward intent could not be written ({e}); nothing was posted"),
+                        Err(u) => format!("the forward intent could not be written ({e}); nothing was posted; the claim could not be given back ({u})"),
+                    };
+                    let _ = self.store.attention_coalesced("forward-intent-unwritten", &st.msg_id, &format!("{conv}/{}: {why}", st.msg_id));
+                    skip(&why);
+                    continue;
+                }
+                match self.sender.post_forward(&f) {
+                    ForwardPost::Stored => self.stored(&mut t, &conv, st, &reason),
+                    // Definitely not stored, and this is the first post of this intent: give up
+                    // cleanly, the message is offerable here again and is re-evaluated next tick.
+                    ForwardPost::Refused(why) | ForwardPost::NotPosted(why) => self.abort(&mut t, &conv, st, attempt, &why),
+                    ForwardPost::Ambiguous(why) => {
+                        let _ = self.store.attention_coalesced(
+                            "forward-unanswered",
+                            &st.msg_id,
+                            &format!("{conv}/{}: forward to {to_agent} posted, no answer ({why}); retried until the hub answers, not offered here", st.msg_id),
+                        );
+                        t.open.push(st.msg_id.clone());
+                    }
+                }
+            }
+        }
+        t
+    }
+
+    /// An open intent: post again to the SAME target with the same idempotency id until the
+    /// hub answers. It is never aborted here: an earlier post may have been stored.
+    #[allow(clippy::too_many_arguments)]
+    fn retry(&self, t: &mut Tick, conv: &str, st: &ChainLine, attempt: u32, to_agent: &str, generation: u64, now_ms: u64) {
+        let orig = self
+            .store
+            .read_record(conv, st.seq, &st.msg_id)
+            .ok()
+            .and_then(|(_, payload)| original(&self.store, &st.msg_id, &st.digest, &payload));
+        let Some(orig) = orig else {
+            let _ = self.store.attention_coalesced(
+                "forward-unresolved",
+                &st.msg_id,
+                &format!("{conv}/{}: an open forward to {to_agent} cannot be retried (record or signature unreadable); not offered here", st.msg_id),
+            );
+            t.open.push(st.msg_id.clone());
+            return;
+        };
+        let f = self.sender.wrap_forward(to_agent, generation, now_ms as i64, &orig);
+        let reason = format!("attempt={attempt} to={to_agent} gen={generation} id={}", f.fwd_id);
+        match self.sender.post_forward(&f) {
+            ForwardPost::Stored => self.stored(t, conv, st, &reason),
+            ForwardPost::Refused(why) | ForwardPost::NotPosted(why) | ForwardPost::Ambiguous(why) => {
+                let _ = self.store.attention_coalesced(
+                    "forward-unanswered",
+                    &st.msg_id,
+                    &format!("{conv}/{}: forward to {to_agent} still without a stored answer ({why}); not offered here", st.msg_id),
+                );
+                t.open.push(st.msg_id.clone());
+            }
+        }
+    }
+
+    fn stored(&self, t: &mut Tick, conv: &str, st: &ChainLine, reason: &str) {
+        match self.line(conv, FORWARDED, st, reason) {
+            Ok(()) => t.forwarded.push(st.msg_id.clone()),
+            // The hub has it; only this copy's line is missing. The intent stays open, the next
+            // tick posts again (the same id) and writes the line. Never offered here meanwhile.
+            Err(_) => t.open.push(st.msg_id.clone()),
+        }
+    }
+
+    fn abort(&self, t: &mut Tick, conv: &str, st: &ChainLine, attempt: u32, why: &str) {
+        let short: String = why.chars().take(120).collect();
+        // ABORTED first: it is what turns the forward state back to None. ABSENT then closes the
+        // claim's attempt so a hand-over can take the message. If either line cannot be written
+        // the message stays not offered (fail closed) and the next tick retries the post.
+        let done = self
+            .line(conv, FORWARD_ABORTED, st, &format!("attempt={attempt} {short}"))
+            .and_then(|()| self.line(conv, crate::deliver::ABSENT, st, &format!("attempt={attempt} forward aborted, nothing was posted")));
+        match done {
+            Ok(()) => t.aborted.push(st.msg_id.clone()),
+            Err(_) => t.open.push(st.msg_id.clone()),
+        }
+    }
+
+    fn line(&self, conv: &str, event: &str, st: &ChainLine, reason: &str) -> Result<(), String> {
+        let (id, from, ev, why) = (st.msg_id.clone(), st.sender.clone(), event.to_owned(), reason.to_owned());
+        self.store
+            .append_event_unless(conv, event, &st.msg_id, &st.sender, &st.digest, LineExtra { reason: Some(reason.to_owned()), ..Default::default() }, move |ls| {
+                ls.iter().any(|l| l.event == ev && l.msg_id == id && l.sender == from && l.reason.as_deref() == Some(why.as_str()))
+            })
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    }
+}
