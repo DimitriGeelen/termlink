@@ -194,6 +194,9 @@ pub struct Deliverer {
     projects_root: Option<PathBuf>,
     /// B-27: hand-overs move the session's S3.
     meter: Option<Arc<crate::meter::Meter>>,
+    /// T-3669: with the forwarder's gate, role mail the forwarder will move is not offered here
+    /// (`forward::reserved`).
+    forward_gate: std::sync::Mutex<Option<Arc<crate::forward::Gate>>>,
 }
 
 /// Longest a ready flag counts (FC-5): older reads not ready.
@@ -219,7 +222,7 @@ fn own(l: &ChainLine) -> bool {
 
 impl Deliverer {
     pub fn new(agent: &str, store: Arc<Store>, policy: Box<dyn Policy>, sender: Option<Arc<Sender>>) -> Self {
-        let d = Deliverer { agent: agent.to_owned(), store, policy, sender, projects_root: None, meter: None };
+        let d = Deliverer { agent: agent.to_owned(), store, policy, sender, projects_root: None, meter: None, forward_gate: std::sync::Mutex::new(None) };
         if let Err(e) = d.recover() {
             let _ = d.store.attention("deliver-recovery", &e);
         }
@@ -318,6 +321,14 @@ impl Deliverer {
         self
     }
 
+    /// T-3669: ask this sidecar's forwarder gate, so a role message the forwarder will move is
+    /// left for it.
+    pub fn set_forward_gate(&self, gate: Arc<crate::forward::Gate>) {
+        if let Ok(mut g) = self.forward_gate.lock() {
+            *g = Some(gate);
+        }
+    }
+
     /// B-27: report each hand-over to the activity meter (S3).
     pub fn with_meter(mut self, meter: Arc<crate::meter::Meter>) -> Self {
         self.meter = Some(meter);
@@ -372,11 +383,13 @@ impl Deliverer {
     /// oldest first).
     fn candidates(&self) -> Vec<Candidate> {
         let mut out = vec![];
+        let forward_gate = self.forward_gate.lock().ok().and_then(|g| g.clone());
         for conv in self.store.conversations() {
             if NOT_MAIL.contains(&conv.as_str()) {
                 continue;
             }
             let Ok(lines) = self.store.chain_lines(&conv) else { continue };
+            let bound = forward_gate.is_some() && self.bound_session(&conv).is_some();
             for st in lines.iter().filter(|l| l.event == "STORED" && own(l)) {
                 let mine = |ev: &'static str| {
                     lines
@@ -389,6 +402,13 @@ impl Deliverer {
                 // T-3669 (ARC4 7.2.c): a copy with an open forward intent or a stored forward is
                 // never handed over here. (Its claim already keeps it out; this says so by name.)
                 if crate::forward::blocks_delivery(&lines, &st.msg_id, &st.sender) {
+                    continue;
+                }
+                // T-3669: forwarding is on and the lease names another agent as main: this role
+                // message is the forwarder's to move, not this agent's session's to take.
+                if let Some(gate) = &forward_gate
+                    && gate.reserved(&self.store, crate::store::now_ms(), bound, &lines, st)
+                {
                     continue;
                 }
                 let Ok(attempts) = self.store.claims_for(&st.msg_id) else { continue };

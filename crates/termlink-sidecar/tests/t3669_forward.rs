@@ -94,6 +94,7 @@ fn side(e: &Estate, id: &str, who: &str, members: &[&str]) -> Side {
     rx.set_lease(lease.clone());
     let d = Deliverer::new(&agent, store.clone(), Box::new(BuiltIn::new(r.clone())), Some(sender.clone()));
     let fwd = Forwarder::new(&agent, store.clone(), sender.clone(), lease.clone(), Box::new(BuiltIn::new(r)));
+    d.set_forward_gate(fwd.gate());
     Side { store, sender, rx, d, fwd, lease }
 }
 
@@ -608,6 +609,59 @@ fn a_forward_with_no_answer_for_a_minute_is_uncertain_and_never_offered_locally(
     assert_eq!(w.y.fwd.tick(late + 2_000).forwarded, vec![id.clone()]);
     assert!(matches!(w.x.rx.pass(), PassResult::CaughtUp { .. }));
     assert_eq!(frame_ids(&w.x.d.pull("S-main", "post-tool-use", Some("t1")).unwrap()), vec![id]);
+}
+
+/// With forwarding on and the lease on another agent, the agent's own session (which pulls at
+/// every tool call) must not take role mail before the forwarder's tick: without that nothing
+/// would be forwarded in practice. Off, vacant or unknown: delivered here as before.
+#[test]
+fn the_non_main_agents_own_session_leaves_role_mail_for_the_forwarder() {
+    let w = world();
+    lease_on(&[&w.y, &w.x], "fx-x", 7);
+    on(&w.y);
+    let (_, id) = send_to_y(&w, "the session pulls before the forwarder ticks");
+    assert!(frame_ids(&w.y.d.pull("S-y", "post-tool-use", Some("t1")).unwrap()).is_empty(), "left for the forwarder");
+    assert!(w.y.d.pending().is_empty(), "and not counted as offerable at Y");
+    assert_eq!(w.y.fwd.tick(now_ms()).forwarded, vec![id]);
+
+    // the lease is vacant: nothing is reserved, the next message is handed over at Y
+    for s in [&w.y, &w.x] {
+        s.lease.set(now_ms(), Ok(vacant()));
+    }
+    let (_, id2) = send_to_y(&w, "main is vacant");
+    assert_eq!(frame_ids(&w.y.d.pull("S-y", "post-tool-use", Some("t2")).unwrap()), vec![id2]);
+
+    // the switch is off: the same
+    lease_on(&[&w.y, &w.x], "fx-x", 7);
+    std::fs::remove_file(w.y.store.dir().join(forward::FORWARD_ON_FLAG)).unwrap();
+    let (_, id3) = send_to_y(&w, "forwarding is off");
+    assert_eq!(frame_ids(&w.y.d.pull("S-y", "post-tool-use", Some("t3")).unwrap()), vec![id3]);
+}
+
+/// A forward the hub refuses is tried three times, then the message is delivered at Y and shown:
+/// never left between "claimed" and "given up" with no copy anyone is offered.
+#[test]
+fn a_forward_refused_three_times_is_delivered_at_the_forwarder() {
+    let _fault = FaultGuard;
+    let w = world();
+    lease_on(&[&w.y, &w.x], "fx-x", 7);
+    on(&w.y);
+    let (conv, id) = send_to_y(&w, "the hub refuses the forward");
+    termlink_sidecar::send::arm_forward_fault(3);
+    for round in 1..=forward::MAX_ABORTS {
+        let t = w.y.fwd.tick(now_ms());
+        assert_eq!(t.aborted, vec![id.clone()], "round {round}: {t:?}");
+        if round < forward::MAX_ABORTS {
+            assert!(frame_ids(&w.y.d.pull("S-y", "post-tool-use", Some(&format!("t{round}"))).unwrap()).is_empty(), "round {round}: still the forwarder's");
+        }
+    }
+    let t = w.y.fwd.tick(now_ms());
+    assert!(t.aborted.is_empty() && t.forwarded.is_empty(), "{t:?}");
+    assert!(t.not_forwarded.iter().any(|(i, why)| i == &id && why.contains("could not be posted")), "{t:?}");
+    assert!(w.y.store.attention_entries().iter().any(|l| l.contains("forward-limit")), "shown");
+    assert_eq!(count(&w.y, &conv, &id, forward::FORWARD_ABORTED), forward::MAX_ABORTS);
+    assert_eq!(frame_ids(&w.y.d.pull("S-y", "post-tool-use", Some("t9")).unwrap()), vec![id], "delivered at Y");
+    assert!(inbox(&w, "fx-x", wire::FORWARD_TYPE).is_empty(), "nothing reached X");
 }
 
 /// The forward-post fault seam is per thread; a test that arms it disarms on drop even when it fails.

@@ -203,7 +203,7 @@ struct PumpMemory {
 
 // T-3669 test seam (the `failpoints` feature only): make forward posts end without an answer.
 // `1` = the post is sent and stored, the reply is lost (E-35.6); `2` = nothing is sent and no
-// answer comes (a hub that hangs). `0` = off.
+// answer comes (a hub that hangs); `3` = the hub refuses the post (definitely not stored). `0` = off.
 // Per thread, so a test that arms it cannot affect another test running beside it.
 #[cfg(feature = "failpoints")]
 thread_local! {
@@ -633,6 +633,9 @@ impl Inner {
         let fault = forward_fault();
         if fault == 2 {
             return ForwardPost::Ambiguous("test seam: no answer".into());
+        }
+        if fault == 3 {
+            return ForwardPost::Refused("test seam: refused".into());
         }
         match self.rpc(method::CHANNEL_POST, post_params(&post)) {
             Ok(_) if fault == 1 => ForwardPost::Ambiguous("test seam: the reply was lost".into()),
