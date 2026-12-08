@@ -27,7 +27,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use serde_json::json;
-use termlink_session::main_lease::{Folded, Holder, Row, Timing, View, fold, view};
+use termlink_session::main_lease::{Folded, Holder, LeaseClient, Row, Timing, Verdict, View, fold, view};
 use termlink_sidecar::deliver::{self, Deliverer, Pulled};
 use termlink_sidecar::forward::{self, Forwarder};
 use termlink_sidecar::lease::Shared;
@@ -124,6 +124,25 @@ fn side(e: &Estate, id: &str, who: &str, transcript: Option<&Path>) -> Side {
     Side { store, sender, rx, d, fwd, lease }
 }
 
+const PROJECT: &str = "proj-p";
+
+fn holder(who: &str) -> Holder {
+    Holder { session: session(who), agent: format!("fx-{who}"), host: "h".into(), pid: 1, start: 0 }
+}
+
+/// A really claimed lease: the main-lease topic on the run's hub, claimed, renewed and released
+/// through the same client the `termlink main` verbs use.
+struct RealLease {
+    rt: tokio::runtime::Runtime,
+    timing: Timing,
+}
+
+impl RealLease {
+    fn client(&self, e: &Estate, who: Option<&str>) -> LeaseClient {
+        LeaseClient { addr: e.hub_addr(), auth: None, identity: who.map(|w| e.identity(w).unwrap()), timing: self.timing, obligation_topics: vec![] }
+    }
+}
+
 fn held_by(holder: &str, generation: u64) -> View {
     let h = Holder { session: session(holder), agent: format!("fx-{holder}"), host: "h".into(), pid: 1, start: 0 };
     let mut f: Folded = fold(&[]);
@@ -208,6 +227,9 @@ struct Run {
     /// the true main moves every this many messages; a forced restart every `kill_every`
     move_every: u64,
     kill_every: u64,
+    real: Option<RealLease>,
+    /// real lease only: released, the next holder's claim not yet granted
+    pending_holder: Option<&'static str>,
 }
 
 fn disarm_all() {
@@ -248,6 +270,8 @@ impl Run {
             op_ms: BTreeMap::new(),
             move_every,
             kill_every,
+            real: None,
+            pending_holder: None,
         }
     }
 
@@ -263,8 +287,54 @@ impl Run {
         }
     }
 
-    fn lease_read(&self, i: usize) {
-        self.agents[i].s().lease.set(now_ms(), Ok(held_by(self.truth.0, self.truth.1)));
+    /// One lease read of this sidecar. With a real lease: what the hub's main-lease topic says now
+    /// (the holder first renews, as its prompts would). Otherwise the view the test dictates.
+    fn lease_read(&mut self, i: usize) {
+        if self.real.is_none() {
+            self.agents[i].s().lease.set(now_ms(), Ok(held_by(self.truth.0, self.truth.1)));
+            return;
+        }
+        self.real_step();
+        let real = self.real.as_ref().unwrap();
+        let who = self.agents[i].who;
+        if self.truth.0 == who {
+            let o = real.rt.block_on(real.client(&self.e, Some(who)).claim(PROJECT, &holder(who)));
+            assert_eq!(o.verdict, Verdict::Main, "the holder's renewal: {}", o.message);
+        }
+        let o = real.rt.block_on(real.client(&self.e, None).status(PROJECT, None));
+        match o.view {
+            Some(v) => self.agents[i].s().lease.set(now_ms(), Ok(v)),
+            None => self.agents[i].s().lease.set(now_ms(), Err(o.message)),
+        }
+    }
+
+    /// With a real lease: a move is the holder's release followed by the next agent's claim, which
+    /// the lease's own rules may make wait. Until it is taken nobody is main.
+    fn real_step(&mut self) {
+        let Some(next) = self.pending_holder else { return };
+        let real = self.real.as_ref().unwrap();
+        let o = real.rt.block_on(real.client(&self.e, Some(next)).claim(PROJECT, &holder(next)));
+        if o.verdict == Verdict::Main {
+            self.truth = (next, o.view.map(|v| v.generation).unwrap_or(0));
+            self.pending_holder = None;
+            self.c.lease_moves += 1;
+        }
+    }
+
+    fn move_main(&mut self, next: &'static str) {
+        let Some(real) = &self.real else {
+            self.truth = (next, self.truth.1 + 1);
+            self.c.lease_moves += 1;
+            return;
+        };
+        if self.pending_holder.is_some() || next == self.truth.0 {
+            return;
+        }
+        let old = self.truth.0;
+        let o = real.rt.block_on(real.client(&self.e, Some(old)).release(PROJECT, &holder(old)));
+        assert_eq!(o.action, "released", "{}", o.message);
+        self.truth = ("", self.truth.1);
+        self.pending_holder = Some(next);
     }
 
     fn store_kill(&mut self, pct: u64) -> bool {
@@ -290,8 +360,7 @@ impl Run {
                 } else {
                     "x"
                 };
-                self.truth = (next, self.truth.1 + 1);
-                self.c.lease_moves += 1;
+                self.move_main(next);
             }
             if n > 0 && n.is_multiple_of(self.kill_every) && self.faults {
                 let i = self.rng.below(3) as usize;
@@ -645,7 +714,22 @@ impl Run {
 }
 
 fn prove(target: u64, seed: u64, move_every: u64, kill_every: u64) -> serde_json::Value {
+    prove_on(target, seed, move_every, kill_every, false)
+}
+
+fn prove_on(target: u64, seed: u64, move_every: u64, kill_every: u64, real: bool) -> serde_json::Value {
     let mut run = Run::new(seed, move_every, kill_every);
+    if real {
+        // short waits between a release and the next claim; the lease itself outlives the gaps between renewals
+        let lease = RealLease {
+            rt: tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap(),
+            timing: Timing { lease_ms: 120_000, quiet_ms: 300, cooldown_ms: 300 },
+        };
+        let o = lease.rt.block_on(lease.client(&run.e, Some("x")).claim(PROJECT, &holder("x")));
+        assert_eq!(o.verdict, Verdict::Main, "first claim: {}", o.message);
+        run.truth = ("x", o.view.map(|v| v.generation).unwrap_or(0));
+        run.real = Some(lease);
+    }
     for i in 0..3 {
         run.lease_read(i);
     }
@@ -658,6 +742,19 @@ fn prove(target: u64, seed: u64, move_every: u64, kill_every: u64) -> serde_json
     let r = run.report(seed);
     println!("SOAK-E35 {r}");
     r
+}
+
+/// The same run on a really claimed lease: every sidecar's view is a read of the hub's main-lease
+/// topic, and the main moves by release and claim.
+#[test]
+#[ignore = "proving run on a real lease; run with --release -- --ignored --nocapture"]
+fn soak_e35_real_lease_none_handed_over_twice_none_lost() {
+    let target: u64 = std::env::var("T3669_FORWARDS").ok().and_then(|s| s.parse().ok()).unwrap_or(300);
+    let seed: u64 = std::env::var("T3669_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(20261208);
+    let r = prove_on(target, seed, 50, 100, true);
+    assert_clean(&r);
+    assert!(r["messages_forwarded"].as_u64().unwrap() >= target, "{r}");
+    assert!(r["lease_moves"].as_u64().unwrap() >= target / 100, "{r}");
 }
 
 fn assert_clean(r: &serde_json::Value) {

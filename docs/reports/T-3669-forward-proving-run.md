@@ -14,7 +14,7 @@ steps, deliver kill points, forward kill points, forced and plain restarts, forw
 lost, posts with no answer (some past the one-minute deadline), posts the hub refuses, frames the harness
 drops. A message counts as handed over when its frame is in a session transcript.
 
-Limits: the lease VIEW is set by the test, not read from a claimed lease (that run is still owed).
+Limits: in the 1000-forward runs the lease VIEW is set by the test; the run on a really claimed lease is below.
 Kills are at the listed kill points and at step boundaries, not at arbitrary instructions. One seed.
 
 ## Results
@@ -29,6 +29,22 @@ Run 3 also: chains broken 0; record with other than one HANDED_OVER 0; stored fo
 (E-143); sender record without exactly one HANDED_OVER 0; 254 messages reopened after a stale forward;
 126 messages UNCERTAIN at some point, all settled. Raw result lines: `.context/working/t3669/soak-1000*.log`
 (not committed).
+
+## Run on a really claimed lease
+
+`cargo test -p termlink-sidecar --release --test t3669_forward_soak soak_e35_real -- --ignored --nocapture`
+(default 300 forwards). Every sidecar's view is a read of the hub's main-lease topic through the client
+the `termlink main` verbs use; the main moves by the holder's release and the next agent's claim (lease
+120 s, quiet and cooldown 300 ms, the holder renews at its lease reads); between the two nobody is main.
+
+| build | messages | forwarded | real lease moves | kills | lost replies (messages) | handed over twice | lost after STORED |
+|---|---|---|---|---|---|---|---|
+| c9ded34e9 + this test | 412 | 312 | 8 | 43 | 63 | 0 | 0 |
+
+Also 0 broken chains, 0 stored forwards without VIA, 0 sender records without exactly one HANDED_OVER;
+25 messages reopened after a stale forward; 141 handed over, once each, at an agent that was not main at
+that moment (100 in total at the forwarder Y, which includes the vacant gaps between release and claim).
+Limit: three sidecars in one test process on a throwaway hub, not the installed daemons.
 
 ## The defect the run found
 
