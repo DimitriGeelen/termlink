@@ -45,7 +45,7 @@ depends_on: [T-3704, T-3696, T-3695]
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-11-03T20:28:11Z
-last_update: 2026-12-08T18:51:09Z
+last_update: 2026-12-08T19:47:12Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -450,6 +450,14 @@ Unblocks: P-36 (T-3715, live), P-57 (T-3730).
      so `fw inception decide` (lib/inception.sh) finds the anchor heading
      without auto-creating; T-1832 added auto-create as fallback for
      legacy tasks lacking this section. -->
+
+### 2026-12-08 — proving run E-35 (operator: "A", start the proving run now); evidence in docs/reports/T-3669-forward-proving-run.md
+- **Result on the fixed build (f36f605b4):** 1471 messages, 1011 forwarded, 29 lease moves, 159 kills, 241 messages with a lost reply: 0 handed over twice, 0 lost, chains intact, every stored forward has its VIA.
+- **Defect found by the run (runs 1 and 2 on the earlier build lost 1 of 1211 and 20 of 1351):** a FORWARD_STALE notice that arrived while the forwarder's own post was unanswered was consumed and dropped. Agent's choice of fix: the notice is kept (the receive pass stalls on it) until the forwarder's tick settles the post. Rejected: recording FORWARDED from the notice itself (the VIA notice for that forward would then never be sent, E-143).
+- **Agent's change, not ruled by the operator (slice 4, 4acf7d4fe):** with forwarding on and the lease on another agent, the hand-over at the non-main agent leaves role mail for the forwarder (`forward::reserved`); before it, that agent's own session took the mail at its next tool call. Added with it: three refused posts, then delivered at the forwarder (MAX_ABORTS).
+- **Controls:** 1 of 4 mutants caught by this run (A: stale forward also admitted, 7 doubles). B, D survive because another layer prevents the damage; F survives at 150 forwards and is caught by the slice-2 test.
+- **Still owed:** a run on a really claimed lease (the view is set by the test); E-143 as a daily monitor; the two design change requests.
+- **Observation:** 317 of 1471 were handed over, once each, at an agent that was not the true main at that moment (unknown lease after a restart, lagging view, a main that lost the lease after admitting a forward).
 
 ## Updates
 

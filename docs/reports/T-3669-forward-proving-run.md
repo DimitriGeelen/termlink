@@ -1,0 +1,66 @@
+# T-3669 forward-once: proving run (E-35, H-24 forward part)
+
+Date: 2026-12-08. Test: `crates/termlink-sidecar/tests/t3669_forward_soak.rs`.
+Command: `cargo build -p termlink && cargo test -p termlink-sidecar --release --test t3669_forward_soak soak_e35 -- --ignored --nocapture`
+(`T3669_FORWARDS`, `T3669_SEED` override size and seed; default 1000 and 20261208).
+
+## What the run does
+
+One throwaway hub. `fx-s` sends role mail to `fx-y`. `fx-y`, `fx-x`, `fx-z` are three agents of one
+project, each with its own store, sender, receiver, deliverer, forwarder (forwarding on) and session
+transcript. The true main moves every 50 messages; each sidecar learns of it at its own next lease read.
+A kill drops the sidecar's objects where they stand and reopens them from disk. Faults: store write
+steps, deliver kill points, forward kill points, forced and plain restarts, forward posts whose reply is
+lost, posts with no answer (some past the one-minute deadline), posts the hub refuses, frames the harness
+drops. A message counts as handed over when its frame is in a session transcript.
+
+Limits: the lease VIEW is set by the test, not read from a claimed lease (that run is still owed).
+Kills are at the listed kill points and at step boundaries, not at arbitrary instructions. One seed.
+
+## Results
+
+| run | build | messages | forwarded | lease moves | kills | lost replies (messages) | handed over twice | lost after STORED |
+|---|---|---|---|---|---|---|---|---|
+| 1 | before the fix | 1211 | 1010 | 24 | 156 | 205 | 0 | **1** |
+| 2 | before the fix | 1351 | 1005 | 27 | 205 | 131 | 0 | **20** |
+| 3 | fixed (f36f605b4) | 1471 | 1011 | 29 | 159 | 241 | 0 | 0 |
+
+Run 3 also: chains broken 0; record with other than one HANDED_OVER 0; stored forward without VIA 0
+(E-143); sender record without exactly one HANDED_OVER 0; 254 messages reopened after a stale forward;
+126 messages UNCERTAIN at some point, all settled. Raw result lines: `.context/working/t3669/soak-1000*.log`
+(not committed).
+
+## The defect the run found
+
+A FORWARD_STALE notice reached the forwarder while its own post of that forward was still unanswered
+(reply lost). The forwarder had no FORWARDED line for the named id, treated the notice as not its own
+and consumed it. Its next tick recorded the forward as final at an agent that had already turned it
+away. All 21 losses of runs 1 and 2 show this record (run 2 dumped each: `stage-ignored` at the
+forwarder, FORWARD_STALE at the target, no FORWARD_READMIT). Fix: the notice is kept (the pass stalls on
+it) until the forwarder settles the post, then the copy is reopened. Test:
+`a_stale_notice_that_arrives_while_the_forward_post_is_unanswered_is_not_dropped` (fails before, passes after).
+
+## Found while designing the run (slice 4, 4acf7d4fe)
+
+With forwarding on and the lease on another agent, the agent's own session pulled role mail at its next
+tool call, before the forwarder's 30 s tick. The hand-over now leaves such mail for the forwarder
+(`forward::reserved`). Local delivery remains for: unknown, stale or vacant lease; switch off; an
+unwritable intent (E-165); three stale reopenings; three refused posts.
+
+## Control mutants (150 forwards each)
+
+| mutant | result |
+|---|---|
+| A: a stale forward is also admitted at the old main (E-35.5) | caught: 7 handed over twice |
+| B: at the deadline the forward is abandoned and offered at the forwarder (E-35.6 control) | survived: the copy stays reserved for the forwarder, is forwarded under a new id, the main drops the repeat |
+| D: start-up recovery closes forward claims as orphans | survived: the open intent blocks local hand-over anyway |
+| F: forward id without the attempt number | survived at this size (needs a re-forward to the same agent and generation); caught by the slice-2 test |
+
+Only A counts as a caught control for this run.
+
+## Observation, not a failure
+
+In run 3, 317 of 1471 messages were handed over at an agent that was not the true main at that moment
+(477 in total at the forwarder Y). Each was handed over exactly once. Causes: a restarted sidecar whose
+lease is still unknown delivers locally; a view that lags the true main; a message admitted at a main
+that then lost the lease (a forward is never forwarded again).
