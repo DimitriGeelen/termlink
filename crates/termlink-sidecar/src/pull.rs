@@ -1010,7 +1010,27 @@ impl Inner {
             .rev()
             .filter(|l| l.peer_ts_ms.is_none() && l.event == crate::forward::FORWARDED && l.msg_id == st.msg_id && l.sender == stored.sender)
             .find(|l| l.reason.as_deref().is_some_and(|r| r.split_whitespace().any(|w| w.strip_prefix("id=") == Some(about))));
-        let Some(named) = named else { return Ok(false) };
+        let Some(named) = named else {
+            // The notice names a forward this copy has not recorded as stored: its post is still
+            // unanswered here (the reply was lost) while the target has already read it. The
+            // notice is kept, not consumed: the forwarder's next tick records the forward, and
+            // the next pass reopens it. Dropped, the forward would become final at an agent that
+            // turned it away (proving run E-35: 1 of 1211 lost this way).
+            let open_intent = lines.iter().any(|l| {
+                l.peer_ts_ms.is_none()
+                    && l.event == crate::forward::FORWARD_INTENT
+                    && l.msg_id == st.msg_id
+                    && l.sender == stored.sender
+                    && l.reason.as_deref().is_some_and(|r| {
+                        let has = |k: &str, v: &str| r.split_whitespace().any(|w| w.strip_prefix(k) == Some(v));
+                        has("id=", about) && has("to=", &st.from_agent)
+                    })
+            });
+            if open_intent && matches!(crate::forward::state(&lines, &st.msg_id, &stored.sender), crate::forward::State::Open { .. }) {
+                return Err(format!("FORWARD_STALE for {}/{} names a forward whose post is still unanswered here; kept until the forwarder settles it", st.conv, st.msg_id));
+            }
+            return Ok(false);
+        };
         let r = named.reason.clone().unwrap_or_default();
         let word = |k: &str| r.split_whitespace().find_map(|w| w.strip_prefix(k)).map(str::to_owned);
         // only the agent the forward went to may reopen it

@@ -664,6 +664,43 @@ fn a_forward_refused_three_times_is_delivered_at_the_forwarder() {
     assert!(inbox(&w, "fx-x", wire::FORWARD_TYPE).is_empty(), "nothing reached X");
 }
 
+/// Found by the proving run (1 of 1211 lost): the reply to Y's forward post is lost, so Y's intent
+/// is still open when X, which no longer holds main, reports the forward stale. The notice names a
+/// forward Y has not recorded as stored yet. It must not be dropped: Y's next tick would record the
+/// forward as final at an agent that already turned it away, and nobody would ever hand it over.
+#[test]
+fn a_stale_notice_that_arrives_while_the_forward_post_is_unanswered_is_not_dropped() {
+    let _fault = FaultGuard;
+    let w = world();
+    let s_fp = w.s.sender.fingerprint().to_owned();
+    lease_on(&[&w.y, &w.x, &w.z], "fx-x", 7);
+    on(&w.y);
+    let (conv, id) = send_to_y(&w, "stale notice before the forwarder knows its post was stored");
+    termlink_sidecar::send::arm_forward_fault(1);
+    assert_eq!(w.y.fwd.tick(now_ms()).open, vec![id.clone()]);
+    termlink_sidecar::send::arm_forward_fault(0);
+    // the main moves; X reads the forward, turns it away and tells Y
+    lease_on(&[&w.x, &w.z], "fx-z", 8);
+    assert!(matches!(w.x.rx.pass(), PassResult::CaughtUp { .. }));
+    assert_eq!(count(&w.x, &conv, &id, forward::FORWARD_STALE), 1);
+    w.x.sender.pump();
+    // Y cannot act on the notice yet (its intent is open): the notice waits, it is not consumed
+    assert!(matches!(w.y.rx.pass(), PassResult::Stalled { .. }), "the notice is kept for the next pass");
+    assert_eq!(count(&w.y, &conv, &id, forward::FORWARD_READMIT), 0);
+    // Y's next tick learns the post was stored; the waiting notice then reopens the copy
+    assert_eq!(w.y.fwd.tick(now_ms()).forwarded, vec![id.clone()]);
+    assert!(matches!(w.y.rx.pass(), PassResult::CaughtUp { .. }));
+    assert_eq!(count(&w.y, &conv, &id, forward::FORWARD_READMIT), 1, "{:?}", events(&w.y, &conv, &id));
+    assert_eq!(fstate(&w.y, &conv, &id, &s_fp), State::None);
+    std::thread::sleep(Duration::from_millis(3));
+    lease_on(&[&w.y], "fx-z", 8);
+    assert_eq!(w.y.fwd.tick(now_ms()).forwarded, vec![id.clone()]);
+    assert!(matches!(w.z.rx.pass(), PassResult::CaughtUp { .. }));
+    assert_eq!(frame_ids(&w.z.d.pull("S-main", "post-tool-use", Some("t1")).unwrap()), vec![id], "handed over once, at the new main");
+    assert!(frame_ids(&w.x.d.pull("S-x", "post-tool-use", Some("t2")).unwrap()).is_empty());
+    assert!(frame_ids(&w.y.d.pull("S-y", "post-tool-use", Some("t2")).unwrap()).is_empty());
+}
+
 /// The forward-post fault seam is per thread; a test that arms it disarms on drop even when it fails.
 struct FaultGuard;
 impl Drop for FaultGuard {
