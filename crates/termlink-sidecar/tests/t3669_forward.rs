@@ -778,6 +778,65 @@ fn role_mail_is_forwarded_at_arrival_and_held_for_the_first_lease_read_after_a_s
     assert!(shown.len() == 1 && shown[0].contains(&id2), "shown once, by id: {shown:?}");
 }
 
+/// E-143 (H-24), the monitor inside the sidecar. Sender's half: hand-over records for one message
+/// from two different agents raise an alarm, once (the seeded double); one hand-over raises none.
+/// Forwarder's half: a stored forward that is still without its VIA notice after five minutes is shown.
+#[test]
+fn e143_a_double_hand_over_and_a_forward_without_via_are_shown() {
+    let w = world();
+    lease_on(&[&w.y, &w.x], "fx-x", 7);
+    on(&w.y);
+    // an ordinary forward, handed over once at X: no alarm at the sender
+    let (conv, id) = send_to_y(&w, "handed over once");
+    assert_eq!(w.y.fwd.tick(now_ms()).forwarded, vec![id.clone()]);
+    assert!(matches!(w.x.rx.pass(), PassResult::CaughtUp { .. }));
+    let f = w.x.d.pull("S-main", "post-tool-use", Some("t1")).unwrap();
+    assert_eq!(frame_ids(&f), vec![id.clone()]);
+    let Pulled::Frame { frame, .. } = f else { unreachable!() };
+    let transcript = w.e.root().join("x.jsonl");
+    std::fs::write(
+        &transcript,
+        format!(
+            "{}\n{}\n",
+            json!({"type": "attachment", "attachment": {"type": "hook_additional_context", "content": [frame.text], "toolUseID": "t1"}}),
+            json!({"type": "assistant", "message": {"content": [{"type": "text", "text": "next"}]}})
+        ),
+    )
+    .unwrap();
+    w.x.d.register_session("S-main", &transcript).unwrap();
+    w.x.d.sweep(now_ms(), u64::MAX);
+    w.x.sender.pump();
+    w.y.sender.pump();
+    assert!(matches!(w.s.rx.pass(), PassResult::CaughtUp { .. }));
+    assert_eq!(peer_lines(&w.s, &conv, &id, "HANDED_OVER").len(), 1, "X's hand-over reached the sender");
+    assert!(!w.s.store.attention_entries().iter().any(|l| l.contains("handed-over-twice")), "one hand-over is no alarm");
+
+    // the seeded double: a second agent also reports a hand-over of the same message
+    let twice = termlink_sidecar::pull::build_notice(&w.y.store, w.y.sender.fingerprint(), "fx-y", "fx-s", &conv, &id, "HANDED_OVER", "seeded=1").unwrap();
+    w.y.sender.post_stage("fx-s", &twice).unwrap();
+    w.y.sender.pump();
+    assert!(matches!(w.s.rx.pass(), PassResult::CaughtUp { .. }));
+    let alarms: Vec<String> = w.s.store.attention_entries().into_iter().filter(|l| l.contains("handed-over-twice")).collect();
+    assert!(alarms.len() == 1 && alarms[0].contains(&id), "{alarms:?}");
+
+    // forwarder's half: FORWARDED is written, the sidecar stops before VIA, and VIA then cannot be written
+    let (conv2, id2) = send_to_y(&w, "forwarded, the sender is never told");
+    forward::arm_kill(forward::KillPoint::AfterForwarded);
+    assert_eq!(w.y.fwd.tick(now_ms()).idle.as_deref(), Some(forward::KILLED));
+    assert_eq!((count(&w.y, &conv2, &id2, forward::FORWARDED), count(&w.y, &conv2, &id2, forward::VIA)), (1, 0));
+    termlink_sidecar::store::arm(termlink_sidecar::store::Step::AppendChain);
+    let _ = w.y.fwd.tick(now_ms());
+    assert!(!w.y.store.attention_entries().iter().any(|l| l.contains("forward-without-via")), "not shown before it is overdue");
+    termlink_sidecar::store::arm(termlink_sidecar::store::Step::AppendChain);
+    let _ = w.y.fwd.tick(now_ms() + forward::VIA_OVERDUE_MS + 1_000);
+    termlink_sidecar::store::disarm();
+    let shown: Vec<String> = w.y.store.attention_entries().into_iter().filter(|l| l.contains("forward-without-via")).collect();
+    assert!(shown.len() == 1 && shown[0].contains(&id2), "{shown:?}");
+    // once the chain takes the line again the notice is recorded and nothing new is shown
+    let _ = w.y.fwd.tick(now_ms() + forward::VIA_OVERDUE_MS + 2_000);
+    assert_eq!(count(&w.y, &conv2, &id2, forward::VIA), 1);
+}
+
 /// The forward-post fault seam is per thread; a test that arms it disarms on drop even when it fails.
 struct FaultGuard;
 impl Drop for FaultGuard {

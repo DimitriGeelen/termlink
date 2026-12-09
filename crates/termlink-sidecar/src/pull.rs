@@ -1000,8 +1000,33 @@ impl Inner {
                 None => mine.into_iter().any(|l| l.event == event && (dedupe_detail.is_none() || l.reason == dedupe_detail)),
             }
         }) {
-            Ok(_) => Outcome::Done,
+            Ok(_) => {
+                self.check_one_hand_over(&st);
+                Outcome::Done
+            }
             Err(e) => Outcome::Retry(format!("stage not recorded: {e}")),
+        }
+    }
+
+    /// E-143 (H-24), the sender's half: a message this agent sent is handed over by exactly one
+    /// agent. Hand-over records for one message id from two different keys mean two sessions
+    /// were given it; that is an alarm, raised once per message.
+    fn check_one_hand_over(&self, st: &wire::Stage) {
+        if st.stage != crate::deliver::HANDED_OVER {
+            return;
+        }
+        let Ok(lines) = self.store.chain_lines(&st.conv) else { return };
+        let who: std::collections::BTreeSet<&str> = lines
+            .iter()
+            .filter(|l| l.peer_ts_ms.is_some() && l.event == crate::deliver::HANDED_OVER && l.msg_id == st.msg_id)
+            .map(|l| l.sender.as_str())
+            .collect();
+        if who.len() > 1 {
+            let _ = self.store.attention_coalesced(
+                "urgent-handed-over-twice",
+                &st.msg_id,
+                &format!("{}/{} was handed over by {} different agents (keys {}): role mail must be handed over once", st.conv, st.msg_id, who.len(), who.into_iter().collect::<Vec<_>>().join(", ")),
+            );
         }
     }
 

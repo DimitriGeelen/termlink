@@ -62,6 +62,8 @@ pub const MAX_READMITS: usize = 3;
 /// A forward that the hub refuses, or that cannot be posted, is tried this often; then the
 /// message is delivered at this copy and shown, never left moving between "claimed" and "given up".
 pub const MAX_ABORTS: usize = 3;
+/// E-143: how long a stored forward may be without its VIA notice before that is shown.
+pub const VIA_OVERDUE_MS: u64 = 5 * 60 * 1000;
 /// State prefix under which the original post's signature is kept for a stored message.
 pub const ORIG_PREFIX: &str = "orig-";
 const NONCE: &str = "forward";
@@ -475,7 +477,18 @@ impl Forwarder {
                 }
                 match state(&lines, &st.msg_id, &st.sender) {
                     State::Forwarded => {
-                        self.ensure_via(&conv, &lines, st);
+                        // E-143, the forwarder's half: a stored forward whose VIA notice is still
+                        // missing after VIA_OVERDUE_MS is shown; the notice is tried again each tick.
+                        if !self.ensure_via(&conv, &lines, st) {
+                            let since = lines.iter().rev().find(|l| own(l) && l.event == FORWARDED && l.msg_id == st.msg_id && l.sender == st.sender).and_then(|l| l.ts_ms);
+                            if since.is_some_and(|t| now_ms.saturating_sub(t) >= VIA_OVERDUE_MS) {
+                                let _ = self.store.attention_coalesced(
+                                    "forward-without-via",
+                                    &st.msg_id,
+                                    &format!("{conv}/{}: forwarded, and the sender has still not been told which main has it", st.msg_id),
+                                );
+                            }
+                        }
                         continue;
                     }
                     State::Open { attempt, to_agent, generation } => {
@@ -703,19 +716,17 @@ impl Forwarder {
     /// The VIA notice to the sender (ARC4 7.2.c), once per stored forward: queued in the durable
     /// outbox, then recorded on this chain. A notice that could not be queued is tried again on
     /// the next tick; the forward itself stands either way.
-    fn ensure_via(&self, conv: &str, lines: &[ChainLine], st: &ChainLine) {
-        let Some((_, to_agent, generation, fwd_id)) = forwarded_to(lines, &st.msg_id, &st.sender) else { return };
+    fn ensure_via(&self, conv: &str, lines: &[ChainLine], st: &ChainLine) -> bool {
+        let Some((_, to_agent, generation, fwd_id)) = forwarded_to(lines, &st.msg_id, &st.sender) else { return false };
         let mark = format!("id={fwd_id}");
         if lines.iter().any(|l| own(l) && l.event == VIA && l.msg_id == st.msg_id && l.sender == st.sender && l.reason.as_deref() == Some(mark.as_str())) {
-            return;
+            return true;
         }
-        let Ok((_, payload)) = self.store.read_record(conv, st.seq, &st.msg_id) else { return };
-        let Ok(msg) = wire::parse_payload(&payload) else { return };
+        let Ok((_, payload)) = self.store.read_record(conv, st.seq, &st.msg_id) else { return false };
+        let Ok(msg) = wire::parse_payload(&payload) else { return false };
         let detail = via_detail(&self.agent, &to_agent, generation);
-        let Ok(notice) = crate::pull::build_notice(&self.store, self.sender.fingerprint(), &self.agent, &msg.from_agent, conv, &st.msg_id, VIA, &detail) else { return };
-        if self.sender.post_stage(&msg.from_agent, &notice).is_ok() {
-            let _ = self.line(conv, VIA, st, &mark);
-        }
+        let Ok(notice) = crate::pull::build_notice(&self.store, self.sender.fingerprint(), &self.agent, &msg.from_agent, conv, &st.msg_id, VIA, &detail) else { return false };
+        self.sender.post_stage(&msg.from_agent, &notice).is_ok() && self.line(conv, VIA, st, &mark).is_ok()
     }
 
     fn stored(&self, t: &mut Tick, conv: &str, st: &ChainLine, reason: &str) {
@@ -731,7 +742,7 @@ impl Forwarder {
                     return;
                 }
                 if let Ok(lines) = self.store.chain_lines(conv) {
-                    self.ensure_via(conv, &lines, st);
+                    let _ = self.ensure_via(conv, &lines, st);
                 }
             }
             // The hub has it; only this copy's line is missing. The intent stays open, the next
@@ -788,7 +799,7 @@ impl Forwarder {
             if as_forwarded {
                 self.line(&conv, FORWARDED, st, &intent)?;
                 if let Ok(lines) = self.store.chain_lines(&conv) {
-                    self.ensure_via(&conv, &lines, st);
+                    let _ = self.ensure_via(&conv, &lines, st);
                 }
             } else {
                 self.line(&conv, FORWARD_ABORTED, st, &format!("attempt={attempt} settled as not delivered by the operator"))?;
