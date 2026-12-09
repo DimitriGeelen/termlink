@@ -17,7 +17,7 @@ with the operator's explicit, documented approval (**NID**); thresholds measure 
 | 0.2 | 2026-11-12 | Repair after the independent review r1 (amber; `.context/reviews/evidence/T-3357/AC1-judge-t-3357-r1-2d20aefb82f3.md`). F-1: P-43, P-51, P-55, P-60, P-67, P-68 get unit-specific checks (a PASS line per acceptance clause plus a named negative control; P-55 names the FP 6.2.5.c (4) cases; P-67, P-68 name the coverage check on the specs the PH-6 entry and X-1 produce); the generator now refuses a unit with no E-n and the generic check. F-2: P-69 gets R-55.e cases and what fails the AEF report; the same sweep tightened P-45, P-47, the exit reports P-54, P-61, P-63, and P-66, P-70. F-3: the "see CR-8.3" pointer replaced by a reason per unit; P-43 and P-51 added to the new CR-8.6. F-4: PL-3 says three. Sweep also found E-106 and E-173 (tagged K-26) not mapped to P-55; now mapped. Edges, order and drawings unchanged | T-3357 |
 | 0.3 | 2026-11-12 | Repair after the independent review r2 (amber; `.context/reviews/evidence/T-3357/AC1-judge-t-3357-r1-6126e8d19de0.md`). F-5: the PH-2 exit P-40 now covers FP 6.2.3.d (1)..(8), each named, plus H-26 (FP 6.1.b (v)); its check lists every item and H-n with PASS and evidence and fails on any item missing or without evidence. F-6: the arc closing P-71 lists FP 6.2.7.a (6) (a)..(d), H-29 (e) and the A-6 register (f), each with PASS and evidence, failing on any item without. Sweep: P-54 and P-63 add H-26 (FP 6.1.b (v)) and P-63 names what fails it; the report checks of P-25, P-35, P-37 and P-52 now name their failing condition. Edges, order and drawings unchanged | T-3357 |
 | 0.4 | 2026-11-12 | After G-0 (operator ruling A, PD-1..PD-3): the work-item map (12.4..12.7). 66 P-n and 7 X-n mapped to exactly one task each (57 new tasks T-3692..T-3748; 16 existing tasks updated, one of them closed); the 5 requests (P-44..P-47, P-69) recorded as not sent; the 9 gates noted. Section 7 proposals applied to their tasks with a "2026-11-12 — plan G-0" Decisions entry (T-3359 marked superseded, not closed). Units, edges, order, coverage and drawings unchanged | T-3357 |
-| 0.5 | 2026-12-09 | Section 14: three change requests from the build of P-30 (T-3669): CR-8.7 (ruled 2026-12-08), CR-8.8 and CR-8.9 (not ruled). No unit, order or map changed. | T-3669 |
+| 0.5 | 2026-12-09 | Section 14: three change requests from the build of P-30 (T-3669): CR-8.7 (ruled 2026-12-08), CR-8.8 (ruled 2026-12-09) and CR-8.9 (not ruled). No unit, order or map changed. | T-3669 |
 
 ## 1 Inputs of record
 
@@ -1154,7 +1154,7 @@ attempt number is part of it), and a reopened copy is forwarded again only on a 
 settles that post (dropped, the forward became final at an agent that had turned it away: 21 messages lost in two
 runs before the fix). Request: reword 7.3 and 7.3.a so, and E-33 with them.
 14.8 **CR-8.8 (step 4, ARC 7.2.e; step 5, E-35.6; added in v0.5, T-3669). How an unanswered forward post is
-settled. NOT RULED: the agent's choice in the build, the operator decides.** As designed, Y reads X's inbox by the
+settled. RULED 2026-12-09 (operator ruling D, recorded in T-3669).** As designed, Y reads X's inbox by the
 forward's idempotency id to learn "present" or "not present". As built: Y posts again with the same id until the hub
 answers; a stored answer means the forward is at X, whether this post or an earlier one put it there (the hub answers
 a repeat from its duplicate memory, and a repeat the hub has forgotten is the same message to X). Reason: since
@@ -1162,8 +1162,13 @@ T-3700 the hub records every reader of an inbox other than its owner and refuses
 designed read would be recorded as a foreign reader or refused. Unchanged: never offered at Y while unanswered;
 UNCERTAIN after the forward deadline, shown by name, settled when the hub answers. What the built form gives up: Y
 can never learn a definite "not present", so an unanswered forward is never abandoned by the system, only shown; and
-no operator command to settle an UNCERTAIN forward by hand exists yet. Request: rule on the built form; if kept,
-reword 7.2.e and E-35.6 so.
+no operator command to settle an UNCERTAIN forward by hand existed. Ruling D, two steps. Now: the built re-post,
+plus the operator's command `termlink sidecar admin forward-settle --msg-id ID --as forwarded|local --why TEXT`
+(built in T-3669; only an UNCERTAIN forward can be settled; `local` delivers at Y and is never forwarded again).
+Next (T-3927): the hub keeps a post's id durably with the stored message and answers the poster, and only the
+poster, whether its post with that id was stored; the forwarder then asks the hub, a definite "not stored" lets it
+give up or re-decide, and the reliance on the hub's short-lived duplicate memory ends. The designed read of X's
+inbox is not built. Request: reword 7.2.e and E-35.6 so.
 14.9 **CR-8.9 (step 4, ARC 7.1 and 7.2; step 5, E-32 and E-165; added in v0.5, T-3669). The hand-over at Y leaves
 role mail for the forwarder. NOT RULED: the agent's choice in the build, the operator decides.** The design says the
 copy at Y is "never handed over at Y" once forwarded, and nothing about the time before the forward. As first built,

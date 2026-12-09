@@ -23,6 +23,7 @@
 //! | `admin drain --why TEXT` | stop receiving and handing over; keep and count what is stored (PH-2 P4) |
 //! | `admin undrain --why TEXT` | receive and hand over again |
 //! | `admin delivery off|on --why TEXT [--socket S \| --all [--list FILE]]` | the kill switch for one sidecar or every listed one, each flip read back (SI-23, PH-2 P6) |
+//! | `admin forward-settle --msg-id ID --as forwarded\|local --why TEXT` | decide an UNCERTAIN forward by hand: it is at the main, or it is not and is delivered here (T-3669) |
 //! | `admin attention [--since N]` | every needs-attention entry (urgent ones are alarms), or those after the first N (PH-2 P5) |
 //!
 //! Exit codes: 0 the sidecar answered `ok`, 1 it refused (the answer is printed),
@@ -42,7 +43,7 @@ fn usage() -> i32 {
     eprintln!("       termlink-sidecar reply --conv <conv> --in-reply-to <msg_id> --body <text>");
     eprintln!("       termlink-sidecar status [--msg-id <id>] [--conv <conv>] [--json]");
     eprintln!("       termlink-sidecar peek [--from <offset>] [--limit <n>] [--json]   (own inbox, signed read, changes nothing)");
-    eprintln!("       termlink-sidecar admin held [--body] | allow|deny --key <fingerprint> --why <text> | drain|undrain --why <text> | attention [--since N] | delivery off|on --why <text> [--all [--list FILE]]  [--socket <admin socket>]");
+    eprintln!("       termlink-sidecar admin held [--body] | allow|deny --key <fingerprint> --why <text> | drain|undrain --why <text> | attention [--since N] | delivery off|on --why <text> [--all [--list FILE]] | forward-settle --msg-id <id> --as forwarded|local --why <text>  [--socket <admin socket>]");
     2
 }
 
@@ -312,6 +313,11 @@ pub fn main_client(verb: &str, args: &[&str]) -> i32 {
                 "note" => {
                     let (Some(kind), Some(why)) = (get("kind"), get("why")) else { return usage() };
                     json!({"op": "note", "kind": kind, "why": why})
+                }
+                // T-3669 (CR-8.8): the operator's decision on an UNCERTAIN forward.
+                "forward-settle" => {
+                    let (Some(msg), Some(how), Some(why)) = (get("msg-id"), get("as"), get("why")) else { return usage() };
+                    json!({"op": "forward-settle", "msg_id": msg, "as": how, "why": why})
                 }
                 _ => return usage(),
             };

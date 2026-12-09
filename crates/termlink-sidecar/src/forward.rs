@@ -50,6 +50,8 @@ pub const VIA: &str = "VIA";
 /// At the forwarder: a forward whose post has had no stored answer for [`FORWARD_DEADLINE_MS`].
 /// Shown to the operator; the copy is still never offered here (ARC4 7.2.e, FCW-71).
 pub const FORWARD_UNCERTAIN: &str = "FORWARD_UNCERTAIN";
+/// The operator settled an UNCERTAIN forward by hand (`admin forward-settle`); the reason says how.
+pub const FORWARD_SETTLED: &str = "FORWARD_SETTLED";
 /// How long a forward post may stay without a stored answer before it is UNCERTAIN (E-35.6: 1 min).
 pub const FORWARD_DEADLINE_MS: u64 = 60_000;
 /// At the forwarder: a forwarded copy reopened because its target no longer held main.
@@ -121,6 +123,11 @@ pub fn aborts(lines: &[ChainLine], msg_id: &str, sender: &str) -> usize {
     lines.iter().filter(|l| own(l) && l.event == FORWARD_ABORTED && l.msg_id == msg_id && l.sender == sender).count()
 }
 
+/// True when the operator settled an UNCERTAIN forward of this copy as "not at the main".
+pub fn settled_local(lines: &[ChainLine], msg_id: &str, sender: &str) -> bool {
+    lines.iter().any(|l| own(l) && l.event == FORWARD_SETTLED && l.msg_id == msg_id && l.sender == sender && l.reason.as_deref().is_some_and(|r| r.split_whitespace().any(|w| w == "as=local")))
+}
+
 /// Why this copy is delivered at this sidecar and is not the forwarder's to move; `None` when
 /// the forwarder decides it. One rule for both sides: the forwarder skips what this names, and
 /// the hand-over leaves alone what it does not (see `reserved`).
@@ -136,6 +143,9 @@ pub fn local_reason(store: &Store, bound: bool, lines: &[ChainLine], st: &ChainL
     }
     if aborts(lines, &st.msg_id, &st.sender) >= MAX_ABORTS {
         return Some("three forwards could not be posted: delivered here");
+    }
+    if settled_local(lines, &st.msg_id, &st.sender) {
+        return Some("the operator settled its uncertain forward as not delivered: delivered here");
     }
     if !matches!(store.read_state(&orig_name(&st.msg_id, &st.digest)), Ok(Some(_))) {
         return Some("its original signature was not kept (stored before forwarding existed)");
@@ -457,6 +467,10 @@ impl Forwarder {
                     skip("three forwards could not be posted: delivered here");
                     continue;
                 }
+                if settled_local(&lines, &st.msg_id, &st.sender) {
+                    skip("the operator settled its uncertain forward as not delivered: delivered here");
+                    continue;
+                }
                 let Ok((_, payload)) = self.store.read_record(&conv, st.seq, &st.msg_id) else {
                     skip("the stored record cannot be read");
                     continue;
@@ -675,6 +689,53 @@ impl Forwarder {
             Ok(()) => t.aborted.push(st.msg_id.clone()),
             Err(_) => t.open.push(st.msg_id.clone()),
         }
+    }
+
+    /// The operator's decision on an UNCERTAIN forward (ARC4 7.2.e: "shown to the operator, who
+    /// decides"; CR-8.8 ruling D). Only a forward that is open AND past its deadline can be
+    /// settled: before that the system is still finding out.
+    /// `forwarded`: the operator has seen it at the main; the forward stands (FORWARDED, VIA).
+    /// `local`: the operator has seen it is not there; the forward is given up and the message is
+    /// delivered at this sidecar and not forwarded again. If the hub did store it, the main hands
+    /// it over too: that is the risk the operator takes by name.
+    pub fn settle(&self, msg_id: &str, as_forwarded: bool, by: &str, why: &str) -> Result<Value, String> {
+        for conv in self.store.conversations() {
+            if NOT_MAIL.contains(&conv.as_str()) {
+                continue;
+            }
+            let Ok(lines) = self.store.chain_lines(&conv) else { continue };
+            let Some(st) = lines.iter().find(|l| l.event == crate::pull::STORED && own(l) && l.msg_id == msg_id) else { continue };
+            let State::Open { attempt, to_agent, generation } = state(&lines, &st.msg_id, &st.sender) else {
+                return Err(format!("{conv}/{msg_id} has no open forward (nothing to settle)"));
+            };
+            let mark = format!("attempt={attempt} to={to_agent} gen={generation}");
+            let uncertain = lines.iter().any(|l| own(l) && l.event == FORWARD_UNCERTAIN && l.msg_id == st.msg_id && l.sender == st.sender && l.reason.as_deref().is_some_and(|r| r.starts_with(&mark)));
+            if !uncertain {
+                return Err(format!("{conv}/{msg_id}: its forward to {to_agent} is open but not UNCERTAIN yet; the post is still being retried"));
+            }
+            let intent = lines
+                .iter()
+                .rev()
+                .find(|l| own(l) && l.event == FORWARD_INTENT && l.msg_id == st.msg_id && l.sender == st.sender && l.reason.as_deref().is_some_and(|r| r.starts_with(&mark)))
+                .and_then(|l| l.reason.clone())
+                .ok_or("the forward intent line cannot be read")?;
+            let how = if as_forwarded { "forwarded" } else { "local" };
+            let short: String = why.chars().filter(|c| !c.is_control()).take(120).collect();
+            self.line(&conv, FORWARD_SETTLED, st, &format!("attempt={attempt} as={how} by={by} why={short}"))?;
+            if as_forwarded {
+                self.line(&conv, FORWARDED, st, &intent)?;
+                if let Ok(lines) = self.store.chain_lines(&conv) {
+                    self.ensure_via(&conv, &lines, st);
+                }
+            } else {
+                self.line(&conv, FORWARD_ABORTED, st, &format!("attempt={attempt} settled as not delivered by the operator"))?;
+                self.line(&conv, crate::deliver::ABSENT, st, &format!("attempt={attempt} forward settled as not delivered by the operator"))?;
+            }
+            let _ = self.store.attention("forward-settled", &format!("{conv}/{msg_id}: uncertain forward to {to_agent} settled as {how} by {by}: {short}"));
+            return Ok(json!({"ok": true, "msg_id": msg_id, "conv": conv, "to": to_agent, "settled": how,
+                "note": if as_forwarded { "the forward stands; the sender is told which main has it" } else { "delivered at this sidecar; if the hub did store the forward, the main hands it over as well" }}));
+        }
+        Err(format!("no stored message {msg_id} at this sidecar"))
     }
 
     fn line(&self, conv: &str, event: &str, st: &ChainLine, reason: &str) -> Result<(), String> {

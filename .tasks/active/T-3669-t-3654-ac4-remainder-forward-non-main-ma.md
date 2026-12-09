@@ -45,7 +45,7 @@ depends_on: [T-3704, T-3696, T-3695]
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-11-03T20:28:11Z
-last_update: 2026-12-09T08:22:03Z
+last_update: 2026-12-09T12:07:41Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -459,6 +459,11 @@ Unblocks: P-36 (T-3715, live), P-57 (T-3730).
 - **Run on a really claimed lease (operator: "A", 2026-12-08; `soak_e35_real_lease_none_handed_over_twice_none_lost`):** views are reads of the hub's main-lease topic, the main moves by release and claim. 412 messages, 312 forwarded, 8 real lease moves, 43 kills: 0 handed over twice, 0 lost. Limit: three sidecars in one test process on a throwaway hub, not the installed daemons.
 - **Still owed:** E-143 as a daily monitor; the three design change requests (FORWARD-STALE to the forwarder: ruled; unanswered post settled by re-post; hand-over leaves role mail for the forwarder).
 - **Observation:** 317 of 1471 were handed over, once each, at an agent that was not the true main at that moment (unknown lease after a restart, lagging view, a main that lost the lease after admitting a forward).
+
+### 2026-12-09 — operator ruling: how an unanswered forward post is settled (CR-8.8)
+- **Asked:** A. keep the built re-post, the manual settle command does not block going live / B. the designed read of the main's inbox, with a hub exemption from the reader rule / C. keep the re-post, forwarding stays off until the manual settle command exists / D. the long-term answer in two steps: now the built re-post plus the manual settle command; next a hub change (the post's id kept durably with the stored message, and a poster-only "did you store my post" question), after which the forwarder asks the hub and the reliance on the hub's short-lived duplicate memory is removed.
+- **Operator's words:** "score against directives", then "What's the best long-term solution? I feel we're cutting corners here because of costs.", then "D" (2026-12-09).
+- **Follows:** the manual settle command is built in this task; the hub change is its own task in arc-011.
 
 ## Updates
 

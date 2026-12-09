@@ -106,6 +106,8 @@ fn op_spec(op: &str) -> Option<(Scope, &'static [&'static str])> {
         "attention" => (Scope::Admin, &["since"]),
         "undrain" => (Scope::Admin, &["why"]),
         "note" => (Scope::Admin, &["kind", "why"]),
+        // T-3669 (CR-8.8): the operator settles an UNCERTAIN forward by hand.
+        "forward-settle" => (Scope::Admin, &["msg_id", "as", "why"]),
         _ => return None,
     })
 }
@@ -516,6 +518,22 @@ fn dispatch_inner(req: &Value, scope: Scope, store: &Store, agent: &str, hub_id:
         "drain" => drain(obj, store, ctx.deliverer, who),
         "attention" => attention(obj, store),
         "note" => note(obj, store),
+        "forward-settle" => {
+            let text = |k: &str| obj.get(k).and_then(Value::as_str);
+            let (Some(msg_id), Some(how), Some(why)) = (text("msg_id"), text("as"), text("why").filter(|w| !w.trim().is_empty())) else {
+                return err("bad-request", "forward-settle needs msg_id, as and a why", "{\"op\":\"forward-settle\",\"msg_id\":...,\"as\":\"forwarded|local\",\"why\":...}");
+            };
+            if !matches!(how, "forwarded" | "local") {
+                return err("bad-request", "as must be forwarded or local", "forwarded: it is at the main; local: it is not, deliver it here");
+            }
+            let Some(f) = ctx.forwarder else {
+                return err("not-configured", "this sidecar runs no forwarder", "nothing to settle");
+            };
+            match f.settle(msg_id, how == "forwarded", who, why) {
+                Ok(v) => v,
+                Err(e) => err("not-settled", &e, "nothing changed; `status` names the uncertain forwards"),
+            }
+        }
         "vendor-use" => vendor_use(obj, store, crate::store::now_ms()),
         "undrain" => undrain(obj, store, who),
         "pull" => {

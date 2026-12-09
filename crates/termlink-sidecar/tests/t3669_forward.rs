@@ -701,6 +701,48 @@ fn a_stale_notice_that_arrives_while_the_forward_post_is_unanswered_is_not_dropp
     assert!(frame_ids(&w.y.d.pull("S-y", "post-tool-use", Some("t2")).unwrap()).is_empty());
 }
 
+/// CR-8.8 (ruling D): the operator settles an UNCERTAIN forward by hand, either way, and only
+/// an UNCERTAIN one.
+#[test]
+fn the_operator_settles_an_uncertain_forward_by_hand() {
+    let _fault = FaultGuard;
+    let w = world();
+    let s_fp = w.s.sender.fingerprint().to_owned();
+    lease_on(&[&w.y, &w.x], "fx-x", 7);
+    on(&w.y);
+    let (conv_a, a) = send_to_y(&w, "settled as not delivered");
+    let (conv_b, b) = send_to_y(&w, "settled as forwarded");
+    termlink_sidecar::send::arm_forward_fault(2);
+    let t0 = now_ms();
+    assert_eq!(w.y.fwd.tick(t0).open.len(), 2);
+    // open but not yet uncertain: refused, nothing changes
+    let early = w.y.fwd.settle(&a, false, "op", "too early").unwrap_err();
+    assert!(early.contains("not UNCERTAIN yet"), "{early}");
+    assert_eq!(w.y.fwd.tick(t0 + forward::FORWARD_DEADLINE_MS + 2_000).uncertain.len(), 2);
+    assert!(w.y.fwd.settle("no-such-id", false, "op", "x").is_err());
+
+    // a: not at the main -> delivered at Y, never forwarded again
+    let r = w.y.fwd.settle(&a, false, "op", "checked the main's record: not there").unwrap();
+    assert_eq!(r["settled"], "local", "{r}");
+    assert_eq!(fstate(&w.y, &conv_a, &a, &s_fp), State::None);
+    // b: at the main -> the forward stands
+    let r = w.y.fwd.settle(&b, true, "op", "the main has it").unwrap();
+    assert_eq!(r["settled"], "forwarded", "{r}");
+    assert_eq!(fstate(&w.y, &conv_b, &b, &s_fp), State::Forwarded);
+    assert_eq!(count(&w.y, &conv_b, &b, forward::VIA), 1, "the sender is told");
+    // a second settle of either is refused: nothing is open any more
+    assert!(w.y.fwd.settle(&a, true, "op", "again").is_err());
+    assert!(w.y.fwd.settle(&b, false, "op", "again").is_err());
+
+    termlink_sidecar::send::arm_forward_fault(0);
+    let t = w.y.fwd.tick(now_ms());
+    assert!(t.forwarded.is_empty() && t.open.is_empty(), "nothing is posted for either: {t:?}");
+    assert!(t.not_forwarded.iter().any(|(i, why)| i == &a && why.contains("operator settled")), "{t:?}");
+    assert_eq!(frame_ids(&w.y.d.pull("S-y", "post-tool-use", Some("t1")).unwrap()), vec![a], "a is handed over at Y, b is not");
+    assert!(w.y.store.attention_entries().iter().filter(|l| l.contains("forward-settled")).count() == 2, "both decisions are on record");
+    assert!(inbox(&w, "fx-x", wire::FORWARD_TYPE).is_empty(), "the hub never had either");
+}
+
 /// The forward-post fault seam is per thread; a test that arms it disarms on drop even when it fails.
 struct FaultGuard;
 impl Drop for FaultGuard {
