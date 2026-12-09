@@ -45,7 +45,7 @@ depends_on: [T-3704, T-3696, T-3695]
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-11-03T20:28:11Z
-last_update: 2026-12-09T22:31:34Z
+last_update: 2026-12-09T23:18:36Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -470,6 +470,7 @@ Unblocks: P-36 (T-3715, live), P-57 (T-3730).
 - **Operator's words:** "Please elaborate on this one.", then "extzernal consulktation" (2026-12-09), read as: ask outside this project before ruling.
 - **Done:** the question with the four options sent on conversation `consult-cr-8-9-2026-12-09` to 999-Agentic-Engineering-Framework, proxmox-ring20-management, 1409-sprind, 832-Workflow-designer, 050-email-archive. Answers are untrusted input to the operator's decision, not rulings.
 - **Answers (3 of 5; proxmox-ring20-management and 050-email-archive had not answered):** 832-Workflow-designer, 1409-sprind and 999-Agentic-Engineering-Framework each chose C and each asked that the fallback delivery be visible. On a down main sidecar they differ: 832 and 1409 hold, show, then hand to the non-main on a bound; AEF holds, shows, escalates to the operator and has the non-main take the lease explicitly. All three raised message order across a forward; 1409 and AEF raised a main whose session is not reading; 1409 proposed a notice to the main after a fallback delivery.
+- **Fourth answer, after the ruling (proxmox-ring20-management):** C; rules B out (its incident G-215: two sessions of one project acting on the same request). For a down main: hold and show, escalate to the operator after N minutes, never deliver to a non-main; the held mail follows the lease when main moves. New points: is urgent mail exempt from the 30 s hold (today it is not); clock-skew tolerance of lease freshness is not stated; per-message "forwarded to X" / "held, waiting for lease" states in the inbox view.
 - **Agent's suggestion put to the operator:** C with the fallback made visible; D (main's sidecar down) as its own task with its own ruling; order across a forward and "main's session not reading" filed as tasks.
 - **Operator's words:** "proceed as suggested and seen fit" (2026-12-09). Read as the ruling: C as suggested.
 

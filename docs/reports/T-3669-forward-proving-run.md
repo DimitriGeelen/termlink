@@ -46,6 +46,21 @@ Also 0 broken chains, 0 stored forwards without VIA, 0 sender records without ex
 that moment (100 in total at the forwarder Y, which includes the vacant gaps between release and claim).
 Limit: three sidecars in one test process on a throwaway hub, not the installed daemons.
 
+## After operator ruling C on CR-8.9 (2026-12-09, build 8c5a96a47)
+
+Forward at arrival and on a lease change; role mail held for the first lease read after a start (at most 30 s);
+fallback delivery shown. The run now also runs the forwarder at arrival (70 % of the times it is due).
+
+| run | messages | forwarded | lease moves | kills | lost replies (messages) | handed over twice | lost after STORED | handed over at an agent not main then |
+|---|---|---|---|---|---|---|---|---|
+| 1000 forwards, view set by the test | 1139 | 1025 | 22 | 133 | 272 | 0 | 0 | 159 (14 %; before: 317 of 1471, 22 %) |
+| real lease | 349 | 324 | 6 real | 28 | 51 | 0 | 0 | 41 (12 %; before: 141 of 412, 34 %) |
+
+Both: 0 broken chains, 0 stored forwards without VIA, 0 sender records without exactly one HANDED_OVER. Full
+sidecar and hub suites after it: 60 result lines ok, 0 failed. The share handed over at a non-main agent fell but
+is not zero: a lagging lease view and a main that lost the lease after accepting a forward remain (T-3930), and one
+seed does not make the two percentages a measurement of the change.
+
 ## The defect the run found
 
 A FORWARD_STALE notice reached the forwarder while its own post of that forward was still unanswered
