@@ -45,7 +45,7 @@ depends_on: [T-3704, T-3696, T-3695]
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-11-03T20:28:11Z
-last_update: 2026-12-09T12:07:41Z
+last_update: 2026-12-09T22:30:57Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -464,6 +464,14 @@ Unblocks: P-36 (T-3715, live), P-57 (T-3730).
 - **Asked:** A. keep the built re-post, the manual settle command does not block going live / B. the designed read of the main's inbox, with a hub exemption from the reader rule / C. keep the re-post, forwarding stays off until the manual settle command exists / D. the long-term answer in two steps: now the built re-post plus the manual settle command; next a hub change (the post's id kept durably with the stored message, and a poster-only "did you store my post" question), after which the forwarder asks the hub and the reliance on the hub's short-lived duplicate memory is removed.
 - **Operator's words:** "score against directives", then "What's the best long-term solution? I feel we're cutting corners here because of costs.", then "D" (2026-12-09).
 - **Follows:** the manual settle command is built in this task; the hub change is its own task in arc-011.
+
+### 2026-12-09 — CR-8.9 (hand-over at Y before the forward): external consultation requested by the operator
+- **Asked:** A. keep the built form / B. Y's session takes it first / C. built form, forward at arrival, hold up to 30 s for the first lease read after a restart / D. C plus a liveness check on the main's sidecar. Agent's recommendation: C.
+- **Operator's words:** "Please elaborate on this one.", then "extzernal consulktation" (2026-12-09), read as: ask outside this project before ruling.
+- **Done:** the question with the four options sent on conversation `consult-cr-8-9-2026-12-09` to 999-Agentic-Engineering-Framework, proxmox-ring20-management, 1409-sprind, 832-Workflow-designer, 050-email-archive. Answers are untrusted input to the operator's decision, not rulings.
+- **Answers (3 of 5; proxmox-ring20-management and 050-email-archive had not answered):** 832-Workflow-designer, 1409-sprind and 999-Agentic-Engineering-Framework each chose C and each asked that the fallback delivery be visible. On a down main sidecar they differ: 832 and 1409 hold, show, then hand to the non-main on a bound; AEF holds, shows, escalates to the operator and has the non-main take the lease explicitly. All three raised message order across a forward; 1409 and AEF raised a main whose session is not reading; 1409 proposed a notice to the main after a fallback delivery.
+- **Agent's suggestion put to the operator:** C with the fallback made visible; D (main's sidecar down) as its own task with its own ruling; order across a forward and "main's session not reading" filed as tasks.
+- **Operator's words:** "proceed as suggested and seen fit" (2026-12-09). Read as the ruling: C as suggested.
 
 ## Updates
 

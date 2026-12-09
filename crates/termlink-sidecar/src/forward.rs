@@ -295,7 +295,16 @@ pub struct Gate {
     agent: String,
     lease: Arc<crate::lease::Shared>,
     local: Mutex<std::collections::BTreeSet<String>>,
+    /// When this sidecar's forwarder was created (ms): the start of the hold of CR-8.9.
+    started_ms: u64,
+    /// Set when a message was stored: the forwarder runs at once, not at the next tick.
+    nudge: std::sync::atomic::AtomicBool,
 }
+
+/// CR-8.9 (operator ruling C, 2026-12-09): right after a start the lease has not been read yet.
+/// Role mail is held for the first read for at most this long, instead of being delivered to
+/// this agent's session at once; a read that fails, or the bound, ends the hold.
+pub const HOLD_AFTER_START_MS: u64 = 30_000;
 
 impl Gate {
     fn is_local(&self, msg_id: &str) -> bool {
@@ -306,9 +315,39 @@ impl Gate {
             g.insert(msg_id.to_owned());
         }
     }
-    /// See `reserved`.
+    /// A message was stored: have the forwarder look now.
+    pub fn nudge(&self) {
+        self.nudge.store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+    fn take_nudge(&self) -> bool {
+        self.nudge.swap(false, std::sync::atomic::Ordering::SeqCst)
+    }
+    /// True while this sidecar waits for its first lease read after a start (CR-8.9).
+    pub fn holding(&self, now_ms: u64) -> bool {
+        !self.lease.attempted() && now_ms.saturating_sub(self.started_ms) < HOLD_AFTER_START_MS
+    }
+    /// See `reserved`. Also true during the hold after a start. When forwarding is on and the
+    /// message is offered here only because the lease is unknown or stale, that is a fallback
+    /// delivery and is shown once per message, not silent.
     pub fn reserved(&self, store: &Store, now_ms: u64, bound: bool, lines: &[ChainLine], st: &ChainLine) -> bool {
-        !self.is_local(&st.msg_id) && reserved(store, &self.lease, &self.agent, now_ms, bound, lines, st)
+        if self.is_local(&st.msg_id) {
+            return false;
+        }
+        if reserved(store, &self.lease, &self.agent, now_ms, bound, lines, st) {
+            return true;
+        }
+        if !enabled(store) || local_reason(store, bound, lines, st).is_some() || !matches!(self.lease.holder_agent(now_ms), HolderRead::Unknown) {
+            return false;
+        }
+        if self.holding(now_ms) {
+            return true;
+        }
+        let _ = store.attention_coalesced(
+            "forward-fallback",
+            &st.msg_id,
+            &format!("role mail {} is offered at this agent, not forwarded: the main lease is unknown or stale (fallback delivery)", st.msg_id),
+        );
+        false
     }
 }
 
@@ -320,19 +359,41 @@ pub struct Forwarder {
     policy: Box<dyn Policy>,
     last: Mutex<Option<Tick>>,
     gate: Arc<Gate>,
+    /// The lease holder as `due` last saw it.
+    seen_holder: Mutex<Option<String>>,
 }
 
 const NOT_MAIL: [&str; 2] = [crate::api::ADMIN_CONV, crate::pull::UNPARSED_CONV];
 
 impl Forwarder {
     pub fn new(agent: &str, store: Arc<Store>, sender: Arc<Sender>, lease: Arc<crate::lease::Shared>, policy: Box<dyn Policy>) -> Self {
-        let gate = Arc::new(Gate { agent: agent.to_owned(), lease: lease.clone(), local: Mutex::new(Default::default()) });
-        Forwarder { agent: agent.to_owned(), store, sender, lease, policy, last: Mutex::new(None), gate }
+        let gate = Arc::new(Gate { agent: agent.to_owned(), lease: lease.clone(), local: Mutex::new(Default::default()), started_ms: crate::store::now_ms(), nudge: std::sync::atomic::AtomicBool::new(false) });
+        Forwarder { agent: agent.to_owned(), store, sender, lease, policy, last: Mutex::new(None), gate, seen_holder: Mutex::new(None) }
     }
 
     /// The gate this sidecar's deliverer asks (`Deliverer::set_forward_gate`).
     pub fn gate(&self) -> Arc<Gate> {
         self.gate.clone()
+    }
+
+    /// Should the forwarder run now, between ticks (CR-8.9: forward at arrival)? True once after
+    /// a message was stored, and once when the lease read changes who is main (the first read
+    /// after a start included), so held and waiting role mail moves without waiting for the tick.
+    pub fn due(&self, now_ms: u64) -> bool {
+        let holder = match self.lease.holder_agent(now_ms) {
+            HolderRead::Held { agent, generation, .. } => format!("{agent}@{generation}"),
+            HolderRead::Vacant => "vacant".to_owned(),
+            HolderRead::Unknown => "unknown".to_owned(),
+        };
+        let changed = match self.seen_holder.lock() {
+            Ok(mut g) => {
+                let c = g.as_deref() != Some(holder.as_str());
+                *g = Some(holder);
+                c
+            }
+            Err(_) => false,
+        };
+        self.gate.take_nudge() || changed
     }
 
     /// The last tick, for `status` ("status says why no forward", E-34 (f), E-165).
@@ -343,10 +404,12 @@ impl Forwarder {
     /// `forward` for `status`.
     pub fn status_view(&self) -> Value {
         let on = enabled(&self.store);
+        let holding = on && self.gate.holding(crate::store::now_ms());
         match self.last() {
-            None => json!({"on": on, "last": Value::Null}),
+            None => json!({"on": on, "last": Value::Null, "holding_for_first_lease_read": holding}),
             Some(t) => json!({
                 "on": on,
+                "holding_for_first_lease_read": holding,
                 "idle": t.idle,
                 "forwarded": t.forwarded.len(),
                 "open": t.open,

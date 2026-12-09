@@ -293,6 +293,7 @@ pub fn start(cfg: &Config, store_root: &Path, runtime: &Path, home: &Path) -> Re
         Box::new(BuiltIn::new(roster_for_forward).with_operator_lists(store.clone())),
     ));
     deliverer.set_forward_gate(forwarder.gate());
+    receiver.set_forward_gate(forwarder.gate());
     api_cfg.forwarder = Some(forwarder.clone());
     // K-34 (T-3694, AL-13): no out-of-band channel exists yet (GP-11), so `oob: not available`.
     let mail_waiting = main_project
@@ -346,6 +347,11 @@ pub fn start(cfg: &Config, store_root: &Path, runtime: &Path, home: &Path) -> Re
                 if waited >= SWEEP_EVERY {
                     waited = Duration::ZERO;
                     d.sweep(crate::store::now_ms(), SWEEP_WINDOW_MS);
+                }
+                // T-3669 (CR-8.9): forward at arrival and when the lease read changes who is main,
+                // not only at the tick.
+                if fwd.due(crate::store::now_ms()) {
+                    fwd.tick(crate::store::now_ms());
                 }
                 // Once per tick (R-17): the receiver's overdue notices (R-44.e).
                 if since_tick >= tick {

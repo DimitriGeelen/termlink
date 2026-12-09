@@ -95,6 +95,7 @@ fn side(e: &Estate, id: &str, who: &str, members: &[&str]) -> Side {
     let d = Deliverer::new(&agent, store.clone(), Box::new(BuiltIn::new(r.clone())), Some(sender.clone()));
     let fwd = Forwarder::new(&agent, store.clone(), sender.clone(), lease.clone(), Box::new(BuiltIn::new(r)));
     d.set_forward_gate(fwd.gate());
+    rx.set_forward_gate(fwd.gate());
     Side { store, sender, rx, d, fwd, lease }
 }
 
@@ -741,6 +742,40 @@ fn the_operator_settles_an_uncertain_forward_by_hand() {
     assert_eq!(frame_ids(&w.y.d.pull("S-y", "post-tool-use", Some("t1")).unwrap()), vec![a], "a is handed over at Y, b is not");
     assert!(w.y.store.attention_entries().iter().filter(|l| l.contains("forward-settled")).count() == 2, "both decisions are on record");
     assert!(inbox(&w, "fx-x", wire::FORWARD_TYPE).is_empty(), "the hub never had either");
+}
+
+/// CR-8.9 (operator ruling C): forward at arrival; after a start, role mail is held for the first
+/// lease read instead of going to this agent's session at once; a fallback delivery on an unknown
+/// lease is shown, not silent.
+#[test]
+fn role_mail_is_forwarded_at_arrival_and_held_for_the_first_lease_read_after_a_start() {
+    let w = world();
+    on(&w.y);
+    // Y has just started: no lease read has returned yet
+    assert!(w.y.fwd.gate().holding(now_ms()));
+    assert!(!w.y.fwd.gate().holding(now_ms() + forward::HOLD_AFTER_START_MS + 1), "the hold is bounded");
+    let _ = w.y.fwd.due(now_ms());
+    let (_, id) = send_to_y(&w, "arrives before Y knows who is main");
+    assert!(w.y.fwd.due(now_ms()), "a stored message asks the forwarder to look at once");
+    assert!(!w.y.fwd.due(now_ms()), "once");
+    assert!(frame_ids(&w.y.d.pull("S-y", "post-tool-use", Some("t1")).unwrap()).is_empty(), "held, not handed to Y's session");
+    assert_eq!(w.y.fwd.status_view()["holding_for_first_lease_read"], true);
+    assert!(!w.y.store.attention_entries().iter().any(|l| l.contains("forward-fallback")), "a hold is not a fallback");
+    // the first read names X: the forwarder is due again and forwards without waiting for a tick
+    lease_on(&[&w.y, &w.x], "fx-x", 7);
+    assert!(w.y.fwd.due(now_ms()), "the lease read changed who is main");
+    assert_eq!(w.y.fwd.tick(now_ms()).forwarded, vec![id]);
+
+    // a second sidecar whose first lease read FAILS: the hold ends, the mail is delivered here and that is shown
+    let w2 = world();
+    on(&w2.y);
+    let (_, id2) = send_to_y(&w2, "the lease cannot be read");
+    assert!(frame_ids(&w2.y.d.pull("S-y", "post-tool-use", Some("t1")).unwrap()).is_empty(), "held first");
+    w2.y.lease.set(now_ms(), Err("hub unreachable".into()));
+    assert!(!w2.y.fwd.gate().holding(now_ms()));
+    assert_eq!(frame_ids(&w2.y.d.pull("S-y", "post-tool-use", Some("t2")).unwrap()), vec![id2.clone()], "fallback delivery at Y");
+    let shown: Vec<String> = w2.y.store.attention_entries().into_iter().filter(|l| l.contains("forward-fallback")).collect();
+    assert!(shown.len() == 1 && shown[0].contains(&id2), "shown once, by id: {shown:?}");
 }
 
 /// The forward-post fault seam is per thread; a test that arms it disarms on drop even when it fails.

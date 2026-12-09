@@ -117,6 +117,7 @@ fn side(e: &Estate, id: &str, who: &str, transcript: Option<&Path>) -> Side {
     let d = Deliverer::new(&agent, store.clone(), Box::new(BuiltIn::new(r.clone())), Some(sender.clone()));
     let fwd = Forwarder::new(&agent, store.clone(), sender.clone(), lease.clone(), Box::new(BuiltIn::new(r)));
     d.set_forward_gate(fwd.gate());
+    rx.set_forward_gate(fwd.gate());
     if let Some(t) = transcript {
         d.register_session(&session(who), t).unwrap();
         std::fs::write(store.dir().join(forward::FORWARD_ON_FLAG), b"").unwrap();
@@ -571,6 +572,11 @@ impl Run {
             }
             3..=5 => {
                 self.pass(i);
+                // the daemon runs the forwarder at arrival and when the lease read changes (CR-8.9);
+                // not always here, so the tick-only path stays exercised too
+                if self.agents[i].s().fwd.due(now_ms()) && self.rng.chance(70) {
+                    self.tick(i);
+                }
             }
             6..=8 => {
                 self.tick(i);

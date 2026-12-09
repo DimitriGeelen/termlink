@@ -144,6 +144,12 @@ impl Shared {
         Some((line, v.generation))
     }
 
+    /// T-3669 (CR-8.9): has any read of the lease returned since this view was created, with a
+    /// view or with an error? False only in the moments after start.
+    pub fn attempted(&self) -> bool {
+        self.inner.lock().map(|g| g.last.is_some()).unwrap_or(true)
+    }
+
     /// T-3669: when the lease was last read successfully (ms), whatever its age.
     pub fn read_at(&self) -> Option<u64> {
         let g = self.inner.lock().ok()?;

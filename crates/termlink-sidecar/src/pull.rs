@@ -111,6 +111,8 @@ struct Inner {
     revocation: Mutex<crate::revocation::Tracker>,
     /// T-3669: the main lease view, to judge an arriving forward (is this agent still main?).
     lease: Mutex<Option<Arc<crate::lease::Shared>>>,
+    /// T-3669 (CR-8.9): told when a message is stored, so the forwarder runs at arrival.
+    forward_gate: Mutex<Option<Arc<crate::forward::Gate>>>,
 }
 
 #[derive(Default)]
@@ -201,6 +203,7 @@ impl Receiver {
             beat: AtomicU64::new(crate::store::now_ms()),
             revocation,
             lease: Mutex::new(None),
+            forward_gate: Mutex::new(None),
         });
         let thread = interval.map(|iv| {
             let i = inner.clone();
@@ -222,6 +225,13 @@ impl Receiver {
 
     /// T-3669: give the receiver the main lease view. Without one every forward is refused
     /// (this sidecar cannot know whether its agent is main).
+    /// T-3669 (CR-8.9): the forwarder's gate, nudged when a message is stored.
+    pub fn set_forward_gate(&self, gate: Arc<crate::forward::Gate>) {
+        if let Ok(mut g) = self.inner.forward_gate.lock() {
+            *g = Some(gate);
+        }
+    }
+
     pub fn set_lease(&self, lease: Arc<crate::lease::Shared>) {
         if let Ok(mut g) = self.inner.lease.lock() {
             *g = Some(lease);
@@ -803,6 +813,9 @@ impl Inner {
                 }
                 if let Err(e) = self.report(&msg, STORED) {
                     return Outcome::Retry(e);
+                }
+                if let Some(g) = self.forward_gate.lock().ok().and_then(|g| g.clone()) {
+                    g.nudge();
                 }
                 match a.withheld {
                     None => Outcome::Done,
