@@ -17,7 +17,7 @@ with the operator's explicit, documented approval (**NID**); thresholds measure 
 | 0.2 | 2026-11-12 | Repair after the independent review r1 (amber; `.context/reviews/evidence/T-3357/AC1-judge-t-3357-r1-2d20aefb82f3.md`). F-1: P-43, P-51, P-55, P-60, P-67, P-68 get unit-specific checks (a PASS line per acceptance clause plus a named negative control; P-55 names the FP 6.2.5.c (4) cases; P-67, P-68 name the coverage check on the specs the PH-6 entry and X-1 produce); the generator now refuses a unit with no E-n and the generic check. F-2: P-69 gets R-55.e cases and what fails the AEF report; the same sweep tightened P-45, P-47, the exit reports P-54, P-61, P-63, and P-66, P-70. F-3: the "see CR-8.3" pointer replaced by a reason per unit; P-43 and P-51 added to the new CR-8.6. F-4: PL-3 says three. Sweep also found E-106 and E-173 (tagged K-26) not mapped to P-55; now mapped. Edges, order and drawings unchanged | T-3357 |
 | 0.3 | 2026-11-12 | Repair after the independent review r2 (amber; `.context/reviews/evidence/T-3357/AC1-judge-t-3357-r1-6126e8d19de0.md`). F-5: the PH-2 exit P-40 now covers FP 6.2.3.d (1)..(8), each named, plus H-26 (FP 6.1.b (v)); its check lists every item and H-n with PASS and evidence and fails on any item missing or without evidence. F-6: the arc closing P-71 lists FP 6.2.7.a (6) (a)..(d), H-29 (e) and the A-6 register (f), each with PASS and evidence, failing on any item without. Sweep: P-54 and P-63 add H-26 (FP 6.1.b (v)) and P-63 names what fails it; the report checks of P-25, P-35, P-37 and P-52 now name their failing condition. Edges, order and drawings unchanged | T-3357 |
 | 0.4 | 2026-11-12 | After G-0 (operator ruling A, PD-1..PD-3): the work-item map (12.4..12.7). 66 P-n and 7 X-n mapped to exactly one task each (57 new tasks T-3692..T-3748; 16 existing tasks updated, one of them closed); the 5 requests (P-44..P-47, P-69) recorded as not sent; the 9 gates noted. Section 7 proposals applied to their tasks with a "2026-11-12 — plan G-0" Decisions entry (T-3359 marked superseded, not closed). Units, edges, order, coverage and drawings unchanged | T-3357 |
-| 0.5 | 2026-12-09 | Section 14: three change requests from the build of P-30 (T-3669): CR-8.7 (ruled 2026-12-08), CR-8.8 (ruled 2026-12-09) and CR-8.9 (not ruled). No unit, order or map changed. | T-3669 |
+| 0.5 | 2026-12-09 | Section 14: three change requests from the build of P-30 (T-3669): CR-8.7 (ruled 2026-12-08), CR-8.8 and CR-8.9 (both ruled 2026-12-09). No unit, order or map changed. | T-3669 |
 
 ## 1 Inputs of record
 
@@ -1170,7 +1170,8 @@ poster, whether its post with that id was stored; the forwarder then asks the hu
 give up or re-decide, and the reliance on the hub's short-lived duplicate memory ends. The designed read of X's
 inbox is not built. Request: reword 7.2.e and E-35.6 so.
 14.9 **CR-8.9 (step 4, ARC 7.1 and 7.2; step 5, E-32 and E-165; added in v0.5, T-3669). The hand-over at Y leaves
-role mail for the forwarder. NOT RULED: the agent's choice in the build, the operator decides.** The design says the
+role mail for the forwarder. RULED 2026-12-09 (operator: option C, after an external consultation; recorded in
+T-3669).** The design says the
 copy at Y is "never handed over at Y" once forwarded, and nothing about the time before the forward. As first built,
 Y's own session, which pulls at every tool call, took role mail before the forwarder's 30 s tick, so little would
 have been forwarded. As built now: with forwarding on and a fresh lease that names another agent as main, the pull at
@@ -1180,8 +1181,15 @@ forward; it was reopened three times; three forward posts were refused or could 
 needs-attention); its forward intent could not be written (E-165, for the life of the process); its original
 signature was not kept. What the built form costs: with the lease on another agent, a role message at Y waits up to
 one tick (30 s) for the forward instead of reaching Y's session at its next tool call; and if X's sidecar is not
-running while the lease still names X, the forward is stored on the hub and waits there. Request: rule on the built
-form; if kept, add it to 7.2 and to E-32.
+running while the lease still names X, the forward is stored on the hub and waits there. Ruling C adds three
+things, built in T-3669: (a) the forward runs at arrival, and when a lease read changes who is main, not only on the
+tick; (b) after a start, role mail is held for the first lease read, at most 30 s, instead of going to Y's session
+at once (a read that fails, or the bound, ends the hold); (c) a delivery at Y on an unknown or stale lease is shown
+as a fallback, once per message. This changes 7.2.d: "unknown lease: deliver as before" becomes "unknown lease
+right after a start: hold up to 30 s for the first read, then deliver as before and show it". Three projects were
+consulted (832-Workflow-designer, 1409-sprind, 999-Agentic-Engineering-Framework); each chose C and asked for (c).
+Left for their own rulings: the main unreachable (T-3928), order across a forward (T-3929), saying so at a hand-over
+at a non-main agent (T-3930). Request: reword 7.1, 7.2 and 7.2.d so, and E-32 with them.
 
 ## 15 Open questions and decisions only the operator can take
 
