@@ -25,7 +25,7 @@ related_tasks: [T-3344, T-3357, T-3654, T-3694, T-3730]
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-10-06T10:14:53Z
-last_update: 2026-12-10T16:18:01Z
+last_update: 2026-12-10T16:21:13Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -192,6 +192,16 @@ cargo test -p termlink-sidecar --test t3359_election > .context/working/.t3359-e
      (logged Tier-2). Non-arc tasks may leave this empty.
 -->
 
+### 2026-12-10 — the election was ruled, then dropped by two later entries; built now
+- **What changed:** The task was filed for OD-18 on 2026-10-06. On 2026-10-28 it was parked to PH-4 ("takeover stays
+  manual") and on 2026-11-12 the plan marked it superseded by P-4, whose text made a lapsed lease wait for a human
+  prompt. Nobody carried forward that "with no main, a new one is elected" was thereby gone; T-3669 then patched the
+  hole with a hand-over at a non-main agent. The operator caught it on 2026-12-10.
+- **Plan impact:** architecture 6.13.4 and 10.2.2 (b), plan units P-4, P-32, P-57 and CR-8.9 (c) change (plan
+  CR-8.10). T-3928 ("main unreachable") is answered by this task plus T-3358 and needs no ruling of its own.
+- **Triggered:** the focus anchor was re-set to "build the ruled design as designed"; `scripts/arc011-plan-status.py`
+  shows every unit's state; next unit T-3358 (sender's ladder).
+
 ## Recommendation
 
 <!-- T-2945: same shape as inception.md's block — the gate that reads it
@@ -222,6 +232,31 @@ cargo test -p termlink-sidecar --test t3359_election > .context/working/.t3359-e
 -->
 
 ## Decisions
+
+### 2026-12-10 — build the election now (operator ruling A), and how it is built
+- **Operator ruling:** A, "Yeah, do A": build the hub-side election now (this task), then the sender's ladder
+  (T-3358, plan unit P-19). His words on why: "if the one main agent is not available then we have an election
+  process to select a new main agent"; "The election doesn't need a human prompt. That's silly. We also discussed how
+  to do that." This overrides the two entries below (2026-10-28 C "the lease stays in PH-4, takeover stays manual" and
+  2026-11-12 "superseded, no work planned under it"), which is how the election left the build order. Recorded in
+  the plan as CR-8.10 and in the focus anchor.
+- **Chose (agent, within A): candidates announce on `main-election:<project>` and every sidecar computes the winner
+  from that hub log.** Why: the ruled order (pin, healthy incumbent, priority, reachability, stable id) needs every
+  candidate to know the others; the hub log is the one place all of them read, the hub claim stays the mutual
+  exclusion, and no hub protocol change is needed. Rejected: a rank computed inside the hub (a hub release and a new
+  RPC before anything works); staggered delays by id (first-come, not the ruled order).
+- **Chose: the holder's sidecar renews the lease on evidence of a possible turn** (session READY, or BUSY with
+  activity inside one lease length). Why: this is the readiness gate of R-67.a; without it an elected, idle main
+  would lapse every 15 minutes and be re-elected, with a gap each time. R-67.c is kept: a live sidecar with an ended,
+  dead or stuck session renews nothing (tested). Rejected: keeping "only a human prompt renews" (it is what left
+  projects without a main).
+- **Chose: "role mail waits for the main" applies when forwarding AND the election are on.** Why: one switch per
+  mechanism, and a sidecar without the election keeps the T-3669 behaviour, so nothing changes for anyone until the
+  operator's runme action switches it on. Rejected: changing the fail direction for everyone with the binary.
+- **Chose: until signed profiles exist (P-57), the switch `election-on` set by the operator's runme action is the
+  declaration that an agent is eligible, and every priority is 0.** Rejected: waiting for P-57 (PH-4).
+- **Left as built:** an accepted forward is still handed over at the agent that accepted it as main (R-67.a
+  "accepted ones stay"); mail stored before forwarding existed (no kept signature) is delivered where it is.
 
 ### 2026-11-12 — plan G-0
 - **Chose:** mark superseded as proposed in plan 08 v0.3 section 7.1 (approved by the operator 2026-11-12, ruling A with PD-2, recorded in T-3357). The lease was built by T-3654 (generation, quiet, cooldown, pin, vacancy, visible holder, audited takeover); what remains is B-25 (plan unit P-4, task T-3694) and the PH-4 eligibility from signed profiles (plan unit P-57, task T-3730). This task is not a plan unit and no work is planned under it; horizon stays `later`.

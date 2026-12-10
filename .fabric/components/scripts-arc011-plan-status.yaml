@@ -1,0 +1,21 @@
+id: scripts/arc011-plan-status.py
+name: arc011-plan-status
+type: script
+subsystem: operations
+location: scripts/arc011-plan-status.py
+tags: []
+
+purpose: "Build status of every unit of the arc-011 plan (docs/design/interactive-agent-communication-08-plan.md, section 12.4), read from the status of the task each unit maps to. Read-only. Named by the focus anchor (2026-12-10)."
+purpose_source: header-comment
+
+depends_on:
+  # Format: - target: <relative-path>
+  #          type: calls|reads|writes|triggers|renders
+  []
+
+depended_by:
+  # Same format as depends_on — filled by enrich.py or manually
+  []
+
+last_verified: 2026-12-10
+created_by: unknown

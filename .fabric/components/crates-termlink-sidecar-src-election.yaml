@@ -1,0 +1,21 @@
+id: crates/termlink-sidecar/src/election.rs
+name: election
+type: script
+subsystem: sidecar
+location: crates/termlink-sidecar/src/election.rs
+tags: []
+
+purpose: "Election of the project main as sidecar code (OD-18, R-67.a): a ready agent stands for a vacant main, candidates settle from the hub log, the holder is renewed only on evidence of a possible turn"
+purpose_source: manual
+
+depends_on:
+  # Format: - target: <relative-path>
+  #          type: calls|reads|writes|triggers|renders
+  []
+
+depended_by:
+  # Same format as depends_on — filled by enrich.py or manually
+  []
+
+last_verified: 2026-12-10
+created_by: unknown
