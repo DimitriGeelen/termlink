@@ -800,7 +800,9 @@ impl Inner {
         if let Err(e) = self.report(&msg, RECEIVED) {
             return Outcome::Retry(e);
         }
-        match self.store.put(from, conv, id, &env.payload) {
+        let put = self.store.put(from, conv, id, &env.payload);
+        let duplicate = matches!(put, Ok(PutOutcome::Duplicate { .. }));
+        match put {
             Ok(PutOutcome::Stored { .. }) | Ok(PutOutcome::Duplicate { .. }) => {
                 // T-3669: keep the original post's signature, so this message can be forwarded intact
                 // if another agent turns out to hold main. Best effort: without it the message is
@@ -813,6 +815,16 @@ impl Inner {
                 }
                 if let Err(e) = self.report(&msg, STORED) {
                     return Outcome::Retry(e);
+                }
+                // T-3358 (OD-3: "have you got my mail?"): a re-sent copy of a message this
+                // sidecar already has is answered with every later stage it has reached, so a
+                // sender whose HANDED_OVER or REPLIED receipt was lost stops chasing.
+                if duplicate {
+                    for later in later_stages_reached(&self.store.chain_lines(conv).unwrap_or_default(), id, from) {
+                        if let Err(e) = self.report(&msg, later) {
+                            return Outcome::Retry(e);
+                        }
+                    }
                 }
                 if let Some(g) = self.forward_gate.lock().ok().and_then(|g| g.clone()) {
                     g.nudge();
@@ -1117,6 +1129,17 @@ impl Inner {
 /// A stage record from this agent about `msg` (signed when posted), timed by
 /// this agent's own chain line for that stage, so a re-sent stage carries the
 /// first time, and carrying the conversation's chain head as the sender's anchor.
+/// T-3358: the stages after STORED that this sidecar's own chain records for `msg_id` from
+/// `sender` (its own lines, not a peer's report), in order.
+pub fn later_stages_reached(lines: &[crate::store::ChainLine], msg_id: &str, sender: &str) -> Vec<&'static str> {
+    let stored = wire::STAGE_ORDER.iter().position(|s| *s == STORED).unwrap_or(1);
+    wire::STAGE_ORDER[stored + 1..]
+        .iter()
+        .copied()
+        .filter(|st| lines.iter().any(|l| l.peer_ts_ms.is_none() && l.event == *st && l.msg_id == msg_id && l.sender == sender))
+        .collect()
+}
+
 pub fn build_stage(store: &Store, me: &str, my_agent: &str, msg: &Msg, stage: &str) -> Result<Stage, String> {
     let head = store.chain_head(&msg.conv).map_err(|e| format!("chain head: {e}"))?;
     let ts_ms = store

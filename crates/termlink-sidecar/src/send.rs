@@ -145,6 +145,18 @@ pub enum PumpResult {
     Rejected(String),
 }
 
+/// T-3358 (P-19, OD-3, R-30/R-31): with `<store>/ladder-on` present the sender chases on the
+/// ruled ladders (`crate::ladder`) instead of the four doubling tries of T-3461: the same
+/// message id is re-sent on each rung of its priority class until the recipient reports that
+/// it was HANDED OVER to its agent (or REPLIED), with jitter, never earlier than 0.8 of a rung,
+/// and it is never given up silently: after the last rung the record stays, marked ended, with
+/// `LADDER_ENDED` on the chain and a needs-attention entry. Whether the agent then answers is
+/// the owed list's and the answer deadline's business, not a reason to re-send.
+pub const LADDER_ON_FLAG: &str = "ladder-on";
+/// Chain event: the ladder of this message ran out with no hand-over reported.
+pub const LADDER_ENDED: &str = "LADDER_ENDED";
+pub const ATTN_LADDER_ENDED: &str = "ladder-ended";
+
 /// What one `resend_overdue` pass did.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ResendReport {
@@ -154,6 +166,8 @@ pub struct ResendReport {
     pub resent: Vec<String>,
     /// Messages given up on: needs-attention written.
     pub gave_up: Vec<String>,
+    /// T-3358: messages whose ladder ran out in this pass (kept, marked ended, shown).
+    pub ended: Vec<String>,
 }
 
 /// A posted message the sender is still responsible for (durable, one file each).
@@ -166,6 +180,16 @@ struct Awaiting {
     since_ms: u64,
     resends: u32,
     post: PendingPost,
+    /// T-3358: the next rung of the ladder (0-based). Absent in records written before the ladder.
+    #[serde(default)]
+    rung: u32,
+    /// T-3358: the jitter factor of that rung in parts per million, drawn once and kept
+    /// (0 = not drawn yet).
+    #[serde(default)]
+    factor_ppm: u32,
+    /// T-3358: the ladder ran out; the record is kept so the message stays visible.
+    #[serde(default)]
+    ended: bool,
 }
 
 /// The awaiting dir as read: parseable records, and the ids of quarantined ones.
@@ -973,6 +997,9 @@ impl Inner {
             since_ms: crate::store::now_ms(),
             resends: 0,
             post: post.clone(),
+            rung: 0,
+            factor_ppm: 0,
+            ended: false,
         })
     }
 
@@ -988,7 +1015,107 @@ impl Inner {
         })
     }
 
+    fn ladder_on(&self) -> bool {
+        std::fs::symlink_metadata(self.store.dir().join(LADDER_ON_FLAG)).is_ok()
+    }
+
+    /// The recipient reported that the message was handed over to its agent, or a later stage.
+    fn handed_over(&self, conv: &str, msg_id: &str) -> bool {
+        let at = wire::STAGE_ORDER.iter().position(|s| *s == "HANDED_OVER").unwrap_or(2);
+        let me = self.cfg.identity.fingerprint();
+        self.store.chain_lines(conv).unwrap_or_default().iter().any(|l| {
+            l.msg_id == msg_id && l.peer_ts_ms.is_some() && l.sender != me && wire::STAGE_ORDER.iter().position(|s| *s == l.event).is_some_and(|r| r >= at)
+        })
+    }
+
+    /// T-3358: one pass of the ladder over every held message.
+    fn resend_on_ladder(&self, now_ms: u64) -> ResendReport {
+        let mut rep = ResendReport::default();
+        let mut mem = match self.pump.lock() {
+            Ok(m) => m,
+            Err(p) => p.into_inner(),
+        };
+        let me = self.cfg.identity.fingerprint().to_owned();
+        let Ok(scan) = self.awaiting_records() else { return rep };
+        for mut a in scan.records {
+            let path = self.awaiting_path(&a.msg_id);
+            let digest = a.post.metadata.get("sidecar_digest").cloned().unwrap_or_default();
+            if self.handed_over(&a.conv, &a.msg_id) {
+                if std::fs::remove_file(&path).is_ok() {
+                    rep.released.push(a.msg_id);
+                }
+                continue;
+            }
+            // Dead-lettered by the hub: that path already raised its own alarm.
+            if self.events_for(&a.conv, &a.msg_id).iter().any(|e| e == DEAD_LETTER) {
+                let _ = std::fs::remove_file(&path);
+                continue;
+            }
+            if a.ended {
+                continue; // kept and shown; nothing left to re-send on
+            }
+            if a.factor_ppm == 0 {
+                a.factor_ppm = crate::ladder::draw_factor();
+                if let Err(e) = self.write_awaiting(&a) {
+                    let _ = self.store.attention("awaiting-not-recorded", &format!("{}: {e}", a.msg_id));
+                    continue; // an unstored draw would be drawn again, perhaps earlier
+                }
+            }
+            let Some(due) = crate::ladder::due_at(a.since_ms, a.urgent, a.rung, a.factor_ppm) else {
+                // The last rung is behind us and the recipient never reported a hand-over.
+                let why = format!(
+                    "{}/{}: re-sent on all {} rungs of its ladder and no hand-over was reported; it stays on record as not handed over",
+                    a.conv, a.msg_id, a.rung
+                );
+                let extra = crate::store::LineExtra { reason: Some(format!("rungs={}", a.rung)), ..Default::default() };
+                let id = a.msg_id.clone();
+                let written = self.store.append_event_unless(&a.conv, LADDER_ENDED, &a.msg_id, &me, &digest, extra, |ls| {
+                    ls.iter().any(|l| l.msg_id == id && l.event == LADDER_ENDED)
+                });
+                if written.is_ok() && self.store.attention(ATTN_LADDER_ENDED, &why).is_ok() {
+                    a.ended = true;
+                    if self.write_awaiting(&a).is_ok() {
+                        rep.ended.push(a.msg_id);
+                    }
+                }
+                continue;
+            };
+            if now_ms < due {
+                continue;
+            }
+            // The ledger's own check (FCW-107). The schedule above can never be early; this
+            // refuses a record whose clock fields were changed by hand or by a clock step.
+            if crate::ladder::too_early(now_ms, a.since_ms, a.urgent, a.rung) {
+                let _ = self.store.attention_coalesced("resend-too-early", &a.msg_id, &format!("{}/{}: a re-send before 0.8 of rung {} was refused", a.conv, a.msg_id, a.rung));
+                continue;
+            }
+            // Same post, same client_msg_id: the hub's dedupe (5 min) and the recipient's
+            // Duplicate outcome absorb a copy that did arrive; the recipient answers a
+            // duplicate with the stage it has reached.
+            if !self.resend_reached_hub(&mut mem, &a.post) {
+                continue; // not an attempt the hub could take: the rung is tried again next pass
+            }
+            a.rung += 1;
+            a.resends += 1;
+            a.since_ms = now_ms;
+            a.factor_ppm = crate::ladder::draw_factor();
+            let extra = crate::store::LineExtra { reason: Some(format!("rung={}", a.rung)), ..Default::default() };
+            let _ = self.store.append_event_unless(&a.conv, RESENT, &a.msg_id, &me, &digest, extra, |_| false);
+            if let Err(e) = self.write_awaiting(&a) {
+                let _ = self.store.attention("awaiting-not-recorded", &format!("{}: {e}", a.msg_id));
+            }
+            rep.resent.push(a.msg_id);
+        }
+        if !rep.resent.is_empty() {
+            let _ = self.pump_locked(&mut mem);
+        }
+        rep
+    }
+
     fn resend_overdue(&self, now_ms: u64, dl: &crate::deadline::Deadlines) -> ResendReport {
+        if self.ladder_on() {
+            return self.resend_on_ladder(now_ms);
+        }
         let mut rep = ResendReport::default();
         let mut mem = match self.pump.lock() {
             Ok(m) => m,
