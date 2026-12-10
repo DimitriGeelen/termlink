@@ -1813,6 +1813,95 @@ head2 "4b. W1 sidecars onto the installed binary (T-3647, makes T-3646 live)"
 w1_restart_onto_binary
 
 # ---------------------------------------------------------------------------
+# ACTION 4h — the election of the main on the W1 pair (T-3359; ruling OD-18 of 2026-10-06, and
+# the operator on 2026-12-10: "if the one main agent is not available then we have an election
+# process to select a new main agent", "The election doesn't need a human prompt").
+#
+# With `<store>/election-on` present, a W1 sidecar (a) stands for a vacant main when its agent
+# has a session idle at its prompt, and claims it when the rule names it (pin, else the previous
+# holder, else the lowest agent id); (b) renews the lease for its own agent's main while that
+# session can take a turn; (c) together with forwarding, holds role mail until this agent is
+# main or forwards it to the agent that is, and never hands it over at a non-main agent.
+# Declared state below: `on` creates the file for every W1 unit, `off` removes it (the way
+# back: set ELECT_STATE to off and run this script, or delete the file; it is read at every
+# tick, no restart). Nothing is restarted either way.
+#
+# `on` is all-or-nothing: every unit must first show, in its own status, (1) an election
+# section (a build that has the election; action 4 installs it, 4b restarts onto it),
+# (2) a main lease it reads, and (3) forwarding on (action 4f), because the election makes a
+# main and forwarding is what moves role mail to it. One unit that does not => HELD for all.
+# Idempotent: file present and status says on => skip. Verified from the running sidecar:
+# after the change `main.election.on` must read back.
+# Runs after 4b so that a run which installs and restarts the new build can switch it on.
+# Seams (fixtures only): RUNME_ELECT_STATE (plus the W1 seams of 4b..4d).
+# ---------------------------------------------------------------------------
+seam ELECT_STATE RUNME_ELECT_STATE "off"
+elect_flag_of() {  # <env file>: the election switch file of that sidecar
+    local st ag; st="$(fwd_env_get "$1" TERMLINK_SIDECAR_STORE)"; ag="$(fwd_env_get "$1" AGENT)"
+    [ -n "$st" ] && [ -n "$ag" ] && echo "$st/sidecar/$ag/election-on"
+}
+elect_live() {  # <agent>: "<on|off|absent|unreadable>|<forwarding: on|off>|<lease state>"
+    local out
+    out="$(TERMLINK_SIDECAR_STATUS_SOCKET="$W1_SOCK_DIR/$1.status.sock" $W1_STATUS_TL sidecar status --json 2>/dev/null)"
+    python3 -c 'import json,sys
+try: v=json.loads(sys.argv[1])
+except Exception: print("unreadable|off|"); sys.exit()
+if not v.get("ok"): print("unreadable|off|"); sys.exit()
+m=v.get("main") or {}; e=m.get("election"); f=m.get("forward") or {}; l=m.get("lease") or {}
+fw="on" if f.get("on") is True else "off"
+if not isinstance(e, dict) or "last_step" not in e: print("absent|%s|%s" % (fw, l.get("state") or "absent")); sys.exit()
+print("%s|%s|%s" % ("on" if e.get("on") is True else "off", fw, l.get("state") or "absent"))' "$out" 2>/dev/null || echo "unreadable|off|"
+}
+elect_wait_live() {  # <agent> <on|off>
+    local i
+    for i in 1 2 3 4 5; do [ "$(elect_live "$1" | cut -d'|' -f1)" = "$2" ] && return 0; nap 1; done
+    return 1
+}
+elect_switch() {
+    local unit a env flag live on fw lease ready=1 any=0
+    case "$ELECT_STATE" in on|off) ;; *) say "  FAILED  ELECT_STATE is '$ELECT_STATE'; it must be on or off"; FAILED=$((FAILED+1)); return ;; esac
+    if [ "$ELECT_STATE" = on ]; then
+        for unit in $W1_UNITS; do
+            a="$(w1_agent_of "$unit")"; env="$W1_CONF_DIR/$(w1_instance_of "$unit").env"
+            [ -f "$env" ] || continue
+            any=1; flag="$(elect_flag_of "$env")"
+            live="$(elect_live "$a")"; on="${live%%|*}"; fw="$(echo "$live" | cut -d'|' -f2)"; lease="$(echo "$live" | cut -d'|' -f3)"
+            if [ -z "$flag" ]; then say "  HELD    $a: $env names no store or agent, so its switch file is unknown"; ready=0; continue; fi
+            if [ "$on" = unreadable ]; then say "  HELD    $a: its status does not answer, so readiness cannot be checked"; ready=0; continue; fi
+            if [ "$on" = absent ]; then say "  HELD    $a: the running sidecar predates the election build; install and restart it first (actions 4, 4b)"; ready=0; continue; fi
+            case "$lease" in held|vacant|lapsed|provisional) ;; *) say "  HELD    $a: it does not read the main lease (main.lease.state=$lease), so it could not tell whether there is a main"; ready=0; continue ;; esac
+            if [ "$fw" != on ]; then say "  HELD    $a: forwarding is off there (action 4f); the election makes a main, forwarding moves role mail to it"; ready=0; fi
+        done
+        if [ "$any" = 1 ] && [ "$ready" = 0 ]; then
+            say "  HELD    the election is not switched on for any W1 sidecar until every one of them is ready (nothing changed)"; HELD=$((HELD+1)); return
+        fi
+    fi
+    for unit in $W1_UNITS; do
+        a="$(w1_agent_of "$unit")"; env="$W1_CONF_DIR/$(w1_instance_of "$unit").env"
+        if [ ! -f "$env" ]; then say "  skip    $a: no settings at $env (W1 not provisioned here)"; SKIPPED=$((SKIPPED+1)); continue; fi
+        flag="$(elect_flag_of "$env")"
+        if [ -z "$flag" ] && [ "$ELECT_STATE" = off ]; then say "  skip    $a: election off ($env names no store, so it has no switch file)"; SKIPPED=$((SKIPPED+1)); continue; fi
+        if [ -z "$flag" ]; then say "  FAILED  $a: $env names no store or agent"; FAILED=$((FAILED+1)); continue; fi
+        on="$(elect_live "$a" | cut -d'|' -f1)"
+        if [ "$ELECT_STATE" = on ]; then
+            if [ -e "$flag" ] && [ "$on" = on ]; then say "  skip    $a: election already on ($flag; status main.election.on=true)"; SKIPPED=$((SKIPPED+1)); continue; fi
+            if [ "$DRY_RUN" = "1" ]; then say "  [DRY]   would create $flag: $a takes part in electing the main, and role mail there waits for the main"; DONE=$((DONE+1)); continue; fi
+            if ! : > "$flag" 2>/dev/null; then say "  FAILED  $a: cannot create $flag"; FAILED=$((FAILED+1)); continue; fi
+            if elect_wait_live "$a" on; then say "  OK      $a: election on ($flag created; status main.election.on=true). Way back: ELECT_STATE=off in this script, or remove the file"; DONE=$((DONE+1))
+            else say "  FAILED  $a: $flag created but status does not report main.election.on=true"; FAILED=$((FAILED+1)); fi
+        else
+            if [ ! -e "$flag" ] && [ "$on" != on ]; then say "  skip    $a: election off (no $flag)"; SKIPPED=$((SKIPPED+1)); continue; fi
+            if [ "$DRY_RUN" = "1" ]; then say "  [DRY]   would remove $flag: $a no longer takes part in electing the main"; DONE=$((DONE+1)); continue; fi
+            if ! rm -f "$flag" 2>/dev/null || [ -e "$flag" ]; then say "  FAILED  $a: cannot remove $flag"; FAILED=$((FAILED+1)); continue; fi
+            if elect_wait_live "$a" off; then say "  OK      $a: election off ($flag removed; status main.election.on=false); whoever holds main keeps it until its lease ends"; DONE=$((DONE+1))
+            else say "  FAILED  $a: $flag removed but status still reports main.election.on=true"; FAILED=$((FAILED+1)); fi
+        fi
+    done
+}
+head2 "4h. Election of the main on the W1 pair: declared state '$ELECT_STATE' (T-3359)"
+elect_switch
+
+# ---------------------------------------------------------------------------
 # 37. P-12 live check: each W1 sidecar sees its inbox's consumer list (T-3700, arc-011 B-2; operator rulings E, D)
 # Verification only, changes nothing. After 4 installs the P-12 binary and 4b restarts the W1 sidecars, each one's
 # `sidecar status` must carry a live `consumers` line within P12_WAIT seconds (the sidecar checks every 30 s):

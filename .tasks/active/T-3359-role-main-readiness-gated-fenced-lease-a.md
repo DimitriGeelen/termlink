@@ -25,7 +25,7 @@ related_tasks: [T-3344, T-3357, T-3654, T-3694, T-3730]
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-10-06T10:14:53Z
-last_update: 2026-12-10T16:41:16Z
+last_update: 2026-12-10T17:16:11Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -154,7 +154,8 @@ Arc: arc-011.
   (`vacancy_note` in the status answer's note, unit test; `main-unassigned` raised once per vacancy after 3 minutes, unit test)
 - [x] The difference to architecture 6.13 ("stays LAPSED until a human prompt claims it") is recorded as a change request in the plan, with the operator's words
   (plan v0.6, CR-8.10)
-- [ ] `/opt/termlink/runme.sh` has an idempotent, self-verifying action for the switch (4h, declared state, default off) with hermetic fixture cases, and the whole fixture suite passes
+- [x] `/opt/termlink/runme.sh` has an idempotent, self-verifying action for the switch (4h, declared state, default off) with hermetic fixture cases, and the whole fixture suite passes
+  (13 cases for 4h; `tests/runme-fixtures.sh`: 541 passed, 0 failed. The operator's own run of 2026-12-10T16:47Z, rc=0, installed build 0.12.13+609 and ran 4h declared off: skip for both sidecars; the live status then showed `main.election` with `on: false`)
 - [x] Mutants: every seeded fault in the rule is caught (8 against the unit tests, 8 against the real-hub tests with a rebuild each; 16 of 16 killed; list in the Updates entry of 2026-12-10)
 
 ## Verification
