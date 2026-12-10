@@ -1,0 +1,21 @@
+id: crates/termlink-sidecar/tests/t3358_ladder.rs
+name: t3358_ladder
+type: script
+subsystem: sidecar
+location: crates/termlink-sidecar/tests/t3358_ladder.rs
+tags: []
+
+purpose: "Real-hub tests of the sender ladder: chase until the hand-over, never dropped, owed list, priority option"
+purpose_source: manual
+
+depends_on:
+  # Format: - target: <relative-path>
+  #          type: calls|reads|writes|triggers|renders
+  []
+
+depended_by:
+  # Same format as depends_on — filled by enrich.py or manually
+  []
+
+last_verified: 2026-12-10
+created_by: unknown

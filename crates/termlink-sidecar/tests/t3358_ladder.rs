@@ -283,3 +283,43 @@ fn e89_the_owed_list_names_each_unanswered_message_and_agrees_with_the_owed_rule
     let late = owed_view(&store, t0 + DL.answer(false) + 120_000, DL.answer(false));
     assert_eq!((late["by_this_agent"].as_u64(), late["by_peers"].as_u64()), (Some(0), Some(0)), "{late}");
 }
+
+/// CAND-4 (task criteria 1 to 3): `termlink channel post --priority N` writes
+/// `metadata.priority`, takes the bounds, and refuses a value outside -9..9 at the sender.
+#[test]
+fn channel_post_priority_is_written_and_out_of_range_is_refused_at_the_sender() {
+    let e = Estate::create().unwrap();
+    let bin = termlink_sidecar::testkit::termlink_bin().unwrap();
+    let post = |extra: &[&str]| {
+        let mut c = e.command(&bin);
+        c.args(["channel", "post", "t3358-prio", "--payload", "hello", "--ensure-topic"]).args(extra);
+        let o = c.output().unwrap();
+        (o.status.code(), String::from_utf8_lossy(&o.stderr).into_owned() + &String::from_utf8_lossy(&o.stdout))
+    };
+    for p in ["5", "-9", "9"] {
+        let (rc, out) = post(&["--priority", p]);
+        assert_eq!(rc, Some(0), "priority {p}: {out}");
+    }
+    let (rc, out) = post(&[]);
+    assert_eq!(rc, Some(0), "no priority: {out}");
+    for p in ["10", "-10", "high"] {
+        let (rc, out) = post(&["--priority", p]);
+        assert_ne!(rc, Some(0), "priority {p} must be refused");
+        assert!(out.contains("--priority"), "the refusal names the option: {out}");
+    }
+    let (rc, out) = post(&["--priority", "10"]);
+    assert!(rc != Some(0) && out.contains("-9..=9"), "the refusal names the range: {out}");
+    // what is on the hub: four posts, with the priority where one was given and none where not
+    let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+    let resp = rt
+        .block_on(termlink_session::client::rpc_call_addr_with_timeout(
+            &e.hub_addr(),
+            "channel.subscribe",
+            serde_json::json!({"topic": "t3358-prio", "cursor": 0, "limit": 100}),
+            Duration::from_secs(5),
+        ))
+        .unwrap();
+    let v = termlink_session::client::unwrap_result(resp).unwrap();
+    let prios: Vec<Option<String>> = v["messages"].as_array().unwrap().iter().map(|m| m["metadata"]["priority"].as_str().map(str::to_owned)).collect();
+    assert_eq!(prios, vec![Some("5".into()), Some("-9".into()), Some("9".into()), None], "{v}");
+}

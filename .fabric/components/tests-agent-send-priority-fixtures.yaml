@@ -1,0 +1,21 @@
+id: tests/agent-send-priority-fixtures.sh
+name: agent-send-priority-fixtures
+type: script
+subsystem: guard-layer
+location: tests/agent-send-priority-fixtures.sh
+tags: []
+
+purpose: "tests/agent-send-priority-fixtures.sh (T-3358, CAND-4) — `--priority N` at the sender."
+purpose_source: header-comment
+
+depends_on:
+  # Format: - target: <relative-path>
+  #          type: calls|reads|writes|triggers|renders
+  []
+
+depended_by:
+  # Same format as depends_on — filled by enrich.py or manually
+  []
+
+last_verified: 2026-12-10
+created_by: unknown

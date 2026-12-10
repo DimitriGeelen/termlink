@@ -137,6 +137,8 @@ hub_flag=""
 # --relay-hops, or defaulted to 1 when the doorbell is rail-augmented (a relay
 # initiation). See docs/reports/T-2393-...-inception.md.
 relay_hops=""
+# T-3358 (CAND-4): --priority N, -9..9, default none (the receiver reads an absent priority as 0).
+priority="" priority_set=0
 
 # T-2299/V6-S2: bounded reachability probe. Wraps `termlink remote ping <addr>`
 # (cmd_remote_ping) under a short timeout so a wedged/unreachable peer hub can
@@ -178,6 +180,7 @@ while [ $# -gt 0 ]; do
         --max-rings)      max_rings="${2:-}"; shift 2 ;;
         --doorbell-text)  doorbell_text="${2:-}"; doorbell_text_default=0; shift 2 ;;
         --relay-hops)     relay_hops="${2:-}"; shift 2 ;;
+        --priority)       priority="${2:-}"; priority_set=1; shift 2 ;;
         --await-reply)    await_reply="${2:-}"; shift 2 ;;
         --no-await-ack)   no_await_ack=1; shift ;;
         --transport)      transport="${2:-}"; shift 2 ;;
@@ -188,6 +191,10 @@ while [ $# -gt 0 ]; do
 done
 
 [ -n "$message" ]    || die "missing --message"
+# T-3358: refused at the sender, with the range; the receiver's clamp stays as the second line of defence.
+if [ "$priority_set" = 1 ]; then
+    [[ "$priority" =~ ^-?[0-9]$ ]] || die "--priority must be a whole number from -9 to 9 (got '$priority'); 5 and up is urgent"
+fi
 # T-2299/V6-S2: validate transport up front (invalid → exit 2, per die()).
 [[ "$transport" =~ ^(auto|direct|hub)$ ]] || die "--transport must be auto|direct|hub (got '$transport')"
 
@@ -447,6 +454,7 @@ fi
 # T-2394 appends the (possibly rail-augmented) doorbell_text so the B1 seam test
 # can assert the reply-rail is carried without needing a live hub.
 if [ "$dry_run" -eq 1 ]; then
+    [ -n "$priority" ] && echo "PRIORITY: $priority (metadata.priority on the turn post)"
     echo "RESOLVED: agent_id=$to_agent_id status=$status to_session=$to_session topic=$topic peer_fp=$peer_fp hub=${peer_hub:-<local>} routing=$([ -n "$peer_hub" ] && echo remote || echo local) transport=$transport direct_addr=$direct_addr reachable=$reachable doorbell_text=[$doorbell_text] relay_hops=${relay_hops:-<none>}"
     exit 0
 fi
@@ -515,6 +523,7 @@ agent_id="$(resolve_agent_id)"
 # A non-relay send leaves relay_hops empty → no extra metadata (back-compat).
 relay_meta_args=()
 [ -n "$relay_hops" ] && relay_meta_args=(--metadata relay_hops="$relay_hops")
+[ -n "$priority" ] && relay_meta_args+=(--priority "$priority")
 # T-3325: address the turn with the five-level circuit (operator ruling Q1 = C:
 # path form on write) so the recipient's notify sidecar wakes only the agent it is
 # for. Co-resident agents can share one identity, and with it the dm topic. Levels

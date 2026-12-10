@@ -939,6 +939,7 @@ async fn real_main() -> Result<()> {
                 sender_id,
                 reply_to,
                 metadata,
+                priority,
                 mentions,
                 ensure_topic,
                 hub,
@@ -950,6 +951,11 @@ async fn real_main() -> Result<()> {
                 max_attempts,
             } => {
                 let mut metadata = metadata;
+                // T-3358: --priority N is metadata.priority=N; an explicit --metadata priority=... loses to it.
+                if let Some(p) = priority {
+                    metadata.retain(|kv| !kv.starts_with("priority="));
+                    metadata.push(format!("priority={p}"));
+                }
                 if !mentions.is_empty() {
                     metadata.push(format!("mentions={}", mentions.join(",")));
                 }

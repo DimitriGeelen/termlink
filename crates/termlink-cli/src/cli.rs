@@ -2472,6 +2472,12 @@ pub(crate) enum ChannelAction {
         #[arg(long = "metadata", value_name = "KEY=VALUE")]
         metadata: Vec<String>,
 
+        /// Priority of this message, -9..9 (T-3358, CAND-4). Default 0; 5 and up is urgent.
+        /// Sets `metadata.priority=<N>`. A value outside -9..9 is refused here; the receiver
+        /// clamps as well and lowers a raised priority from a sender it has not allowed.
+        #[arg(long, value_name = "N", allow_hyphen_values = true, value_parser = clap::value_parser!(i64).range(-9..=9))]
+        priority: Option<i64>,
+
         /// Mention a recipient (Matrix `m.mention` analogue, T-1325).
         /// Repeatable: `--mention alice --mention bob`. Joined into
         /// `metadata.mentions=<csv>` on the envelope.
