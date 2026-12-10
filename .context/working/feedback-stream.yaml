@@ -26593,3 +26593,21 @@ scan_id: R-cf6cf2a2
 task_id: T-3718
 payload:
   task_file: .tasks/active/T-3718-p-39-ph-1-built-invariants-re-asserted-o.md
+---
+kind: scan_emitted
+timestamp: '2026-12-10T17:17:11Z'
+scan_id: R-f3ada31c
+task_id: T-3359
+payload:
+  overall: CONCERN
+  finding_count: 1
+  suppressed_count: 0
+  auto_ticked_count: 0
+  catalogue_version: v1.3-seed
+---
+kind: verdict_recorded
+timestamp: '2026-12-10T17:17:11Z'
+scan_id: R-f3ada31c
+task_id: T-3359
+payload:
+  task_file: .tasks/active/T-3359-role-main-readiness-gated-fenced-lease-a.md

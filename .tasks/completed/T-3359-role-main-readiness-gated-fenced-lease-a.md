@@ -6,13 +6,13 @@ description: >
   with a durable generation, quiet period and cooldown, operator pin, vacancy to the
   operator, visible holder and audited override.
 
-status: started-work
+status: work-completed
 workflow_type: build
 owner: agent
-horizon: now
+horizon: null
 tags: [arc:arc-011]
 arc_id: arc-011
-components: []
+components: [crates/termlink-session/src/main_lease.rs, crates/termlink-sidecar/src/api.rs, crates/termlink-sidecar/src/daemon.rs, crates/termlink-sidecar/src/election.rs, crates/termlink-sidecar/src/forward.rs, crates/termlink-sidecar/src/lease.rs, crates/termlink-sidecar/src/lib.rs, crates/termlink-sidecar/tests/t3359_election.rs, runme.sh, scripts/arc011-plan-status.py, scripts/session-start-alerts.sh, tests/runme-fixtures.sh]
 related_tasks: [T-3344, T-3357, T-3654, T-3694, T-3730]
 # arc_id:                         # T-1849: optional — slug (e.g. "arc-grooming") OR arc-NNN (e.g. "arc-005")
 #                                 # When set, must resolve to .context/arcs/<id>.yaml; PreToolUse hook
@@ -25,8 +25,8 @@ related_tasks: [T-3344, T-3357, T-3654, T-3694, T-3730]
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-10-06T10:14:53Z
-last_update: 2026-12-10T17:16:11Z
-date_finished:
+last_update: 2026-12-10T17:16:15Z
+date_finished: 2026-12-10T17:16:15Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -335,3 +335,21 @@ grep -q "CR-8.10" docs/design/interactive-agent-communication-08-plan.md
   although waiting; M12 no back-off after failed forwards; M13 waiting applies with the election off.
 - **Not shown:** the election has not run in the field. The switch is off by default; the installed sidecars
   predate this build. No two-host run was made (the cross-host clock margin is the built lease's, unchanged).
+
+### 2026-12-10T17:16:15Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-f3ada31c
+- **Timestamp:** 2026-12-10T17:17:11Z
+- **Catalogue:** v1.3-seed
+- **Overall:** CONCERN
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** 1
+
+**Per-AC findings:**
+
+- **AC#9 (Agent)** — `/opt/termlink/runme.sh` has an idempotent, self-verifying action for the switch (4h, declared state, default off) with hermetic fixture cases, and the whole fixture suite passes
+  - **AC-verify-mismatch** (narrow, heuristic) — `path=opt/termlink/runme.sh in: `/opt/termlink/runme.sh` has an idempotent, self-verifying action for the switch (4h, declared state, default off) with hermetic fixture cases, and th`

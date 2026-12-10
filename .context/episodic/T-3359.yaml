@@ -1,0 +1,133 @@
+# ============================================================================
+# EPISODIC MEMORY - T-3359: Role 'main': readiness-gated fenced lease at the home hub (OD-18)
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-10T17:17:20Z
+# ============================================================================
+
+task_id: T-3359
+task_name: "Role 'main': readiness-gated fenced lease at the home hub (OD-18)"
+workflow_type: build
+enrichment_status: complete  # AC checked + decisions recorded
+
+# Timeline
+created: 2026-10-06T10:14:53Z
+completed: 2026-12-10T17:16:15Z
+duration_days: 65
+updates_count: 4
+first_commit: 2026-10-28T18:21:05+01:00
+last_commit: 2026-12-10T18:16:11+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  operator ruling C (main visible now, lease stays PH-4); file T-3618 loss sweep (ACs) and T-3619 pinned-main visibility. focus anchor re-set on the operator's instruction of 2026-12-10 (his words recorded verbatim): build the ruled arc-011 design as designed, first one main with forwarding, election without a human prompt, and the sender's ladder; election task given its context and criteria; plan status script added. election rule in the lease code — a ready agent's sidecar may take a vacant or lapsed main after quiet period and cooldown with no prompt (reason election), candidates settle by pin, incumbent, priority, stable id from the hub log, and a human prompt elsewhere still takes main from an elected holder; 5 unit tests. the election runs in the sidecar — a ready agent stands for a vacant main, the candidates settle from the hub log, exactly one claims; the holder is renewed only on evidence of a possible turn; switch file election-on, status main.election; real-hub test with three agents and nobody typing; 8 unit mutants killed; plan CR-8.10 records the dropped ruling. with forwarding and the election on, role mail waits for the main — no hand-over at a non-main agent on a vacant or unknown lease or after failed forwards; the forwarder keeps trying with a back-off and says so; unchanged with the election switch off; 3 real-hub tests. today's ruling and the build choices recorded in the task (decisions, evolution); component cards for the election module, its real-hub test and the plan status script. a vacant main with no candidate is shown unassigned in the status answer; criteria ticked with their evidence; 16 of 16 mutants killed (8 unit, 8 real hub with a rebuild each); full session, sidecar, hub and lease integration suites exit 0. every session start prints the build status of the ruled arc-011 design under the focus line (units built, in work, next unbuilt in plan order); session-start fixtures 44 passed. runme action 4h — the election switch for this project's two sidecars, declared state (default off), all-or-nothing readiness from status, read back after the change; 13 hermetic cases, fixture suite 541 passed, 0 failed; the operator's run of 16:47Z ran it declared off (skip) on the new build
+
+# Key outcomes
+outcomes:
+  - 'A vacant or lapsed lease is taken without a human prompt by a ready, eligible agent of the project, after the quiet period and cooldown; the record names the reason `election` and the generation increases'
+  - 'The election is code (sidecar and hub), no model turn; an agent whose adapter is not READY, or that is declared not eligible, never takes the lease this way'
+  - 'Among several ready candidates exactly one becomes main, by the ruled order (pin, healthy incumbent, priority, reachability, stable id); shown by a test with at least three candidates'
+  - 'An elected holder keeps main only while its readiness is renewed by evidence of a possible turn; a live sidecar with a dead or stuck session loses it at lapse and the next agent is elected'
+  - 'A human prompt in another session still takes main from an elected holder that has had no human prompt for the quiet period (fast takeover unchanged); the pin still overrides'
+  - 'Role mail waiting at an agent when the lease moves reaches the new main (delivered there if this agent was elected, forwarded if another was); with the election on, role mail is not handed over at a non-main agent on a vacant or unknown lease or after failed forwards: it waits, the forwarder retries with a back-off, and a needs-attention notice says so'
+  - 'With no eligible ready agent the lease shows `unassigned` in `termlink main status` and a needs-attention notice is raised'
+  - 'The difference to architecture 6.13 ("stays LAPSED until a human prompt claims it") is recorded as a change request in the plan, with the operator''s words'
+  - '`/opt/termlink/runme.sh` has an idempotent, self-verifying action for the switch (4h, declared state, default off) with hermetic fixture cases, and the whole fixture suite passes'
+  - 'Mutants: every seeded fault in the rule is caught (8 against the unit tests, 8 against the real-hub tests with a rebuild each; 16 of 16 killed; list in the Updates entry of 2026-12-10)'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  - description: 'runme action 4h — the election switch for this project''s two sidecars, declared state (default off), all-or-nothing readiness from status, read back after the change; 13 hermetic cases, fixture suite 541 passed, 0 failed; the operator''s run of 16:47Z ran it declared off (skip) on the new build'
+    source: git-mined
+  - description: 'every session start prints the build status of the ruled arc-011 design under the focus line (units built, in work, next unbuilt in plan order); session-start fixtures 44 passed'
+    source: git-mined
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  - decision: '2026-12-10 — build the election now (operator ruling A), and how it is built'
+  - decision: '2026-11-12 — plan G-0'
+    chose: 'mark superseded as proposed in plan 08 v0.3 section 7.1 (approved by the operator 2026-11-12, ruling A with PD-2, recorded in T-3357). The lease was built by T-3654 (generation, quiet, cooldown, pin, vacancy, visible holder, audited takeover); what remains is B-25 (plan unit P-4, task T-3694) and the PH-4 eligibility from signed profiles (plan unit P-57, task T-3730). This task is not a plan unit and no work is planned under it; horizon stays `later`.'
+    rationale: 'building it would duplicate T-3654 and the two units above. - **Closing is the operator''s:** this task is NOT closed here. The operator closes it (or reopens the question) in his own words.'
+    alternatives_rejected: ['closing it as part of the mapping (closing is not delegated).']
+  - decision: '2026-10-28 — build "main" now? C: visibility now, the lease stays in PH-4 (operator ruling)'
+    chose: 'C. Keep the ruled phasing (step 3 OP-10 A: PH-2 pinned main, built in crates/termlink-sidecar/src/book.rs and live for the W1 pair; PH-4 lease). Pull the visible half into PH-2 as a separate small build task: who the pinned main is and whether it is alive (status + MCP), a needs-attention alarm when it is unreachable or not draining, an audited re-pin through runme. Takeover stays manual (the operator) until PH-4. This task is unchanged.'
+    rationale: 'the losses on record (T-3608 classes 1-2, a 055 report receipted "delivered" on dm:3bba…:d1993c… 2026-10-20 and never acted on, INC-a) happened on AEF''s sidecar inboxes and the DM topics, not on the new rail where "main" lives; a lease would not have saved them. The operator''s real pain is message loss; that goes to a loss sweep across every rail (filed separately). Building the lease now would override OP-4 A (signed eligibility) and the "no knob before its lock" floor rule, with durations, readiness signal and hub generation not yet designed.'
+    alternatives_rejected: ['A full lease now (overrides, undesigned parts, no effect on the rails that lose mail); B nothing extra (a dead main stays invisible); D reopen the phasing; E lease scoped to the book (sound, but after C, if wanted). - **Left open:** E stays available after C if the operator wants the lease before PH-4.']
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.context/project/focus.yaml'
+  - '.fabric/components/crates-termlink-sidecar-src-election.yaml'
+  - '.fabric/components/crates-termlink-sidecar-tests-t3359_election.yaml'
+  - '.fabric/components/scripts-arc011-plan-status.yaml'
+  - '.tasks/.id-highwater'
+  - '.tasks/active/T-3359-role-main-readiness-gated-fenced-lease-a.md'
+  - '.tasks/active/T-3618-message-loss-sweep-across-every-mail-rai.md'
+  - '.tasks/active/T-3619-pinned-main-visible-who-holds-main-and-i.md'
+  - 'crates/termlink-session/src/main_lease.rs'
+  - 'crates/termlink-sidecar/src/api.rs'
+  - 'crates/termlink-sidecar/src/daemon.rs'
+  - 'crates/termlink-sidecar/src/election.rs'
+  - 'crates/termlink-sidecar/src/forward.rs'
+  - 'crates/termlink-sidecar/src/lease.rs'
+  - 'crates/termlink-sidecar/src/lib.rs'
+  - 'crates/termlink-sidecar/tests/t3359_election.rs'
+  - 'crates/termlink-sidecar/tests/t3669_forward.rs'
+  - 'docs/design/interactive-agent-communication-08-plan.md'
+  - 'runme.sh'
+  - 'scripts/arc011-plan-status.py'
+  - 'scripts/session-start-alerts.sh'
+  - 'tests/runme-fixtures.sh'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-10-28T18:21:05'
+    action: 'T-3359: operator ruling C (main visible now, lease stays PH-4); file T-3618 loss sweep (ACs) and T-3619 pinned-main visibility'
+  - time: '2026-12-10T17:01:24'
+    action: 'T-3359: focus anchor re-set on the operator''s instruction of 2026-12-10 (his words recorded verbatim): build the ruled arc-011 design as designed, first one main with forwarding, election without a human prompt, and the sender''s ladder; election task given its context and criteria; plan status script added'
+  - time: '2026-12-10T17:06:16'
+    action: 'T-3359: election rule in the lease code — a ready agent''s sidecar may take a vacant or lapsed main after quiet period and cooldown with no prompt (reason election), candidates settle by pin, incumbent, priority, stable id from the hub log, and a human prompt elsewhere still takes main from an elected holder; 5 unit tests'
+  - time: '2026-12-10T17:15:58'
+    action: 'T-3359: the election runs in the sidecar — a ready agent stands for a vacant main, the candidates settle from the hub log, exactly one claims; the holder is renewed only on evidence of a possible turn; switch file election-on, status main.election; real-hub test with three agents and nobody typing; 8 unit mutants killed; plan CR-8.10 records the dropped ruling'
+  - time: '2026-12-10T17:18:01'
+    action: 'T-3359: with forwarding and the election on, role mail waits for the main — no hand-over at a non-main agent on a vacant or unknown lease or after failed forwards; the forwarder keeps trying with a back-off and says so; unchanged with the election switch off; 3 real-hub tests'
+  - time: '2026-12-10T17:21:13'
+    action: 'T-3359: today''s ruling and the build choices recorded in the task (decisions, evolution); component cards for the election module, its real-hub test and the plan status script'
+  - time: '2026-12-10T17:34:42'
+    action: 'T-3359: a vacant main with no candidate is shown unassigned in the status answer; criteria ticked with their evidence; 16 of 16 mutants killed (8 unit, 8 real hub with a rebuild each); full session, sidecar, hub and lease integration suites exit 0'
+  - time: '2026-12-10T17:41:16'
+    action: 'T-3359: every session start prints the build status of the ruled arc-011 design under the focus line (units built, in work, next unbuilt in plan order); session-start fixtures 44 passed'
+  - time: '2026-12-10T18:16:11'
+    action: 'T-3359: runme action 4h — the election switch for this project''s two sidecars, declared state (default off), all-or-nothing readiness from status, read back after the change; 13 hermetic cases, fixture suite 541 passed, 0 failed; the operator''s run of 16:47Z ran it declared off (skip) on the new build'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 9 commit(s), 94021 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: [arc:arc-011]
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 94021
+  commits: 10
+  files_changed: 25
+  lines_added: 2785
+  lines_removed: 74
+  footprint_refreshed_at: '2026-12-10T17:17:28Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-3359-role-main-readiness-gated-fenced-lease-a.md
+generated_by: context-agent-hybrid
