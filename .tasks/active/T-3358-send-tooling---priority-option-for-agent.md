@@ -26,7 +26,7 @@ depends_on: [T-3705]
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-10-06T10:14:38Z
-last_update: 2026-12-10T18:15:19Z
+last_update: 2026-12-10T19:30:01Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -169,8 +169,10 @@ Unblocks: part of gate G-2 (the T1 release).
 - [x] The explicit "no action" answer (R-28): `termlink sidecar no-action` records ACKNOWLEDGED_NO_ACTION once, the sender sees it, the chase ends, nobody owes
   (`tests/t3669_forward.rs` `t3358_no_action_...`, real hub)
 - [ ] Per-message answer deadline set by the sender (R-28.e "a sender may set another deadline per message"). The default deadline (1 h, 5 min urgent) is built; a per-message one needs a new field in the signed message and is not built
-- [ ] `/opt/termlink/runme.sh` action 4i (ladder switch, declared state, default off) with hermetic cases, whole fixture suite green
-- [ ] Mutant list all killed (round 1: 10 of 11 killed, L11 equivalent; round 2 running)
+- [x] `/opt/termlink/runme.sh` action 4i (ladder switch, declared state, default off) with hermetic cases, whole fixture suite green
+  (10 cases; `tests/runme-fixtures.sh` 551 passed, 0 failed; the operator's runs of 18:15Z and 18:35Z ran 4i declared off: skip for both)
+- [x] Mutant list all killed
+  (run in a separate copy of the repository, binary rebuilt per mutant. Round 1: L1 chase ends at STORED, L2 dropped after the last rung, L3 urgent threshold moved, L4 first rung at 10 s, L5 early re-send never refused, L6 rung never advances, L7 a re-sent copy not answered with later stages, L8 jitter always 0.8, L9 ladder runs with the switch off, L10 a hand-over counts as an answer: all killed; L11 equivalent (it resets a position that is already zero). Round 2: L12 position not saved (the test did not end under it and the run was stopped by hand after 80 minutes: caught, but by a hang, not by an assertion), N1 no-action does not end the chase, N2 no-action after a reply, N3 no-action recorded each time, N5 owed query open to the agent socket: killed; N4 (the no-action name removed from the accepted records) does not build)
 - [ ] The discrepancy "37 listed moments, 43 polls" in R-30.a2 is put to the operator
 
 ## Verification
