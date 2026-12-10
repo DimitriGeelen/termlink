@@ -1835,7 +1835,9 @@ w1_restart_onto_binary
 # Runs after 4b so that a run which installs and restarts the new build can switch it on.
 # Seams (fixtures only): RUNME_ELECT_STATE (plus the W1 seams of 4b..4d).
 # ---------------------------------------------------------------------------
-seam ELECT_STATE RUNME_ELECT_STATE "off"
+# Declared state: on (operator ruling 2026-12-10, option A: "A" - switch it on for this project's pair now, as a
+# field trial; the agent watches the lease, the election steps and one probe message).
+seam ELECT_STATE RUNME_ELECT_STATE "on"
 elect_flag_of() {  # <env file>: the election switch file of that sidecar
     local st ag; st="$(fwd_env_get "$1" TERMLINK_SIDECAR_STORE)"; ag="$(fwd_env_get "$1" AGENT)"
     [ -n "$st" ] && [ -n "$ag" ] && echo "$st/sidecar/$ag/election-on"
