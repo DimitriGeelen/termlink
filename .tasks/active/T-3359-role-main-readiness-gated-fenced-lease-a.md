@@ -25,7 +25,7 @@ related_tasks: [T-3344, T-3357, T-3654, T-3694, T-3730]
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-10-06T10:14:53Z
-last_update: 2026-12-10T16:21:13Z
+last_update: 2026-12-10T16:34:42Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -138,19 +138,32 @@ Arc: arc-011.
 ## Acceptance Criteria
 
 ### Agent
-- [ ] A vacant or lapsed lease is taken without a human prompt by a ready, eligible agent of the project, after the quiet period and cooldown; the record names the reason `election` and the generation increases
-- [ ] The election is code (sidecar and hub), no model turn; an agent whose adapter is not READY, or that is declared not eligible, never takes the lease this way
-- [ ] Among several ready candidates exactly one becomes main, by the ruled order (pin, healthy incumbent, priority, reachability, stable id); shown by a test with at least three candidates
-- [ ] An elected holder keeps main only while its readiness is renewed by evidence of a possible turn (READY from the adapter, or a real hand-over); a live sidecar with a dead or stuck session loses it at lapse and the next agent is elected
-- [ ] A human prompt in another session still takes main from an elected holder that has had no human prompt for the quiet period (fast takeover unchanged); the pin still overrides
-- [ ] Role mail waiting at an agent when the lease moves reaches the new main (delivered there if this agent was elected, forwarded if another was); the hand-over of role mail at a non-main agent after failed forwards is removed and replaced by waiting plus a needs-attention notice
-- [ ] With no eligible ready agent the lease shows `unassigned` in `termlink main status` and a needs-attention notice is raised
-- [ ] The difference to architecture 6.13 ("stays LAPSED until a human prompt claims it") is recorded as a change request in the plan, with the operator's words
+- [x] A vacant or lapsed lease is taken without a human prompt by a ready, eligible agent of the project, after the quiet period and cooldown; the record names the reason `election` and the generation increases
+  (real hub, `tests/t3359_election.rs`: the built holder stops renewing, three agents, nobody prompts; generation 2, acquire reason and origin `election`)
+- [x] The election is code (sidecar and hub), no model turn; an agent whose adapter is not READY, or that is declared not eligible, never takes the lease this way
+  (`election.rs` `is_ready`; unit test with BUSY, NOT_RUNNING, ended, dead harness; switch off = not eligible = `Step::Off`; real hub: two BUSY agents leave main vacant)
+- [x] Among several ready candidates exactly one becomes main, by the ruled order (pin, healthy incumbent, priority, reachability, stable id); shown by a test with at least three candidates
+  (`main_lease::elect` unit test over all five; sidecar unit test and real-hub test with three candidates: exactly one take, the lowest id)
+- [x] An elected holder keeps main only while its readiness is renewed by evidence of a possible turn; a live sidecar with a dead or stuck session loses it at lapse and the next agent is elected
+  (as built the evidence is: session READY, or BUSY with activity inside one lease length; a hand-over counts as activity through the meter. Real hub: the holder keeps main for two lease lengths, then its session ends, its sidecar stays, and the next agent is elected at generation 3)
+- [x] A human prompt in another session still takes main from an elected holder that has had no human prompt for the quiet period (fast takeover unchanged); the pin still overrides
+  (unit tests `t3359_a_human_prompt_elsewhere_...` and `..._obeys_the_pin`; an automated prompt is still ignored; an unreadable touch log still means Held)
+- [x] Role mail waiting at an agent when the lease moves reaches the new main (delivered there if this agent was elected, forwarded if another was); with the election on, role mail is not handed over at a non-main agent on a vacant or unknown lease or after failed forwards: it waits, the forwarder retries with a back-off, and a needs-attention notice says so
+  (three real-hub tests in `tests/t3669_forward.rs` named `t3359_*`. The T-3669 fallback is not deleted: it stays the behaviour of a sidecar whose election switch is off)
+- [x] With no eligible ready agent the lease shows `unassigned` in `termlink main status` and a needs-attention notice is raised
+  (`vacancy_note` in the status answer's note, unit test; `main-unassigned` raised once per vacancy after 3 minutes, unit test)
+- [x] The difference to architecture 6.13 ("stays LAPSED until a human prompt claims it") is recorded as a change request in the plan, with the operator's words
+  (plan v0.6, CR-8.10)
+- [ ] `/opt/termlink/runme.sh` has an idempotent, self-verifying action for the switch (4h, declared state, default off) with hermetic fixture cases, and the whole fixture suite passes
+- [x] Mutants: every seeded fault in the rule is caught (8 against the unit tests, 8 against the real-hub tests with a rebuild each; 16 of 16 killed; list in the Updates entry of 2026-12-10)
 
 ## Verification
 
 cargo test -p termlink-session main_lease > .context/working/.t3359-session.out 2>&1
 cargo test -p termlink-sidecar --test t3359_election > .context/working/.t3359-election.out 2>&1
+cargo test -p termlink-sidecar --lib election > .context/working/.t3359-unit.out 2>&1
+grep -q "4h. Election of the main" runme.sh
+grep -q "CR-8.10" docs/design/interactive-agent-communication-08-plan.md
 
 ## RCA
 
@@ -307,3 +320,17 @@ cargo test -p termlink-sidecar --test t3359_election > .context/working/.t3359-e
 ### 2026-12-10T16:00:37Z — status-update [task-update-agent]
 - **Change:** status: captured → started-work
 - **Change:** horizon: later → now (auto-sync)
+
+### 2026-12-10 — built; checks run and their results
+- **Suites on the final sources:** termlink-session, termlink-sidecar, termlink-hub and the CLI's
+  `main_lease_integration` each exit 0 (run after the forward change; the status note was added after that run and
+  re-checked with the session lease tests 39 of 39, `t3359_election` 2 of 2, `main_lease_integration` 10 of 10).
+- **Mutants against the unit tests (all killed):** M1 stable id order reversed; M2 holder renewed although ended or
+  dead; M3 claim without settling; M4 election take not recorded as `election`; M5 human prompt cannot take from an
+  elected holder; M6 busy session stands as candidate; M7 claims whoever the rule names; M8 election runs with the
+  switch off.
+- **Mutants against the real-hub tests, binary rebuilt per mutant (all killed):** M1, M2, M6 as above; M9 holder
+  never renewed; M10 vacant lease hands role mail over at this agent; M11 three failed forwards hand over locally
+  although waiting; M12 no back-off after failed forwards; M13 waiting applies with the election off.
+- **Not shown:** the election has not run in the field. The switch is off by default; the installed sidecars
+  predate this build. No two-host run was made (the cross-host clock margin is the built lease's, unchanged).

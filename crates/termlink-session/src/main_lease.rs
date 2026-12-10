@@ -1077,6 +1077,20 @@ pub fn elect<'a>(cands: &'a [Cand], pin: Option<&str>, incumbent: Option<&str>) 
     })
 }
 
+/// T-3359: the line `termlink main status` adds for a vacant main.
+pub fn vacancy_note(v: &View, cands: &[Cand]) -> String {
+    if !cands.is_empty() {
+        let names: Vec<String> = cands.iter().map(|c| c.holder.display()).collect();
+        return format!("standing for main: {}", names.join(", "));
+    }
+    let open = !v.ever_held || v.eligible_at_ms.is_some_and(|t| t <= v.now_ms);
+    if open {
+        "unassigned: no agent is standing for main (none is ready and eligible); the operator can pin one (termlink main pin)".into()
+    } else {
+        "no candidate yet: a ready, eligible agent stands once the quiet period and cooldown have passed".into()
+    }
+}
+
 /// T-3359 (OD-18, R-67.a): what an election claim does. The same rule as the built claim (a
 /// vacant or lapsed lease is taken only after the quiet period and the cooldown, never from a
 /// live holder, the pin first), with the take recorded as `election`. The caller is code (the
@@ -1883,6 +1897,12 @@ impl LeaseClient {
                 if o.view.as_ref().is_some_and(|v| v.origin.as_deref() == Some("absent")) {
                     o.note = Some("this harness's hooks do not report prompt origin; its claims count as built".into());
                 }
+                // T-3359 (R-67.a "a vacancy is shown unassigned"): who stands for a vacant main.
+                if let Some(v) = o.view.as_ref().filter(|v| v.holder.is_none())
+                    && let Ok(cands) = self.candidates(project, v.generation).await
+                {
+                    o.note = Some(vacancy_note(v, &cands));
+                }
                 o
             }
             Err(e) => Outcome::unknown(session, format!("could not read the lease: {e}")),
@@ -2445,6 +2465,21 @@ mod tests {
         // a candidate record on the lease log changes nothing in the fold
         let f = fold(&[acq(1, 1, "s1", 0), cand(2, 1, "s2", "agent-b", 0, 5)]);
         assert_eq!(f.current.as_ref().unwrap().holder.session, "s1");
+    }
+
+    #[test]
+    fn t3359_a_vacant_main_with_no_candidate_is_shown_unassigned() {
+        let f = fold(&[]);
+        let v = view("p", &f, None, 1000, P);
+        assert!(vacancy_note(&v, &[]).starts_with("unassigned:"), "never held, nobody stands");
+        let c = live_candidates(&[cand(1, 0, "s-a", "agent-a", 0, 900)], 0, 1000);
+        assert!(vacancy_note(&v, &c).starts_with("standing for main: s-a"), "{}", vacancy_note(&v, &c));
+        // lapsed, still inside the quiet period: not yet called unassigned
+        let mut w = view("p", &fold(&[acq(1, 1, "s1", 0)]), None, LEASE_MS + 1, P);
+        w.eligible_at_ms = Some(LEASE_MS + 5000);
+        assert!(vacancy_note(&w, &[]).starts_with("no candidate yet"));
+        w.now_ms = LEASE_MS + 5000;
+        assert!(vacancy_note(&w, &[]).starts_with("unassigned:"));
     }
 
     #[test]
