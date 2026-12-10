@@ -18,7 +18,7 @@ description: >
   not completed for N runs (why did nothing notice for three weeks?). One bug; the
   'nothing noticed' part is the G-019 question.
 
-status: captured
+status: started-work
 workflow_type: build
 owner: agent
 horizon: now
@@ -53,7 +53,7 @@ origin: {kind: "agent"}
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-10T13:17:25Z
-last_update: '2026-12-10T13:17:45Z'
+last_update: 2026-12-10T13:23:19Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -83,20 +83,37 @@ bvp_scores_proposed:
       F-RECALL=0 (No durable knowledge artefact or retrieval improvement; acceptance
       criteria are placeholders.)'
     rubric_sha: cd2bc95ac9a3
+  - ts: '2026-12-10T13:21:19Z'
+    estimator: bvp-estimator-v1-heuristic
+    scores:
+      D1: 1
+      D2: 0
+      D3: 0
+      D4: 0
+      F-RECALL: 0
+    rationale: D1=1 (body:fix-without-learning); D2=0 (no-signal); D3=0 
+      (no-signal); D4=0 (no-signal); F-RECALL=0 (no-signal)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3931: Push CI's guard-layer job is cancelled at its 20-minute limit on every run (200 of the last 200, since at least 2026-11-20)
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+**Background / trigger:** Found by the agent on 2026-12-10 while confirming T-3718's new CI job with `gh run view`. The push workflow (.github/workflows/doc-lint.yml) ended "cancelled" on 200 of its last 200 runs (oldest in that window 2026-11-20). In each of the six newest, the job "source-level guard layer" ran exactly 20 minutes, its `timeout-minutes`, and was cancelled. Gap G-099.
+**Problem / hypothesis:** The guard layer outgrew its job limit again (as in T-3622, 10 -> 20). In run 48550696643 it was cancelled inside tests/runme-fixtures.sh, which alone declares a 1800 s limit (528 cases, 25 to 40 min on .107). So the static checks and fixture suites are not asserted on push, and nothing reads the workflow's result, so nobody was told.
+**Goal:** The push workflow completes and reports again, and a push workflow that stops completing becomes visible.
+**Expected outcome:** A push run ends success or failure, not cancelled; its reds, if any, are named; the "nothing noticed" question has an answer or an operator decision.
+**Rollback:** the old limit; it only restores the cancelled state.
 
 ## Acceptance Criteria
 
 ### Agent
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
-- [ ] [First criterion]
-- [ ] [Second criterion]
+- [ ] The guard-layer job in .github/workflows/doc-lint.yml has a limit under which a run of the whole layer can finish, with the measurement that justifies the number written beside it
+- [ ] A push run of the workflow after the change COMPLETES (conclusion success or failure, not cancelled) and its guard-layer job reports its members; the run id is recorded here
+- [ ] If that run is red, each red member is named here and either fixed or filed; it is not left as "CI is red"
+- [ ] The "nothing noticed for three weeks" question is answered: either a signal exists when the push workflow does not complete for N runs, or the decision not to build one is the operator's and recorded (the guard cap, DP-3, allows a new check only by retiring one)
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -397,3 +414,6 @@ bvp_scores_proposed:
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-3931-push-cis-guard-layer-job-is-cancelled-at.md
 - **Context:** Initial task creation
+
+### 2026-12-10T13:21:17Z — status-update [task-update-agent]
+- **Change:** status: captured → started-work

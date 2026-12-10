@@ -8,6 +8,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 RUNNER="$ROOT/tests/ph1-built-specs.sh"
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 PASS=0; FAIL=0
+# L-387: never pipe into `grep -q` under pipefail (it can exit 141 on a match); grep_all reads all input.
+grep_all() { grep "$@" >/dev/null; }
 ok()  { PASS=$((PASS+1)); printf '  PASS  %s\n' "$1"; }
 bad() { FAIL=$((FAIL+1)); printf '  FAIL  %s\n' "$1"; [ $# -gt 1 ] && printf '        %s\n' "$2"; }
 
@@ -48,39 +50,39 @@ E-4${TAB}manual${TAB}-${TAB}-${TAB}needs an operator"
 
 manifest "$BASE"; good_logs
 out=$(run run); rc=$?
-if [ "$rc" = 0 ] && echo "$out" | grep -q '^PASS   E-1  2 test(s); control: fc-04-no-claim-file' && echo "$out" | grep -q '^PASS   E-2  2 test(s)' \
-   && echo "$out" | grep -q '^GUARD  E-3  tests/suite-fixtures.sh' && echo "$out" | grep -q '^MANUAL E-4  needs an operator' \
-   && echo "$out" | grep -q '2 passed, 0 failed'; then ok "all named tests ran and passed => one line per spec, exit 0"
+if [ "$rc" = 0 ] && echo "$out" | grep_all '^PASS   E-1  2 test(s); control: fc-04-no-claim-file' && echo "$out" | grep_all '^PASS   E-2  2 test(s)' \
+   && echo "$out" | grep_all '^GUARD  E-3  tests/suite-fixtures.sh' && echo "$out" | grep_all '^MANUAL E-4  needs an operator' \
+   && echo "$out" | grep_all '2 passed, 0 failed'; then ok "all named tests ran and passed => one line per spec, exit 0"
 else bad "green run" "rc=$rc: $out"; fi
 
 out=$(run list); rc=$?
-if [ "$rc" = 0 ] && echo "$out" | grep -q '^E-1 .*alpha::alpha_one, beta::beta_one (control: fc-04-no-claim-file)' && echo "$out" | grep -q '2 run here, 1 in the guard-layer job, 1 not runnable in CI'; then ok "list names every spec, its tests and its control"
+if [ "$rc" = 0 ] && echo "$out" | grep_all '^E-1 .*alpha::alpha_one, beta::beta_one (control: fc-04-no-claim-file)' && echo "$out" | grep_all '2 run here, 1 in the guard-layer job, 1 not runnable in CI'; then ok "list names every spec, its tests and its control"
 else bad "list" "rc=$rc: $out"; fi
 
 good_logs; sed -i 's/^test beta_one ... ok$/test beta_renamed ... ok/' "$T/out/beta.log"
 out=$(run run); rc=$?
-if [ "$rc" = 1 ] && echo "$out" | grep -q '^FAIL   E-1  beta::beta_one did not run (renamed or deleted?)' && echo "$out" | grep -q '^PASS   E-2'; then ok "a named test that did not run => that spec FAILs, exit 1 (never a silent pass)"
+if [ "$rc" = 1 ] && echo "$out" | grep_all '^FAIL   E-1  beta::beta_one did not run (renamed or deleted?)' && echo "$out" | grep_all '^PASS   E-2'; then ok "a named test that did not run => that spec FAILs, exit 1 (never a silent pass)"
 else bad "renamed test" "rc=$rc: $out"; fi
 
 good_logs; sed -i 's/^test alpha_one ... ok$/test alpha_one ... FAILED/; s/ok. 2 passed; 0 failed/FAILED. 1 passed; 1 failed/' "$T/out/alpha.log"; echo 101 > "$T/out/alpha.rc"
 out=$(run run); rc=$?
-if [ "$rc" = 1 ] && echo "$out" | grep -q '^FAIL   E-1  alpha::alpha_one FAILED' && echo "$out" | grep -q '^FAIL   E-2  test binary alpha failed' && echo "$out" | grep -q 'tail of alpha'; then ok "a failing test => both specs that depend on it FAIL, the log tail is shown, exit 1"
+if [ "$rc" = 1 ] && echo "$out" | grep_all '^FAIL   E-1  alpha::alpha_one FAILED' && echo "$out" | grep_all '^FAIL   E-2  test binary alpha failed' && echo "$out" | grep_all 'tail of alpha'; then ok "a failing test => both specs that depend on it FAIL, the log tail is shown, exit 1"
 else bad "failing test" "rc=$rc: $out"; fi
 
 good_logs; sed -i 's/^test beta_one ... ok$/test beta_one ... ignored/' "$T/out/beta.log"
 out=$(run run); rc=$?
-if [ "$rc" = 1 ] && echo "$out" | grep -q '^FAIL   E-1  beta::beta_one is ignored'; then ok "an ignored test => FAIL"
+if [ "$rc" = 1 ] && echo "$out" | grep_all '^FAIL   E-1  beta::beta_one is ignored'; then ok "an ignored test => FAIL"
 else bad "ignored test" "rc=$rc: $out"; fi
 
 good_logs; printf 'running 0 tests\n\ntest result: ok. 0 passed; 0 failed; 1 ignored\n' > "$T/out/alpha.log"
 manifest "E-2${TAB}ci${TAB}alpha::*${TAB}-${TAB}whole binary"
 out=$(run run); rc=$?
-if [ "$rc" = 1 ] && echo "$out" | grep -q '^FAIL   E-2  test binary alpha ran no test'; then ok "a test binary that runs no test => FAIL (the case found on the real acceptance binary)"
+if [ "$rc" = 1 ] && echo "$out" | grep_all '^FAIL   E-2  test binary alpha ran no test'; then ok "a test binary that runs no test => FAIL (the case found on the real acceptance binary)"
 else bad "empty binary" "rc=$rc: $out"; fi
 
 manifest "$BASE"; good_logs
 out=$(FAKE_BUILD_RC=1 run run); rc=$?
-if [ "$rc" = 2 ] && echo "$out" | grep -q 'cargo build -p termlink failed'; then ok "the hub binary does not build => tooling, exit 2, not a verdict"
+if [ "$rc" = 2 ] && echo "$out" | grep_all 'cargo build -p termlink failed'; then ok "the hub binary does not build => tooling, exit 2, not a verdict"
 else bad "build fails" "rc=$rc: $out"; fi
 
 for bad_m in "E-1${TAB}ci${TAB}-${TAB}-${TAB}x|a ci row names no test" "E-1${TAB}guard${TAB}tests/absent.sh${TAB}-${TAB}x|does not exist" \
@@ -88,30 +90,30 @@ for bad_m in "E-1${TAB}ci${TAB}-${TAB}-${TAB}x|a ci row names no test" "E-1${TAB
              "X-1${TAB}ci${TAB}a::b${TAB}-${TAB}x|is not a spec id" "E-1${TAB}ci${TAB}a::b|fewer than five columns"; do
     manifest "${bad_m%%|*}"
     out=$(run run); rc=$?
-    if [ "$rc" = 2 ] && echo "$out" | grep -qF "${bad_m##*|}"; then ok "broken manifest (${bad_m##*|}) => exit 2"
+    if [ "$rc" = 2 ] && echo "$out" | grep_all -F "${bad_m##*|}"; then ok "broken manifest (${bad_m##*|}) => exit 2"
     else bad "manifest: ${bad_m##*|}" "rc=$rc: $out"; fi
 done
 manifest "E-1${TAB}ci${TAB}alpha::alpha_one${TAB}-${TAB}x
 E-1${TAB}ci${TAB}alpha::alpha_two${TAB}-${TAB}y"
 out=$(run list); rc=$?
-if [ "$rc" = 2 ] && echo "$out" | grep -q 'names a spec twice: E-1'; then ok "a spec named twice => exit 2"
+if [ "$rc" = 2 ] && echo "$out" | grep_all 'names a spec twice: E-1'; then ok "a spec named twice => exit 2"
 else bad "duplicate spec" "rc=$rc: $out"; fi
 
 manifest "$BASE"
 out=$(FAKE_MUTANT=killed run mutant fc-04-no-claim-file); rc=$?
-if [ "$rc" = 0 ] && echo "$out" | grep -q 'KILLED: the seeded mutant fc-04-no-claim-file turned its test red'; then ok "the seeded mutant is killed => exit 0"
+if [ "$rc" = 0 ] && echo "$out" | grep_all 'KILLED: the seeded mutant fc-04-no-claim-file turned its test red'; then ok "the seeded mutant is killed => exit 0"
 else bad "mutant killed" "rc=$rc: $out"; fi
 out=$(FAKE_MUTANT=survived run mutant fc-04-no-claim-file); rc=$?
-if [ "$rc" = 1 ] && echo "$out" | grep -q 'SURVIVED: fc-04-no-claim-file did not turn its test red'; then ok "the seeded mutant survives => exit 1"
+if [ "$rc" = 1 ] && echo "$out" | grep_all 'SURVIVED: fc-04-no-claim-file did not turn its test red'; then ok "the seeded mutant survives => exit 1"
 else bad "mutant survived" "rc=$rc: $out"; fi
 out=$(FAKE_MUTANT=none run mutant fc-04-no-claim-file); rc=$?
-if [ "$rc" = 2 ] && echo "$out" | grep -q 'did not give a verdict'; then ok "the runner reports 'all 0 mutants' => no verdict, exit 2 (never counted as killed)"
+if [ "$rc" = 2 ] && echo "$out" | grep_all 'did not give a verdict'; then ok "the runner reports 'all 0 mutants' => no verdict, exit 2 (never counted as killed)"
 else bad "mutant none" "rc=$rc: $out"; fi
 out=$(FAKE_MUTANT=tooling run mutant fc-04-no-claim-file); rc=$?
 if [ "$rc" = 2 ]; then ok "the mutant runner's own tooling error => exit 2"
 else bad "mutant tooling" "rc=$rc: $out"; fi
 out=$(run mutant fc-77-absent); rc=$?
-if [ "$rc" = 2 ] && echo "$out" | grep -q 'no such mutant'; then ok "a mutant that does not exist => exit 2"
+if [ "$rc" = 2 ] && echo "$out" | grep_all 'no such mutant'; then ok "a mutant that does not exist => exit 2"
 else bad "mutant absent" "rc=$rc: $out"; fi
 
 # the real manifest is well-formed and every control patch it names exists

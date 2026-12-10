@@ -107,7 +107,13 @@ jobs:
     runs-on: ubuntu-latest
     # T-3622: was 10. Green runs took 8m43s (2026-10-18) and 9m06s (2026-10-20); the suite then grew and
     # every run from 2026-10-20 was cancelled at ~10m20s, so the layer never reported. 20 leaves headroom.
-    timeout-minutes: 20
+    # T-3931 (G-099): 20 stopped being enough by 2026-11-20 at the latest: 200 of the last 200 push runs
+    # were cancelled at 20m. Measured on run 48550696643 (2026-12-10): 179 members passed in the first
+    # 14 minutes, then tests/runme-fixtures.sh (528 cases, declares a 30-minute limit of its own) was
+    # cut off after 6. 75 = 14 + 30 + the suites after it in the alphabet + headroom. When this job is
+    # next cancelled, the layer has outgrown the number again: split the long suites off, do not
+    # just raise it a third time.
+    timeout-minutes: 75
     steps:
       - name: Checkout
         uses: actions/checkout@v4
