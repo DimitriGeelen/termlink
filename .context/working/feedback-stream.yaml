@@ -26611,3 +26611,21 @@ scan_id: R-f3ada31c
 task_id: T-3359
 payload:
   task_file: .tasks/active/T-3359-role-main-readiness-gated-fenced-lease-a.md
+---
+kind: scan_emitted
+timestamp: '2026-12-10T18:53:11Z'
+scan_id: R-acd45f30
+task_id: T-3934
+payload:
+  overall: PASS
+  finding_count: 0
+  suppressed_count: 0
+  auto_ticked_count: 0
+  catalogue_version: v1.3-seed
+---
+kind: verdict_recorded
+timestamp: '2026-12-10T18:53:11Z'
+scan_id: R-acd45f30
+task_id: T-3934
+payload:
+  task_file: .tasks/active/T-3934-election-finds-no-candidate-in-the-field.md

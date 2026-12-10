@@ -1,0 +1,87 @@
+# ============================================================================
+# EPISODIC MEMORY - T-3934: Election finds no candidate in the field: the hooks in use send a turn-end, never a READY record
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-10T18:53:29Z
+# ============================================================================
+
+task_id: T-3934
+task_name: "Election finds no candidate in the field: the hooks in use send a turn-end, never a READY record"
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-12-10T18:31:58Z
+completed: 2026-12-10T18:52:57Z
+duration_days: 0
+updates_count: 2
+first_commit: 2026-12-10T19:32:36+01:00
+last_commit: 2026-12-10T19:52:51+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  election candidate from the evidence the field has — a session whose turn ended, with a live harness process, stands and is renewed; the hooks in use send no READY record, so the field trial found no candidate; status shows each session as the election saw it; T-3933 recorded (peer report on file transfer). field result — with the fixed build this project's idle session was elected main with no typed prompt (took 1, renewed 2, origin election, last human prompt 90 minutes earlier); cause and prevention recorded
+
+# Key outcomes
+outcomes:
+  - 'A session with no READY record whose turn ended, with a live harness process, is a candidate and takes a vacant main; in a turn it is not a candidate; a dead or unknown harness gives nothing; an adapter''s BUSY is believed over an older turn-end'
+  - 'The holder with no READY record is renewed while at its prompt or active inside one lease length, and not when silent in a turn for a whole lease'
+  - '`main.election.sessions` in status lists each session as the election saw it, with `candidate` true or false'
+  - 'The existing election tests, the real-hub election test and the forward tests still pass'
+  - 'Field: after the fixed build is installed, with the election on, this project gets a main without a typed prompt; read from the live status (`took` or `renewed` above 0, and the lease held)'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  - description: 'field result — with the fixed build this project''s idle session was elected main with no typed prompt (took 1, renewed 2, origin election, last human prompt 90 minutes earlier); cause and prevention recorded'
+    source: git-mined
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.tasks/active/T-3933-file-receive---replay-cannot-select-one-.md'
+  - '.tasks/active/T-3934-election-finds-no-candidate-in-the-field.md'
+  - 'crates/termlink-sidecar/src/election.rs'
+  - 'crates/termlink-sidecar/src/meter.rs'
+  - 'crates/termlink-sidecar/tests/t3359_election.rs'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-12-10T19:32:36'
+    action: 'T-3934: election candidate from the evidence the field has — a session whose turn ended, with a live harness process, stands and is renewed; the hooks in use send no READY record, so the field trial found no candidate; status shows each session as the election saw it; T-3933 recorded (peer report on file transfer)'
+  - time: '2026-12-10T19:52:51'
+    action: 'T-3934: field result — with the fixed build this project''s idle session was elected main with no typed prompt (took 1, renewed 2, origin election, last human prompt 90 minutes earlier); cause and prevention recorded'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 2 commit(s), 20 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: [arc:arc-011]
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 20
+  commits: 3
+  files_changed: 8
+  lines_added: 1004
+  lines_removed: 11
+  footprint_refreshed_at: '2026-12-10T18:53:38Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-3934-election-finds-no-candidate-in-the-field.md
+generated_by: context-agent-hybrid
