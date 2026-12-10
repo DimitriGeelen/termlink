@@ -71,6 +71,16 @@ if [ "$focus_show_rc" -ne 0 ]; then
     focus_check=""; focus_rc=2
 fi
 if [ "$focus_rc" -eq 0 ]; then focus_check=""; else focus_check="$(printf '%s' "$focus_check" | head -1)"; fi
+# The build status of the ruled arc-011 design, right under the focus line (operator, 2026-12-10: "You keep
+# forgetting it"). Not run under the focus seams (SESSION_ALERTS_FOCUS, FOCUS_ANCHOR: fixtures), unless SESSION_ALERTS_PLAN names a command.
+PLAN_CMD="${SESSION_ALERTS_PLAN:-}"
+[ -z "$PLAN_CMD" ] && [ -z "${SESSION_ALERTS_FOCUS:-}${FOCUS_ANCHOR:-}" ] && [ -f "$HERE/arc011-plan-status.py" ] && PLAN_CMD="python3 $HERE/arc011-plan-status.py --line"
+if [ -n "$PLAN_CMD" ]; then
+    plan_line="$($PLAN_CMD 2>/dev/null | head -1)"
+    [ -n "$plan_line" ] || plan_line="ARC-011 PLAN NOT CHECKED: the plan status script printed nothing"
+    focus_line="$focus_line
+$plan_line"
+fi
 
 # ---- 1. canaries --------------------------------------------------------------
 if [ -n "${SESSION_ALERTS_CANARY_JSON:-}" ]; then

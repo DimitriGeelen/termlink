@@ -29,6 +29,16 @@ for l in plan[i + 2:]:
     m = re.search(r'T-\d+', wid)
     s = stat.get(m.group(0), ('?', '?')) if m else ('-', wid[:30])
     rows.append((unit, ph, m.group(0) if m else '-', s[0], s[1], desc.get(unit, ('', ''))[1]))
+if '--line' in sys.argv:
+    # One line for the session start: how much of the ruled design is built, and what is next in plan order.
+    units = [r for r in rows if r[0].startswith('P-') and r[2] != '-']
+    done = [r for r in units if r[3] == 'completed']
+    started = [r for r in units if r[3] != 'completed' and r[4] == 'started-work']
+    nxt = [r for r in units if r[3] != 'completed' and r[4] != 'started-work'][:3]
+    print("ARC-011 PLAN: %d of %d units built; in work: %s; next unbuilt in plan order: %s | all: python3 scripts/arc011-plan-status.py" % (
+        len(done), len(units), ', '.join('%s %s' % (r[0], r[2]) for r in started) or 'none',
+        ', '.join('%s %s' % (r[0], r[2]) for r in nxt) or 'none'))
+    sys.exit(0)
 from collections import Counter
 c = Counter((r[1], 'done' if r[3] == 'completed' else ('started' if r[4] == 'started-work' else ('request' if r[2] == '-' else 'not started'))) for r in rows)
 for k in sorted(c):
