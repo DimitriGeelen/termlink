@@ -1391,6 +1391,8 @@ fn status_at(
         "missing_strength": missing,
         "notes": [TAIL_NOTE],
         "outbox": sender.map(|s| json!({"pending": s.outbox_len(), "held": s.held()})),
+        // T-3358 (OD-3): the messages this sender still chases, and where each is on its ladder.
+        "ladder": sender.map(|s| s.ladder_view()),
         "supervision": crate::beat::view(store.dir(), now_ms),
         "activity_veto": crate::activity::host_availability(),
     })

@@ -104,6 +104,9 @@ fn e89_stored_but_not_handed_over_is_resent_on_each_rung_of_the_normal_ladder() 
     assert_eq!(reasons.first().map(String::as_str), Some("rung=1"));
     assert_eq!(reasons.last().map(String::as_str), Some("rung=10"));
     assert_eq!(r.sender.awaiting(), vec![s.msg_id.clone()], "still held: it is not handed over");
+    let v = r.sender.ladder_view();
+    assert_eq!((v["held"].as_u64(), v["ended"].as_u64(), v["messages"][0]["next_rung"].as_u64(), v["messages"][0]["rungs"].as_u64()), (Some(1), Some(0), Some(10), Some(22)), "{v}");
+    assert_eq!(v["messages"][0]["class"], "normal");
     assert_eq!(count(&r, "k-1", &s.msg_id, NOT_ACCEPTED), 0, "never given up after four tries");
 }
 
@@ -160,6 +163,10 @@ fn e89_after_the_last_rung_the_message_stays_on_record_and_is_shown() {
     assert_eq!(r.sender.awaiting(), vec![s.msg_id.clone()], "kept, not dropped");
     assert_eq!(count(&r, "k-4", &s.msg_id, LADDER_ENDED), 1);
     assert!(r.store.attention_entries().iter().any(|l| l.contains(ATTN_LADDER_ENDED) && l.contains(&s.msg_id)), "shown");
+    let v = r.sender.ladder_view();
+    assert_eq!((v["on"].as_bool(), v["held"].as_u64(), v["ended"].as_u64()), (Some(true), Some(1), Some(1)), "{v}");
+    assert_eq!(v["messages"][0]["msg_id"], s.msg_id.as_str());
+    assert!(v["messages"][0]["next_due_ms"].is_null(), "no rung left");
     // later passes neither re-send nor write the end twice
     for k in 1..5u64 {
         assert_eq!(r.sender.resend_overdue(t + k * 400 * 24 * H, &DL), ResendReport::default());

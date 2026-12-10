@@ -422,6 +422,40 @@ impl Sender {
         self.inner.awaiting_ids()
     }
 
+    /// T-3358: `ladder` for `status`: whether the ladder is on, and every message this sender
+    /// still holds with its class, next rung, when that rung is due and whether its ladder ran
+    /// out. With the switch off the held messages are those of the T-3461 re-send.
+    pub fn ladder_view(&self) -> Value {
+        let on = self.inner.ladder_on();
+        let Ok(scan) = self.inner.awaiting_records() else {
+            return json!({"on": on, "state": "unknown", "why": "the awaiting records cannot be read"});
+        };
+        let held: Vec<Value> = scan
+            .records
+            .iter()
+            .map(|a| {
+                json!({
+                    "msg_id": a.msg_id,
+                    "conv": a.conv,
+                    "class": if a.urgent { "urgent" } else { "normal" },
+                    "resends": a.resends,
+                    "last_send_ms": a.since_ms,
+                    "next_rung": on.then_some(a.rung),
+                    "rungs": on.then(|| crate::ladder::rungs(a.urgent)),
+                    "next_due_ms": if on && !a.ended && a.factor_ppm != 0 { crate::ladder::due_at(a.since_ms, a.urgent, a.rung, a.factor_ppm) } else { None },
+                    "ended": a.ended,
+                })
+            })
+            .collect();
+        json!({
+            "on": on,
+            "held": held.len(),
+            "ended": scan.records.iter().filter(|a| a.ended).count(),
+            "unreadable": scan.quarantined.len(),
+            "messages": held,
+        })
+    }
+
     /// Messages still in the outbox.
     pub fn outbox_len(&self) -> u64 {
         self.inner.queue.size().unwrap_or(0)
