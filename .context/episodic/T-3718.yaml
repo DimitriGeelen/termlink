@@ -1,0 +1,92 @@
+# ============================================================================
+# EPISODIC MEMORY - T-3718: P-39: PH-1 built invariants re-asserted on every push and release
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-10T13:19:59Z
+# ============================================================================
+
+task_id: T-3718
+task_name: "P-39: PH-1 built invariants re-asserted on every push and release"
+workflow_type: test
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-11-12T16:56:59Z
+completed: 2026-12-10T13:17:55Z
+duration_days: 28
+updates_count: 3
+first_commit: 2026-12-10T13:54:47+01:00
+last_commit: 2026-12-10T14:17:53+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  arc-011 built invariants re-asserted in CI (plan unit P-39) — a manifest of the 20 PH-1 built specs and how each is re-asserted, a runner that prints one PASS/FAIL line per spec and fails a named test that did not run, a push-CI job that lists and runs them and seeds one mutant, a list-and-run step in the release job; push CI ran no cargo test before; 20 hermetic fixture cases. criteria ticked with the CI evidence (run 48550696643: 13 specs passed, seeded mutant killed); gap G-099 and task T-3931 registered — the push workflow's guard-layer job is cancelled at 20 minutes on 200 of the last 200 runs
+
+# Key outcomes
+outcomes:
+  - 'The "PH-1 built" specs run in CI on every push and per release'
+  - 'A broken built invariant turns CI red'
+  - 'The CI job lists the specs, and one seeded mutant fails it'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  - description: 'arc-011 built invariants re-asserted in CI (plan unit P-39) — a manifest of the 20 PH-1 built specs and how each is re-asserted, a runner that prints one PASS/FAIL line per spec and fails a named test that did not run, a push-CI job that lists and runs them and seeds one mutant, a list-and-run step in the release job; push CI ran no cargo test before; 20 hermetic fixture cases'
+    source: git-mined
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.context/project/concerns.yaml'
+  - '.fabric/components/crates-termlink-sidecar-src-forward.yaml'
+  - '.fabric/components/crates-termlink-sidecar-tests-t3669_forward_soak.yaml'
+  - '.fabric/components/tests-ph1-built-specs-fixtures.yaml'
+  - '.fabric/components/tests-ph1-built-specs.yaml'
+  - '.github/workflows/doc-lint.yml'
+  - '.github/workflows/release.yml'
+  - '.tasks/active/T-3718-p-39-ph-1-built-invariants-re-asserted-o.md'
+  - '.tasks/active/T-3931-push-cis-guard-layer-job-is-cancelled-at.md'
+  - 'tests/ph1-built-specs-fixtures.sh'
+  - 'tests/ph1-built-specs.sh'
+  - 'tests/ph1-built-specs.tsv'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-12-10T13:54:47'
+    action: 'T-3718: arc-011 built invariants re-asserted in CI (plan unit P-39) — a manifest of the 20 PH-1 built specs and how each is re-asserted, a runner that prints one PASS/FAIL line per spec and fails a named test that did not run, a push-CI job that lists and runs them and seeds one mutant, a list-and-run step in the release job; push CI ran no cargo test before; 20 hermetic fixture cases'
+  - time: '2026-12-10T14:17:53'
+    action: 'T-3718: criteria ticked with the CI evidence (run 48550696643: 13 specs passed, seeded mutant killed); gap G-099 and task T-3931 registered — the push workflow''s guard-layer job is cancelled at 20 minutes on 200 of the last 200 runs'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 2 commit(s), 40100 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: [arc:arc-011]
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 40100
+  commits: 3
+  files_changed: 15
+  lines_added: 1027
+  lines_removed: 13
+  footprint_refreshed_at: '2026-12-10T13:20:13Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-3718-p-39-ph-1-built-invariants-re-asserted-o.md
+generated_by: context-agent-hybrid

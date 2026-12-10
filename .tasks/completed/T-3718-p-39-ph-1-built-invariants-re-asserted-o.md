@@ -6,12 +6,12 @@ description: >
   approved G-0 2026-11-12): Baseline re-assertion: the PH-1 built invariants (05 section
   8) run on every push and every release
 
-status: started-work
+status: work-completed
 workflow_type: test
 owner: agent
-horizon: now
+horizon: null
 tags: [arc:arc-011]
-components: []
+components: [tests/ph1-built-specs-fixtures.sh, tests/ph1-built-specs.sh]
 related_tasks: [T-3357]
 plan_unit: P-39
 arc_id: arc-011
@@ -44,8 +44,8 @@ origin: {kind: "operator", source: "T-3357", ref: "G-0"}
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-11-12T16:56:59Z
-last_update: 2026-12-10T13:17:53Z
-date_finished:
+last_update: 2026-12-10T13:17:55Z
+date_finished: 2026-12-10T13:17:55Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -484,3 +484,16 @@ grep -q "tests/ph1-built-specs.sh run" .github/workflows/release.yml
 ### 2026-12-10T12:39:32Z — status-update [task-update-agent]
 - **Change:** status: captured → started-work
 - **Change:** horizon: next → now (auto-sync)
+
+### 2026-12-10T13:17:55Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-cf6cf2a2
+- **Timestamp:** 2026-12-10T13:19:46Z
+- **Catalogue:** v1.3-seed
+- **Overall:** PASS
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** none
