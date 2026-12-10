@@ -6,10 +6,10 @@ description: >
   approved G-0 2026-11-12): Baseline re-assertion: the PH-1 built invariants (05 section
   8) run on every push and every release
 
-status: captured
+status: started-work
 workflow_type: test
 owner: agent
-horizon: next
+horizon: now
 tags: [arc:arc-011]
 components: []
 related_tasks: [T-3357]
@@ -44,7 +44,7 @@ origin: {kind: "operator", source: "T-3357", ref: "G-0"}
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-11-12T16:56:59Z
-last_update: '2026-12-10T12:02:39Z'
+last_update: 2026-12-10T12:54:47Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -93,6 +93,25 @@ bvp_scores_proposed:
       assumptions.); F-RECALL=0 (No durable knowledge artefact or retrieval 
       improvement; the CI spec list is enforcement, not recall.)
     rubric_sha: cd2bc95ac9a3
+  - ts: '2026-12-10T12:39:34Z'
+    estimator: bvp-estimator-v1-heuristic
+    scores:
+      AS_DELIVERY_TRUTH: 0
+      AS_FAILURE_SURFACED: 0
+      AS_OPERATOR_SIMPLICITY: 3
+      D1: 2
+      D2: 0
+      D3: 0
+      D4: 0
+      F-TRUST: 0
+      F-SURFACE: 0
+      F-CONV-RECALL: 0
+    rationale: 'AS_DELIVERY_TRUTH=0 (L0: no signal); AS_FAILURE_SURFACED=0 (L0: no
+      signal); AS_OPERATOR_SIMPLICITY=3 (L3:keyword=rollback); D1=2 (body:learning-ref);
+      D2=0 (no-signal); D3=0 (no-signal); D4=0 (no-signal); F-TRUST=0 (L0: no signal);
+      F-SURFACE=0 (L0: no signal); F-CONV-RECALL=0 (L0: no signal)'
+    rubric_sha: e4a00f38e801
+    driver_set: product
 cost_estimate_proposed:
   - ts: '2026-11-23T14:45:35Z'
     estimator: bvp-estimator-v1-heuristic
@@ -185,6 +204,16 @@ Unblocks: P-40 (T-3719, baseline in CI).
 
 # Plan P-39 check (08-plan section 4): the CI job lists the "PH-1 built" specs; one seeded mutant fails it. Add the
 # local command the CI job runs here (redirect-then-grep form, L-387).
+# The real seeded mutant (about 15 min: a scratch rebuild) is on-demand evidence, recorded in Decisions; the gate
+# runs the specs themselves and the runner's hermetic fixtures.
+bash tests/ph1-built-specs-fixtures.sh > .context/working/.ph1-fix.out 2>&1
+grep -q "ph1-built-specs fixtures: [0-9]* passed, 0 failed" .context/working/.ph1-fix.out
+bash tests/ph1-built-specs.sh run > .context/working/.ph1-gate.out 2>&1
+grep -q "ph1-built-specs: 13 passed, 0 failed" .context/working/.ph1-gate.out
+python3 -c "import yaml; yaml.safe_load(open('.github/workflows/doc-lint.yml')); yaml.safe_load(open('.github/workflows/release.yml'))"
+grep -q "tests/ph1-built-specs.sh run" .github/workflows/doc-lint.yml
+grep -q "tests/ph1-built-specs.sh mutant fc-04-no-claim-file" .github/workflows/doc-lint.yml
+grep -q "tests/ph1-built-specs.sh run" .github/workflows/release.yml
 
 # Shell commands that MUST pass before work-completed. One per line.
 # Lines starting with # are comments (skipped). Empty lines ignored.
@@ -357,6 +386,11 @@ Unblocks: P-40 (T-3719, baseline in CI).
 
 ## Evolution
 
+### 2026-12-10 — push CI ran no cargo test; the acceptance binary runs nothing in a plain run
+- **What changed:** (1) at filing the unit read as "add the built specs to CI". In fact push CI (doc-lint.yml) ran no cargo test at all; only release.yml ran the workspace suite. (2) Most built specs had no test named for them anywhere; the mutant patches fc-01..fc-19 name the tests, so the manifest is derived from those headers. (3) The runner's first real run showed `--test acceptance` runs 0 tests: it needs two real Claude sessions and is on-demand (scripts/arc011-ph1-demo.sh). Counting it as covered would have been a silent pass.
+- **Plan impact:** plan row P-39 lists 20 E-n "at the level 05 states". Seven of them cannot run in CI at that level (L5/L6, tier 3/4, or fixture suites the guard-layer job already runs); the manifest says which and why instead of claiming all 20.
+- **Triggered:** nothing new. For three specs (E-99, E-102, E-103) the manifest names the nearest built test and says so; the specs' own mutants for E-103 and E-124 are not built (left to P-32/P-40).
+
 <!-- REQUIRED for arc-tagged build tasks (tags include arc:*). Captures how
      understanding evolved during build — what was learned that wasn't known at
      filing, what in the original plan no longer fits, what triggered pivots
@@ -429,9 +463,20 @@ Unblocks: P-40 (T-3719, baseline in CI).
      without auto-creating; T-1832 added auto-create as fallback for
      legacy tasks lacking this section. -->
 
+### 2026-12-10 — how the built specs are re-asserted (agent's choices; autonomous run under the operator's mandate)
+- **Chose:** a manifest (tests/ph1-built-specs.tsv: spec, where, named tests, control mutant, note) and a runner (tests/ph1-built-specs.sh list | run | mutant) over a bare `cargo test -p termlink-sidecar` in CI. **Why:** the criterion asks that the job LIST the specs, and a bare run passes silently when a test is renamed, deleted or ignored; the runner fails a spec whose named test did not run.
+- **Chose:** the seeded mutant in push CI only (its own job, 45 min), not in the release job. **Why:** the mutant rebuilds the crate in a scratch copy; the release job's 45 minutes already hold the workspace suite and the guard layer. The release job lists and runs the specs.
+- **Rejected:** a new scripts/check-*.sh. **Why:** the guard cap (DP-3) allows a new check only by retiring one; this is a test runner under tests/, and its hermetic fixture suite is picked up by the guard-layer job as every tests/*fixtures*.sh is.
+- **Evidence (local, 2026-12-10):** `tests/ph1-built-specs.sh run`: 13 passed, 0 failed, 3 GUARD, 4 MANUAL lines. `tests/ph1-built-specs.sh mutant fc-04-no-claim-file`: baseline green, mutant killed by deliver_tests::deliver_an_open_claim_survives_a_restart_and_blocks_a_second_frame, exit 0. `tests/ph1-built-specs-fixtures.sh`: 20 passed, 0 failed.
+- **Not shown here:** the job's result on GitHub Actions. This project pushes to OneDev only; the mirror triggers the workflow.
+
 ## Updates
 
 ### 2026-11-12T16:56:59Z — task-created [task-create-agent]
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-3718-p-39-ph-1-built-invariants-re-asserted-o.md
 - **Context:** Initial task creation
+
+### 2026-12-10T12:39:32Z — status-update [task-update-agent]
+- **Change:** status: captured → started-work
+- **Change:** horizon: next → now (auto-sync)

@@ -69,6 +69,39 @@ jobs:
   # on each commit. That is deliberate — they are seconds each, and keeping their
   # named checks intact avoids silently changing any branch-protection rule that
   # references them.
+  # T-3718 (arc-011 plan unit P-39) — the "PH-1 built" specs of arc-011 re-asserted on every
+  # push. Before this job, push CI ran no cargo test at all (only the release did), so a
+  # regression in already-built delivery behaviour could land on main unseen while the rest of
+  # arc-011 is built on the same code. `run` prints one PASS / FAIL line per spec and fails on a
+  # named test that did not run; `mutant` seeds one break and must see it caught.
+  ph1-built-specs:
+    name: arc-011 built invariants (PH-1 specs + one seeded mutant)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: ph1-built-specs
+
+      - name: Install build dependencies
+        run: sudo apt-get update && sudo apt-get install -y cmake clang
+
+      - name: List the specs
+        run: bash tests/ph1-built-specs.sh list
+
+      - name: Run the built specs
+        run: bash tests/ph1-built-specs.sh run
+
+      - name: Seeded mutant must be caught
+        run: bash tests/ph1-built-specs.sh mutant fc-04-no-claim-file
+
   guard-layer:
     name: source-level guard layer (static checks + fixture suites)
     runs-on: ubuntu-latest

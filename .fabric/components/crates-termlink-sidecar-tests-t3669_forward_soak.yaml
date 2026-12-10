@@ -1,0 +1,21 @@
+id: crates/termlink-sidecar/tests/t3669_forward_soak.rs
+name: t3669_forward_soak
+type: script
+subsystem: sidecar
+location: crates/termlink-sidecar/tests/t3669_forward_soak.rs
+tags: []
+
+purpose: "Proving run for forward-once (E-35, T-3669): forwarded role mail through seeded lease moves, crashes and lost replies on a throwaway hub; no message handed over twice or lost. Short run in the suite, 1000-forward and real-lease runs on demand."
+purpose_source: manual
+
+depends_on:
+  # Format: - target: <relative-path>
+  #          type: calls|reads|writes|triggers|renders
+  []
+
+depended_by:
+  # Same format as depends_on — filled by enrich.py or manually
+  []
+
+last_verified: 2026-12-10
+created_by: unknown

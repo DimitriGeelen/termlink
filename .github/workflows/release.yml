@@ -62,6 +62,15 @@ jobs:
       - name: Run workspace test suite
         run: cargo test --workspace --no-fail-fast
 
+      # T-3718 (arc-011 plan unit P-39): the "PH-1 built" specs listed and judged by name per
+      # release (the workspace run above executes them; this names each spec and fails on one
+      # that did not run). Linux job only. The seeded mutant runs in push CI (doc-lint.yml), not here:
+      # it rebuilds the crate in a scratch copy, and this job's 45 minutes are already spoken for.
+      - name: arc-011 built invariants (PH-1 specs)
+        run: |
+          bash tests/ph1-built-specs.sh list
+          bash tests/ph1-built-specs.sh run
+
       # T-2684 — the source-level static checks and fixture suites. The moment code
       # becomes a release is exactly when they should run.
       # T-3260 (supersedes T-3258's two classes) — three tiers: FAIL members gate the

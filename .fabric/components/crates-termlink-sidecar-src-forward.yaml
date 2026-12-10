@@ -1,0 +1,21 @@
+id: crates/termlink-sidecar/src/forward.rs
+name: forward
+type: script
+subsystem: sidecar
+location: crates/termlink-sidecar/src/forward.rs
+tags: []
+
+purpose: "Forward-once (arc-011 P-30, T-3669): a non-main agent sidecar passes role mail once to the agent holding the main lease and tells the sender; the gate that keeps such mail from the non-main session; kill points and the operator settle verb."
+purpose_source: manual
+
+depends_on:
+  # Format: - target: <relative-path>
+  #          type: calls|reads|writes|triggers|renders
+  []
+
+depended_by:
+  # Same format as depends_on — filled by enrich.py or manually
+  []
+
+last_verified: 2026-12-10
+created_by: unknown

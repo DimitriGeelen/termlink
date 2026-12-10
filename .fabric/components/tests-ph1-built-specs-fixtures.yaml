@@ -1,0 +1,21 @@
+id: tests/ph1-built-specs-fixtures.sh
+name: ph1-built-specs-fixtures
+type: script
+subsystem: guard-layer
+location: tests/ph1-built-specs-fixtures.sh
+tags: []
+
+purpose: "Fixtures for tests/ph1-built-specs.sh (T-3718, arc-011 plan unit P-39). Hermetic: a fake cargo and a fake mutant runner through the PH1_* seams; no build, no hub, no network."
+purpose_source: header-comment
+
+depends_on:
+  # Format: - target: <relative-path>
+  #          type: calls|reads|writes|triggers|renders
+  []
+
+depended_by:
+  # Same format as depends_on — filled by enrich.py or manually
+  []
+
+last_verified: 2026-12-10
+created_by: unknown

@@ -1,0 +1,21 @@
+id: tests/ph1-built-specs.sh
+name: ph1-built-specs
+type: script
+subsystem: tests
+location: tests/ph1-built-specs.sh
+tags: []
+
+purpose: "T-3718 (arc-011 plan unit P-39): the \"PH-1 built\" specs re-asserted on every push and release."
+purpose_source: header-comment
+
+depends_on:
+  # Format: - target: <relative-path>
+  #          type: calls|reads|writes|triggers|renders
+  []
+
+depended_by:
+  # Same format as depends_on — filled by enrich.py or manually
+  []
+
+last_verified: 2026-12-10
+created_by: unknown

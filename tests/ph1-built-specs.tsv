@@ -1,0 +1,31 @@
+# The "PH-1 built" specs of arc-011 (05-evidence section 8; plan unit P-39, T-3718) and how each is
+# re-asserted. Read by tests/ph1-built-specs.sh.
+#
+# Columns (tab-separated): spec <TAB> where <TAB> tests <TAB> control <TAB> note
+#   where:   ci     = cargo tests the runner runs on every push and release
+#            guard  = a fixture suite the guard-layer job already runs on every push and release
+#            manual = cannot run in CI at the level the spec states; the note says why and where it runs
+#   tests:   for ci: comma-separated <test binary>::<exact test name>, or <test binary>::* for the whole binary
+#            (binaries are crates/termlink-sidecar/tests/<name>.rs)
+#   control: the mutant patch (crates/termlink-sidecar/tests/mutants/<name>.patch) the spec names; - = none
+# A ci test named here that does not run, or fails, turns the run red: a renamed or deleted test is not a pass.
+E-93	ci	fc_matrix::*	all fc-01..fc-19 (scripts/arc011-mutants.sh)	the FC matrix; one mutant is seeded per CI run, the full list on demand. The two-agent acceptance (tests/acceptance.rs) needs two real Claude sessions and runs on demand through scripts/arc011-ph1-demo.sh, not in CI
+E-94	ci	receive_hub::receive_hub_same_id_with_another_body_is_a_conflict_and_never_stored	fc-10-no-digest-comparison	the aged case (limit RR-10) is a stated limit, not a test
+E-95	ci	deliver_tests::frame_hostile_bodies_stay_inside_the_boundary	fc-12-frame-without-boundary	-
+E-96	ci	api_tests::api_sockets_are_owner_only,api_tests::api_real_other_uid_cannot_reach_the_socket,api_tests::api_agent_sockets_cannot_reach_admin	-	the other-uid test needs root or a second user; it says so itself where it cannot run
+E-97	ci	deliver_tests::deliver_handed_over_only_on_a_harness_record_never_on_echoes	fc-11-any-record-is-evidence	the forged same-user record is the stated limit RR-7
+E-98	ci	deliver_tests::deliver_an_open_claim_survives_a_restart_and_blocks_a_second_frame,deliver_tests::deliver_concurrent_pulls_never_hand_out_a_message_twice	fc-04-no-claim-file	the 1000-kill soak (H-16, tests/soak.rs) is L6 and runs on demand
+E-99	ci	policy_tests::policy_unknown_sender_is_held_the_operator_decides_and_the_sender_hears_back	fc-18-stranger-pass-taken-as-admission	nearest built test (stranger never admitted); the R-62 standing test is plan unit P-32
+E-101	ci	fc_matrix::fc_17_the_canary_appears_in_nothing_the_estate_produced	fc-17-environment-logged	-
+E-102	ci	hooks_tests::hooks_scripted_demo,fc_matrix::fc_8_hub_down_shows_waiting_then_unknown_then_goes_on_with_no_loss	fc-08-drop-on-hub-error	nearest built tests (hook route; hub down); the live L4 tier-3 form runs in the wave acceptance (P-40)
+E-103	ci	policy_tests::policy_reads_only_sender_and_priority	-	nearest built test (the policy reads no content); the spec's own mutant (parsing "approved:" lines) is not built
+E-122	ci	fc_matrix::fc_2_a_full_disk_never_reports_stored_and_the_message_waits,store_tests::store_kill_at_every_step_never_reported_and_missing,store_tests::store_chain_break_detected_for_edit_insert_delete	fc-02-stored-reported-on-write-error	second control: fc-03-stored-line-before-the-record
+E-123	ci	hooks_tests::hooks_sender_sees_waiting_for_recipient_then_stuck_never_delivered	fc-07-storage-counted-as-delivery	-
+E-124	ci	policy_tests::policy_priority_is_clamped_and_trust_is_computed_never_read	-	the spec's own mutant (priority from the queue file) is not built
+E-30	guard	tests/b25-lease-fixtures.sh	-	R-68 standing tests on the built lease
+E-81	guard	tests/runme-fixtures.sh	-	rollback keeps and lists STORED messages (runme action 4e cases)
+E-100	guard	tests/runme-fixtures.sh	-	release checksum in status (runme action 4e cases); the live form is the release install on .107
+E-65	manual	-	-	L6 tier 3: 500 process kills of the supervised sidecar; on demand (plan unit P-25 re-runs it)
+E-76	manual	-	-	L5 tier 4: two real agents, a user workflow; re-run in the PH-2 exit (P-40)
+E-80	manual	-	-	L6 tier 3: installed system (clean host, upgrade, rollback, reboot); runs as runme action 4e on .107
+E-113	manual	-	-	L5 tier 4: the operator's break-glass drill (runme action 19; W3 scale is P-37)
