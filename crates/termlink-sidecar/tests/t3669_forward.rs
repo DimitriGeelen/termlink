@@ -936,6 +936,68 @@ fn t3359_without_the_election_switch_nothing_changes_and_bound_mail_is_never_hel
     assert!(!Shared::new(None, 15_000).not_known_main("fx-y", now_ms()));
 }
 
+/// T-3358 ("have you got my mail?"): a copy re-sent after the hub's duplicate window reaches the
+/// receiver again. The receiver does not hand it over a second time; it answers with the stages
+/// it has reached, so a sender whose HANDED_OVER receipt was lost learns it and stops chasing.
+#[test]
+fn t3358_a_resent_copy_is_answered_with_the_hand_over_and_not_handed_over_twice() {
+    let w = world();
+    lease_on(&[&w.y, &w.x], "fx-y", 3);
+    let (conv, id) = send_to_y(&w, "did you get this");
+    let f = w.y.d.pull("S-main", "post-tool-use", Some("t1")).unwrap();
+    assert_eq!(frame_ids(&f), vec![id.clone()]);
+    let Pulled::Frame { frame, .. } = f else { unreachable!() };
+    // the frame is in Y's transcript: the hand-over is proven and recorded
+    let transcript = w.e.root().join("y.jsonl");
+    std::fs::write(
+        &transcript,
+        format!(
+            "{}\n{}\n",
+            json!({"type": "attachment", "attachment": {"type": "hook_additional_context", "content": [frame.text], "toolUseID": "t1"}}),
+            json!({"type": "assistant", "message": {"content": [{"type": "text", "text": "next"}]}})
+        ),
+    )
+    .unwrap();
+    w.y.d.register_session("S-main", &transcript).unwrap();
+    w.y.d.sweep(now_ms(), u64::MAX);
+    w.y.sender.pump();
+    let stages = |w: &World| -> Vec<String> {
+        inbox(w, "fx-s", wire::STAGE_TYPE)
+            .iter()
+            .filter_map(|m| serde_json::from_slice::<Value>(&payload_of(m)).ok())
+            .filter(|v| v["msg_id"] == id.as_str())
+            .filter_map(|v| v["stage"].as_str().map(str::to_owned))
+            .collect()
+    };
+    let before = stages(&w);
+    assert_eq!(before.iter().filter(|s| *s == "HANDED_OVER").count(), 1, "{before:?}");
+    // the sender's ladder re-sends the same signed post; the hub's 5-minute duplicate window is over
+    // (here: the same post under another client id, which is what the hub then sees)
+    let orig = inbox(&w, "fx-y", wire::MSG_TYPE).into_iter().next().expect("the original post");
+    let mut again = json!({
+        "topic": format!("inbox:{}/fx-y", w.id),
+        "msg_type": orig["msg_type"],
+        "payload_b64": orig["payload_b64"],
+        "ts": if orig["ts"].is_null() { orig["ts_unix_ms"].clone() } else { orig["ts"].clone() },
+        "sender_id": orig["sender_id"],
+        "sender_pubkey_hex": orig["metadata"]["sidecar_pk"],
+        "signature_hex": orig["metadata"]["sidecar_sig"],
+        "client_msg_id": format!("{id}-rung-9"),
+    });
+    if !orig["metadata"].is_null() {
+        again["metadata"] = orig["metadata"].clone();
+    }
+    let r = rpc(&w.e, "channel.post", again);
+    assert!(r["result"]["offset"].is_u64(), "the re-sent copy is on the hub: {r} (original keys: {:?})", orig.as_object().map(|o| o.keys().cloned().collect::<Vec<_>>()));
+    assert!(matches!(w.y.rx.pass(), PassResult::CaughtUp { .. }));
+    w.y.sender.pump();
+    assert!(frame_ids(&w.y.d.pull("S-main", "post-tool-use", Some("t2")).unwrap()).is_empty(), "not handed over a second time");
+    assert_eq!(count(&w.y, &conv, &id, "HANDED_OVER"), 1);
+    let after = stages(&w);
+    assert_eq!(after.iter().filter(|s| *s == "HANDED_OVER").count(), 2, "the hand-over is reported again: {after:?}");
+    assert_eq!(after.iter().filter(|s| *s == "STORED").count(), 2, "{after:?}");
+}
+
 /// The forward-post fault seam is per thread; a test that arms it disarms on drop even when it fails.
 struct FaultGuard;
 impl Drop for FaultGuard {
