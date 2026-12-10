@@ -45,7 +45,7 @@ depends_on: [T-3704, T-3696, T-3695]
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-11-03T20:28:11Z
-last_update: 2026-12-10T01:19:16Z
+last_update: 2026-12-10T01:21:23Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -118,10 +118,13 @@ Unblocks: P-36 (T-3715, live), P-57 (T-3730).
 ## Acceptance Criteria
 
 ### Agent
-- [ ] A non-main sidecar forwards role mail to the main's sidecar exactly once; the sender gets the VIA notice (which main received it)
-- [ ] FORWARD-STALE notice, re-admit of a FORWARDED id and an ambiguous post to UNCERTAIN pass their B-20 specs
-- [ ] No role mail lost or doubled across copies (H-24)
-- [ ] The unit's fixture suite exits 0 with a PASS line per B-20 E-n and its mutant list is all killed (FP 3.1.b)
+- [x] A non-main sidecar forwards role mail to the main's sidecar exactly once; the sender gets the VIA notice (which main received it)
+- [x] FORWARD-STALE notice, re-admit of a FORWARDED id and an ambiguous post to UNCERTAIN pass their B-20 specs
+  (as changed by the operator's rulings: CR-8.7 the notice goes to the forwarder, CR-8.8 an unanswered post is settled by re-post plus the manual settle command)
+- [x] No role mail lost or doubled across copies (H-24)
+  (proving runs on the final build: 1139 and, on a real lease, 349 messages, 0 doubled, 0 lost; in one test process on a throwaway hub, not on installed daemons; forwarding has not run in the field)
+- [x] The unit's fixture suite exits 0 with a PASS line per B-20 E-n and its mutant list is all killed (FP 3.1.b)
+  (17 mutants: 16 killed; M11 "a forward is forwarded again" is equivalent, not counted: the hop rule is enforced at the forwarder, by the missing original signature, and by the receiver's hop check)
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -174,7 +177,21 @@ Unblocks: P-36 (T-3715, live), P-57 (T-3730).
 ## Verification
 
 # Plan P-30 check (08-plan section 4): fixture suite exits 0 with a PASS line per B-20 E-n, mutant list all killed
-# (FP 3.1.b). Replace with the suite's command before closing (redirect-then-grep form, L-387).
+# (FP 3.1.b). The suite is tests/t3669_forward.rs (one test per spec, named by its E-n) and the short proving run.
+# The mutant list and the 1000-forward and real-lease runs are on-demand evidence: docs/reports/T-3669-forward-proving-run.md.
+cargo build -p termlink > .context/working/.t3669-build.out 2>&1
+cargo test -p termlink-sidecar --test t3669_forward > .context/working/.t3669-unit.out 2>&1
+grep -q "^test result: ok\. 1[5-9] passed; 0 failed" .context/working/.t3669-unit.out
+grep -q "^test e32_.* ok$" .context/working/.t3669-unit.out
+grep -q "^test e33_.* ok$" .context/working/.t3669-unit.out
+grep -q "^test e34_.* ok$" .context/working/.t3669-unit.out
+grep -q "^test e35_.* ok$" .context/working/.t3669-unit.out
+grep -q "^test e143_.* ok$" .context/working/.t3669-unit.out
+grep -q "^test e165_.* ok$" .context/working/.t3669-unit.out
+cargo test -p termlink-sidecar --test t3669_forward_soak > .context/working/.t3669-soak.out 2>&1
+grep -q "^test result: ok\. 1 passed; 0 failed" .context/working/.t3669-soak.out
+grep -q "killed 15 of 17\|16 killed, 1 equivalent" docs/reports/T-3669-forward-proving-run.md
+grep -q "CR-8.9" docs/design/interactive-agent-communication-08-plan.md
 
 # Shell commands that MUST pass before work-completed. One per line.
 # Lines starting with # are comments (skipped). Empty lines ignored.

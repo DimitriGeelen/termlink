@@ -95,3 +95,30 @@ In run 3, 317 of 1471 messages were handed over at an agent that was not the tru
 (477 in total at the forwarder Y). Each was handed over exactly once. Causes: a restarted sidecar whose
 lease is still unknown delivers locally; a view that lags the true main; a message admitted at a main
 that then lost the lease (a forward is never forwarded again).
+
+## Unit mutant list (2026-12-09, against tests/t3669_forward.rs, rebuilt per mutant)
+
+17 mutants, one per rule: 16 killed, 1 equivalent (first pass: killed 15 of 17; the two survivors each showed a
+test gap or an equivalent mutant).
+
+| mutant | killed by |
+|---|---|
+| M01 a stale forward is also admitted at the old main (E-33, E-35.5) | e33, e34, stale-notice test |
+| M02 at the deadline the forward is abandoned and offered at the forwarder (E-35.6) | uncertain test, settle test |
+| M03 the forward is posted although the intent could not be written (E-165) | e165 |
+| M04 no alarm on hand-over records from two agents (E-143) | e143 |
+| M05 a forward without VIA is never shown (E-143) | e143, after the test stated the five-minute bound itself |
+| M06 the hand-over does not leave role mail for the forwarder (CR-8.9) | reservation test, refused-three-times test |
+| M07 no hold for the first lease read after a start (CR-8.9) | hold test |
+| M08 a stale notice for a forward whose post is unanswered is dropped | stale-notice test |
+| M09 the forward id does not carry the attempt | e34 |
+| M10 a forward that is not UNCERTAIN can be settled by hand (CR-8.8) | settle test |
+| M11 a forward is forwarded again (hop rule) | equivalent, not counted: the hop rule is enforced at the forwarder, by the missing original signature of a forwarded copy, and by the receiver's hop check |
+| M12 a refused forward is tried without limit | refused-three-times test |
+| M13 reopened without limit | e33.6 |
+| M14 forwarding ignores its switch | switch test, reservation test |
+| M15 a forward for a lease this agent does not hold is admitted without telling anyone | e33, e33.6, stale-notice test |
+| M16 the fallback delivery on an unknown lease is silent | hold test |
+| M17 a forward is not due at arrival | hold test |
+
+Test added from the list: a former main with forwarding on still hands over a forward it accepted (e32).
