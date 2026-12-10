@@ -8,12 +8,12 @@ description: >
   X; main is Y (gen N)'. No trigger today: every project in docs/reports/T-3654-main-only-rollout.md
   runs on one host. Build when a project runs sessions of one identity on two hosts.
 
-status: started-work
+status: work-completed
 workflow_type: build
 owner: agent
-horizon: now
+horizon: null
 tags: [arc:arc-011]
-components: []
+components: [crates/termlink-hub/src/key_card.rs, crates/termlink-sidecar/src/api.rs, crates/termlink-sidecar/src/client.rs, crates/termlink-sidecar/src/daemon.rs, crates/termlink-sidecar/src/deliver.rs, crates/termlink-sidecar/src/lease.rs, crates/termlink-sidecar/src/lib.rs, crates/termlink-sidecar/src/pull.rs, crates/termlink-sidecar/src/send.rs, crates/termlink-sidecar/src/store.rs, crates/termlink-sidecar/src/wire.rs, crates/termlink-sidecar/tests/receive_hub.rs, crates/termlink-sidecar/tests/resend_tests.rs, crates/termlink-sidecar/tests/t3704_impersonation.rs, runme.sh, tests/runme-fixtures.sh]
 related_tasks: [T-3357, T-3654, T-3704, T-3696, T-3695]
 plan_unit: P-30
 arc_id: arc-011
@@ -45,8 +45,8 @@ depends_on: [T-3704, T-3696, T-3695]
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-11-03T20:28:11Z
-last_update: 2026-12-10T12:32:24Z
-date_finished:
+last_update: 2026-12-10T12:35:10Z
+date_finished: 2026-12-10T12:35:10Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -364,6 +364,26 @@ grep -q "CR-8.9" docs/design/interactive-agent-communication-08-plan.md
 
 ## Evolution
 
+### 2026-12-08 — FORWARD-STALE cannot go to the sender
+- **What changed:** the design had the old main tell the SENDER, which would re-send. The sender no longer holds the message once it is stored; only the forwarder holds it, with its signature. Each re-forward also needs its own id, or the hub drops it as a duplicate (found by a test).
+- **Plan impact:** ARC4 7.3 and 7.3.a, E-33 no longer fit as written (CR-8.7, operator ruling A).
+- **Triggered:** change request CR-8.7 in the plan.
+
+### 2026-12-08 — the designed inbox read is refused by the hub
+- **What changed:** settling an unanswered forward post by reading the main's inbox would be recorded as a foreign reader or refused since T-3700. Re-posting with the same id is what was built; it leans on the hub's short-lived duplicate memory.
+- **Plan impact:** ARC4 7.2.e and E-35.6 (CR-8.8, operator ruling D).
+- **Triggered:** the manual settle command (in this task) and T-3927 (hub keeps post ids, poster-only question).
+
+### 2026-12-08..09 — what the proving run and its design showed
+- **What changed:** (1) a non-main agent's own session took role mail before the forwarder's tick, so forwarding would rarely have happened; (2) a stale notice arriving while the forwarder's post was unanswered was dropped and the message lost (21 losses in two runs); (3) right after a start the lease is unknown and mail went to the wrong session.
+- **Plan impact:** ARC4 7.1, 7.2, 7.2.d and E-32 (CR-8.9, operator ruling C after a consultation of five projects): the hand-over leaves role mail for the forwarder, forward at arrival, hold up to 30 s for the first lease read, visible fallback.
+- **Triggered:** T-3928 (main unreachable), T-3929 (order across a forward), T-3930 (say so at a non-main hand-over).
+
+### 2026-12-10 — field trial
+- **What changed:** on the installed daemons the forward path worked at first try; the only stop was the receiver's allow-list, which does not contain the agent's own key.
+- **Plan impact:** none on the design; the trial is runme actions 4f and 4g.
+- **Triggered:** nothing new.
+
 <!-- REQUIRED for arc-tagged build tasks (tags include arc:*). Captures how
      understanding evolved during build — what was learned that wasn't known at
      filing, what in the original plan no longer fits, what triggered pivots
@@ -523,3 +543,16 @@ grep -q "CR-8.9" docs/design/interactive-agent-communication-08-plan.md
 ### 2026-12-07T20:19:08Z — status-update [task-update-agent]
 - **Change:** status: captured → started-work
 - **Change:** horizon: next → now (auto-sync)
+
+### 2026-12-10T12:35:10Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-9bbf47ff
+- **Timestamp:** 2026-12-10T12:36:50Z
+- **Catalogue:** v1.3-seed
+- **Overall:** PASS
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** none

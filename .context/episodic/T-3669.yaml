@@ -1,0 +1,163 @@
+# ============================================================================
+# EPISODIC MEMORY - T-3669: T-3654 AC4 remainder: forward non-main mail once across sidecars and tell the sender which main received it
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-10T12:37:04Z
+# ============================================================================
+
+task_id: T-3669
+task_name: "T-3654 AC4 remainder: forward non-main mail once across sidecars and tell the sender which main received it"
+workflow_type: build
+enrichment_status: complete  # AC checked + decisions recorded
+
+# Timeline
+created: 2026-11-03T20:28:11Z
+completed: 2026-12-10T12:35:10Z
+duration_days: 37
+updates_count: 3
+first_commit: 2026-12-07T21:26:43+01:00
+last_commit: 2026-12-10T13:32:24+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  forward envelope (sidecar.forward.v1) — outer signature by the forwarder, the original post inside byte for byte, idempotency id bound to message, holder and generation; verify_forward with a distinct refusal per E-34 wire case; unit tests. forward-once, slice 1 — a non-main agent's sidecar passes role mail to the agent holding main (claim, durable intent, post, FORWARDED; off unless <store>/forward-on); the main verifies both signatures and that it still holds main, then admits the original as its own; hub gates the new type by key card; 5 end-to-end tests on a real hub (E-32, E-34 receiver cases, E-33.6 b, E-165). forward-once, slice 2 — VIA notice to the sender; a main that no longer holds the lease tells the forwarder (operator ruling A), which reopens its copy and forwards on a fresh lease read; three reopenings then delivered at the forwarder; each forward attempt has its own id (a re-forward was deduplicated by the hub and lost); forwarder state in status; 7 end-to-end tests. forward-once, slice 3 — a forward post with no answer is retried with the same id (the re-post is the presence check; reading the main's inbox would be recorded or refused by the hub since T-3700); past 60 s it is UNCERTAIN: shown by name, never offered at the forwarder, settles when the hub answers; tests for a lost reply (E-35.6) and a silent hub. decisions recorded — how an unanswered forward post is settled (deviation from ARC4 7.2.e), and the mutant results of the three slices. forward-once, slice 4 — with forwarding on and the lease on another agent, the agent's own session no longer takes role mail before the forwarder's tick (found while designing the proving run: a pull at every tool call beat the 30 s tick, so little would have been forwarded); an unwritable intent releases the message for local delivery (E-165); a forward the hub refuses three times is delivered at the forwarder and shown; forwarder kill points for the proving run. proving run (E-35) and the loss it found — tests/t3669_forward_soak.rs runs forwarded role mail through seeded lease moves, crashes at store, deliver and forward kill points, lost replies, silent and refusing hub; first 1000-forward run: 1211 messages, 156 kills, 0 handed over twice, 1 lost. Cause: a FORWARD_STALE notice that arrived while the forwarder's own post was still unanswered was dropped, and the forward then became final at an agent that had turned it away. The notice is now kept until the forwarder settles the post; a test reproduces the sequence. proving run evidence — on the fixed build 1471 messages, 1011 forwarded, 29 lease moves, 159 kills: 0 handed over twice, 0 lost; report with the two earlier runs that lost 1 and 20, the cause, the control mutants (1 of 4 caught by this run) and what is still owed. the short proving run asserts a floor on its kill count (the fault phase's length depends on timing; it had 2 kills in the full suite and failed on the count, with 0 lost and 0 doubled). proving run on a really claimed lease — sidecars read the hub's main-lease topic, the main moves by release and claim: 412 messages, 312 forwarded, 8 real lease moves, 43 kills, 0 handed over twice, 0 lost; evidence and task record updated. three design change requests from the build of forward-once, in the plan's section 14 — CR-8.7 FORWARD-STALE goes to the forwarder (operator ruling A, 2026-12-08), CR-8.8 an unanswered forward post is settled by re-posting (not ruled), CR-8.9 the hand-over at the non-main agent leaves role mail for the forwarder (not ruled). plan version row 0.5 gets its task column. operator ruling D on CR-8.8 — an unanswered forward post is settled by re-post now, with the operator's command 'admin forward-settle --msg-id ID --as forwarded|local --why TEXT' for an UNCERTAIN forward (built, tested); the long-term hub change (durable post ids and a poster-only stored-question) is filed as T-3927. operator ruling C on CR-8.9 — role mail at a non-main agent is forwarded at arrival and when the lease read changes who is main, not only on the 30 s tick; after a start it is held for the first lease read (at most 30 s) instead of going to that agent's session at once; a delivery there on an unknown lease is shown as a fallback, once per message; consultation answers recorded (three projects, all C). CR-8.9 marked ruled (option C) in the plan; three follow-ups from the consultation filed — T-3928 main unreachable (needs the operator's choice between hand-over on a bound and an explicit lease take), T-3929 order across a forward, T-3930 say so at a hand-over at a non-main agent. proving runs on option C — 1139 messages (1025 forwarded, 133 kills) and 349 on a real lease: 0 handed over twice, 0 lost; hand-overs at a non-main agent 14 % and 12 % (before 22 % and 34 %); full sidecar and hub suites 60 ok; fourth consultation answer recorded. E-143 monitor inside the sidecar — the sender's sidecar raises an alarm (urgent-handed-over-twice) when hand-over records for one message come from two different agents; the forwarder shows a stored forward that is still without its VIA notice after five minutes; test with a seeded double, a single hand-over as the negative, and a VIA that cannot be written. two test gaps found by the unit mutant list closed — the five-minute VIA bound is stated in the test, and a former main with forwarding on still hands over a forward it accepted; mutant list: 16 killed, 1 equivalent (the hop rule is enforced three times over). agent acceptance criteria ticked with their limits stated, verification commands written and run (pass), unit mutant list in the evidence report (17: 16 killed, 1 equivalent). runme action 4f — forward-once field trial on the W1 pair (operator ruling A, 2026-12-10): declared state on creates <store>/forward-on for both sidecars, all-or-nothing after each shows the forward build and a lease it reads; verified from the running sidecar's status; off is the way back; nothing is restarted; 12 hermetic fixture cases (suite 522 passed). field trial on — forwarding switched on for both W1 sidecars (runme rc 0), first live probe forwarded once at arrival and admitted at the main, then held there because its sender (the main's own key) is not on the main's allow-list; T-3654 tracker: 0506-Voxtype-extention and dimitri-mint-dev LIVE on their own reports. runme action 4g — admit the key the operator ruled on at the W1 sidecar that holds its mail (ruling A, 2026-12-10); six hermetic cases, fixture suite 528 passed; field trial result recorded: the probe was forwarded once and handed over once at the main; operator ruling to close; follow-ups T-3927..T-3930 scored by the estimator
+
+# Key outcomes
+outcomes:
+  - 'A non-main sidecar forwards role mail to the main''s sidecar exactly once; the sender gets the VIA notice (which main received it)'
+  - 'FORWARD-STALE notice, re-admit of a FORWARDED id and an ambiguous post to UNCERTAIN pass their B-20 specs'
+  - 'No role mail lost or doubled across copies (H-24)'
+  - 'The unit''s fixture suite exits 0 with a PASS line per B-20 E-n and its mutant list is all killed (FP 3.1.b)'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  - description: 'runme action 4g — admit the key the operator ruled on at the W1 sidecar that holds its mail (ruling A, 2026-12-10); six hermetic cases, fixture suite 528 passed; field trial result recorded: the probe was forwarded once and handed over once at the main; operator ruling to close; follow-ups T-3927..T-3930 scored by the estimator'
+    source: git-mined
+  - description: 'runme action 4f — forward-once field trial on the W1 pair (operator ruling A, 2026-12-10): declared state on creates <store>/forward-on for both sidecars, all-or-nothing after each shows the forward build and a lease it reads; verified from the running sidecar''s status; off is the way back; nothing is restarted; 12 hermetic fixture cases (suite 522 passed)'
+    source: git-mined
+  - description: 'proving run evidence — on the fixed build 1471 messages, 1011 forwarded, 29 lease moves, 159 kills: 0 handed over twice, 0 lost; report with the two earlier runs that lost 1 and 20, the cause, the control mutants (1 of 4 caught by this run) and what is still owed'
+    source: git-mined
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  - decision: '2026-12-08 — operator ruling: who acts on FORWARD-STALE (deviation from ARC4 7.3)'
+    chose: 'A.'
+    rationale: 'a message''s signature binds the inbox it was posted to and the recipient inside it, so a re-send by the sender can only land on the forwarder again; the sender drops its copy at the first STORED report, before any forward; the forwarder still holds the message, its signature and its claim. - **Gives up:** ARC4 7.3 names the sender as the party that re-resolves. That fits once senders address a role and look up the current main themselves; sending today fixes the address when the message is signed. Revisit if that changes. To be carried into the design document as a change request (not done here). - **Kept from the design:** FORWARDED is final for the copy''s route, not for the message id; at most three reopenings, then delivered at the forwarder with a needs-attention entry; never left with no offerable copy.'
+  - decision: '2026-12-08 — how an unanswered forward post is settled (agent''s choice, deviation from ARC4 7.2.e; told to the operator, no ruling given)'
+    chose: 'the forwarder posts again with the same idempotency id until the hub answers; a stored answer means the forward is at the target. Past 60 s without one the copy is UNCERTAIN: recorded once, raised for attention, shown in status, never offered at the forwarder, never counted as forwarded; it settles when the hub answers.'
+    alternatives_rejected: ['the design''s read of the target''s inbox by the forward id. Since T-3700 the hub records any reader of an inbox other than its owner as a second consumer and refuses it once the inbox is bound, so the read would raise an alarm at the main or fail. - **Why it is safe:** the hub answers a repeat of the id from its duplicate memory; a repeat it has forgotten is stored again and the receiver recognises the same message (FORWARD_IN once per message and digest, store dedupe by identity). - **Gives up:** a definite "not present" is never obtained, so an unanswered forward is never re-evaluated against a moved lease before it lands; it lands at the old target, which answers FORWARD_STALE, and the forwarder reopens it (ruling A). - **Not built:** an operator command to settle an UNCERTAIN forward by hand (hand-over UNCERTAIN has none either).']
+  - decision: '2026-12-08 — mutants (each run with a rebuilt binary; the first run of slice 1 was void, the stale-binary guard failed every test)'
+  - decision: '2026-12-08 — found while building (slices 1 and 2)'
+  - decision: '2026-11-12 — plan G-0'
+    chose: 'extend as proposed in plan 08 v0.3 section 7.2 (approved by the operator 2026-11-12, ruling A, recorded in T-3357): this task is unit P-30, all of B-20 (VIA, FORWARD-STALE, re-admit, UNCERTAIN, H-24), needed live before W3.'
+    rationale: 'forward-once is one build item with its notices; the trigger is no longer a second host but W3 and the role-mail withhold (P-5).'
+    alternatives_rejected: ['keeping the narrow forward-once scope with a second task for the notices.']
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.tasks/active/T-3669-t-3654-ac4-remainder-forward-non-main-ma.md'
+  - '.tasks/active/T-3927-hub-durable-post-ids-and-a-poster-only-d.md'
+  - '.tasks/active/T-3928-forward-once-what-happens-to-role-mail-w.md'
+  - '.tasks/active/T-3929-forward-once-keep-a-senders-message-orde.md'
+  - '.tasks/active/T-3930-forward-once-say-so-when-role-mail-is-ha.md'
+  - 'crates/termlink-hub/src/key_card.rs'
+  - 'crates/termlink-sidecar/src/api.rs'
+  - 'crates/termlink-sidecar/src/client.rs'
+  - 'crates/termlink-sidecar/src/daemon.rs'
+  - 'crates/termlink-sidecar/src/deliver.rs'
+  - 'crates/termlink-sidecar/src/forward.rs'
+  - 'crates/termlink-sidecar/src/lease.rs'
+  - 'crates/termlink-sidecar/src/lib.rs'
+  - 'crates/termlink-sidecar/src/pull.rs'
+  - 'crates/termlink-sidecar/src/send.rs'
+  - 'crates/termlink-sidecar/src/store.rs'
+  - 'crates/termlink-sidecar/src/wire.rs'
+  - 'crates/termlink-sidecar/tests/receive_hub.rs'
+  - 'crates/termlink-sidecar/tests/resend_tests.rs'
+  - 'crates/termlink-sidecar/tests/t3669_forward.rs'
+  - 'crates/termlink-sidecar/tests/t3669_forward_soak.rs'
+  - 'crates/termlink-sidecar/tests/t3704_impersonation.rs'
+  - 'docs/design/interactive-agent-communication-08-plan.md'
+  - 'docs/reports/T-3654-main-only-rollout.md'
+  - 'docs/reports/T-3669-forward-proving-run.md'
+  - 'runme.sh'
+  - 'tests/runme-fixtures.sh'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-12-07T21:26:43'
+    action: 'T-3669: forward envelope (sidecar.forward.v1) — outer signature by the forwarder, the original post inside byte for byte, idempotency id bound to message, holder and generation; verify_forward with a distinct refusal per E-34 wire case; unit tests'
+  - time: '2026-12-07T21:45:46'
+    action: 'T-3669: forward-once, slice 1 — a non-main agent''s sidecar passes role mail to the agent holding main (claim, durable intent, post, FORWARDED; off unless <store>/forward-on); the main verifies both signatures and that it still holds main, then admits the original as its own; hub gates the new type by key card; 5 end-to-end tests on a real hub (E-32, E-34 receiver cases, E-33.6 b, E-165)'
+  - time: '2026-12-07T23:42:27'
+    action: 'T-3669: forward-once, slice 2 — VIA notice to the sender; a main that no longer holds the lease tells the forwarder (operator ruling A), which reopens its copy and forwards on a fresh lease read; three reopenings then delivered at the forwarder; each forward attempt has its own id (a re-forward was deduplicated by the hub and lost); forwarder state in status; 7 end-to-end tests'
+  - time: '2026-12-08T00:47:07'
+    action: 'T-3669: forward-once, slice 3 — a forward post with no answer is retried with the same id (the re-post is the presence check; reading the main''s inbox would be recorded or refused by the hub since T-3700); past 60 s it is UNCERTAIN: shown by name, never offered at the forwarder, settles when the hub answers; tests for a lost reply (E-35.6) and a silent hub'
+  - time: '2026-12-08T00:50:41'
+    action: 'T-3669: decisions recorded — how an unanswered forward post is settled (deviation from ARC4 7.2.e), and the mutant results of the three slices'
+  - time: '2026-12-08T18:59:08'
+    action: 'T-3669: forward-once, slice 4 — with forwarding on and the lease on another agent, the agent''s own session no longer takes role mail before the forwarder''s tick (found while designing the proving run: a pull at every tool call beat the 30 s tick, so little would have been forwarded); an unwritable intent releases the message for local delivery (E-165); a forward the hub refuses three times is delivered at the forwarder and shown; forwarder kill points for the proving run'
+  - time: '2026-12-08T19:51:09'
+    action: 'T-3669: proving run (E-35) and the loss it found — tests/t3669_forward_soak.rs runs forwarded role mail through seeded lease moves, crashes at store, deliver and forward kill points, lost replies, silent and refusing hub; first 1000-forward run: 1211 messages, 156 kills, 0 handed over twice, 1 lost. Cause: a FORWARD_STALE notice that arrived while the forwarder''s own post was still unanswered was dropped, and the forward then became final at an agent that had turned it away. The notice is now kept until the forwarder settles the post; a test reproduces the sequence'
+  - time: '2026-12-08T20:47:12'
+    action: 'T-3669: proving run evidence — on the fixed build 1471 messages, 1011 forwarded, 29 lease moves, 159 kills: 0 handed over twice, 0 lost; report with the two earlier runs that lost 1 and 20, the cause, the control mutants (1 of 4 caught by this run) and what is still owed'
+  - time: '2026-12-08T20:49:20'
+    action: 'T-3669: the short proving run asserts a floor on its kill count (the fault phase''s length depends on timing; it had 2 kills in the full suite and failed on the count, with 0 lost and 0 doubled)'
+  - time: '2026-12-08T22:06:46'
+    action: 'T-3669: proving run on a really claimed lease — sidecars read the hub''s main-lease topic, the main moves by release and claim: 412 messages, 312 forwarded, 8 real lease moves, 43 kills, 0 handed over twice, 0 lost; evidence and task record updated'
+  - time: '2026-12-09T09:21:14'
+    action: 'T-3669: three design change requests from the build of forward-once, in the plan''s section 14 — CR-8.7 FORWARD-STALE goes to the forwarder (operator ruling A, 2026-12-08), CR-8.8 an unanswered forward post is settled by re-posting (not ruled), CR-8.9 the hand-over at the non-main agent leaves role mail for the forwarder (not ruled)'
+  - time: '2026-12-09T09:22:03'
+    action: 'T-3669: plan version row 0.5 gets its task column'
+  - time: '2026-12-09T13:07:41'
+    action: 'T-3669: operator ruling D on CR-8.8 — an unanswered forward post is settled by re-post now, with the operator''s command ''admin forward-settle --msg-id ID --as forwarded|local --why TEXT'' for an UNCERTAIN forward (built, tested); the long-term hub change (durable post ids and a poster-only stored-question) is filed as T-3927'
+  - time: '2026-12-09T23:30:57'
+    action: 'T-3669: operator ruling C on CR-8.9 — role mail at a non-main agent is forwarded at arrival and when the lease read changes who is main, not only on the 30 s tick; after a start it is held for the first lease read (at most 30 s) instead of going to that agent''s session at once; a delivery there on an unknown lease is shown as a fallback, once per message; consultation answers recorded (three projects, all C)'
+  - time: '2026-12-09T23:31:34'
+    action: 'T-3669: CR-8.9 marked ruled (option C) in the plan; three follow-ups from the consultation filed — T-3928 main unreachable (needs the operator''s choice between hand-over on a bound and an explicit lease take), T-3929 order across a forward, T-3930 say so at a hand-over at a non-main agent'
+  - time: '2026-12-10T00:18:36'
+    action: 'T-3669: proving runs on option C — 1139 messages (1025 forwarded, 133 kills) and 349 on a real lease: 0 handed over twice, 0 lost; hand-overs at a non-main agent 14 % and 12 % (before 22 % and 34 %); full sidecar and hub suites 60 ok; fourth consultation answer recorded'
+  - time: '2026-12-10T00:25:07'
+    action: 'T-3669: E-143 monitor inside the sidecar — the sender''s sidecar raises an alarm (urgent-handed-over-twice) when hand-over records for one message come from two different agents; the forwarder shows a stored forward that is still without its VIA notice after five minutes; test with a seeded double, a single hand-over as the negative, and a VIA that cannot be written'
+  - time: '2026-12-10T02:19:17'
+    action: 'T-3669: two test gaps found by the unit mutant list closed — the five-minute VIA bound is stated in the test, and a former main with forwarding on still hands over a forward it accepted; mutant list: 16 killed, 1 equivalent (the hop rule is enforced three times over)'
+  - time: '2026-12-10T02:21:23'
+    action: 'T-3669: agent acceptance criteria ticked with their limits stated, verification commands written and run (pass), unit mutant list in the evidence report (17: 16 killed, 1 equivalent)'
+  - time: '2026-12-10T07:34:31'
+    action: 'T-3669: runme action 4f — forward-once field trial on the W1 pair (operator ruling A, 2026-12-10): declared state on creates <store>/forward-on for both sidecars, all-or-nothing after each shows the forward build and a lease it reads; verified from the running sidecar''s status; off is the way back; nothing is restarted; 12 hermetic fixture cases (suite 522 passed)'
+  - time: '2026-12-10T12:20:49'
+    action: 'T-3669: field trial on — forwarding switched on for both W1 sidecars (runme rc 0), first live probe forwarded once at arrival and admitted at the main, then held there because its sender (the main''s own key) is not on the main''s allow-list; T-3654 tracker: 0506-Voxtype-extention and dimitri-mint-dev LIVE on their own reports'
+  - time: '2026-12-10T13:32:24'
+    action: 'T-3669: runme action 4g — admit the key the operator ruled on at the W1 sidecar that holds its mail (ruling A, 2026-12-10); six hermetic cases, fixture suite 528 passed; field trial result recorded: the probe was forwarded once and handed over once at the main; operator ruling to close; follow-ups T-3927..T-3930 scored by the estimator'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 22 commit(s), 52806 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: [arc:arc-011]
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 52806
+  commits: 23
+  files_changed: 30
+  lines_added: 5699
+  lines_removed: 153
+  footprint_refreshed_at: '2026-12-10T12:37:14Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-3669-t-3654-ac4-remainder-forward-non-main-ma.md
+generated_by: context-agent-hybrid
