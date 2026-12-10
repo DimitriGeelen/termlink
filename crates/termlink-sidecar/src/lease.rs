@@ -184,6 +184,24 @@ impl Shared {
         }
     }
 
+    /// T-3359: must role mail at `agent` wait because this agent is not known to be main? True
+    /// when the lease is unknown, stale or vacant, or names another agent. False when this
+    /// agent holds main, when this sidecar reads no lease at all (no project), and when the
+    /// holder's record carries no agent name (a claimer from before T-3654 names nobody to
+    /// wait for).
+    pub fn not_known_main(&self, agent: &str, now: u64) -> bool {
+        if self.project.is_none() {
+            return false;
+        }
+        match self.fresh(now) {
+            None => true,
+            Some(v) => match &v.holder {
+                None => true,
+                Some(h) if h.agent.is_empty() => false,
+                Some(h) => h.agent != agent,
+            },
+        }
+    }
     /// True the first time `session` is told about `generation`.
     pub fn tell_once(&self, session: &str, generation: u64) -> bool {
         self.inner.lock().map(|mut g| g.told.insert((session.to_string(), generation))).unwrap_or(false)

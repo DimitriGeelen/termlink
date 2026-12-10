@@ -130,6 +130,22 @@ pub fn settled_local(lines: &[ChainLine], msg_id: &str, sender: &str) -> bool {
     lines.iter().any(|l| own(l) && l.event == FORWARD_SETTLED && l.msg_id == msg_id && l.sender == sender && l.reason.as_deref().is_some_and(|r| r.split_whitespace().any(|w| w == "as=local")))
 }
 
+/// T-3359 (operator, 2026-12-10: a non-main never takes role mail; with no main one is elected):
+/// with forwarding AND the election on, role mail waits for the main. It is handed over at
+/// this agent only while this agent holds main, and the forwarder never gives a message up to a
+/// local hand-over after failed or stale forwards: it keeps trying, with a back-off, and says
+/// so. With the election off the T-3669 behaviour stands (the fallback hand-over).
+pub fn waits_for_main(store: &Store) -> bool {
+    enabled(store) && crate::election::on(store)
+}
+
+/// How long the forwarder waits after `aborts` failed posts before the next try, when role
+/// mail waits for the main: 30 s, doubling, at most 15 min.
+pub fn retry_after_ms(aborts: usize) -> u64 {
+    let over = aborts.saturating_sub(MAX_ABORTS).min(5) as u32;
+    (30_000u64 << over).min(15 * 60_000)
+}
+
 /// Why this copy is delivered at this sidecar and is not the forwarder's to move; `None` when
 /// the forwarder decides it. One rule for both sides: the forwarder skips what this names, and
 /// the hand-over leaves alone what it does not (see `reserved`).
@@ -140,10 +156,11 @@ pub fn local_reason(store: &Store, bound: bool, lines: &[ChainLine], st: &ChainL
     if arrived_as_forward(lines, &st.msg_id, &st.sender) {
         return Some("it arrived as a forward (a forward is never forwarded)");
     }
-    if readmits(lines, &st.msg_id, &st.sender) >= MAX_READMITS {
+    let waits = waits_for_main(store);
+    if !waits && readmits(lines, &st.msg_id, &st.sender) >= MAX_READMITS {
         return Some("reopened three times after stale forwards: delivered here");
     }
-    if aborts(lines, &st.msg_id, &st.sender) >= MAX_ABORTS {
+    if !waits && aborts(lines, &st.msg_id, &st.sender) >= MAX_ABORTS {
         return Some("three forwards could not be posted: delivered here");
     }
     if settled_local(lines, &st.msg_id, &st.sender) {
@@ -167,7 +184,10 @@ pub fn reserved(store: &Store, lease: &crate::lease::Shared, agent: &str, now_ms
     }
     match lease.holder_agent(now_ms) {
         HolderRead::Held { agent: main, .. } if main != agent => local_reason(store, bound, lines, st).is_none(),
-        _ => false,
+        HolderRead::Held { .. } => false,
+        // T-3359: no main, or none this sidecar can read: the copy waits for the election (or
+        // the next lease read) instead of being handed over at an agent that is not main.
+        HolderRead::Vacant | HolderRead::Unknown => waits_for_main(store) && lease.not_known_main(agent, now_ms) && local_reason(store, bound, lines, st).is_none(),
     }
 }
 
@@ -408,9 +428,10 @@ impl Forwarder {
         let on = enabled(&self.store);
         let holding = on && self.gate.holding(crate::store::now_ms());
         match self.last() {
-            None => json!({"on": on, "last": Value::Null, "holding_for_first_lease_read": holding}),
+            None => json!({"on": on, "waits_for_main": waits_for_main(&self.store), "last": Value::Null, "holding_for_first_lease_read": holding}),
             Some(t) => json!({
                 "on": on,
+                "waits_for_main": waits_for_main(&self.store),
                 "holding_for_first_lease_read": holding,
                 "idle": t.idle,
                 "forwarded": t.forwarded.len(),
@@ -441,6 +462,7 @@ impl Forwarder {
         }
         // Intents already open are driven to an answer whatever the lease says now: the post
         // may have been stored, and only its own target can tell.
+        let waits = waits_for_main(&self.store);
         let target = match self.lease.holder_agent(now_ms) {
             HolderRead::Held { agent, generation, .. } if agent != self.agent => Some((agent, generation)),
             HolderRead::Held { .. } => {
@@ -448,11 +470,11 @@ impl Forwarder {
                 None
             }
             HolderRead::Vacant => {
-                t.idle = Some("main is vacant: delivered here as before".into());
+                t.idle = Some(if waits { "main is vacant: role mail waits for the election of a main" } else { "main is vacant: delivered here as before" }.into());
                 None
             }
             HolderRead::Unknown => {
-                t.idle = Some("the main lease is unknown or stale: delivered here as before".into());
+                t.idle = Some(if waits { "the main lease is unknown or stale: role mail waits for a lease read" } else { "the main lease is unknown or stale: delivered here as before" }.into());
                 None
             }
         };
@@ -524,7 +546,26 @@ impl Forwarder {
                     skip("reopened after a stale forward: waiting for a lease read newer than that");
                     continue;
                 }
-                if readmits(&lines, &st.msg_id, &st.sender) >= MAX_READMITS {
+                if waits {
+                    // T-3359: no local hand-over at a non-main. Stale forwards are followed to
+                    // the main the lease names now; failed posts are retried with a back-off.
+                    let n = aborts(&lines, &st.msg_id, &st.sender);
+                    if n >= MAX_ABORTS || readmits(&lines, &st.msg_id, &st.sender) >= MAX_READMITS {
+                        let _ = self.store.attention_coalesced(
+                            "forward-waiting",
+                            &st.msg_id,
+                            &format!("{conv}/{}: not yet at main {to_agent} after repeated forwards; it waits here and the forwarder keeps trying (it is not handed over at this agent, which is not main)", st.msg_id),
+                        );
+                    }
+                    let last_abort = lines.iter().rev().find(|l| own(l) && l.event == FORWARD_ABORTED && l.msg_id == st.msg_id && l.sender == st.sender).and_then(|l| l.ts_ms);
+                    if n >= MAX_ABORTS
+                        && let Some(at) = last_abort
+                        && now_ms.saturating_sub(at) < retry_after_ms(n)
+                    {
+                        skip("forwards could not be posted: waiting for the main, next try after the back-off");
+                        continue;
+                    }
+                } else if readmits(&lines, &st.msg_id, &st.sender) >= MAX_READMITS {
                     // ARC4 7.3.a: never left with no offerable copy anywhere.
                     let _ = self.store.attention_coalesced(
                         "forward-limit",
@@ -534,7 +575,7 @@ impl Forwarder {
                     skip("reopened three times after stale forwards: delivered here");
                     continue;
                 }
-                if aborts(&lines, &st.msg_id, &st.sender) >= MAX_ABORTS {
+                if !waits && aborts(&lines, &st.msg_id, &st.sender) >= MAX_ABORTS {
                     let _ = self.store.attention_coalesced(
                         "forward-limit",
                         &st.msg_id,

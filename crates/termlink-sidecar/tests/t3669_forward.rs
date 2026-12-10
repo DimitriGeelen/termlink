@@ -841,6 +841,101 @@ fn e143_a_double_hand_over_and_a_forward_without_via_are_shown() {
     assert_eq!(count(&w.y, &conv2, &id2, forward::VIA), 1);
 }
 
+// ---------------------------------------------------------------- T-3359: role mail waits for the main
+
+/// The election is on at this sidecar: role mail waits for the main (operator, 2026-12-10).
+fn election_on(s: &Side) {
+    std::fs::write(s.store.dir().join(termlink_sidecar::election::ELECTION_ON_FLAG), b"").unwrap();
+}
+
+/// With forwarding and the election on, a project with no main hands role mail over to nobody:
+/// it waits. The agent that is then elected gets it; at the other agent it is forwarded.
+#[test]
+fn t3359_with_no_main_role_mail_waits_and_goes_to_whoever_is_elected() {
+    let w = world();
+    for s in [&w.y, &w.x] {
+        on(s);
+        election_on(s);
+        s.lease.set(now_ms(), Ok(vacant()));
+    }
+    let (_, id) = send_to_y(&w, "nobody is main");
+    assert!(frame_ids(&w.y.d.pull("S-y", "post-tool-use", Some("t1")).unwrap()).is_empty(), "not handed over at a non-main agent");
+    let t = w.y.fwd.tick(now_ms());
+    assert!(t.forwarded.is_empty() && t.idle.as_deref().is_some_and(|i| i.contains("waits for the election")), "{t:?}");
+    // the lease cannot be read: the same, it waits for a read
+    let unknown = Shared::new(Some("proj-p".into()), 15_000);
+    assert!(forward::waits_for_main(&w.y.store) && unknown.not_known_main("fx-y", now_ms()));
+    // Y is elected: now it is main, and the waiting copy is handed over there, once
+    lease_on(&[&w.y, &w.x], "fx-y", 8);
+    assert_eq!(frame_ids(&w.y.d.pull("S-main", "post-tool-use", Some("t2")).unwrap()), vec![id.clone()], "handed over at the elected main");
+
+    // a second message arrives while there is no main; this time X is elected: Y forwards it
+    for s in [&w.y, &w.x] {
+        s.lease.set(now_ms(), Ok(vacant()));
+    }
+    let (_, id2) = send_to_y(&w, "nobody is main, again");
+    assert!(frame_ids(&w.y.d.pull("S-main", "post-tool-use", Some("t3")).unwrap()).is_empty(), "waits");
+    lease_on(&[&w.y, &w.x], "fx-x", 9);
+    assert_eq!(w.y.fwd.tick(now_ms()).forwarded, vec![id2.clone()], "forwarded to the elected main");
+    assert!(matches!(w.x.rx.pass(), PassResult::CaughtUp { .. }));
+    assert_eq!(frame_ids(&w.x.d.pull("S-main", "post-tool-use", Some("t4")).unwrap()), vec![id2], "handed over at X");
+    assert!(frame_ids(&w.y.d.pull("S-y", "post-tool-use", Some("t5")).unwrap()).is_empty(), "never at Y");
+}
+
+/// With the election on, a forward the hub keeps refusing is NOT given up to a hand-over at the
+/// non-main agent. The copy waits, the forwarder says so and tries again after a back-off, and
+/// the message reaches the main when the hub takes the post.
+#[test]
+fn t3359_a_forward_refused_three_times_waits_for_the_main_and_is_never_handed_over_at_a_non_main() {
+    let _fault = FaultGuard;
+    let w = world();
+    lease_on(&[&w.y, &w.x], "fx-x", 7);
+    on(&w.y);
+    election_on(&w.y);
+    let (conv, id) = send_to_y(&w, "the hub refuses the forward");
+    termlink_sidecar::send::arm_forward_fault(3);
+    for round in 1..=forward::MAX_ABORTS {
+        let t = w.y.fwd.tick(now_ms());
+        assert_eq!(t.aborted, vec![id.clone()], "round {round}: {t:?}");
+    }
+    // three failures: still not Y's to hand over, and the next try waits for the back-off
+    let t = w.y.fwd.tick(now_ms());
+    assert!(t.aborted.is_empty() && t.forwarded.is_empty(), "{t:?}");
+    assert!(t.not_forwarded.iter().any(|(i, why)| i == &id && why.contains("waiting for the main")), "{t:?}");
+    assert!(frame_ids(&w.y.d.pull("S-y", "post-tool-use", Some("t1")).unwrap()).is_empty(), "never handed over at the non-main agent");
+    assert!(w.y.d.pending().is_empty(), "and not offerable there");
+    assert!(w.y.store.attention_entries().iter().any(|l| l.contains("forward-waiting")), "shown");
+    assert!(!w.y.store.attention_entries().iter().any(|l| l.contains("forward-limit")), "the old give-up notice is not raised");
+    // the hub takes posts again; after the back-off the forwarder tries again and it arrives
+    termlink_sidecar::send::arm_forward_fault(0);
+    let later = now_ms() + forward::retry_after_ms(forward::MAX_ABORTS) + 1;
+    assert_eq!(w.y.fwd.tick(later).forwarded, vec![id.clone()]);
+    assert!(matches!(w.x.rx.pass(), PassResult::CaughtUp { .. }));
+    assert_eq!(frame_ids(&w.x.d.pull("S-main", "post-tool-use", Some("t2")).unwrap()), vec![id.clone()], "handed over at the main");
+    assert_eq!(count(&w.y, &conv, &id, forward::FORWARD_ABORTED), forward::MAX_ABORTS);
+    assert_eq!(forward::retry_after_ms(forward::MAX_ABORTS), 30_000);
+    assert_eq!(forward::retry_after_ms(forward::MAX_ABORTS + 20), 15 * 60_000, "bounded");
+}
+
+/// The switch decides: with the election off, the T-3669 behaviour stands unchanged (a vacant
+/// lease delivers at this agent); exact-session mail is never held either way.
+#[test]
+fn t3359_without_the_election_switch_nothing_changes_and_bound_mail_is_never_held() {
+    let w = world();
+    on(&w.y);
+    w.y.lease.set(now_ms(), Ok(vacant()));
+    assert!(!forward::waits_for_main(&w.y.store));
+    let (_, id) = send_to_y(&w, "main is vacant, election off");
+    assert_eq!(frame_ids(&w.y.d.pull("S-y", "post-tool-use", Some("t1")).unwrap()), vec![id], "delivered here as before");
+    // a holder record without an agent name names nobody to wait for: delivered as before
+    election_on(&w.y);
+    let nameless = Shared::new(Some("proj-p".into()), 15_000);
+    nameless.set(now_ms(), Ok(held_by("S-old", "", 3)));
+    assert!(!nameless.not_known_main("fx-y", now_ms()));
+    // a sidecar that reads no lease at all never holds mail for one
+    assert!(!Shared::new(None, 15_000).not_known_main("fx-y", now_ms()));
+}
+
 /// The forward-post fault seam is per thread; a test that arms it disarms on drop even when it fails.
 struct FaultGuard;
 impl Drop for FaultGuard {
