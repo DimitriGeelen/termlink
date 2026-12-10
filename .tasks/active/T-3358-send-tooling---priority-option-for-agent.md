@@ -26,7 +26,7 @@ depends_on: [T-3705]
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-10-06T10:14:38Z
-last_update: 2026-12-10T18:03:16Z
+last_update: 2026-12-10T18:07:20Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -154,15 +154,31 @@ Unblocks: part of gate G-2 (the T1 release).
 ## Acceptance Criteria
 
 ### Agent
-- [ ] `termlink channel post` and scripts/agent-send.sh accept `--priority N` and write `metadata.priority`
-- [ ] Out-of-range values refused at the sender with a clear error (receiver clamp stays as defence)
-- [ ] Fixture tests cover default 0, 5 (urgent), -9/9 bounds and a refused 10
-- [ ] The B-9 specs pass: ladders as sidecar code, owed list, answer deadline
-- [ ] The unit's fixture suite exits 0 with a PASS line per B-9 E-n and its mutant list is all killed (FP 3.1.b)
+- [x] `termlink channel post` and scripts/agent-send.sh accept `--priority N` and write `metadata.priority`
+  (real hub: `tests/t3358_ladder.rs` `channel_post_priority_...` reads the metadata back; the script hands the value to that option)
+- [x] Out-of-range values refused at the sender with a clear error (receiver clamp stays as defence)
+  (clap range -9..=9 names the range; the script exits 2 naming the range and the value, before anything is resolved)
+- [x] Fixture tests cover default 0, 5 (urgent), -9/9 bounds and a refused 10
+  (`tests/agent-send-priority-fixtures.sh`, 14 cases)
+- [x] Ladders as sidecar code (R-30, R-31, AL-24, E-54, E-89): with `ladder-on` a sent message is re-sent on each rung of its priority class, with stored jitter and never earlier than 0.8 of a rung, until the recipient reports the hand-over; never given up silently (kept and shown after the last rung); the position survives a restart; unchanged without the switch
+  (`src/ladder.rs` 6 unit tests incl. E-54 over 10^4 attempts; `tests/t3358_ladder.rs`, real hub, simulated clock)
+- [x] A re-sent copy is answered by the receiver with the stages it reached and is not handed over twice
+  (`tests/t3669_forward.rs` `t3358_a_resent_copy_...`, real hub)
+- [x] Owed list (R-58, K-12): one computation for both readers; in status, as `admin owed`, and at every session start
+  (`meter::owed_list_in`; `tests/t3358_ladder.rs` `e89_the_owed_list_...`; `api_tests` `api_owed_...`; session-start fixtures, 4 cases)
+- [x] The explicit "no action" answer (R-28): `termlink sidecar no-action` records ACKNOWLEDGED_NO_ACTION once, the sender sees it, the chase ends, nobody owes
+  (`tests/t3669_forward.rs` `t3358_no_action_...`, real hub)
+- [ ] Per-message answer deadline set by the sender (R-28.e "a sender may set another deadline per message"). The default deadline (1 h, 5 min urgent) is built; a per-message one needs a new field in the signed message and is not built
+- [ ] `/opt/termlink/runme.sh` action 4i (ladder switch, declared state, default off) with hermetic cases, whole fixture suite green
+- [ ] Mutant list all killed (round 1: 10 of 11 killed, L11 equivalent; round 2 running)
+- [ ] The discrepancy "37 listed moments, 43 polls" in R-30.a2 is put to the operator
 
 ## Verification
 
-bash tests/send-priority-fixtures.sh
+bash tests/agent-send-priority-fixtures.sh
+cargo test -p termlink-sidecar --lib ladder > .context/working/.t3358-unit.out 2>&1
+cargo test -p termlink-sidecar --test t3358_ladder > .context/working/.t3358-ladder.out 2>&1
+grep -q "4i. Sender's ladder" runme.sh
 
 ## RCA
 
