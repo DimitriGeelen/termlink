@@ -837,6 +837,8 @@ export RUNME_W1_MAIN_PROJECT="010-termlink"
 export RUNME_FWD_TRIAL_STATE="on"
 # T-3359 (action 4h): the declared state of the election switch; off by default, so nothing is created.
 export RUNME_ELECT_STATE="off"
+# T-3358 (action 4i): the declared state of the sender's ladder switch; off by default.
+export RUNME_LADDER_STATE="off"
 # T-3669 (action 4g): no key decision by default (=> skip).
 export RUNME_FWD_ALLOW_ROWS=""
 # T-3698 (action 4e): no release named by default (list-only); scratch release root and state;
@@ -3485,16 +3487,20 @@ on=0; [ -e "$D/st-$a/sidecar/$a/forward-on" ] && [ "${FAKE_FWD_BLIND:-}" != 1 ] 
 # T-3359: main.election, unless elbuild.<agent> says "old" (a build without the election); `on` is its switch
 # file (FAKE_ELECT_BLIND=1: the sidecar never sees it).
 el=0; [ -e "$D/st-$a/sidecar/$a/election-on" ] && [ "${FAKE_ELECT_BLIND:-}" != 1 ] && el=1
+# T-3358: `ladder`, unless ldbuild.<agent> says "old"; `on` is its switch file (FAKE_LADDER_BLIND=1: never seen).
+ld=0; [ -e "$D/st-$a/sidecar/$a/ladder-on" ] && [ "${FAKE_LADDER_BLIND:-}" != 1 ] && ld=1
 python3 -c 'import json,sys
-s,b,on,p,w,eb,el=sys.argv[1:8]; l={"state":s}; p and l.update(project=p); w and l.update(why=w); m={"lease":l}
+s,b,on,p,w,eb,el,lb,ld=sys.argv[1:10]; l={"state":s}; p and l.update(project=p); w and l.update(why=w); m={"lease":l}
 if b=="new": m["forward"]={"on":on=="1","holding_for_first_lease_read":False}
 elif b=="old": m["forward"]={"on":on=="1"}
 if eb!="old": m["election"]={"on":el=="1","last_step":None}
-print(json.dumps({"ok":True,"main":m}))' "$st" "$(cat "$D/build.$a" 2>/dev/null)" "$on" "$pr" "$wy" "$(cat "$D/elbuild.$a" 2>/dev/null)" "$el"
+out={"ok":True,"main":m}
+if lb!="old": out["ladder"]={"on":ld=="1","held":0}
+print(json.dumps(out))' "$st" "$(cat "$D/build.$a" 2>/dev/null)" "$on" "$pr" "$wy" "$(cat "$D/elbuild.$a" 2>/dev/null)" "$el" "$(cat "$D/ldbuild.$a" 2>/dev/null)" "$ld"
 EOS
 chmod +x "$W1R/status-tl"
 fwd_reset() {
-    rm -rf "$W1R"/st-* "$W1R"/build.* "$W1R"/elbuild.* "$W1R"/mute.* "$W1R"/lease.* "$W1R"/conf/* "$W1R/restarts"
+    rm -rf "$W1R"/st-* "$W1R"/build.* "$W1R"/elbuild.* "$W1R"/ldbuild.* "$W1R"/mute.* "$W1R"/lease.* "$W1R"/conf/* "$W1R/restarts"
     local u
     for u in u-main u-alt; do
         mkdir -p "$W1R/st-$u/sidecar/$u"
@@ -3557,7 +3563,7 @@ if echo "$x" | grep_all 'skip    u-alt: no settings at'; then ok "T-3669: no env
 else bad "T-3669 absent" "$x"; fi
 # ---- T-3359: action 4h switches the election of the main on (or off) for the W1 pair ----
 echo "T-3359: 4h election of the main on the W1 pair"
-s4h() { echo "$1" | sed -n '/^.*4h\. Election of the main/,/^.*37\. P-12 live/p'; }
+s4h() { echo "$1" | sed -n "/^.*4h\\. Election of the main/,/^.*4i\\. Sender's ladder/p"; }
 el_flag() { echo "$W1R/st-$1/sidecar/$1/election-on"; }
 el_ready() { fwd_reset; : > "$(fwd_flag u-main)"; : > "$(fwd_flag u-alt)"; }   # both units: new build, lease read, forwarding on
 el_ready
@@ -3618,6 +3624,55 @@ el_ready; rm -f "$W1R/conf/u-alt.env"
 out=$(RUNME_ELECT_STATE=on RUNME_W1_UNITS="u-alt" run); x=$(s4h "$out")
 if echo "$x" | grep_all 'skip    u-alt: no settings at'; then ok "T-3359: no env file => skip"
 else bad "T-3359 absent" "$x"; fi
+fwd_reset
+# ---- T-3358: action 4i switches the sender's ladder on (or off) for the W1 pair ----
+echo "T-3358: 4i sender's ladder on the W1 pair"
+s4i() { echo "$1" | sed -n "/^.*4i\\. Sender's ladder/,/^.*37\\. P-12 live/p"; }
+ld_flag() { echo "$W1R/st-$1/sidecar/$1/ladder-on"; }
+fwd_reset
+out=$(RUNME_W1_UNITS="u-main u-alt" run); rc=$?; x=$(s4i "$out")
+if [ "$rc" = 0 ] && echo "$x" | grep_all "declared state 'off'" && [ "$(echo "$x" | grep -c 'skip    u-.*: ladder off')" = 2 ] \
+   && [ ! -e "$(ld_flag u-main)" ] && [ ! -e "$(ld_flag u-alt)" ]; then ok "T-3358: declared off (the default) => skip for both, nothing created"
+else bad "T-3358 default-off" "rc=$rc: $x"; fi
+out=$(RUNME_LADDER_STATE=on RUNME_W1_UNITS="u-main u-alt" run --dry-run); x=$(s4i "$out")
+if echo "$x" | grep_all "\[DRY\]   would create $(ld_flag u-main)" && echo "$x" | grep_all "\[DRY\]   would create $(ld_flag u-alt)" \
+   && [ ! -e "$(ld_flag u-main)" ]; then ok "T-3358: dry run names both switch files, creates none"
+else bad "T-3358 dry" "$x"; fi
+out=$(RUNME_LADDER_STATE=on RUNME_W1_UNITS="u-main u-alt" run); rc=$?; x=$(s4i "$out")
+if [ "$rc" = 0 ] && echo "$x" | grep_all 'OK      u-main: ladder on (.*status ladder.on=true). Way back: LADDER_STATE=off' \
+   && echo "$x" | grep_all 'OK      u-alt: ladder on' && [ -e "$(ld_flag u-main)" ] && [ -e "$(ld_flag u-alt)" ] && [ ! -e "$W1R/restarts" ]; then
+    ok "T-3358: both ready => both switch files created, read back from status, nothing restarted"
+else bad "T-3358 on" "rc=$rc: $x"; fi
+out=$(RUNME_LADDER_STATE=on RUNME_W1_UNITS="u-main u-alt" run); rc=$?; x=$(s4i "$out")
+if [ "$rc" = 0 ] && [ "$(echo "$x" | grep -c 'skip    u-.*: ladder already on')" = 2 ] && ! echo "$x" | grep_all 'OK      '; then ok "T-3358: second run => skip for both (idempotent)"
+else bad "T-3358 idempotent" "rc=$rc: $x"; fi
+fwd_reset; echo old > "$W1R/ldbuild.u-alt"
+out=$(RUNME_LADDER_STATE=on RUNME_W1_UNITS="u-main u-alt" run); rc=$?; x=$(s4i "$out")
+if [ "$rc" = 0 ] && echo "$x" | grep_all 'HELD    u-alt: the running sidecar predates the ladder build' \
+   && echo "$x" | grep_all 'HELD    the ladder is not switched on for any W1 sidecar until every one of them is ready' \
+   && [ ! -e "$(ld_flag u-main)" ] && [ ! -e "$(ld_flag u-alt)" ]; then ok "T-3358: one sidecar on a build without the ladder => HELD for both, nothing created"
+else bad "T-3358 old-build" "rc=$rc: $x"; fi
+fwd_reset; : > "$W1R/mute.u-alt"
+out=$(RUNME_LADDER_STATE=on RUNME_W1_UNITS="u-main u-alt" run); x=$(s4i "$out")
+if echo "$x" | grep_all 'HELD    u-alt: its status does not answer' && [ ! -e "$(ld_flag u-main)" ]; then ok "T-3358: a sidecar whose status does not answer => HELD, nothing created"
+else bad "T-3358 status-unreadable" "$x"; fi
+fwd_reset
+out=$(FAKE_LADDER_BLIND=1 RUNME_LADDER_STATE=on RUNME_W1_UNITS="u-main" run); rc=$?; x=$(s4i "$out")
+if [ "$rc" = 1 ] && echo "$x" | grep_all 'FAILED  u-main: .*ladder-on created but status does not report ladder.on=true'; then ok "T-3358: file created but the sidecar does not report on => FAILED, rc 1"
+else bad "T-3358 verify-miss" "rc=$rc: $x"; fi
+fwd_reset; : > "$(ld_flag u-main)"; : > "$(ld_flag u-alt)"
+out=$(RUNME_LADDER_STATE=off RUNME_W1_UNITS="u-main u-alt" run); rc=$?; x=$(s4i "$out")
+if [ "$rc" = 0 ] && [ "$(echo "$x" | grep -c 'OK      u-.*: ladder off')" = 2 ] && [ ! -e "$(ld_flag u-main)" ] && [ ! -e "$(ld_flag u-alt)" ]; then
+    ok "T-3358: declared off => both switch files removed, read back from status (the way back)"
+else bad "T-3358 off" "rc=$rc: $x"; fi
+fwd_reset
+out=$(RUNME_LADDER_STATE=maybe RUNME_W1_UNITS="u-main" run); rc=$?; x=$(s4i "$out")
+if [ "$rc" = 1 ] && echo "$x" | grep_all "FAILED  LADDER_STATE is 'maybe'" && [ ! -e "$(ld_flag u-main)" ]; then ok "T-3358: an unknown declared state => FAILED, nothing created"
+else bad "T-3358 bad-state" "rc=$rc: $x"; fi
+fwd_reset; printf 'AGENT=u-main\n' > "$W1R/conf/u-main.env"
+out=$(RUNME_LADDER_STATE=off RUNME_W1_UNITS="u-main" run); x=$(s4i "$out")
+if echo "$x" | grep_all 'skip    u-main: ladder off (.* names no store' && ! echo "$x" | grep_all 'FAILED'; then ok "T-3358: declared off and an env file without a store => skip, not a failure"
+else bad "T-3358 off-no-store" "$x"; fi
 fwd_reset
 # ---- T-3669: action 4g admits a ruled key at the sidecar that holds its mail ----
 echo "T-3669: 4g admit the ruled keys"

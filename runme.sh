@@ -1904,6 +1904,87 @@ head2 "4h. Election of the main on the W1 pair: declared state '$ELECT_STATE' (T
 elect_switch
 
 # ---------------------------------------------------------------------------
+# ACTION 4i — the sender's ladder on the W1 pair (T-3358, plan unit P-19; ruling OD-3 of
+# 2026-10-06, and the operator on 2026-12-10: "there's a retry mechanism for the sender if
+# there's not an acknowledgement of the receipt and injection ... at some point the sender
+# would just ask, hey, have you got my email?").
+#
+# With `<store>/ladder-on` present, a W1 sidecar re-sends a message it sent on the ruled
+# ladder of its priority class (normal: twice each at 1 min, 5 min, 15 min, 1 h, 4 h, 1 day ...;
+# urgent: from 15 s) until the recipient reports that it was handed over to its agent, and
+# never gives a message up after four tries: after the last rung the message stays on record
+# and is shown. Without the file the T-3461 re-send (until stored, four tries) is unchanged.
+# Declared state below: `on` creates the file for every W1 unit, `off` removes it (the way
+# back; the file is read at every pass, no restart). Nothing is restarted either way.
+#
+# `on` is all-or-nothing: every unit's status must carry a `ladder` section (a build that has
+# the ladder; action 4 installs it, 4b restarts onto it). Idempotent; verified from the running
+# sidecar: after the change `ladder.on` must read back.
+# Seams (fixtures only): RUNME_LADDER_STATE (plus the W1 seams of 4b..4d).
+# ---------------------------------------------------------------------------
+seam LADDER_STATE RUNME_LADDER_STATE "off"
+ladder_flag_of() {  # <env file>
+    local st ag; st="$(fwd_env_get "$1" TERMLINK_SIDECAR_STORE)"; ag="$(fwd_env_get "$1" AGENT)"
+    [ -n "$st" ] && [ -n "$ag" ] && echo "$st/sidecar/$ag/ladder-on"
+}
+ladder_live() {  # <agent>: on | off | absent | unreadable
+    local out
+    out="$(TERMLINK_SIDECAR_STATUS_SOCKET="$W1_SOCK_DIR/$1.status.sock" $W1_STATUS_TL sidecar status --json 2>/dev/null)"
+    python3 -c 'import json,sys
+try: v=json.loads(sys.argv[1])
+except Exception: print("unreadable"); sys.exit()
+if not v.get("ok"): print("unreadable"); sys.exit()
+l=v.get("ladder")
+if not isinstance(l, dict) or "on" not in l: print("absent"); sys.exit()
+print("on" if l.get("on") is True else "off")' "$out" 2>/dev/null || echo "unreadable"
+}
+ladder_wait_live() {  # <agent> <on|off>
+    local i
+    for i in 1 2 3 4 5; do [ "$(ladder_live "$1")" = "$2" ] && return 0; nap 1; done
+    return 1
+}
+ladder_switch() {
+    local unit a env flag on ready=1 any=0
+    case "$LADDER_STATE" in on|off) ;; *) say "  FAILED  LADDER_STATE is '$LADDER_STATE'; it must be on or off"; FAILED=$((FAILED+1)); return ;; esac
+    if [ "$LADDER_STATE" = on ]; then
+        for unit in $W1_UNITS; do
+            a="$(w1_agent_of "$unit")"; env="$W1_CONF_DIR/$(w1_instance_of "$unit").env"
+            [ -f "$env" ] || continue
+            any=1; flag="$(ladder_flag_of "$env")"; on="$(ladder_live "$a")"
+            if [ -z "$flag" ]; then say "  HELD    $a: $env names no store or agent, so its switch file is unknown"; ready=0; continue; fi
+            if [ "$on" = unreadable ]; then say "  HELD    $a: its status does not answer, so readiness cannot be checked"; ready=0; continue; fi
+            if [ "$on" = absent ]; then say "  HELD    $a: the running sidecar predates the ladder build; install and restart it first (actions 4, 4b)"; ready=0; fi
+        done
+        if [ "$any" = 1 ] && [ "$ready" = 0 ]; then
+            say "  HELD    the ladder is not switched on for any W1 sidecar until every one of them is ready (nothing changed)"; HELD=$((HELD+1)); return
+        fi
+    fi
+    for unit in $W1_UNITS; do
+        a="$(w1_agent_of "$unit")"; env="$W1_CONF_DIR/$(w1_instance_of "$unit").env"
+        if [ ! -f "$env" ]; then say "  skip    $a: no settings at $env (W1 not provisioned here)"; SKIPPED=$((SKIPPED+1)); continue; fi
+        flag="$(ladder_flag_of "$env")"
+        if [ -z "$flag" ] && [ "$LADDER_STATE" = off ]; then say "  skip    $a: ladder off ($env names no store, so it has no switch file)"; SKIPPED=$((SKIPPED+1)); continue; fi
+        if [ -z "$flag" ]; then say "  FAILED  $a: $env names no store or agent"; FAILED=$((FAILED+1)); continue; fi
+        on="$(ladder_live "$a")"
+        if [ "$LADDER_STATE" = on ]; then
+            if [ -e "$flag" ] && [ "$on" = on ]; then say "  skip    $a: ladder already on ($flag; status ladder.on=true)"; SKIPPED=$((SKIPPED+1)); continue; fi
+            if [ "$DRY_RUN" = "1" ]; then say "  [DRY]   would create $flag: $a chases its sent mail on the ruled ladders until it is handed over"; DONE=$((DONE+1)); continue; fi
+            if ! : > "$flag" 2>/dev/null; then say "  FAILED  $a: cannot create $flag"; FAILED=$((FAILED+1)); continue; fi
+            if ladder_wait_live "$a" on; then say "  OK      $a: ladder on ($flag created; status ladder.on=true). Way back: LADDER_STATE=off in this script, or remove the file"; DONE=$((DONE+1))
+            else say "  FAILED  $a: $flag created but status does not report ladder.on=true"; FAILED=$((FAILED+1)); fi
+        else
+            if [ ! -e "$flag" ] && [ "$on" != on ]; then say "  skip    $a: ladder off (no $flag)"; SKIPPED=$((SKIPPED+1)); continue; fi
+            if [ "$DRY_RUN" = "1" ]; then say "  [DRY]   would remove $flag: $a re-sends as before (until stored, four tries)"; DONE=$((DONE+1)); continue; fi
+            if ! rm -f "$flag" 2>/dev/null || [ -e "$flag" ]; then say "  FAILED  $a: cannot remove $flag"; FAILED=$((FAILED+1)); continue; fi
+            if ladder_wait_live "$a" off; then say "  OK      $a: ladder off ($flag removed; status ladder.on=false); messages still held are re-sent as before"; DONE=$((DONE+1))
+            else say "  FAILED  $a: $flag removed but status still reports ladder.on=true"; FAILED=$((FAILED+1)); fi
+        fi
+    done
+}
+head2 "4i. Sender's ladder on the W1 pair: declared state '$LADDER_STATE' (T-3358)"
+ladder_switch
+
+# ---------------------------------------------------------------------------
 # 37. P-12 live check: each W1 sidecar sees its inbox's consumer list (T-3700, arc-011 B-2; operator rulings E, D)
 # Verification only, changes nothing. After 4 installs the P-12 binary and 4b restarts the W1 sidecars, each one's
 # `sidecar status` must carry a live `consumers` line within P12_WAIT seconds (the sidecar checks every 30 s):
