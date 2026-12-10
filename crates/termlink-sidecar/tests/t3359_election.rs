@@ -45,7 +45,7 @@ impl Agent {
         format!("s-{}", self.who)
     }
     fn sess(&self, state: &str, ended: bool) -> Sess {
-        Sess { name: self.session(), ended, harness_pid: None, harness_alive: None, ready: Some((state.into(), 100)), active_age_ms: Some(100) }
+        Sess { name: self.session(), ended, harness_pid: None, harness_alive: None, ready: Some((state.into(), 100)), active_age_ms: Some(100), at_prompt: false }
     }
     fn took(&self) -> usize {
         self.steps.iter().filter(|s| matches!(s, Step::Took { .. })).count()

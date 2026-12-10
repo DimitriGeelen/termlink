@@ -67,12 +67,25 @@ pub struct Sess {
     pub ready: Option<(String, u64)>,
     /// Age in ms of the newest activity the meter saw (input, hook, output).
     pub active_age_ms: Option<u64>,
+    /// The session's last turn has ended and no prompt came since (or it never had one): what
+    /// the hooks in use today report at turn end. Field finding of 2026-12-10: those hooks send
+    /// no READY record (that needs the adapter contract, plan request P-44), so with READY alone
+    /// no session in the field was ever a candidate and main stayed unassigned.
+    pub at_prompt: bool,
 }
 
 /// The idle readiness check for a CANDIDATE: the session is at its prompt and its harness
 /// process is alive. A session in a turn does not stand; it has no free turn to give.
 pub fn is_ready(s: &Sess) -> bool {
-    !s.ended && s.harness_alive != Some(false) && s.ready.as_ref().is_some_and(|(st, _)| st == "READY")
+    if s.ended || s.harness_alive == Some(false) {
+        return false;
+    }
+    match &s.ready {
+        // an adapter that reports READY/BUSY is believed over the turn-end hook
+        Some((st, _)) => st == "READY",
+        // no READY record: the turn-end hook, and only with a harness process known to be alive
+        None => s.at_prompt && s.harness_alive == Some(true),
+    }
 }
 
 /// Evidence that the HOLDER can take a turn: at its prompt, or busy with activity inside the
@@ -85,7 +98,10 @@ pub fn can_take_a_turn(s: &Sess, lease_ms: u64) -> bool {
     match &s.ready {
         Some((st, _)) if st == "READY" => true,
         Some((st, _)) if st == "BUSY" => s.active_age_ms.is_some_and(|a| a <= lease_ms),
-        _ => false,
+        Some(_) => false,
+        // no READY record (the hooks in use today): at its prompt with a live harness, or in a
+        // turn with activity inside one lease length
+        None => s.harness_alive == Some(true) && (s.at_prompt || s.active_age_ms.is_some_and(|a| a <= lease_ms)),
     }
 }
 
@@ -168,6 +184,8 @@ struct State {
     /// Generations already reported as unassigned.
     reported: Option<u64>,
     last: Option<(u64, Step)>,
+    /// The sessions as the last tick saw them: why a session was or was not a candidate.
+    seen: Vec<Value>,
     took: u64,
     renewed: u64,
 }
@@ -202,6 +220,21 @@ impl Election {
                 _ => {}
             }
             g.last = Some((now, s.clone()));
+            g.seen = sessions
+                .iter()
+                .map(|x| {
+                    json!({
+                        "session": x.name,
+                        "ended": x.ended,
+                        "harness_pid": x.harness_pid,
+                        "harness_alive": x.harness_alive,
+                        "ready_record": x.ready.as_ref().map(|(st, _)| st),
+                        "at_prompt": x.at_prompt,
+                        "active_age_s": x.active_age_ms.map(|a| a / 1000),
+                        "candidate": is_ready(x),
+                    })
+                })
+                .collect();
         }
         s
     }
@@ -362,6 +395,7 @@ impl Election {
             "last_step": g.last.as_ref().map(|(_, s)| s.name()),
             "last_step_at_ms": g.last.as_ref().map(|(at, _)| at),
             "detail": g.last.as_ref().map(|(_, s)| s.detail()),
+            "sessions": g.seen,
             "candidacy": g.stood.as_ref().map(|(generation, session, at)| json!({"generation": generation, "session": session, "at_ms": at})),
             "took": g.took,
             "renewed": g.renewed,
@@ -381,6 +415,7 @@ pub fn sessions_of(meter: &crate::meter::Meter) -> Vec<Sess> {
                 harness_alive: f.harness_pid.map(|p| termlink_session::procinfo::start_time(p).is_some()),
                 ready: f.ready.as_ref().filter(|(_, current)| *current).map(|(r, _)| (r.state.clone(), now.saturating_sub(r.rx_mono))),
                 active_age_ms: acts.iter().flatten().max().map(|a| now.saturating_sub(*a)),
+                at_prompt: f.at_prompt,
                 name: f.name,
                 ended: f.ended,
                 harness_pid: f.harness_pid,
@@ -496,7 +531,39 @@ mod tests {
     }
 
     fn sess(name: &str, state: &str) -> Sess {
-        Sess { name: name.into(), ended: false, harness_pid: None, harness_alive: None, ready: Some((state.into(), 1000)), active_age_ms: Some(1000) }
+        Sess { name: name.into(), ended: false, harness_pid: None, harness_alive: None, ready: Some((state.into(), 1000)), active_age_ms: Some(1000), at_prompt: false }
+    }
+
+    /// A session as the hooks in use today report it: no READY record, a known harness process.
+    fn hooked(name: &str, at_prompt: bool, alive: bool, active_age_ms: u64) -> Sess {
+        Sess { name: name.into(), ended: false, harness_pid: Some(1), harness_alive: Some(alive), ready: None, active_age_ms: Some(active_age_ms), at_prompt }
+    }
+
+    /// Field finding 2026-12-10: the hooks in use send no READY record. A session whose turn
+    /// ended, with a live harness, is a candidate and is renewed; one in a turn is not a
+    /// candidate but keeps main while active; a dead or unknown harness gives nothing.
+    #[test]
+    fn without_a_ready_record_the_turn_end_hook_and_a_live_harness_are_the_evidence() {
+        let lease = Timing::default().lease_ms;
+        assert!(is_ready(&hooked("s", true, true, 5)));
+        assert!(!is_ready(&hooked("s", false, true, 5)), "in a turn: no free turn to give");
+        assert!(!is_ready(&hooked("s", true, false, 5)), "harness dead");
+        assert!(!is_ready(&Sess { harness_alive: None, harness_pid: None, ..hooked("s", true, true, 5) }), "harness unknown: not enough");
+        assert!(!is_ready(&Sess { ended: true, ..hooked("s", true, true, 5) }));
+        // an adapter's BUSY is believed over an older turn-end
+        assert!(!is_ready(&Sess { ready: Some(("BUSY".into(), 1)), ..hooked("s", true, true, 5) }));
+        assert!(can_take_a_turn(&hooked("s", true, true, 10 * lease), lease), "idle at its prompt for hours is still able");
+        assert!(can_take_a_turn(&hooked("s", false, true, 1000), lease), "in a turn, active");
+        assert!(!can_take_a_turn(&hooked("s", false, true, lease + 1), lease), "in a turn, silent for a whole lease: stuck");
+        assert!(!can_take_a_turn(&hooked("s", true, false, 5), lease), "harness dead");
+        // and such a session is put forward and takes a vacant main
+        let (e, _d) = election("agent-a", true);
+        let ops = Fake::default();
+        let t = 10 * MIN;
+        let ss = [hooked("s1", true, true, 5)];
+        assert!(matches!(e.step(Some(&lapsed(Some(0), t)), &ss, &ops, t), Step::Stood { .. }));
+        let t2 = t + main_lease::SETTLE_MS;
+        assert!(matches!(e.step(Some(&lapsed(Some(0), t2)), &ss, &ops, t2), Step::Took { .. }));
     }
 
     fn election(agent: &str, on_: bool) -> (Election, crate::testkit::Estate) {

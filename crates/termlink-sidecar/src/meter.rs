@@ -1380,6 +1380,10 @@ pub struct DoorbellFacts {
     /// The last prompt submit: (rx mono, the doorbell ids it named).
     pub last_submit: Option<(u64, Vec<String>)>,
     pub conversation: Conversation,
+    /// T-3359 (field finding 2026-12-10): the turn after the last prompt has ended (a `stop`
+    /// hook or READY report came after it), or no prompt was ever submitted in this session.
+    /// This is what the hooks in use today report; a READY record needs the adapter contract.
+    pub at_prompt: bool,
 }
 
 impl Meter {
@@ -1415,6 +1419,7 @@ impl Meter {
                 }),
                 last_submit: s.last_prompt.as_ref().map(|p| (p.rx_mono, p.doorbell_ids.clone())),
                 conversation,
+                at_prompt: s.stopped.is_some() || s.last_prompt.is_none(),
             });
         }
         out
