@@ -44,7 +44,7 @@ origin: {kind: "operator", source: "T-3357", ref: "G-0"}
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-11-12T16:56:59Z
-last_update: 2026-12-10T12:54:47Z
+last_update: 2026-12-10T13:17:53Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -148,9 +148,12 @@ Unblocks: P-40 (T-3719, baseline in CI).
 ## Acceptance Criteria
 
 ### Agent
-- [ ] The "PH-1 built" specs run in CI on every push and per release
-- [ ] A broken built invariant turns CI red
-- [ ] The CI job lists the specs, and one seeded mutant fails it
+- [x] The "PH-1 built" specs run in CI on every push and per release
+  (push: GitHub Actions run 48550696643 on e3c8ebca4, job "arc-011 built invariants" success in 8 min, "13 passed, 0 failed"; release: the list-and-run step is in release.yml's Linux test job and has not run yet, no tag was cut since)
+- [x] A broken built invariant turns CI red
+  (same run, step "Seeded mutant must be caught": fc-04-no-claim-file killed by its named test; the step exits non-zero when the mutant survives, pinned by the fixture suite)
+- [x] The CI job lists the specs, and one seeded mutant fails it
+  (same run: step "List the specs" prints the 20 rows; the mutant step as above)
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -468,7 +471,8 @@ grep -q "tests/ph1-built-specs.sh run" .github/workflows/release.yml
 - **Chose:** the seeded mutant in push CI only (its own job, 45 min), not in the release job. **Why:** the mutant rebuilds the crate in a scratch copy; the release job's 45 minutes already hold the workspace suite and the guard layer. The release job lists and runs the specs.
 - **Rejected:** a new scripts/check-*.sh. **Why:** the guard cap (DP-3) allows a new check only by retiring one; this is a test runner under tests/, and its hermetic fixture suite is picked up by the guard-layer job as every tests/*fixtures*.sh is.
 - **Evidence (local, 2026-12-10):** `tests/ph1-built-specs.sh run`: 13 passed, 0 failed, 3 GUARD, 4 MANUAL lines. `tests/ph1-built-specs.sh mutant fc-04-no-claim-file`: baseline green, mutant killed by deliver_tests::deliver_an_open_claim_survives_a_restart_and_blocks_a_second_frame, exit 0. `tests/ph1-built-specs-fixtures.sh`: 20 passed, 0 failed.
-- **Not shown here:** the job's result on GitHub Actions. This project pushes to OneDev only; the mirror triggers the workflow.
+- **On GitHub Actions (read with `gh run view`, 2026-12-10):** run 48550696643 on e3c8ebca4: the new job succeeded (12:55 to 13:03 UTC; 13 passed, 0 failed; mutant killed).
+- **Found while reading that run, not caused by this task:** the workflow's guard-layer job was CANCELLED at its 20-minute limit on this and on each of the five runs before it (d758c2af1 onward), so the push workflow as a whole reports "cancelled" and the three specs this manifest marks `guard` (E-30, E-81, E-100) are not re-asserted on push at present. Filed as its own bug task; the manifest's `guard` rows stay true to the design and false in effect until that is fixed.
 
 ## Updates
 

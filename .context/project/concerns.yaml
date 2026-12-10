@@ -2647,6 +2647,23 @@ concerns:
   last_reviewed: 2026-11-16
   related_tasks: [T-1051, T-1052, T-1053, T-1054, T-1055]
 
+- id: G-099
+  type: gap
+  title: "Push CI has not completed for at least three weeks: the guard-layer job is cancelled at its 20-minute limit on every run"
+  description: "In .github/workflows/doc-lint.yml the guard-layer job (static checks + fixture suites) has timeout-minutes: 20 and is cancelled at 20 minutes on every push run: 200 of the last 200 runs of the workflow end 'cancelled' (gh run list, 2026-12-10; oldest in that window 2026-11-20). The static checks and fixture suites are therefore not asserted on push. Nothing reads the push workflow's result, so nothing noticed; it was found by reading one run by hand for T-3718."
+  spec_reference: "T-3718 Decisions; T-3931; earlier instance T-3622 (limit raised 10 to 20 when the suite outgrew it)"
+  severity: high
+  trigger_fired: true
+  trigger_event: "2026-12-10: gh run view 48550696643 (e3c8ebca4): guard-layer job cancelled 12:55 to 13:15 UTC; the same on the five runs before it; 200 of 200 workflow runs cancelled since at least 2026-11-20"
+  detection_lag_days: "20"
+  what_works_now: "The daily FAIL-class sweep on .107 (T-3917, release-publication canary) runs the same members and reports reds by name; a release runs them with a longer limit. The new arc-011 built-invariants job (T-3718) runs in its own job and reports."
+  what_remains: "Make the push job able to finish (limit, split or exclude the suites longer than the job), and make a push workflow that does not complete for N runs visible to someone. T-3931."
+  mitigation_candidate: "T-3931"
+  status: watching
+  created: 2026-12-10
+  last_reviewed: 2026-12-10
+  related_tasks: [T-3931, T-3718, T-3622, T-3917]
+
 - id: R-001
   type: risk
   title: "ring20's pool code runs unattended as root on .107 under our hub identity (T-3858 risk 1)"
