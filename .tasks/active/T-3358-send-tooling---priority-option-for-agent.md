@@ -26,7 +26,7 @@ depends_on: [T-3705]
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-10-06T10:14:38Z
-last_update: 2026-12-10T21:09:04Z
+last_update: 2026-12-10T21:31:33Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -311,3 +311,15 @@ grep -q "4i. Sender's ladder" runme.sh
 ### 2026-12-10T17:18:26Z — status-update [task-update-agent]
 - **Change:** status: captured → started-work
 - **Change:** horizon: next → now (auto-sync)
+
+### 2026-12-10 — field trial on this project's two sidecars (operator ruling A)
+- **Switch on:** operator's run of 21:03Z, rc=0, action 4i OK for both (`ladder.on=true` read back).
+- **Probe 976995ff (conv c-8b7a5a469341fb39), sent 21:04Z from claude-termlink to claude-termlink-alt:** stored at alt,
+  forwarded once to the main (this agent), shown in the main session within 20 s; the sender's record has RECEIVED,
+  STORED, VIA ("delivered via claude-termlink-alt; main is claude-termlink (generation 5)"), CLAIMED, HANDED_OVER.
+  Ladder: held 1, class normal, first re-send at 55.8 s (rung=1), second about a minute later (rung=2).
+- **Defect found:** the chase did not end. The sender was also the main, so the hand-over was recorded at the sender's
+  own sidecar and no peer reported it. Fixed in 274613c5b (own hand-over record ends the chase), with a real-hub test.
+- **After the fixed build (operator's run of 21:16Z, rc=0, build 0.12.13+630):** `ladder held 0`: the probe is released.
+- **Not shown in the field:** a message stored at a recipient and never handed over (the alt agent has no live
+  session, but its role mail is forwarded to the main, so that case did not arise); the urgent ladder; a ladder end.
