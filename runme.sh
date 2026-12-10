@@ -1922,7 +1922,9 @@ elect_switch
 # sidecar: after the change `ladder.on` must read back.
 # Seams (fixtures only): RUNME_LADDER_STATE (plus the W1 seams of 4b..4d).
 # ---------------------------------------------------------------------------
-seam LADDER_STATE RUNME_LADDER_STATE "off"
+# Declared state: on (operator ruling 2026-12-10, option A: "A" - switch it on for this project's pair now, as a
+# field trial; the agent sends one probe between the two sidecars and reports what the ladder does).
+seam LADDER_STATE RUNME_LADDER_STATE "on"
 ladder_flag_of() {  # <env file>
     local st ag; st="$(fwd_env_get "$1" TERMLINK_SIDECAR_STORE)"; ag="$(fwd_env_get "$1" AGENT)"
     [ -n "$st" ] && [ -n "$ag" ] && echo "$st/sidecar/$ag/ladder-on"
