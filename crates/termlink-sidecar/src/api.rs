@@ -104,6 +104,8 @@ fn op_spec(op: &str) -> Option<(Scope, &'static [&'static str])> {
         "deny" => (Scope::Admin, &["key", "why"]),
         "drain" => (Scope::Admin, &["why"]),
         "attention" => (Scope::Admin, &["since"]),
+        // T-3358 (R-58, K-12): the owed answers, both ways, computed now.
+        "owed" => (Scope::Admin, &[]),
         "undrain" => (Scope::Admin, &["why"]),
         "note" => (Scope::Admin, &["kind", "why"]),
         // T-3669 (CR-8.8): the operator settles an UNCERTAIN forward by hand.
@@ -526,6 +528,11 @@ fn dispatch_inner(req: &Value, scope: Scope, store: &Store, agent: &str, hub_id:
         "deny" => decide(obj, store, agent, sender, who, false),
         "drain" => drain(obj, store, ctx.deliverer, who),
         "attention" => attention(obj, store),
+        "owed" => {
+            let mut v = crate::meter::owed_view(store, crate::store::now_ms(), crate::deadline::Deadlines::R44E.answer(false));
+            v["ok"] = serde_json::json!(true);
+            v
+        }
         "note" => note(obj, store),
         "forward-settle" => {
             let text = |k: &str| obj.get(k).and_then(Value::as_str);

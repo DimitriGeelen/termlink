@@ -160,6 +160,26 @@ if [ -n "$held_socks" ] && [ -n "$SIDECAR_BIN" ]; then
     done
 fi
 
+# ---- 1e. what this agent owes an answer to (arc-011 P-19, R-58, T-3358) ----------
+# Each sidecar's owed list: messages handed over to its agent and not yet answered
+# (a reply, or an explicit "no action"). Shown at every session start; a sidecar
+# older than the owed list is named, never read as "nothing owed".
+owed="[]" owed_err="" owed_old=""
+if [ -n "$held_socks" ] && [ -n "$SIDECAR_BIN" ]; then
+    IFS=: read -ra owed_arr <<< "$held_socks"
+    for sock in "${owed_arr[@]}"; do
+        case "${held_bad:-}" in *":$sock:"*) continue ;; esac
+        out="$(sidecar_cli admin owed --socket "$sock" 2>/dev/null)"
+        if ! printf '%s' "$out" | jq -e '.ok == true and (.this_agent_owes | type == "array")' >/dev/null 2>&1; then
+            owed_old="${owed_old:+$owed_old, }$sock"
+            continue
+        fi
+        rows="$(printf '%s' "$out" | jq -c --arg s "$sock" '[.this_agent_owes[]? | . + {socket: $s}]')"
+        owed="$(jq -cn --argjson a "$owed" --argjson b "$rows" '$a + $b')"
+    done
+fi
+[ -n "$owed_old" ] && owed_err="not answered by the sidecar at $owed_old (older than the owed list, or unreachable)"
+
 # ---- 2. peer mail since this script last showed it ------------------------------
 mail="[]" mail_err=""
 # T-3640: peers also address this project as "termlink" (our sessions carry project=termlink), and nothing read that
@@ -290,6 +310,14 @@ fi
 printf '%s' "$att" | jq -r '.[] | select(.urgent) | "  ALARM  \(.kind)  \(.detail)  [\(.socket)]"'
 printf '%s' "$att" | jq -r '[.[] | select(.urgent | not)] | group_by(.kind)[] | "  \(length) x \(.[0].kind)  latest: \(.[-1].detail)"'
 [ -n "$att_err" ] && echo "  CHECK FAILED: $att_err"
+if [ -z "$held_socks" ]; then
+    echo "Answers this agent owes: not checked, $held_note"
+else
+    echo "Answers this agent owes: $(printf '%s' "$owed" | jq 'length')"
+    printf '%s' "$owed" | jq -r --argjson l "$limit" '.[:$l][] | "  \(.conv)/\(.msg_id)  handed over \((.age_s // 0) / 60 | floor) min ago  (\(.socket | split("/") | last))"'
+    [ "$(printf '%s' "$owed" | jq 'length')" -gt 0 ] && echo "      answer each (reply, or say no action is needed); unanswered past 1 h the sender sees it as stuck"
+    [ -n "$owed_err" ] && echo "  CHECK FAILED: $owed_err"
+fi
 echo "Peer mail not yet shown to this agent: $nm"
 printf '%s' "$mail" | jq -r --argjson l "$limit" '.[:$l][] | "  @\(.offset) \(.topic | split("/") | last)  from \(.from)  \(.age_min) min ago  cid=\(.conversation_id)\n      \(.preview)"'
 [ "$nm" -gt "$limit" ] && echo "  … and $((nm - limit)) more"

@@ -302,6 +302,24 @@ fn api_attention_lists_every_entry_numbered_with_urgent_counted_apart() {
     assert!(x.get("code").is_some(), "{x}");
 }
 
+/// T-3358 (R-58): `admin owed` names what this agent was handed and has not answered.
+#[test]
+fn api_owed_lists_what_this_agent_owes_and_is_admin_only() {
+    let r = rig();
+    let extra = termlink_sidecar::store::LineExtra::default;
+    r.store.append_event_unless("c9", "HANDED_OVER", "m1", "peerfp", "d", extra(), |_| false).unwrap();
+    r.store.append_event_unless("c9", "HANDED_OVER", "m2", "peerfp", "d", extra(), |_| false).unwrap();
+    r.store.append_event_unless("c9", "REPLIED", "m2", "peerfp", "d", extra(), |_| false).unwrap();
+    let v = call(&r, Scope::Admin, json!({"op": "owed"}));
+    assert_eq!((v["ok"].clone(), v["by_this_agent"].clone(), v["by_peers"].clone()), (json!(true), json!(1), json!(0)), "{v}");
+    assert_eq!((v["this_agent_owes"][0]["conv"].clone(), v["this_agent_owes"][0]["msg_id"].clone()), (json!("c9"), json!("m1")), "{v}");
+    assert_eq!(v["answer_deadline_s"], 3600);
+    let st = call(&r, Scope::Status, json!({"op": "status"}));
+    assert_eq!(st["owed"]["by_this_agent"], 1, "status carries the same list: {st}");
+    let x = call(&r, Scope::Send, json!({"op": "owed"}));
+    assert!(x.get("code").is_some(), "not from the agent's own socket: {x}");
+}
+
 // ---- B-27: adapter reports on the send socket, status `activity` ---------------------------------
 
 fn metered() -> (Rig, Arc<termlink_sidecar::meter::Meter>) {

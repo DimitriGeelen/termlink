@@ -116,8 +116,19 @@ cat > "$TMP/sidecar" <<'STUB'
 #!/usr/bin/env bash
 # admin held --socket S
 sock=""; verb=""; since=0
-for a in "$@"; do case "$a" in attention) verb=attention ;; esac; done
+for a in "$@"; do case "$a" in attention) verb=attention ;; owed) verb=owed ;; esac; done
 while [ $# -gt 0 ]; do case "$1" in --socket) sock="$2"; shift 2 ;; --since) since="$2"; shift 2 ;; *) shift ;; esac; done
+# T-3358: `admin owed`. b = one owed answer; quiet = none; FAKE_OWED_OLD=1 = a sidecar from before the owed list
+# (it answers the unknown op with an error, as the real one does).
+if [ "$verb" = owed ]; then
+  [ "${FAKE_OWED_OLD:-}" = 1 ] && { echo '{"code":"unknown-op","error":"unknown op owed"}'; exit 1; }
+  case "$sock" in
+    */b.admin.sock) echo '{"ok":true,"by_this_agent":1,"by_peers":0,"this_agent_owes":[{"conv":"c-77","msg_id":"m-owed-1","age_s":600}],"peers_owe":[]}' ;;
+    */quiet.admin.sock) echo '{"ok":true,"by_this_agent":0,"by_peers":0,"this_agent_owes":[],"peers_owe":[]}' ;;
+    *) echo "connect: no such file" >&2; exit 2 ;;
+  esac
+  exit 0
+fi
 if [ "$verb" = attention ]; then
   case "$sock" in
     */b.admin.sock)
@@ -152,6 +163,23 @@ printf '%s' "$j" | jq -e '(.errors | map(select(test("gone.admin.sock"))) | leng
     && ok "held: a sidecar that cannot be asked is a failed check, the others still listed" || bad "held error: $j"
 j="$(SESSION_ALERTS_SIDECAR_BIN="" SESSION_ALERTS_SIDECAR_SOCKETS=/x/b.admin.sock run --json)"
 printf '%s' "$j" | jq -e '.held_note == ""' >/dev/null && ok "held: the env list overrides the file" || bad "held env: $j"
+
+# ---- what this agent owes an answer to (arc-011 P-19, R-58, T-3358) -------------
+printf '/x/b.admin.sock\n/x/quiet.admin.sock\n' > "$TMP/socks.list"
+t="$(hrun)"
+grep -q '^Answers this agent owes: 1$' <<< "$t" && grep -q '  c-77/m-owed-1  handed over 10 min ago  (b.admin.sock)' <<< "$t" \
+    && grep -q 'answer each (reply, or say no action is needed)' <<< "$t" && ok "owed: each owed answer named with its conversation, age and sidecar" || bad "owed text: $t"
+printf '/x/quiet.admin.sock\n' > "$TMP/socks.list"
+t="$(hrun)"
+grep -q '^Answers this agent owes: 0$' <<< "$t" && ! grep -q 'answer each' <<< "$t" && ! grep -q 'not answered by the sidecar' <<< "$t" \
+    && ok "owed: none owed is said as 0, with no failed check" || bad "owed none: $t"
+printf '/x/b.admin.sock\n' > "$TMP/socks.list"
+t="$(FAKE_OWED_OLD=1 hrun)"
+grep -q '^Answers this agent owes: 0$' <<< "$t" && grep -q 'CHECK FAILED: not answered by the sidecar at /x/b.admin.sock (older than the owed list, or unreachable)' <<< "$t" \
+    && ok "owed: a sidecar older than the owed list is a failed check, never read as nothing owed" || bad "owed old: $t"
+: > "$TMP/socks.list"
+t="$(hrun)"
+grep -q '^Answers this agent owes: not checked, no sidecar configured' <<< "$t" && ok "owed: no sidecar configured is said, not hidden" || bad "owed unconfigured: $t"
 
 # ---- sidecar needs-attention list (arc-011 PH-2 row P5, R-37) -------------------
 printf '/x/b.admin.sock\n' > "$TMP/socks.list"
