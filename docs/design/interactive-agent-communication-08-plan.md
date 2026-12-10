@@ -19,6 +19,7 @@ with the operator's explicit, documented approval (**NID**); thresholds measure 
 | 0.4 | 2026-11-12 | After G-0 (operator ruling A, PD-1..PD-3): the work-item map (12.4..12.7). 66 P-n and 7 X-n mapped to exactly one task each (57 new tasks T-3692..T-3748; 16 existing tasks updated, one of them closed); the 5 requests (P-44..P-47, P-69) recorded as not sent; the 9 gates noted. Section 7 proposals applied to their tasks with a "2026-11-12 — plan G-0" Decisions entry (T-3359 marked superseded, not closed). Units, edges, order, coverage and drawings unchanged | T-3357 |
 | 0.5 | 2026-12-09 | Section 14: three change requests from the build of P-30 (T-3669): CR-8.7 (ruled 2026-12-08), CR-8.8 and CR-8.9 (both ruled 2026-12-09). No unit, order or map changed. | T-3669 |
 | 0.6 | 2026-12-10 | Section 14: CR-8.10, the election of the main (OD-18) was ruled and dropped out of the build; ruled by the operator 2026-12-10 (option A: build it now, then the sender's ladder P-19). T-3359 is built outside the unit map until the map is revised. | T-3359 |
+| 0.7 | 2026-12-10 | Section 14: CR-8.11 (PROPOSED), the missing unit that gives the other projects on a host their TermLink sidecar (P-36a, between P-36 and P-40; P-41 depends on it). Map 12.4: P-45 recorded as sent. Nothing else changed. | T-3654 |
 
 ## 1 Inputs of record
 
@@ -1222,6 +1223,37 @@ action has set the switch `<store>/election-on` at its sidecar, and every priori
 Request: reword 6.13.4, 10.2.2 (b) and the lease drawing so; put T-3359 back into the map as its own unit before
 P-32, whose standing takeover tests then test this election; and replace CR-8.9 (c), the hand-over of role mail at a
 non-main agent, by "role mail waits for the main and follows the lease" once the election and P-19 are live.
+
+14.11 **CR-8.11 (step 8, section 4 units and 5.7 order; step 4, ARC 6.11; added in v0.7, T-3654). No unit gives the
+other projects on a host their TermLink sidecar.** *PROPOSED, not approved: the operator ruled on 2026-12-10 that it
+be written up as a change request ("A"); nothing in it is built or installed until he approves it.* The ruling OD-9 C
+(R-49.a) says: exactly one receiver serves an inbox; AEF's receiver is the running one wherever AEF is installed;
+`termlink sidecar` is built to the same contract and replaces it **per host** after the two-agent acceptance test,
+and AEF's receiver is then retired on that host. This plan has P-36 (W3: "every agent of **this project** on .107
+through the launcher") and then P-41 (W4: AEF's receiver and the notify-sidecar switched off "for .107 inboxes"),
+which covers every project on the host. Between the two nothing provisions a TermLink sidecar for the other projects
+(17 in the roll-out tracker). The provisioning that exists, `scripts/arc011-w1-provision.sh`, is written for this
+project's pair (roster = the partner's key, book = the partner). Seen in the field on 2026-12-10: project
+117-android-game-player asked for a sidecar and none could be given; the operators of 832 and AEF asked for group
+conversations (P-58), which reach them only once their agents run the TermLink sidecar; the election and the ladder
+switched on that day are live for this project only.
+**Proposed unit P-36a** (build, then operation; PH-2; after P-36, before P-40): *a TermLink sidecar for every project
+on this host.* (a) Build: one provisioning action that takes a project and its agent ids and does for them what the
+W1 script does for the pair (key register, instance id, store root with the production marker, config with the
+project's roster and `main_project`, settings file, admin socket list, supervision), idempotent, verifying itself from
+each sidecar's status, with hermetic fixture cases; and the session hooks each project needs, shipped as part of the
+installed package so a project does not copy them by hand. (b) Operation: run per project by its operator's own
+action; the sidecar runs **beside** AEF's receiver, as it does here since W1, and serves only its own agent inbox, so
+R-49's "one receiver per inbox" holds throughout. (c) The switches (forwarding, election, ladder) are off for a newly
+provisioned project and are switched on per project by its operator, as here. (d) Exit: every project on the host
+has a sidecar that answers status in production mode and has passed one probe in each direction; the consumer list
+shows one identity per inbox. P-41 then depends on P-36a, and refuses for a project that has no sidecar.
+**Open points the operator decides with the approval:** (1) one sidecar per project (its main agent) or one per agent
+id a project uses; (2) the order of projects (proposal: the ones that asked first: 117, 832, AEF, the ontology
+agent); (3) whether the files a project needs in its own repository (hook wiring) are written by that project's
+agent on a request from us, since this project does not write other projects' files.
+Request: add P-36a to section 4, to drawing D-1 and to the map; make P-41 depend on it; reword ARC 6.11.1 and 6.11.3
+so W3 names "every agent of every project on this host".
 
 ## 15 Open questions and decisions only the operator can take
 
