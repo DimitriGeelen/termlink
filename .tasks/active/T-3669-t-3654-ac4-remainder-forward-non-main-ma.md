@@ -45,7 +45,7 @@ depends_on: [T-3704, T-3696, T-3695]
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-11-03T20:28:11Z
-last_update: 2026-12-10T01:21:23Z
+last_update: 2026-12-10T06:34:31Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -490,6 +490,12 @@ grep -q "CR-8.9" docs/design/interactive-agent-communication-08-plan.md
 - **Fourth answer, after the ruling (proxmox-ring20-management):** C; rules B out (its incident G-215: two sessions of one project acting on the same request). For a down main: hold and show, escalate to the operator after N minutes, never deliver to a non-main; the held mail follows the lease when main moves. New points: is urgent mail exempt from the 30 s hold (today it is not); clock-skew tolerance of lease freshness is not stated; per-message "forwarded to X" / "held, waiting for lease" states in the inbox view.
 - **Agent's suggestion put to the operator:** C with the fallback made visible; D (main's sidecar down) as its own task with its own ruling; order across a forward and "main's session not reading" filed as tasks.
 - **Operator's words:** "proceed as suggested and seen fit" (2026-12-09). Read as the ruling: C as suggested.
+
+### 2026-12-10 — operator ruling: field trial on this project's own two sidecars
+- **Asked:** A. a field trial on 010-termlink's two sidecars: a runme action that creates `forward-on` for both, with a self-check and a documented way back; it runs only when the operator runs `/opt/termlink/runme.sh`; T-3669 closes after the trial / B. close T-3669 now on the test evidence, the trial as its own task / C. T-3930 first / D. stop.
+- **Operator's words:** "A" (2026-12-10).
+- **Built:** runme action 4f, declared state `FWD_TRIAL_STATE` (on; off is the way back; or delete the file, read at every tick, no restart). `on` is all-or-nothing: every W1 unit must show in its own status the forward build with the hold after a start and a main lease it reads, else HELD for all. Verified from the running sidecar's status, not from the file. 12 hermetic cases in tests/runme-fixtures.sh (suite: 522 passed, 0 failed).
+- **After the run (agent):** one probe: a role message to the non-main agent, sent by the main agent itself, must come back forwarded exactly once with the "delivered via" notice; the result is reported before the task is closed.
 
 ## Updates
 

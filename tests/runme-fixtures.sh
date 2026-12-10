@@ -833,6 +833,8 @@ export RUNME_W1_REPIN_MAIN="" RUNME_W1_CONF_DIR="$W1R/conf" RUNME_W1_SOCK_DIR="$
        RUNME_W1_STATUS_TL="$W1R/status-tl" RUNME_W1_PIN_AUDIT="$W1R/repins.jsonl"
 # T-3654 (action 4d): the project the W1 sidecars are given; scratch env files live in $W1R/conf.
 export RUNME_W1_MAIN_PROJECT="010-termlink"
+# T-3669 (action 4f): the declared state of the forward-once field trial; no units by default, so nothing happens.
+export RUNME_FWD_TRIAL_STATE="on"
 # T-3698 (action 4e): no release named by default (list-only); scratch release root and state;
 # the REAL install.sh, fed from a local file:// "release" built in the 4e cases below.
 export RUNME_REL_TAG="" RUNME_REL_ROOT="$TMP/rel-root" RUNME_REL_INSTALLER="$REPO_ROOT/install.sh" \
@@ -3462,6 +3464,90 @@ w1_reset4d; rm -f "$W1R/conf/u-alt.env"
 out=$(RUNME_W1_UNITS="u-alt" run); x=$(s4d "$out")
 if echo "$x" | grep_all 'skip    u-alt: no settings at' && [ ! -e "$W1R/restarts" ]; then ok "T-3654: no env file => skip, nothing restarted"
 else bad "T-3654 absent" "$x"; fi
+# ---- T-3669: action 4f switches forward-once on (or off) for the W1 pair ----
+echo "T-3669: 4f forward-once field trial on the W1 pair"
+s4f() { echo "$1" | sed -n '/^.*4f\. Forward-once field trial/,/^.*4e\. /p'; }
+cp "$W1R/status-tl" "$W1R/status-tl.4d"
+# Fake live sidecar: main.lease from lease.<agent>; main.forward from build.<agent> ("new" has the hold
+# field, "old" has none, absent = no forward section); `on` is the switch file itself, read per call
+# (FAKE_FWD_BLIND=1: the sidecar never sees the file); mute.<agent> = its status does not answer, restart or not.
+# The lease line carries its project, so action 4d, which runs first, leaves a unit with an unknown lease alone.
+cat > "$W1R/status-tl" <<'EOS'
+#!/usr/bin/env bash
+D="${FAKE_W1_DIR:?}"; a=$(basename "${TERMLINK_SIDECAR_STATUS_SOCKET:?}" .status.sock)
+{ [ -f "$D/lease.$a" ] && [ ! -e "$D/mute.$a" ]; } || { echo '{"ok":false,"error":"no socket"}'; exit 1; }
+IFS='|' read -r st pr wy < "$D/lease.$a"
+on=0; [ -e "$D/st-$a/sidecar/$a/forward-on" ] && [ "${FAKE_FWD_BLIND:-}" != 1 ] && on=1
+python3 -c 'import json,sys
+s,b,on,p,w=sys.argv[1:6]; l={"state":s}; p and l.update(project=p); w and l.update(why=w); m={"lease":l}
+if b=="new": m["forward"]={"on":on=="1","holding_for_first_lease_read":False}
+elif b=="old": m["forward"]={"on":on=="1"}
+print(json.dumps({"ok":True,"main":m}))' "$st" "$(cat "$D/build.$a" 2>/dev/null)" "$on" "$pr" "$wy"
+EOS
+chmod +x "$W1R/status-tl"
+fwd_reset() {
+    rm -rf "$W1R"/st-* "$W1R"/build.* "$W1R"/mute.* "$W1R"/lease.* "$W1R"/conf/* "$W1R/restarts"
+    local u
+    for u in u-main u-alt; do
+        mkdir -p "$W1R/st-$u/sidecar/$u"
+        printf 'AGENT=%s\nTERMLINK_SIDECAR_STORE=%s\nTERMLINK_MAIN_PROJECT=010-termlink\n' "$u" "$W1R/st-$u" > "$W1R/conf/$u.env"
+        echo "held|010-termlink|" > "$W1R/lease.$u"; echo new > "$W1R/build.$u"
+    done
+}
+fwd_flag() { echo "$W1R/st-$1/sidecar/$1/forward-on"; }
+fwd_reset
+out=$(RUNME_W1_UNITS="u-main u-alt" run --dry-run); x=$(s4f "$out")
+if echo "$x" | grep_all "\[DRY\]   would create $(fwd_flag u-main)" && echo "$x" | grep_all "\[DRY\]   would create $(fwd_flag u-alt)" \
+   && [ ! -e "$(fwd_flag u-main)" ] && [ ! -e "$(fwd_flag u-alt)" ]; then ok "T-3669: dry run names both switch files, creates none"
+else bad "T-3669 dry" "$x"; fi
+out=$(RUNME_W1_UNITS="u-main u-alt" run); rc=$?; x=$(s4f "$out")
+if [ "$rc" = 0 ] && echo "$x" | grep_all 'OK      u-main: forwarding on (.*status main.forward.on=true). Way back: FWD_TRIAL_STATE=off' \
+   && echo "$x" | grep_all 'OK      u-alt: forwarding on' && [ -e "$(fwd_flag u-main)" ] && [ -e "$(fwd_flag u-alt)" ] && [ ! -e "$W1R/restarts" ]; then
+    ok "T-3669: both ready => both switch files created, read back from status, nothing restarted"
+else bad "T-3669 on" "rc=$rc: $x"; fi
+out=$(RUNME_W1_UNITS="u-main u-alt" run); rc=$?; x=$(s4f "$out")
+if [ "$rc" = 0 ] && [ "$(echo "$x" | grep -c 'skip    u-.*: forwarding already on')" = 2 ] && ! echo "$x" | grep_all 'OK      '; then ok "T-3669: second run => skip for both (idempotent)"
+else bad "T-3669 idempotent" "rc=$rc: $x"; fi
+fwd_reset; echo old > "$W1R/build.u-alt"
+out=$(RUNME_W1_UNITS="u-main u-alt" run); rc=$?; x=$(s4f "$out")
+if [ "$rc" = 0 ] && echo "$x" | grep_all 'HELD    u-alt: the running sidecar predates the forward build with the hold after a start' \
+   && echo "$x" | grep_all 'HELD    forwarding is not switched on for any W1 sidecar until every one of them is ready' \
+   && [ ! -e "$(fwd_flag u-main)" ] && [ ! -e "$(fwd_flag u-alt)" ]; then ok "T-3669: one sidecar on an older build => HELD for both, nothing created"
+else bad "T-3669 old-build" "rc=$rc: $x"; fi
+fwd_reset; rm -f "$W1R/build.u-main"
+out=$(RUNME_W1_UNITS="u-main u-alt" run); x=$(s4f "$out")
+if echo "$x" | grep_all 'HELD    u-main: the running sidecar predates the forward build' && [ ! -e "$(fwd_flag u-alt)" ]; then ok "T-3669: a sidecar with no forward section at all => HELD, nothing created"
+else bad "T-3669 no-forward-section" "$x"; fi
+fwd_reset; echo "unknown|010-termlink|hub unreachable" > "$W1R/lease.u-main"
+out=$(RUNME_W1_UNITS="u-main u-alt" run); x=$(s4f "$out")
+if echo "$x" | grep_all 'HELD    u-main: it does not read the main lease (main.lease.state=unknown)' && [ ! -e "$(fwd_flag u-main)" ] && [ ! -e "$(fwd_flag u-alt)" ]; then
+    ok "T-3669: a sidecar that does not read the lease => HELD for both, nothing created"
+else bad "T-3669 lease-unknown" "$x"; fi
+fwd_reset; : > "$W1R/mute.u-alt"
+out=$(RUNME_W1_UNITS="u-main u-alt" run); x=$(s4f "$out")
+if echo "$x" | grep_all 'HELD    u-alt: its status does not answer' && [ ! -e "$(fwd_flag u-main)" ]; then ok "T-3669: a sidecar whose status does not answer => HELD, nothing created"
+else bad "T-3669 status-unreadable" "$x"; fi
+fwd_reset
+out=$(FAKE_FWD_BLIND=1 RUNME_W1_UNITS="u-main" run); rc=$?; x=$(s4f "$out")
+if [ "$rc" = 1 ] && echo "$x" | grep_all 'FAILED  u-main: .*forward-on created but status does not report main.forward.on=true'; then ok "T-3669: file created but the sidecar does not report on => FAILED, rc 1"
+else bad "T-3669 verify-miss" "rc=$rc: $x"; fi
+fwd_reset; : > "$(fwd_flag u-main)"; : > "$(fwd_flag u-alt)"
+out=$(RUNME_FWD_TRIAL_STATE=off RUNME_W1_UNITS="u-main u-alt" run); rc=$?; x=$(s4f "$out")
+if [ "$rc" = 0 ] && echo "$x" | grep_all "declared state 'off'" && [ "$(echo "$x" | grep -c 'OK      u-.*: forwarding off')" = 2 ] \
+   && [ ! -e "$(fwd_flag u-main)" ] && [ ! -e "$(fwd_flag u-alt)" ]; then ok "T-3669: declared off => both switch files removed, read back from status (the way back)"
+else bad "T-3669 off" "rc=$rc: $x"; fi
+out=$(RUNME_FWD_TRIAL_STATE=off RUNME_W1_UNITS="u-main u-alt" run); x=$(s4f "$out")
+if [ "$(echo "$x" | grep -c 'skip    u-.*: forwarding already off')" = 2 ]; then ok "T-3669: off again => skip for both"
+else bad "T-3669 off-idempotent" "$x"; fi
+fwd_reset
+out=$(RUNME_FWD_TRIAL_STATE=maybe RUNME_W1_UNITS="u-main" run); rc=$?; x=$(s4f "$out")
+if [ "$rc" = 1 ] && echo "$x" | grep_all "FAILED  FWD_TRIAL_STATE is 'maybe'" && [ ! -e "$(fwd_flag u-main)" ]; then ok "T-3669: an unknown declared state => FAILED, nothing created"
+else bad "T-3669 bad-state" "rc=$rc: $x"; fi
+fwd_reset; rm -f "$W1R/conf/u-alt.env"
+out=$(RUNME_W1_UNITS="u-alt" run); x=$(s4f "$out")
+if echo "$x" | grep_all 'skip    u-alt: no settings at'; then ok "T-3669: no env file => skip"
+else bad "T-3669 absent" "$x"; fi
+mv -f "$W1R/status-tl.4d" "$W1R/status-tl"; rm -rf "$W1R"/st-* "$W1R"/build.* "$W1R"/mute.*
 rm -f "$W1R"/pid.* "$W1R"/live.* "$W1R"/lease.* "$W1R/restarts" "$W1R"/conf/*
 
 # ---- T-3698: action 4e installs a named release, switches the W1 units, rolls back ----

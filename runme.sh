@@ -1170,6 +1170,88 @@ head2 "4d. W1 sidecars know their project, so main.lease is read (T-3654)"
 w1_set_main_project
 
 # ---------------------------------------------------------------------------
+# ACTION 4f — forward-once field trial on the W1 pair (T-3669, arc-011 P-30; operator ruling A
+# 2026-12-10: "A", a field trial on this project's own two sidecars).
+#
+# With `<store>/forward-on` present, a W1 sidecar whose agent is NOT main passes role mail to the
+# agent that holds the main lease, once, and tells the sender which main has it. Accepting a
+# forward needs no switch. Declared state below: `on` creates the file for every W1 unit, `off`
+# removes it (the way back: set FWD_TRIAL_STATE to off and run this script; or delete the file,
+# it is read at every tick, no restart). Nothing is restarted either way.
+#
+# `on` is all-or-nothing: every unit must first show, in its own status, (a) a forward section
+# from the build that has the hold after a start (`holding_for_first_lease_read`), and (b) a
+# main lease it reads (held, vacant, lapsed or provisional). One unit that does not => HELD for
+# all, nothing created. Idempotent: file present and status says on => skip. Verified from the
+# running sidecar, not from the file: after the change `main.forward.on` must read back.
+# Seams (fixtures only): RUNME_FWD_TRIAL_STATE (plus the W1 seams of 4b..4d).
+# ---------------------------------------------------------------------------
+seam FWD_TRIAL_STATE RUNME_FWD_TRIAL_STATE "on"
+fwd_env_get() { sed -n "s/^$2=//p" "$1" 2>/dev/null | tail -1; }
+fwd_flag_of() {  # <env file>: the switch file of that sidecar, empty if the env names no store or agent
+    local st ag; st="$(fwd_env_get "$1" TERMLINK_SIDECAR_STORE)"; ag="$(fwd_env_get "$1" AGENT)"
+    [ -n "$st" ] && [ -n "$ag" ] && echo "$st/sidecar/$ag/forward-on"
+}
+fwd_live() {  # <agent>: "<on|off|absent|unreadable>|<has hold: yes|no>|<lease state>"
+    local out
+    out="$(TERMLINK_SIDECAR_STATUS_SOCKET="$W1_SOCK_DIR/$1.status.sock" $W1_STATUS_TL sidecar status --json 2>/dev/null)"
+    python3 -c 'import json,sys
+try: v=json.loads(sys.argv[1])
+except Exception: print("unreadable|no|"); sys.exit()
+if not v.get("ok"): print("unreadable|no|"); sys.exit()
+m=v.get("main") or {}; f=m.get("forward"); l=m.get("lease") or {}
+if not isinstance(f, dict): print("absent|no|%s" % (l.get("state") or "absent")); sys.exit()
+print("%s|%s|%s" % ("on" if f.get("on") is True else "off", "yes" if "holding_for_first_lease_read" in f else "no", l.get("state") or "absent"))' "$out" 2>/dev/null || echo "unreadable|no|"
+}
+fwd_wait_live() {  # <agent> <on|off>: 0 when status reports it within a few seconds (the flag is read per call)
+    local i
+    for i in 1 2 3 4 5; do [ "$(fwd_live "$1" | cut -d'|' -f1)" = "$2" ] && return 0; nap 1; done
+    return 1
+}
+fwd_trial() {
+    local unit a env flag live on hold lease ready=1 any=0
+    case "$FWD_TRIAL_STATE" in on|off) ;; *) say "  FAILED  FWD_TRIAL_STATE is '$FWD_TRIAL_STATE'; it must be on or off"; FAILED=$((FAILED+1)); return ;; esac
+    # pass 1 (on only): every unit must be ready, or nothing is created
+    if [ "$FWD_TRIAL_STATE" = on ]; then
+        for unit in $W1_UNITS; do
+            a="$(w1_agent_of "$unit")"; env="$W1_CONF_DIR/$(w1_instance_of "$unit").env"
+            [ -f "$env" ] || continue
+            any=1; flag="$(fwd_flag_of "$env")"
+            live="$(fwd_live "$a")"; on="${live%%|*}"; hold="$(echo "$live" | cut -d'|' -f2)"; lease="$(echo "$live" | cut -d'|' -f3)"
+            if [ -z "$flag" ]; then say "  HELD    $a: $env names no store or agent, so its switch file is unknown"; ready=0; continue; fi
+            if [ "$on" = unreadable ]; then say "  HELD    $a: its status does not answer, so readiness cannot be checked"; ready=0; continue; fi
+            if [ "$on" = absent ] || [ "$hold" != yes ]; then say "  HELD    $a: the running sidecar predates the forward build with the hold after a start; install and restart it first (actions 4, 4b)"; ready=0; continue; fi
+            case "$lease" in held|vacant|lapsed|provisional) ;; *) say "  HELD    $a: it does not read the main lease (main.lease.state=$lease), so it could not tell who is main"; ready=0 ;; esac
+        done
+        if [ "$any" = 1 ] && [ "$ready" = 0 ]; then
+            say "  HELD    forwarding is not switched on for any W1 sidecar until every one of them is ready (nothing changed)"; HELD=$((HELD+1)); return
+        fi
+    fi
+    for unit in $W1_UNITS; do
+        a="$(w1_agent_of "$unit")"; env="$W1_CONF_DIR/$(w1_instance_of "$unit").env"
+        if [ ! -f "$env" ]; then say "  skip    $a: no settings at $env (W1 not provisioned here)"; SKIPPED=$((SKIPPED+1)); continue; fi
+        flag="$(fwd_flag_of "$env")"
+        if [ -z "$flag" ]; then say "  FAILED  $a: $env names no store or agent"; FAILED=$((FAILED+1)); continue; fi
+        on="$(fwd_live "$a" | cut -d'|' -f1)"
+        if [ "$FWD_TRIAL_STATE" = on ]; then
+            if [ -e "$flag" ] && [ "$on" = on ]; then say "  skip    $a: forwarding already on ($flag; status main.forward.on=true)"; SKIPPED=$((SKIPPED+1)); continue; fi
+            if [ "$DRY_RUN" = "1" ]; then say "  [DRY]   would create $flag: $a forwards role mail to the agent holding main"; DONE=$((DONE+1)); continue; fi
+            if ! : > "$flag" 2>/dev/null; then say "  FAILED  $a: cannot create $flag"; FAILED=$((FAILED+1)); continue; fi
+            if fwd_wait_live "$a" on; then say "  OK      $a: forwarding on ($flag created; status main.forward.on=true). Way back: FWD_TRIAL_STATE=off in this script, or remove the file"; DONE=$((DONE+1))
+            else say "  FAILED  $a: $flag created but status does not report main.forward.on=true"; FAILED=$((FAILED+1)); fi
+        else
+            if [ ! -e "$flag" ] && [ "$on" != on ]; then say "  skip    $a: forwarding already off (no $flag)"; SKIPPED=$((SKIPPED+1)); continue; fi
+            if [ "$DRY_RUN" = "1" ]; then say "  [DRY]   would remove $flag: $a delivers role mail itself again"; DONE=$((DONE+1)); continue; fi
+            if ! rm -f "$flag" 2>/dev/null || [ -e "$flag" ]; then say "  FAILED  $a: cannot remove $flag"; FAILED=$((FAILED+1)); continue; fi
+            if fwd_wait_live "$a" off; then say "  OK      $a: forwarding off ($flag removed; status main.forward.on=false); forwards already posted stay where they are"; DONE=$((DONE+1))
+            else say "  FAILED  $a: $flag removed but status still reports main.forward.on=true"; FAILED=$((FAILED+1)); fi
+        fi
+    done
+}
+head2 "4f. Forward-once field trial on the W1 pair: declared state '$FWD_TRIAL_STATE' (T-3669)"
+fwd_trial
+
+# ---------------------------------------------------------------------------
 # ACTION 4e — install a named termlink release on .107 and run the W1 sidecars on it
 # (T-3698, arc-011 plan P-8; serves E-80, E-81, E-100). Settings: REL_TAG etc. above 4b.
 #
