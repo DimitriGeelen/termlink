@@ -49,6 +49,9 @@ pub const LEASE_MS: u64 = 15 * 60_000;
 pub const QUIET_MS: u64 = 5 * 60_000;
 /// Minimum time between two generation changes: 10 minutes.
 pub const COOLDOWN_MS: u64 = 10 * 60_000;
+/// T-3359 (OD-18, R-67.a): origin and reason of an acquire made by the election, the code path
+/// that gives a project a main when it has none and nobody is typing.
+pub const ELECTION: &str = "election";
 /// Retention of the lease topic: the newest 1000 records (records are rare: one per change).
 pub const KEEP: u64 = 1000;
 /// Bound on each hub exchange.
@@ -339,6 +342,16 @@ pub enum Event {
         #[serde(default)]
         basis: Option<String>,
     },
+    /// T-3359, on `main-election:<p>`: a ready, eligible agent stands for a vacant main at
+    /// `generation` (the generation of the holding that ended). Carries no authority: the
+    /// lease is still taken by the hub claim; the records only settle WHO claims.
+    Candidate {
+        generation: u64,
+        holder: Holder,
+        #[serde(default)]
+        priority: u8,
+        at_ms: u64,
+    },
     /// B-25, on `main-ignored:<p>`: a claim whose origin was not `human` changed nothing.
     Ignored {
         session: String,
@@ -571,7 +584,7 @@ pub fn fold(log: &[Logged]) -> Folded {
                 }
             }
             // Side-topic records never change the holding (folded by their own readers).
-            Event::Touch { .. } | Event::Ignored { .. } | Event::OriginReporting { .. } => {}
+            Event::Touch { .. } | Event::Ignored { .. } | Event::OriginReporting { .. } | Event::Candidate { .. } => {}
         }
     }
     f
@@ -715,6 +728,9 @@ pub struct View {
     pub hub_now_ms: Option<u64>,
     /// B-25: harnesses the operator switched to origin reporting (`None` = not read).
     pub origin_reporting: Option<Vec<String>>,
+    /// T-3359: the touch log was read for this view, so a `last_human_at_ms` of `None` means
+    /// "no human prompt", not "could not tell" (FCW-55 keeps applying to the second).
+    pub touches_read: bool,
 }
 
 pub fn view(project: &str, f: &Folded, row: Option<&Row>, now: u64, t: Timing) -> View {
@@ -728,6 +744,7 @@ pub fn view(project: &str, f: &Folded, row: Option<&Row>, now: u64, t: Timing) -
         last_human_rx_ms: None,
         hub_now_ms: None,
         origin_reporting: None,
+        touches_read: false,
         project: project.to_string(),
         topic: topic(project),
         now_ms: now,
@@ -802,6 +819,7 @@ pub fn with_origin(mut v: View, f: &Folded, touches: Option<&[Logged]>, reportin
     v.last_human_rx_ms = last_human_rx(f, touches);
     v.holder_human_age_s = holder_human_age_ms(&v).map(|a| a / 1000);
     v.origin_reporting = reporting;
+    v.touches_read = touches.is_some();
     v
 }
 
@@ -901,7 +919,16 @@ pub fn plan_reporting(v: &View, f: &Folded, me: &Holder, req: &ClaimRequest, las
         if v.provisional {
             return Plan::OverProvisional { claim_id, from: h.clone() };
         }
-        let Some(lh) = last_human else { return Plan::Held }; // FCW-55
+        let Some(lh) = last_human else {
+            // T-3359: a holder that took main by election and has had no human prompt since
+            // yields at once to a session where the operator types (6.13.3: its human silence
+            // is unbounded). Only when the touch log was read; undeterminable stays Held (FCW-55).
+            if v.touches_read && v.origin.as_deref() == Some(ELECTION) {
+                let age = v.now_ms.saturating_sub(v.since_ms.unwrap_or(v.now_ms));
+                return Plan::FastTakeover { claim_id, from: h.clone(), age_s: age / 1000 };
+            }
+            return Plan::Held; // FCW-55
+        };
         // CR-6.21: both ages on the hub's clock when it stamped every counted record and sent
         // its now: no margin. Otherwise the v0.2 rule: claimer clocks, 30 s more across hosts.
         let (age, margin) = match (v.hub_now_ms, v.last_human_rx_ms) {
@@ -979,6 +1006,86 @@ pub fn plan_claim(v: &View, f: &Folded, session: &str) -> Plan {
             Some(t) if v.now_ms < t => Plan::Wait { eligible_at_ms: t },
             Some(_) => Plan::Take { reason: if f.ended.is_some_and(|e| e.clean) { "after-release" } else { "takeover-after-lapse" } },
         },
+    }
+}
+
+/// T-3359: where candidates for a vacant main announce themselves.
+pub fn election_topic(project: &str) -> String {
+    format!("main-election:{project}")
+}
+
+/// How long a candidacy counts. A candidate that wins and does not claim within this time
+/// (its sidecar died in between) drops out and the others, who re-announce, settle again.
+pub const CANDIDACY_MS: u64 = 90_000;
+/// How long a candidate waits after its own announcement before it reads the others and
+/// decides: long enough for every live sidecar of the project to have seen the vacancy
+/// (they read the lease every 15 s) and announced.
+pub const SETTLE_MS: u64 = 20_000;
+
+/// One candidacy read from `main-election:<p>`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Cand {
+    pub holder: Holder,
+    pub priority: u8,
+    /// When the hub received it when stamped, else the candidate's own clock.
+    pub at_ms: u64,
+}
+
+/// The candidacies that count for the vacancy after `generation` at `now`: the newest per
+/// session, not older than [`CANDIDACY_MS`].
+pub fn live_candidates(log: &[Logged], generation: u64, now: u64) -> Vec<Cand> {
+    let mut by_session: BTreeMap<String, Cand> = BTreeMap::new();
+    for l in log {
+        if let Event::Candidate { generation: g, holder, priority, at_ms } = &l.event {
+            let at = l.hub_rx_ms.unwrap_or(*at_ms);
+            if *g != generation || now.saturating_sub(at) > CANDIDACY_MS || holder.session.is_empty() {
+                continue;
+            }
+            let c = Cand { holder: holder.clone(), priority: *priority, at_ms: at };
+            match by_session.get(&holder.session) {
+                Some(old) if old.at_ms >= at => {}
+                _ => {
+                    by_session.insert(holder.session.clone(), c);
+                }
+            }
+        }
+    }
+    by_session.into_values().collect()
+}
+
+/// T-3359 (OD-18, R-67.a "Selection"): who of the live candidates takes a vacant main. The
+/// ruled order: the operator's pin, else the healthy incumbent (the session that held main
+/// last, when it stands again), else priority (higher first), then the stable id (agent, then
+/// session, in byte order). Reachability is what makes a candidate live at all: only an agent
+/// whose sidecar reached the hub within [`CANDIDACY_MS`] is in `cands`. Every sidecar computes
+/// this from the same hub log, so all agree without talking to each other.
+pub fn elect<'a>(cands: &'a [Cand], pin: Option<&str>, incumbent: Option<&str>) -> Option<&'a Cand> {
+    if let Some(p) = pin {
+        // a pinned session takes main by itself (plan: `pin`); nobody else stands against it
+        return cands.iter().find(|c| c.holder.session == p);
+    }
+    if let Some(i) = incumbent
+        && let Some(c) = cands.iter().find(|c| c.holder.session == i)
+    {
+        return Some(c);
+    }
+    cands.iter().min_by(|a, b| {
+        b.priority
+            .cmp(&a.priority)
+            .then_with(|| a.holder.agent.as_bytes().cmp(b.holder.agent.as_bytes()))
+            .then_with(|| a.holder.session.as_bytes().cmp(b.holder.session.as_bytes()))
+    })
+}
+
+/// T-3359 (OD-18, R-67.a): what an election claim does. The same rule as the built claim (a
+/// vacant or lapsed lease is taken only after the quiet period and the cooldown, never from a
+/// live holder, the pin first), with the take recorded as `election`. The caller is code (the
+/// agent's sidecar) and calls only while its agent is ready and eligible; nothing here asks
+/// where a prompt came from, because no prompt is involved.
+pub fn plan_election(v: &View, f: &Folded, session: &str) -> Plan {
+    match plan_claim(v, f, session) {
+        Plan::Take { reason: "takeover-after-lapse" } => Plan::Take { reason: ELECTION },
+        p => p,
     }
 }
 
@@ -1444,7 +1551,7 @@ impl LeaseClient {
         self.ensure_topic(project).await?;
         if !rep {
             let tag = AcqTag { origin: Some(req.origin.map_or("absent", Origin::as_str).to_string()), basis: req.basis.clone(), ..AcqTag::default() };
-            let mut o = self.claim_built(project, me, &tag, Some(reporting)).await?;
+            let mut o = self.claim_built(project, me, &tag, Some(reporting), false).await?;
             if req.origin.is_none() {
                 o.note = Some(format!("this harness ({}) does not report prompt origin; the claim counts as built", req.harness));
             } else {
@@ -1455,13 +1562,44 @@ impl LeaseClient {
         self.claim_reporting(project, me, req, reporting).await
     }
 
+    /// T-3359: announce `me` as a candidate for the vacancy after `generation`.
+    pub async fn stand(&self, project: &str, me: &Holder, priority: u8, generation: u64) -> Result<u64, LeaseError> {
+        self.post_side(&election_topic(project), &Event::Candidate { generation, holder: me.clone(), priority, at_ms: now_ms() }).await
+    }
+
+    /// T-3359: the live candidates for the vacancy after `generation`, on the hub's clock when
+    /// the hub sends it. An election topic that does not exist yet has no candidates.
+    pub async fn candidates(&self, project: &str, generation: u64) -> Result<Vec<Cand>, LeaseError> {
+        let (_, log, hub_now) = self.read_topic_at(&election_topic(project)).await?;
+        Ok(live_candidates(&log, generation, hub_now.unwrap_or_else(now_ms)))
+    }
+
+    /// T-3359 (OD-18, R-67.a): the election claim, for the sidecar of a ready, eligible agent.
+    /// Takes a vacant or lapsed lease by [`plan_election`], renews it while held by `me` (a
+    /// plain renewal: no human Touch is stamped, so a human prompt elsewhere still takes it),
+    /// and changes nothing while another session holds it. Decided the same way for every
+    /// harness: origin reporting is about prompts, and an election has none.
+    pub async fn claim_election(&self, project: &str, me: &Holder, basis: &str) -> Outcome {
+        let tag = AcqTag { origin: Some(ELECTION.to_string()), basis: Some(basis.to_string()), ..AcqTag::default() };
+        let r = async {
+            let reporting = self.origin_reporting(project).await?;
+            self.ensure_topic(project).await?;
+            self.claim_built(project, me, &tag, Some(reporting), true).await
+        };
+        match r.await {
+            Ok(o) => o,
+            Err(e) => Outcome::unknown(Some(&me.session), format!("could not read or write the lease: {e}")),
+        }
+    }
+
     /// The built claim (T-3654), with the acquire records tagged by origin.
-    async fn claim_built(&self, project: &str, me: &Holder, tag: &AcqTag, reporting: Option<Vec<String>>) -> Result<Outcome, LeaseError> {
+    async fn claim_built(&self, project: &str, me: &Holder, tag: &AcqTag, reporting: Option<Vec<String>>, election: bool) -> Result<Outcome, LeaseError> {
         let claimer = me.claimer();
         let ttl = self.timing.lease_ms as u32;
         for _ in 0..3 {
             let (f, row, v) = self.snapshot(project).await?;
-            let action = match plan_claim(&v, &f, &me.session) {
+            let plan = if election { plan_election(&v, &f, &me.session) } else { plan_claim(&v, &f, &me.session) };
+            let action = match plan {
                 Plan::Renew { claim_id } => {
                     let held_as = session_claimer(row.as_ref(), &me.session).unwrap_or_else(|| claimer.clone());
                     match claim_client::channel_renew_authed(&self.addr, self.auth.as_deref(), &claim_id, &held_as, ttl).await {
@@ -2242,6 +2380,96 @@ mod tests {
     }
 
     // E-162 / FCW-55: an unreadable touch log means no fast takeover.
+    #[test]
+    fn t3359_election_takes_a_lapsed_lease_after_quiet_and_cooldown_without_any_prompt() {
+        // s1 held, stopped renewing; its claim row is gone. Nobody types anywhere.
+        let f = fold(&[acq(1, 1, "s1", 0)]);
+        let now = LEASE_MS + 1;
+        let v = view("p", &f, None, now, P);
+        // the lapse is not recorded yet: the election records it first, like any claim
+        assert_eq!(plan_election(&v, &f, "s2"), Plan::RecordLapse);
+        let lapse = Logged {
+            offset: 2,
+            sender: None,
+            hub_rx_ms: None,
+            event: Event::Lapse { generation: 1, holder: h("s1"), lapsed_at_ms: LEASE_MS, observed_at_ms: now, observed_by: "s2".into() },
+        };
+        let f = fold(&[acq(1, 1, "s1", 0), lapse]);
+        let v = view("p", &f, None, now, P);
+        let Plan::Wait { eligible_at_ms } = plan_election(&v, &f, "s2") else { panic!("before the quiet period it waits") };
+        let v = view("p", &f, None, eligible_at_ms, P);
+        assert_eq!(plan_election(&v, &f, "s2"), Plan::Take { reason: ELECTION });
+        // the lapsed holder itself resumes at its generation, as built
+        assert_eq!(plan_election(&v, &f, "s1"), Plan::Resume);
+    }
+
+    fn cand(off: u64, generation: u64, session: &str, agent: &str, priority: u8, at: u64) -> Logged {
+        let holder = Holder { agent: agent.into(), ..h(session) };
+        Logged { offset: off, sender: None, hub_rx_ms: None, event: Event::Candidate { generation, holder, priority, at_ms: at } }
+    }
+
+    #[test]
+    fn t3359_three_candidates_settle_on_one_by_the_ruled_order() {
+        let log = [cand(1, 4, "s-c", "agent-c", 0, 1000), cand(2, 4, "s-a", "agent-a", 0, 1500), cand(3, 4, "s-b", "agent-b", 0, 2000)];
+        let cs = live_candidates(&log, 4, 10_000);
+        assert_eq!(cs.len(), 3);
+        // no pin, no incumbent, equal priority: the stable id decides, whatever the arrival order
+        assert_eq!(elect(&cs, None, None).unwrap().holder.session, "s-a");
+        // priority goes before the stable id
+        let log2 = [log[0].clone(), log[1].clone(), cand(3, 4, "s-b", "agent-b", 5, 2000)];
+        assert_eq!(elect(&live_candidates(&log2, 4, 10_000), None, None).unwrap().holder.session, "s-b");
+        // the healthy incumbent goes before priority
+        assert_eq!(elect(&live_candidates(&log2, 4, 10_000), None, Some("s-c")).unwrap().holder.session, "s-c");
+        // an incumbent that does not stand (it is gone) is not waited for
+        assert_eq!(elect(&cs, None, Some("s-gone")).unwrap().holder.session, "s-a");
+        // the pin goes before everything, and nobody stands against a pinned session that is absent
+        assert_eq!(elect(&cs, Some("s-c"), Some("s-b")).unwrap().holder.session, "s-c");
+        assert!(elect(&cs, Some("s-pinned-elsewhere"), None).is_none());
+        assert!(elect(&[], None, None).is_none());
+    }
+
+    #[test]
+    fn t3359_a_candidacy_counts_for_its_vacancy_only_and_runs_out() {
+        let log = [cand(1, 3, "s-old", "agent-a", 0, 1000), cand(2, 4, "s-a", "agent-a", 0, 1000), cand(3, 4, "s-b", "agent-b", 0, 50_000), cand(4, 4, "s-b", "agent-b", 0, 80_000)];
+        // another generation's candidate is not counted; the newest record per session counts
+        let cs = live_candidates(&log, 4, 85_000);
+        assert_eq!(cs.iter().map(|c| c.holder.session.as_str()).collect::<Vec<_>>(), ["s-a", "s-b"]);
+        assert_eq!(cs[1].at_ms, 80_000);
+        // s-a announced once and went silent: after CANDIDACY_MS it drops out, s-b is left
+        let cs = live_candidates(&log, 4, 1000 + CANDIDACY_MS + 1);
+        assert_eq!(cs.iter().map(|c| c.holder.session.as_str()).collect::<Vec<_>>(), ["s-b"]);
+        // the hub's receive stamp, when present, is the clock
+        let mut stamped = cand(5, 4, "s-c", "agent-c", 0, 1);
+        stamped.hub_rx_ms = Some(90_000);
+        assert_eq!(live_candidates(&[stamped], 4, 100_000).len(), 1);
+        // a candidate record on the lease log changes nothing in the fold
+        let f = fold(&[acq(1, 1, "s1", 0), cand(2, 1, "s2", "agent-b", 0, 5)]);
+        assert_eq!(f.current.as_ref().unwrap().holder.session, "s1");
+    }
+
+    #[test]
+    fn t3359_election_never_takes_from_a_live_holder_and_obeys_the_pin() {
+        let f = fold(&[acq(1, 1, "s1", 0)]);
+        let v = view("p", &f, Some(&row("s1", 0, LEASE_MS as i64)), MIN, P);
+        assert_eq!(plan_election(&v, &f, "s2"), Plan::Held);
+        assert!(matches!(plan_election(&v, &f, "s1"), Plan::Renew { .. }));
+    }
+
+    #[test]
+    fn t3359_a_human_prompt_elsewhere_takes_main_from_an_elected_holder_at_once() {
+        let f = fold(&[acq_full(1, 1, "s1", 0, ELECTION, false, "c1")]);
+        // touch log read and empty: the elected holder never had a human prompt
+        let v = with_origin(view("p", &f, Some(&live("s1", "c1", 0, LEASE_MS as i64)), MIN, P), &f, Some(&[]), None);
+        assert_eq!(v.origin.as_deref(), Some(ELECTION));
+        assert!(matches!(plan_reporting(&v, &f, &h("s2"), &human(), v.last_human_at_ms), Plan::FastTakeover { .. }));
+        // touch log unreadable: undeterminable, stays Held (FCW-55 unchanged)
+        let v = with_origin(view("p", &f, Some(&live("s1", "c1", 0, LEASE_MS as i64)), MIN, P), &f, None, None);
+        assert_eq!(plan_reporting(&v, &f, &h("s2"), &human(), v.last_human_at_ms), Plan::Held);
+        // an automated prompt elsewhere still changes nothing
+        let v = with_origin(view("p", &f, Some(&live("s1", "c1", 0, LEASE_MS as i64)), MIN, P), &f, Some(&[]), None);
+        assert_eq!(plan_reporting(&v, &f, &h("s2"), &req(ClaimKind::Prompt, Some(Origin::Automated)), v.last_human_at_ms), Plan::Ignored);
+    }
+
     #[test]
     fn e162_unreadable_touch_log_never_allows_fast_takeover() {
         let f = fold(&[acq_full(1, 1, "s1", 0, "human", false, "c1")]);
