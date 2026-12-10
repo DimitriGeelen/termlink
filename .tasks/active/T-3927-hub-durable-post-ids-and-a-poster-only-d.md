@@ -1,14 +1,27 @@
 ---
 id: T-3927
-name: "Hub: durable post ids and a poster-only 'did you store my post' question (CR-8.8 ruling D, step 2)"
+name: "Hub: durable post ids and a poster-only 'did you store my post' question (CR-8.8
+  ruling D, step 2)"
 description: >
-  Operator ruling D on CR-8.8 (2026-12-09, recorded in T-3669). Today a poster whose reply is lost can only post again with the same client_msg_id and rely on the hub's in-memory, time-limited duplicate memory; after a hub restart or past the limit the repeat is stored twice and the receiver drops it. Build: (1) the post's id is kept durably with the stored message, so a repeat is recognised after a restart and at any age; (2) a call that answers only the key that posted: was my post with this id stored on this topic (yes with its offset, or no), revealing nothing else about the inbox and not counted as a foreign reader (T-3700). Then: the sidecar forwarder asks this instead of relying on the re-post (definite 'not stored' lets it give up or re-decide), and the ordinary sender's resend can use it too. Needs: rollout to every fleet hub before a forwarder depends on it; capability flag so a sidecar can tell. Not a precondition for switching forwarding on (ruling D step 1 is the built re-post plus the manual settle command).
+  Operator ruling D on CR-8.8 (2026-12-09, recorded in T-3669). Today a poster whose
+  reply is lost can only post again with the same client_msg_id and rely on the hub's
+  in-memory, time-limited duplicate memory; after a hub restart or past the limit
+  the repeat is stored twice and the receiver drops it. Build: (1) the post's id is
+  kept durably with the stored message, so a repeat is recognised after a restart
+  and at any age; (2) a call that answers only the key that posted: was my post with
+  this id stored on this topic (yes with its offset, or no), revealing nothing else
+  about the inbox and not counted as a foreign reader (T-3700). Then: the sidecar
+  forwarder asks this instead of relying on the re-post (definite 'not stored' lets
+  it give up or re-decide), and the ordinary sender's resend can use it too. Needs:
+  rollout to every fleet hub before a forwarder depends on it; capability flag so
+  a sidecar can tell. Not a precondition for switching forwarding on (ruling D step
+  1 is the built re-post plus the manual settle command).
 
 status: captured
 workflow_type: build
 owner: agent
 horizon: next
-tags: [arc-011, hub, forward]
+tags: [arc-011, hub, forward, arc:arc-011]
 components: []
 related_tasks: [T-3669, T-3654, T-3700]
 origin: {kind: "operator"}
@@ -28,6 +41,7 @@ origin: {kind: "operator"}
 #                                 # An EMPTY list is a real declaration ("writes nothing"),
 #                                 # which is not the same as omitting the field. Omitted
 #                                 # means unknown, and unknown must never score as cheap.
+arc_id: arc-011
 # arc_id:                         # T-1849: optional — slug (e.g. "arc-grooming") OR arc-NNN (e.g. "arc-005")
 #                                 # When set, must resolve to .context/arcs/<id>.yaml; PreToolUse hook
 #                                 # (check-arc-id) blocks save under agent control if it doesn't resolve.
@@ -39,8 +53,8 @@ origin: {kind: "operator"}
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-09T12:07:19Z
-last_update: 2026-12-09T12:07:19Z
-date_finished: null
+last_update: '2026-12-10T12:04:18Z'
+date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -51,6 +65,45 @@ date_finished: null
 #                                 # from bvp_scores: on any driver (M3 v2-delta). Shape: list of timestamped entries.
 # cost_estimate:                  # F8 composite: 0.6×blast_radius + 0.3×tier + 0.1×effort.
 #                                 # Q2 fallback: T-shirt S/M/L/XL mapped to 2/4/6/8 when blast_radius is not yet computable.
+bvp_scores_proposed:
+  - ts: '2026-12-10T12:01:57Z'
+    estimator: bvp-estimator-v1-heuristic
+    scores:
+      AS_DELIVERY_TRUTH: 0
+      AS_FAILURE_SURFACED: 0
+      AS_OPERATOR_SIMPLICITY: 0
+      D1: 0
+      D2: 0
+      D3: 0
+      D4: 0
+      F-TRUST: 0
+      F-SURFACE: 0
+      F-CONV-RECALL: 0
+    rationale: 'AS_DELIVERY_TRUTH=0 (L0: no signal); AS_FAILURE_SURFACED=0 (L0: no
+      signal); AS_OPERATOR_SIMPLICITY=0 (L0: no signal); D1=0 (no-signal); D2=0 (no-signal);
+      D3=0 (no-signal); D4=0 (no-signal); F-TRUST=0 (L0: no signal); F-SURFACE=0 (L0:
+      no signal); F-CONV-RECALL=0 (L0: no signal)'
+    rubric_sha: e4a00f38e801
+    driver_set: product
+  - ts: '2026-12-10T12:04:18Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 2
+      D2: 3
+      D3: 1
+      D4: 0
+      F-RECALL: 0
+    rationale: D1=2 (Durable post ids make lost-reply duplicates recognisable 
+      after restart or at any age; no gate or test targeting the class is 
+      stated.); D2=3 (Removes silent double-store-and-drop after hub restart; 
+      adds definite stored/not-stored query with offset for the hub messaging 
+      component.); D3=1 (Forwarder and sender gain a clear 'was my post stored' 
+      answer; incidental to people or agents using the framework.); D4=0 (No 
+      environment, path or provider assumption changes; capability flag is 
+      version negotiation, not portability.); F-RECALL=0 (No effect on durable, 
+      retrievable knowledge for future sessions; message dedup state is not 
+      recall.)
+    rubric_sha: cd2bc95ac9a3
 ---
 
 # T-3927: Hub: durable post ids and a poster-only 'did you store my post' question (CR-8.8 ruling D, step 2)
@@ -365,3 +418,6 @@ date_finished: null
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-3927-hub-durable-post-ids-and-a-poster-only-d.md
 - **Context:** Initial task creation
+
+### 2026-12-10T12:01:55Z — status-update [task-update-agent]
+- **Change:** tags: +arc:arc-011

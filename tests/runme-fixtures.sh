@@ -835,6 +835,8 @@ export RUNME_W1_REPIN_MAIN="" RUNME_W1_CONF_DIR="$W1R/conf" RUNME_W1_SOCK_DIR="$
 export RUNME_W1_MAIN_PROJECT="010-termlink"
 # T-3669 (action 4f): the declared state of the forward-once field trial; no units by default, so nothing happens.
 export RUNME_FWD_TRIAL_STATE="on"
+# T-3669 (action 4g): no key decision by default (=> skip).
+export RUNME_FWD_ALLOW_ROWS=""
 # T-3698 (action 4e): no release named by default (list-only); scratch release root and state;
 # the REAL install.sh, fed from a local file:// "release" built in the 4e cases below.
 export RUNME_REL_TAG="" RUNME_REL_ROOT="$TMP/rel-root" RUNME_REL_INSTALLER="$REPO_ROOT/install.sh" \
@@ -1283,7 +1285,7 @@ kill "$OTHER" 2>/dev/null; wait "$OTHER" 2>/dev/null
 REAL_RUN=1
 # The summary's already-done count is derived from runme.sh itself, never a literal:
 # a literal went stale when T-3068 added a third crontab and failed on every host.
-EXPECT_N=$(( $(grep -c '^install_crontab ' "$RUNME") + $(printf '%s\n' "$RUNME_TEST_CLOSES" | grep -c '|') + $(printf '%s\n' "$RUNME_TEST_APPROVED_DECISIONS" | grep -c '|')  + 65 ))   # +2 main session socket: config key already set + no live main session (T-3882 action 42); +2 Homebrew tap repo + secret already in place (T-3879 action 41); +1 W1 prompt origin waits for 11a (T-3852 action 40); +1 origin reporting off, no go (T-3850 action 39); +1 no W1 units for P-24 (T-3708 action 38); +1 no W1 units for P-12 (T-3700 action 37); +2 no W1 units for P-31 (T-3713 actions 35, 36); +1 no stray key-card store (T-3822 action 34); +1 no revocation ruled on (T-3703 action 33); +1 restatement accepted (T-3814 action 32); +1 per-project tmux switch (T-3806 action 31); +1 T-3800 widening (T-3812 action 30); +1 podman install (T-3811 action 29); +1 aef-meter restart request (T-3789 action 22f); +1 hub link (T-3781 action 22e); +1 vendored framework at be.49 (T-3778 action 11a); +1 stale user termlink moved aside (T-3758 action 22d); +1 local design user token (T-3756 action 22c); +1 release list-only (T-3698 action 4e); +1 testdev long-lived token (T-3685 action 28); +1 docker tcp 2375 closed (T-3664 action 27); +1 drop T-3656 waiting (T-3657 action 26); +1 ntfy cron lines (T-3618 action 25); +3 T-3615 (action 1b background-class resync, action 23 fleet rollup, action 22b fleet token); +2 operator tick records (T-3611: T-3006, T-3200); +1 hub flap ack (T-3587 action 5b); +1 watchtower onto current (T-3568 action 11c); +1 audit crontab sync (T-3554 action 11b); +1 ring20 pack (T-3477 action 22); +1 .122 retention sweeper (T-3311 action 21); +6 driver specs (T-3440 5c: arc-substrate-fitness 3, arc-011 3); +1 W1 drill (T-3426); +1 inbox cap (T-3443); +1 W1 readiness/wait (T-3438); +2 sidecar supervision: settings dir + unit template (T-3435); +1 claude-fw router (T-3421); +1 testdev claude (T-3416); +5 operator tick records (T-3351, T-3393: T-3349, T-3351, T-3388; T-3460: T-3291, T-3302); +1 sidecar sweep cron (T-3370); +1 stray-hub stop (T-3343); +1 reindex schedule (T-3336); +1 termlink install (T-3287); +1 hub unit (T-3299); +1 hub restart (T-3290); +1 fleet hub (T-3290 action 6); +1 zombie reap (T-3297); +1 identity env (T-3303); +1 fedprobe bound (T-2988); +1 sidecar restart (T-3325)
+EXPECT_N=$(( $(grep -c '^install_crontab ' "$RUNME") + $(printf '%s\n' "$RUNME_TEST_CLOSES" | grep -c '|') + $(printf '%s\n' "$RUNME_TEST_APPROVED_DECISIONS" | grep -c '|')  + 66 ))   # +1 no key decision recorded (T-3669 action 4g); +2 main session socket: config key already set + no live main session (T-3882 action 42); +2 Homebrew tap repo + secret already in place (T-3879 action 41); +1 W1 prompt origin waits for 11a (T-3852 action 40); +1 origin reporting off, no go (T-3850 action 39); +1 no W1 units for P-24 (T-3708 action 38); +1 no W1 units for P-12 (T-3700 action 37); +2 no W1 units for P-31 (T-3713 actions 35, 36); +1 no stray key-card store (T-3822 action 34); +1 no revocation ruled on (T-3703 action 33); +1 restatement accepted (T-3814 action 32); +1 per-project tmux switch (T-3806 action 31); +1 T-3800 widening (T-3812 action 30); +1 podman install (T-3811 action 29); +1 aef-meter restart request (T-3789 action 22f); +1 hub link (T-3781 action 22e); +1 vendored framework at be.49 (T-3778 action 11a); +1 stale user termlink moved aside (T-3758 action 22d); +1 local design user token (T-3756 action 22c); +1 release list-only (T-3698 action 4e); +1 testdev long-lived token (T-3685 action 28); +1 docker tcp 2375 closed (T-3664 action 27); +1 drop T-3656 waiting (T-3657 action 26); +1 ntfy cron lines (T-3618 action 25); +3 T-3615 (action 1b background-class resync, action 23 fleet rollup, action 22b fleet token); +2 operator tick records (T-3611: T-3006, T-3200); +1 hub flap ack (T-3587 action 5b); +1 watchtower onto current (T-3568 action 11c); +1 audit crontab sync (T-3554 action 11b); +1 ring20 pack (T-3477 action 22); +1 .122 retention sweeper (T-3311 action 21); +6 driver specs (T-3440 5c: arc-substrate-fitness 3, arc-011 3); +1 W1 drill (T-3426); +1 inbox cap (T-3443); +1 W1 readiness/wait (T-3438); +2 sidecar supervision: settings dir + unit template (T-3435); +1 claude-fw router (T-3421); +1 testdev claude (T-3416); +5 operator tick records (T-3351, T-3393: T-3349, T-3351, T-3388; T-3460: T-3291, T-3302); +1 sidecar sweep cron (T-3370); +1 stray-hub stop (T-3343); +1 reindex schedule (T-3336); +1 termlink install (T-3287); +1 hub unit (T-3299); +1 hub restart (T-3290); +1 fleet hub (T-3290 action 6); +1 zombie reap (T-3297); +1 identity env (T-3303); +1 fedprobe bound (T-2988); +1 sidecar restart (T-3325)
 
 if [ "$REAL_RUN" = "1" ]; then
 # ---------------------------------------------------------------------------
@@ -3547,6 +3549,55 @@ fwd_reset; rm -f "$W1R/conf/u-alt.env"
 out=$(RUNME_W1_UNITS="u-alt" run); x=$(s4f "$out")
 if echo "$x" | grep_all 'skip    u-alt: no settings at'; then ok "T-3669: no env file => skip"
 else bad "T-3669 absent" "$x"; fi
+# ---- T-3669: action 4g admits a ruled key at the sidecar that holds its mail ----
+echo "T-3669: 4g admit the ruled keys"
+s4g() { echo "$1" | sed -n '/^.*4g\. Admit the keys you ruled on/,/^.*4e\. /p'; }
+# Fake admin side: held.<agent> lists the keys with held mail, one per line; `allow` removes the key
+# (FAKE_ALLOW_DEAF=1: answers ok and changes nothing; no held.<agent> file = the list cannot be read).
+mv "$W1R/status-tl" "$W1R/status-tl.4f"
+cat > "$W1R/status-tl" <<'EOS'
+#!/usr/bin/env bash
+D="${FAKE_W1_DIR:?}"
+if [ "$1 $2" = "sidecar admin" ]; then
+    sub="$3"; shift 3; sock=""; key=""
+    while [ $# -gt 0 ]; do case "$1" in --socket) sock="$2"; shift 2 ;; --key) key="$2"; shift 2 ;; --why) echo "$2" > "$D/allow-why"; shift 2 ;; *) shift ;; esac; done
+    a=$(basename "$sock" .admin.sock)
+    [ -f "$D/held.$a" ] || { echo '{"ok":false,"error":"no socket"}'; exit 1; }
+    case "$sub" in
+        held) python3 -c 'import json,sys; print(json.dumps({"ok":True,"held":[{"key":k} for k in open(sys.argv[1]).read().split()]}))' "$D/held.$a" ;;
+        allow) echo "$a $key" >> "$D/allow-calls"; [ "${FAKE_ALLOW_DEAF:-}" = 1 ] || { grep -vx "$key" "$D/held.$a" > "$D/held.$a.new"; mv -f "$D/held.$a.new" "$D/held.$a"; }; echo '{"ok":true}' ;;
+    esac
+    exit 0
+fi
+exec "$D/status-tl.4f" "$@"
+EOS
+chmod +x "$W1R/status-tl"
+ROW='u-main|aaaa1111bbbb2222|ruled A: own key'
+g_reset() { rm -f "$W1R"/held.* "$W1R/allow-calls" "$W1R/allow-why"; printf 'aaaa1111bbbb2222\ncccc3333dddd4444\n' > "$W1R/held.u-main"; }
+g_reset
+out=$(run); x=$(s4g "$out")
+if echo "$x" | grep_all 'skip    no key decision is recorded' && [ ! -e "$W1R/allow-calls" ]; then ok "T-3669: no recorded decision => skip, no allow call"
+else bad "T-3669 4g none" "$x"; fi
+out=$(RUNME_FWD_ALLOW_ROWS="$ROW" run --dry-run); x=$(s4g "$out")
+if echo "$x" | grep_all '\[DRY\]   would admit key aaaa1111bbbb2222 at u-main' && [ ! -e "$W1R/allow-calls" ]; then ok "T-3669: dry run names the key and the sidecar, admits nothing"
+else bad "T-3669 4g dry" "$x"; fi
+out=$(RUNME_FWD_ALLOW_ROWS="$ROW" run); rc=$?; x=$(s4g "$out")
+if [ "$rc" = 0 ] && echo "$x" | grep_all 'OK      u-main: key aaaa1111bbbb2222 admitted' && [ "$(cat "$W1R/allow-calls")" = "u-main aaaa1111bbbb2222" ] \
+   && [ "$(cat "$W1R/allow-why")" = "ruled A: own key" ] && grep -qx cccc3333dddd4444 "$W1R/held.u-main"; then
+    ok "T-3669: the ruled key is admitted with the recorded reason; another held key is left alone"
+else bad "T-3669 4g allow" "rc=$rc: $x"; fi
+out=$(RUNME_FWD_ALLOW_ROWS="$ROW" run); rc=$?; x=$(s4g "$out")
+if [ "$rc" = 0 ] && echo "$x" | grep_all 'skip    u-main: nothing is held from key aaaa1111bbbb2222' && [ "$(wc -l < "$W1R/allow-calls")" = 1 ]; then ok "T-3669: second run => skip, no second allow"
+else bad "T-3669 4g idempotent" "rc=$rc: $x"; fi
+g_reset
+out=$(FAKE_ALLOW_DEAF=1 RUNME_FWD_ALLOW_ROWS="$ROW" run); rc=$?; x=$(s4g "$out")
+if [ "$rc" = 1 ] && echo "$x" | grep_all 'FAILED  u-main: after allow, key aaaa1111bbbb2222 is still held'; then ok "T-3669: allow answered but the key is still held => FAILED, rc 1"
+else bad "T-3669 4g verify-miss" "rc=$rc: $x"; fi
+g_reset; rm -f "$W1R/held.u-main"
+out=$(RUNME_FWD_ALLOW_ROWS="$ROW" run); rc=$?; x=$(s4g "$out")
+if [ "$rc" = 1 ] && echo "$x" | grep_all 'FAILED  u-main: its held list cannot be read' && [ ! -e "$W1R/allow-calls" ]; then ok "T-3669: held list unreadable => FAILED, nothing admitted blind"
+else bad "T-3669 4g unreadable" "rc=$rc: $x"; fi
+mv -f "$W1R/status-tl.4f" "$W1R/status-tl"; rm -f "$W1R"/held.* "$W1R/allow-calls" "$W1R/allow-why"
 mv -f "$W1R/status-tl.4d" "$W1R/status-tl"; rm -rf "$W1R"/st-* "$W1R"/build.* "$W1R"/mute.*
 rm -f "$W1R"/pid.* "$W1R"/live.* "$W1R"/lease.* "$W1R/restarts" "$W1R"/conf/*
 

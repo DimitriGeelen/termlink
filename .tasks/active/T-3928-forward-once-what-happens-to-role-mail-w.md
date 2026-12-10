@@ -1,22 +1,33 @@
 ---
 id: T-3928
-name: "Forward-once: what happens to role mail when the main is unreachable (sidecar down, or session not reading)"
+name: "Forward-once: what happens to role mail when the main is unreachable (sidecar
+  down, or session not reading)"
 description: >
-  From the CR-8.9 consultation (T-3669, 2026-12-09). Today: if the lease names X and X's sidecar is down, Y's forward waits on the hub; if X's sidecar is up and its session is not pulling, the mail is stored at X and nobody reads it. Neither loses or doubles mail; both delay it, and only the first is visible to the sender (delivered via Y, no hand-over). The three consulted projects agree on hold and show; they differ on the next step: 832-Workflow-designer and 1409-sprind hand it to the non-main session after a bound, marked as fallback; 999-AEF never hands over silently: escalate to the operator, the non-main takes the lease explicitly. One question for the operator: which of the two, and the bound. Inputs: sidecar liveness notes (T-3646, T-3832), waiting-mail signal K-34, the doorbell and watchdog (P-7).
+  From the CR-8.9 consultation (T-3669, 2026-12-09). Today: if the lease names X and
+  X's sidecar is down, Y's forward waits on the hub; if X's sidecar is up and its
+  session is not pulling, the mail is stored at X and nobody reads it. Neither loses
+  or doubles mail; both delay it, and only the first is visible to the sender (delivered
+  via Y, no hand-over). The three consulted projects agree on hold and show; they
+  differ on the next step: 832-Workflow-designer and 1409-sprind hand it to the non-main
+  session after a bound, marked as fallback; 999-AEF never hands over silently: escalate
+  to the operator, the non-main takes the lease explicitly. One question for the operator:
+  which of the two, and the bound. Inputs: sidecar liveness notes (T-3646, T-3832),
+  waiting-mail signal K-34, the doorbell and watchdog (P-7).
 
 status: captured
 workflow_type: inception
 owner: agent
 horizon: next
-tags: [arc-011, forward]
+tags: [arc-011, forward, arc:arc-011]
 components: []
 related_tasks: [T-3669, T-3654, T-3927]
+arc_id: arc-011
 origin: {kind: "agent"}
 waiting_on: agent
 revisit_at: 2026-12-16
 created: 2026-12-09T22:31:20Z
-last_update: 2026-12-09T22:31:20Z
-date_finished: null
+last_update: '2026-12-10T12:04:24Z'
+date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── Inception scoring exception (T-2186 Slice 2 / T-2188). See 050-Inceptions.md §Scoring Exception. ──
@@ -26,6 +37,40 @@ target_blast_radius: 3            # int 0..9. Anticipated component count of the
 voi_score:                        # float 0..1. Value of Information — expected value of resolving this question,
                                   # independent of build cost. Higher when answer affects many tasks or unblocks a strategic decision. Required.
                                   # T-3172: deliberately EMPTY — set a considered value. 0.5 (and 0.3/0.4) score 2, the same as "not assessed".
+bvp_scores_proposed:
+  - ts: '2026-12-10T12:01:58Z'
+    estimator: bvp-estimator-v1-heuristic
+    scores:
+      D1: 2
+      D2: 2
+      D3: 2
+      D4: 2
+      F-TRUST: 2
+      F-SURFACE: 2
+      F-CONV-RECALL: 2
+    rationale: D1=2 (no-signal); D2=2 (no-signal); D3=2 (no-signal); D4=2 
+      (no-signal); F-TRUST=2 (no-signal); F-SURFACE=2 (no-signal); 
+      F-CONV-RECALL=2 (no-signal)
+    rubric_sha: e4a00f38e801
+    driver_set: product
+  - ts: '2026-12-10T12:04:24Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 2
+      D3: 1
+      D4: 0
+      F-RECALL: 1
+    rationale: D1=1 (Inception only; the resulting policy could guard 
+      stranded-mail delay, but no gate or check is specified for the failure 
+      class.); D2=2 (Authorises a build making silent mail delay at an unread 
+      main visible and bounded; one subsystem, scored one step below the 
+      build.); D3=1 (Senders would eventually learn their mail is waiting, an 
+      incidental gain; the inception itself only yields an operator decision.); 
+      D4=0 (No effect on environment, path, provider or machine assumptions.); 
+      F-RECALL=1 (Records the consultation outcome and operator decision as a 
+      findable artefact; no retrieval improvement.)
+    rubric_sha: cd2bc95ac9a3
 ---
 
 # T-3928: Forward-once: what happens to role mail when the main is unreachable (sidecar down, or session not reading)
@@ -139,3 +184,6 @@ voi_score:                        # float 0..1. Value of Information — expecte
 
 <!-- Auto-populated by git mining at task completion.
      Manual entries optional during execution. -->
+
+### 2026-12-10T12:01:57Z — status-update [task-update-agent]
+- **Change:** tags: +arc:arc-011

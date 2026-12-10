@@ -1252,6 +1252,49 @@ head2 "4f. Forward-once field trial on the W1 pair: declared state '$FWD_TRIAL_S
 fwd_trial
 
 # ---------------------------------------------------------------------------
+# ACTION 4g — admit the keys the operator ruled on, at the W1 sidecar that holds their mail
+# (T-3669 field trial; operator ruling A 2026-12-10 on the held probe).
+#
+# A sidecar holds mail from a key that is not on its allow-list until the operator decides
+# (`sidecar admin allow|deny`). Rows below are decisions already made and recorded in the task:
+# <agent whose sidecar holds the mail>|<key fingerprint>|<the operator's reason>.
+#   claude-termlink|6738c073bbcc587a: the main agent's own key. The trial's first probe was
+#   sent by the main agent to the non-main agent, forwarded once and admitted at the main, then
+#   held there because the main's own key is not on its own allow-list.
+# Idempotent: nothing held from that key (decided earlier, or it never knocked) => skip.
+# Verified from the sidecar: after `allow`, `held` must no longer list the key.
+# Seams (fixtures only): RUNME_FWD_ALLOW_ROWS (plus the W1 seams).
+# ---------------------------------------------------------------------------
+seam FWD_ALLOW_ROWS RUNME_FWD_ALLOW_ROWS "claude-termlink|6738c073bbcc587a|T-3669 field trial, operator ruling A 2026-12-10: the main agent may send role mail to its own project"
+fwd_held_has() {  # <agent> <key>: 0 listed, 1 not listed, 2 the held list cannot be read
+    local out
+    out="$($W1_STATUS_TL sidecar admin held --socket "$W1_SOCK_DIR/$1.admin.sock" 2>/dev/null)"
+    python3 -c 'import json,sys
+try: v=json.loads(sys.argv[1])
+except Exception: sys.exit(2)
+if v.get("ok") is not True or not isinstance(v.get("held"), list): sys.exit(2)
+sys.exit(0 if any(h.get("key")==sys.argv[2] for h in v["held"]) else 1)' "$out" "$2" 2>/dev/null
+}
+fwd_allow_keys() {
+    local row a key why rc out
+    [ -n "$FWD_ALLOW_ROWS" ] || { say "  skip    no key decision is recorded"; SKIPPED=$((SKIPPED+1)); return; }
+    while IFS= read -r row; do
+        [ -n "$row" ] || continue
+        a="${row%%|*}"; row="${row#*|}"; key="${row%%|*}"; why="${row#*|}"
+        fwd_held_has "$a" "$key"; rc=$?
+        if [ "$rc" = 2 ]; then say "  FAILED  $a: its held list cannot be read ($W1_SOCK_DIR/$a.admin.sock); key $key not decided"; FAILED=$((FAILED+1)); continue; fi
+        if [ "$rc" = 1 ]; then say "  skip    $a: nothing is held from key $key (already admitted, or it never knocked)"; SKIPPED=$((SKIPPED+1)); continue; fi
+        if [ "$DRY_RUN" = "1" ]; then say "  [DRY]   would admit key $key at $a and release its held mail ($why)"; DONE=$((DONE+1)); continue; fi
+        out="$($W1_STATUS_TL sidecar admin allow --socket "$W1_SOCK_DIR/$a.admin.sock" --key "$key" --why "$why" 2>&1)"
+        fwd_held_has "$a" "$key"; rc=$?
+        if [ "$rc" = 1 ]; then say "  OK      $a: key $key admitted; its held mail is released and nothing from it is held any more"; DONE=$((DONE+1))
+        else say "  FAILED  $a: after allow, key $key is still held or the list cannot be read: $(echo "$out" | tail -1 | cut -c1-200)"; FAILED=$((FAILED+1)); fi
+    done <<< "$(echo "$FWD_ALLOW_ROWS" | tr ';' '\n')"
+}
+head2 "4g. Admit the keys you ruled on at the W1 sidecars (T-3669 field trial)"
+fwd_allow_keys
+
+# ---------------------------------------------------------------------------
 # ACTION 4e — install a named termlink release on .107 and run the W1 sidecars on it
 # (T-3698, arc-011 plan P-8; serves E-80, E-81, E-100). Settings: REL_TAG etc. above 4b.
 #

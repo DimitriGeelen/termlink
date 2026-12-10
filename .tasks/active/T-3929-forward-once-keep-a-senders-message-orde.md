@@ -2,13 +2,19 @@
 id: T-3929
 name: "Forward-once: keep a sender's message order across a forward"
 description: >
-  From the CR-8.9 consultation (T-3669; raised by 832-Workflow-designer, 1409-sprind and 999-AEF). A forwarded or held role message can reach the main after a later message of the same sender or conversation that went direct. Today messages in one hand-over frame are ordered by their original send time, but a late forward comes after an earlier frame. Decide whether order matters for role mail and, if so, how it is kept or shown (carry the original arrival time; mark an out-of-order arrival in the frame). No mail is lost or doubled by this.
+  From the CR-8.9 consultation (T-3669; raised by 832-Workflow-designer, 1409-sprind
+  and 999-AEF). A forwarded or held role message can reach the main after a later
+  message of the same sender or conversation that went direct. Today messages in one
+  hand-over frame are ordered by their original send time, but a late forward comes
+  after an earlier frame. Decide whether order matters for role mail and, if so, how
+  it is kept or shown (carry the original arrival time; mark an out-of-order arrival
+  in the frame). No mail is lost or doubled by this.
 
 status: captured
 workflow_type: build
 owner: agent
 horizon: later
-tags: [arc-011, forward]
+tags: [arc-011, forward, arc:arc-011]
 components: []
 related_tasks: [T-3669]
 origin: {kind: "agent"}
@@ -28,6 +34,7 @@ origin: {kind: "agent"}
 #                                 # An EMPTY list is a real declaration ("writes nothing"),
 #                                 # which is not the same as omitting the field. Omitted
 #                                 # means unknown, and unknown must never score as cheap.
+arc_id: arc-011
 # arc_id:                         # T-1849: optional — slug (e.g. "arc-grooming") OR arc-NNN (e.g. "arc-005")
 #                                 # When set, must resolve to .context/arcs/<id>.yaml; PreToolUse hook
 #                                 # (check-arc-id) blocks save under agent control if it doesn't resolve.
@@ -39,8 +46,8 @@ origin: {kind: "agent"}
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-09T22:31:20Z
-last_update: 2026-12-09T22:31:20Z
-date_finished: null
+last_update: '2026-12-10T12:04:30Z'
+date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -51,6 +58,43 @@ date_finished: null
 #                                 # from bvp_scores: on any driver (M3 v2-delta). Shape: list of timestamped entries.
 # cost_estimate:                  # F8 composite: 0.6×blast_radius + 0.3×tier + 0.1×effort.
 #                                 # Q2 fallback: T-shirt S/M/L/XL mapped to 2/4/6/8 when blast_radius is not yet computable.
+bvp_scores_proposed:
+  - ts: '2026-12-10T12:02:01Z'
+    estimator: bvp-estimator-v1-heuristic
+    scores:
+      AS_DELIVERY_TRUTH: 0
+      AS_FAILURE_SURFACED: 0
+      AS_OPERATOR_SIMPLICITY: 0
+      D1: 0
+      D2: 0
+      D3: 0
+      D4: 0
+      F-TRUST: 0
+      F-SURFACE: 0
+      F-CONV-RECALL: 0
+    rationale: 'AS_DELIVERY_TRUTH=0 (L0: no signal); AS_FAILURE_SURFACED=0 (L0: no
+      signal); AS_OPERATOR_SIMPLICITY=0 (L0: no signal); D1=0 (no-signal); D2=0 (no-signal);
+      D3=0 (no-signal); D4=0 (no-signal); F-TRUST=0 (L0: no signal); F-SURFACE=0 (L0:
+      no signal); F-CONV-RECALL=0 (L0: no signal)'
+    rubric_sha: e4a00f38e801
+    driver_set: product
+  - ts: '2026-12-10T12:04:30Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 2
+      D3: 1
+      D4: 0
+      F-RECALL: 0
+    rationale: D1=1 (Responds to a raised ordering issue but adds no test, gate 
+      or audit that catches the out-of-order class going forward.); D2=2 
+      (Carrying original arrival time or marking out-of-order arrivals in the 
+      frame makes one delivery path's ordering visible; criteria are 
+      placeholders, so only partly supported.); D3=1 (An out-of-order marker in 
+      the hand-over frame slightly reduces reader confusion; incidental 
+      usability gain.); D4=0 (No effect on environment, path or provider 
+      assumptions.); F-RECALL=0 (No effect on durable or retrievable knowledge.)
+    rubric_sha: cd2bc95ac9a3
 ---
 
 # T-3929: Forward-once: keep a sender's message order across a forward
@@ -365,3 +409,6 @@ date_finished: null
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-3929-forward-once-keep-a-senders-message-orde.md
 - **Context:** Initial task creation
+
+### 2026-12-10T12:01:59Z — status-update [task-update-agent]
+- **Change:** tags: +arc:arc-011

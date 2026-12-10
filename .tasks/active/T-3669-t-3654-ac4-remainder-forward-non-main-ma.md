@@ -45,7 +45,7 @@ depends_on: [T-3704, T-3696, T-3695]
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-11-03T20:28:11Z
-last_update: 2026-12-10T11:20:49Z
+last_update: 2026-12-10T12:32:24Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -501,6 +501,17 @@ grep -q "CR-8.9" docs/design/interactive-agent-communication-08-plan.md
 - **Run:** runme-20261210T094409Z (rc 0): action 4f OK for claude-termlink and claude-termlink-alt, each `forward-on` created and read back as `main.forward.on=true`; termlink 0.12.13+588. The host rebooted at 11:10Z; both sidecars came back with forwarding on.
 - **Probe (11:19Z, msg c784d627…, conv c-2bc9460f7b2c8ac7):** role mail sent by the main agent (claude-termlink, key 6738c073) to the non-main agent (claude-termlink-alt, key 84c04584). At alt: RECEIVED, STORED, FORWARD_INTENT, FORWARDED, VIA within 0.6 s of arrival (forward at arrival, live). At main: alt's RECEIVED and STORED, then FORWARD_IN (via alt, generation 5 = now 5), RECEIVED, STORED, and alt's VIA "delivered via claude-termlink-alt; main is claude-termlink (generation 5)". Exactly one forward on the hub; alt did not hand it over.
 - **Where it stopped:** HELD at main, awaiting the operator: the probe's sender is the main's own key, which is not on its own allow-list ("a sender outside the allow-list is knocking"). Not a forward defect: the receiver checks ran on the forwarded message as on any other. The hand-over at main is therefore NOT yet shown live. Also seen: the main's own RECEIVED/STORED reports to the sender (itself) were ignored as "sender is not in the roster".
+
+### 2026-12-10 — operator ruling: the held probe
+- **Asked:** A. allow the main's own key (6738c073bbcc587a) on the main's sidecar, as a runme action with the reason recorded; the held probe is released / B. deny it and wait for real role mail from a peer already on the allow-list / C. deny it and probe from a third sender both sidecars trust.
+- **Operator's words:** "A" (2026-12-10).
+- **Built:** runme action 4g, one row: `claude-termlink|6738c073bbcc587a|T-3669 field trial, operator ruling A 2026-12-10: the main agent may send role mail to its own project`. Skips when nothing is held from the key; verified by the sidecar's own held list after the allow; six hermetic cases.
+
+### 2026-12-10 — field trial result and operator ruling to close
+- **Run:** runme-20261210T114117Z (rc 0): action 4g OK, key 6738c073 admitted at claude-termlink with the recorded reason; held list empty after it. (The operator ran the script before 4g was committed; it ran from the working copy. Fixture suite afterwards: 528 passed, 0 failed.)
+- **Probe c784d627… final record:** at claude-termlink-alt RECEIVED, STORED, FORWARD_INTENT, FORWARDED, VIA, no hand-over; at claude-termlink FORWARD_IN (generation 5 = now 5), RECEIVED, STORED, HELD, ADMITTED, CLAIMED, HANDED_OVER (attempt 1, nonce fdef3bef…); the frame with that nonce reached the main session at 11:42Z. One hand-over, at the main. Not shown in the field: a lease move, a crash, a lost reply (test runs only).
+- **Asked:** A. close T-3669 now, forwarding stays on for this project's pair, T-3927..T-3930 carry what is left / B. keep it open for a week of real mail / C. forwarding off until T-3930 is built.
+- **Operator's words:** "a" (2026-12-10).
 
 ## Updates
 
