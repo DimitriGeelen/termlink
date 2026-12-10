@@ -5,10 +5,10 @@ description: >
   Add a --priority N option (-9..9, default 0) to TermLink's agent-mail send paths
   so senders can mark urgent (>=5) without hand-writing metadata.
 
-status: captured
+status: started-work
 workflow_type: build
 owner: agent
-horizon: next
+horizon: now
 tags: [arc:arc-011]
 arc_id: arc-011
 components: []
@@ -26,7 +26,7 @@ depends_on: [T-3705]
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-10-06T10:14:38Z
-last_update: '2026-12-10T12:02:51Z'
+last_update: 2026-12-10T17:25:41Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -104,6 +104,25 @@ bvp_scores_proposed:
       path or provider assumption changes.); F-RECALL=0 (No durable knowledge or
       retrieval improvement; owed list is message tracking, not recall.)
     rubric_sha: cd2bc95ac9a3
+  - ts: '2026-12-10T17:18:28Z'
+    estimator: bvp-estimator-v1-heuristic
+    scores:
+      AS_DELIVERY_TRUTH: 0
+      AS_FAILURE_SURFACED: 0
+      AS_OPERATOR_SIMPLICITY: 3
+      D1: 0
+      D2: 0
+      D3: 0
+      D4: 0
+      F-TRUST: 0
+      F-SURFACE: 0
+      F-CONV-RECALL: 0
+    rationale: 'AS_DELIVERY_TRUTH=0 (L0: no signal); AS_FAILURE_SURFACED=0 (L0: no
+      signal); AS_OPERATOR_SIMPLICITY=3 (L3:keyword=rollback); D1=0 (no-signal); D2=0
+      (no-signal); D3=0 (no-signal); D4=0 (no-signal); F-TRUST=0 (L0: no signal);
+      F-SURFACE=0 (L0: no signal); F-CONV-RECALL=0 (L0: no signal)'
+    rubric_sha: e4a00f38e801
+    driver_set: product
 ---
 
 # T-3358: Send tooling: --priority option for agent mail (CAND-4)
@@ -246,3 +265,7 @@ bash tests/send-priority-fixtures.sh
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-3358-send-tooling---priority-option-for-agent.md
 - **Context:** Initial task creation
+
+### 2026-12-10T17:18:26Z — status-update [task-update-agent]
+- **Change:** status: captured → started-work
+- **Change:** horizon: next → now (auto-sync)
