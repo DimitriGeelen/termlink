@@ -53,7 +53,7 @@ origin: {kind: "agent"}
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-10T13:17:25Z
-last_update: 2026-12-10T13:23:19Z
+last_update: 2026-12-10T14:04:40Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -110,9 +110,12 @@ bvp_scores_proposed:
 
 ### Agent
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
-- [ ] The guard-layer job in .github/workflows/doc-lint.yml has a limit under which a run of the whole layer can finish, with the measurement that justifies the number written beside it
-- [ ] A push run of the workflow after the change COMPLETES (conclusion success or failure, not cancelled) and its guard-layer job reports its members; the run id is recorded here
-- [ ] If that run is red, each red member is named here and either fixed or filed; it is not left as "CI is red"
+- [x] The guard-layer job in .github/workflows/doc-lint.yml has a limit under which a run of the whole layer can finish, with the measurement that justifies the number written beside it
+  (75 minutes, commit f896525bd; the first completed run took 2333 s = 39 minutes wall for the layer)
+- [x] A push run of the workflow after the change COMPLETES (conclusion success or failure, not cancelled) and its guard-layer job reports its members; the run id is recorded here
+  (run 48555849798 on f896525bd, 2026-12-10 13:24 to 14:03 UTC: conclusion failure; guard layer "244 passed, 0 errored, 4 FAIL-tier, 6 WARN red")
+- [x] If that run is red, each red member is named here and either fixed or filed; it is not left as "CI is red"
+  (check-drain-sink-caps.sh: T-3919; check-platform-lock.sh: T-3920; check-workflow-adoption.sh: T-3923, needs an operator choice; b11-enckey-fixtures.sh: T-3932, filed today, fails only on the runner. check-pipefail-grep-q.sh was red in the cancelled run before, caused by T-3718's new fixture file, fixed in f896525bd and green in this run. So push CI stays red until those four are dealt with; it reports again, which it did not for three weeks)
 - [ ] The "nothing noticed for three weeks" question is answered: either a signal exists when the push workflow does not complete for N runs, or the decision not to build one is the operator's and recorded (the guard cap, DP-3, allows a new check only by retiring one)
 
 ### Human
