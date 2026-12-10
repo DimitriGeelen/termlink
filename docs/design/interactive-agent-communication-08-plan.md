@@ -1047,8 +1047,8 @@ maps to exactly one id, or is a request; no `plan_unit` appears twice) and `mkit
 | P-33 | PH-2 | T-3714 | new | next |
 | P-34 | PH-2 | T-3433 | existing, updated | next |
 | P-35 | PH-2 | T-3654 | existing, updated | now (kept; see 12.6) |
+| P-36a | PH-2 | T-3936 | new (CR-8.11, approved 2026-12-10; before P-36 by the ruling of 2026-12-11) | now |
 | P-36 | PH-2 | T-3715 | new | next |
-| P-36a | PH-2 | T-3936 | new (CR-8.11, approved 2026-12-10) | next |
 | P-37 | PH-2 | T-3716 | new | next |
 | P-38 | PH-2 | T-3717 | new | next |
 | P-39 | PH-2 | T-3718 | new | next |
@@ -1228,8 +1228,11 @@ non-main agent, by "role mail waits for the main and follows the lease" once the
 14.11 **CR-8.11 (step 8, section 4 units and 5.7 order; step 4, ARC 6.11; added in v0.7, T-3654). No unit gives the
 other projects on a host their TermLink sidecar.** *Ruled by the operator on 2026-12-10: A, approved as written with the three recommendations
 (one sidecar per agent id a project uses; order 117, 832, AEF, the ontology agent, then the rest; the hook wiring in
-another project's repository is written by that project's own agent on a request from us). Work item: T-3936. It
-takes its place in plan order and is not started ahead of the units before it.* The ruling OD-9 C
+another project's repository is written by that project's own agent on a request from us). Work item: T-3936.
+**Order, ruled 2026-12-11:** asked "should P-36a run before P-36, or stay after it? My recommendation is before", the
+operator answered "yes". P-36a therefore runs BEFORE P-36 and does not wait for the doorbell's seven-day measurement
+(P-9) or the daily canary (P-29): a sidecar beside AEF's receiver changes nothing for a project until its operator
+turns its switches on. P-41 still depends on P-36 and on P-36a.* The ruling OD-9 C
 (R-49.a) says: exactly one receiver serves an inbox; AEF's receiver is the running one wherever AEF is installed;
 `termlink sidecar` is built to the same contract and replaces it **per host** after the two-agent acceptance test,
 and AEF's receiver is then retired on that host. This plan has P-36 (W3: "every agent of **this project** on .107
@@ -1240,7 +1243,7 @@ project's pair (roster = the partner's key, book = the partner). Seen in the fie
 117-android-game-player asked for a sidecar and none could be given; the operators of 832 and AEF asked for group
 conversations (P-58), which reach them only once their agents run the TermLink sidecar; the election and the ladder
 switched on that day are live for this project only.
-**Proposed unit P-36a** (build, then operation; PH-2; after P-36, before P-40): *a TermLink sidecar for every project
+**Unit P-36a** (build, then operation; PH-2; before P-36 by the ruling of 2026-12-11; as proposed: after P-36, before P-40): *a TermLink sidecar for every project
 on this host.* (a) Build: one provisioning action that takes a project and its agent ids and does for them what the
 W1 script does for the pair (key register, instance id, store root with the production marker, config with the
 project's roster and `main_project`, settings file, admin socket list, supervision), idempotent, verifying itself from

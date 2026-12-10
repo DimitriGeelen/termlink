@@ -7,13 +7,13 @@ description: >
 status: captured
 workflow_type: build
 owner: agent
-horizon: next
+horizon: now
 tags: [arc:arc-011]
 components: []
 related_tasks: [T-3715, T-3719, T-3720, T-3654, T-3438]
 plan_unit: P-36a
 arc_id: arc-011
-depends_on: [T-3715]
+depends_on: []
 # write_set:                      # T-3512: optional — globs (relative to PROJECT_ROOT)
 #                                 # naming the files this task intends to write. Declared
 #                                 # at CAPTURE, unlike components: which the framework
@@ -41,7 +41,7 @@ depends_on: [T-3715]
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-10T22:04:39Z
-last_update: 2026-12-10T22:04:39Z
+last_update: 2026-12-10T23:44:57Z
 date_finished: null
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -77,7 +77,10 @@ election, ladder) are off until that project's operator switches them on.
 **Expected outcome:** Every project on this host has a sidecar that answers status in production mode and has passed
 one probe in each direction; P-41 depends on this unit and refuses for a project without a sidecar.
 
-Depends on: T-3715 (P-36, type: order: this unit follows W3 of this project). Operator's decisions with the approval:
+Order (operator, 2026-12-11: asked "should P-36a run before P-36, or stay after it? My recommendation is before", he
+answered "yes"): this unit runs BEFORE P-36 (T-3715) and does not wait for the doorbell's seven-day measurement or the
+daily canary; a sidecar beside AEF's receiver changes nothing for a project until its operator turns its switches on.
+Operator's decisions with the approval:
 one sidecar per agent id a project uses; order of projects 117, 832, AEF, the ontology agent, then the rest; the hook
 wiring in another project's repository is written by that project's own agent on a request from us.
 
@@ -391,3 +394,6 @@ wiring in another project's repository is written by that project's own agent on
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-3936-p-36a-a-termlink-sidecar-for-every-proje.md
 - **Context:** Initial task creation
+
+### 2026-12-10T23:44:57Z — status-update [task-update-agent]
+- **Change:** horizon: next → now
