@@ -1022,8 +1022,8 @@ impl Inner {
         let urgent = mine
             .iter()
             .filter(|l| l.event == "SENT")
-            .filter_map(|l| l.reason.as_deref()?.strip_prefix("priority=")?.parse::<i64>().ok())
-            .any(|p| p >= 5);
+            .filter_map(|l| l.reason.as_deref()?.strip_prefix("priority="))
+            .any(crate::ladder::is_urgent); // one rule for "urgent" (R-30.a2): the ladder's
         self.write_awaiting(&Awaiting {
             conv: conv.to_owned(),
             msg_id: msg_id.to_owned(),
