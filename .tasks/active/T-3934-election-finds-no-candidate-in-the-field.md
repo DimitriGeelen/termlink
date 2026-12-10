@@ -38,7 +38,7 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-10T18:31:58Z
-last_update: 2026-12-10T18:32:36Z
+last_update: 2026-12-10T18:52:51Z
 date_finished: null
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -85,7 +85,8 @@ the election's view of each session and why it is or is not a candidate.
 - [x] `main.election.sessions` in status lists each session as the election saw it, with `candidate` true or false
 - [x] The existing election tests, the real-hub election test and the forward tests still pass
   (lib 152 passed; `t3359_election` 2 passed; `t3669_forward` 20 passed)
-- [ ] Field: after the fixed build is installed, with the election on, this project gets a main without a typed prompt; read from the live status (`took` or `renewed` above 0, and the lease held)
+- [x] Field: after the fixed build is installed, with the election on, this project gets a main without a typed prompt; read from the live status (`took` or `renewed` above 0, and the lease held)
+  (operator's run of 2026-12-10T18:35Z, rc=0, build 0.12.13+624. Read at 18:53Z: sidecar claude-termlink `took 1, renewed 2`, `saw` the session with `at_prompt true, harness_alive true, ready_record null, candidate true`; lease `held` by session 8fe34b61, `origin election`; `termlink main status`: "this session is main of 010-termlink (generation 5) | origin: election | last_human_at ... 5449s ago". Sidecar claude-termlink-alt: `held-by-other-agent`, took 0. The generation stayed 5 because the elected session was the last holder, which resumes at its generation)
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -293,6 +294,17 @@ cargo test -p termlink-sidecar --lib election > .context/working/.t3934-unit.out
 
 ## RCA
 
+**Symptom:** With the election switched on at both sidecars, both reported `no-ready-session` and main stayed
+unassigned.
+**Root cause:** The candidate rule required a READY record, which only the adapter contract `termlink.adapter/2`
+produces; the hooks in use report a turn end (`stopped`) and nothing else. The dependency on plan request P-44 (not
+sent) was not noticed when the election was built.
+**Why structurally allowed:** Every election test built its sessions by hand with a READY record; no test fed the
+election what the installed hooks actually send, and no test ran against a live sidecar.
+**Prevention:** Unit test `without_a_ready_record_the_turn_end_hook_and_a_live_harness_are_the_evidence`; status now
+lists each session as the election saw it with `candidate` true or false, so the next such gap is readable from the
+field in one look. The standing takeover tests (P-32, T-3360) are to drive real sessions through the installed hooks.
+
 <!-- REQUIRED for bug-class tasks (workflow_type=build with bug-tag, OR title matches
      fix/bug/rca/broken/crash/error/regression/fail/hotfix).
      Non-bug-class tasks may leave this section empty or remove it.
@@ -308,6 +320,15 @@ cargo test -p termlink-sidecar --lib election > .context/working/.t3934-unit.out
 -->
 
 ## Evolution
+
+### 2026-12-10 — the field trial found what the tests could not
+- **What changed:** The election as tested worked; in the field it had no candidate, because readiness as the design
+  words it (READY from the adapter) does not exist on this host yet. The turn-end hook plus a live harness process is
+  the evidence available today.
+- **Plan impact:** Plan request P-44 (the Claude Code adapter to `termlink.adapter/2`) is what gives a true READY and
+  BUSY; until it lands the election cannot tell "at its prompt" from "in a turn started by an automated prompt" as
+  well as it should (seen in the field: `at_prompt true` while the session was working on a task notification).
+- **Triggered:** the question of sending P-44 goes to the operator; P-32 (T-3360) should test with the installed hooks.
 
 <!-- REQUIRED for arc-tagged build tasks (tags include arc:*). Captures how
      understanding evolved during build — what was learned that wasn't known at
