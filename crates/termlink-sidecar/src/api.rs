@@ -144,6 +144,8 @@ pub struct ApiConfig {
     pub doorbell: Option<Arc<crate::doorbell::Runner>>,
     /// T-3669: forward-once of role mail; `status` shows whether it is on and why mail was not forwarded.
     pub forwarder: Option<Arc<crate::forward::Forwarder>>,
+    /// T-3359: the election of the project's main (`None` = this sidecar runs none).
+    pub election: Option<Arc<crate::election::Election>>,
 }
 
 impl ApiConfig {
@@ -164,6 +166,7 @@ impl ApiConfig {
             hook_errlog: crate::hook::errlog_path(Some(&socket_path(runtime, agent, Scope::Send))),
             doorbell: None,
             forwarder: None,
+            election: None,
         }
     }
 }
@@ -355,7 +358,7 @@ fn report_reply(i: crate::meter::Intake) -> Value {
 fn handle(req: &Value, scope: Scope, sh: &Shared) -> Value {
     // The peer passed the owner check, so its uid is the owner's.
     let who = format!("admin-uid-{}", sh.cfg.owner_uid);
-    let ctx = Ctx { sender: sh.cfg.sender.as_deref(), deliverer: sh.cfg.deliverer.as_deref(), who: &who, book: sh.cfg.book.as_ref(), liveness: sh.cfg.liveness.as_ref().map(|(l, e)| (&**l, *e)), lease: sh.cfg.lease.as_deref(), mail_waiting: sh.cfg.mail_waiting.as_deref(), meter: sh.cfg.meter.as_deref(), hook_errlog: sh.cfg.hook_errlog.as_deref(), doorbell: sh.cfg.doorbell.as_deref(), forwarder: sh.cfg.forwarder.as_deref() };
+    let ctx = Ctx { sender: sh.cfg.sender.as_deref(), deliverer: sh.cfg.deliverer.as_deref(), who: &who, book: sh.cfg.book.as_ref(), liveness: sh.cfg.liveness.as_ref().map(|(l, e)| (&**l, *e)), lease: sh.cfg.lease.as_deref(), mail_waiting: sh.cfg.mail_waiting.as_deref(), meter: sh.cfg.meter.as_deref(), hook_errlog: sh.cfg.hook_errlog.as_deref(), doorbell: sh.cfg.doorbell.as_deref(), forwarder: sh.cfg.forwarder.as_deref(), election: sh.cfg.election.as_deref() };
     dispatch_inner(req, scope, &sh.store, &sh.cfg.agent, sh.cfg.hub_id.as_deref(), ctx)
 }
 
@@ -373,7 +376,7 @@ pub fn dispatch_with(
     hub_id: Option<&str>,
     sender: Option<&Sender>,
 ) -> Value {
-    dispatch_inner(req, scope, store, agent, hub_id, Ctx { sender, deliverer: None, who: "admin-direct", book: None, liveness: None, lease: None, mail_waiting: None, meter: None, hook_errlog: None, doorbell: None, forwarder: None })
+    dispatch_inner(req, scope, store, agent, hub_id, Ctx { sender, deliverer: None, who: "admin-direct", book: None, liveness: None, lease: None, mail_waiting: None, meter: None, hook_errlog: None, doorbell: None, forwarder: None, election: None })
 }
 
 /// [`dispatch_with`] with the deliver path attached as well.
@@ -386,7 +389,7 @@ pub fn dispatch_full(
     sender: Option<&Sender>,
     deliverer: Option<&Deliverer>,
 ) -> Value {
-    dispatch_inner(req, scope, store, agent, hub_id, Ctx { sender, deliverer, who: "admin-direct", book: None, liveness: None, lease: None, mail_waiting: None, meter: None, hook_errlog: None, doorbell: None, forwarder: None })
+    dispatch_inner(req, scope, store, agent, hub_id, Ctx { sender, deliverer, who: "admin-direct", book: None, liveness: None, lease: None, mail_waiting: None, meter: None, hook_errlog: None, doorbell: None, forwarder: None, election: None })
 }
 
 /// [`dispatch_full`] with the main lease view attached (P-5 tests: the non-main pull).
@@ -399,7 +402,7 @@ pub fn dispatch_leased(
     deliverer: Option<&Deliverer>,
     lease: Option<&crate::lease::Shared>,
 ) -> Value {
-    dispatch_inner(req, scope, store, agent, None, Ctx { sender, deliverer, who: "admin-direct", book: None, liveness: None, lease, mail_waiting: None, meter: None, hook_errlog: None, doorbell: None, forwarder: None })
+    dispatch_inner(req, scope, store, agent, None, Ctx { sender, deliverer, who: "admin-direct", book: None, liveness: None, lease, mail_waiting: None, meter: None, hook_errlog: None, doorbell: None, forwarder: None, election: None })
 }
 
 #[derive(Clone, Copy)]
@@ -414,6 +417,7 @@ struct Ctx<'a> {
     meter: Option<&'a crate::meter::Meter>,
     doorbell: Option<&'a crate::doorbell::Runner>,
     forwarder: Option<&'a crate::forward::Forwarder>,
+    election: Option<&'a crate::election::Election>,
     hook_errlog: Option<&'a Path>,
 }
 
@@ -478,6 +482,11 @@ fn dispatch_inner(req: &Value, scope: Scope, store: &Store, agent: &str, hub_id:
                 v["main"]["forward"] = match ctx.forwarder {
                     Some(f) => f.status_view(),
                     None => serde_json::json!({"on": false, "why": "this sidecar runs no forwarder"}),
+                };
+                // T-3359 (OD-18): whether this sidecar takes part in electing the main, and its last step.
+                v["main"]["election"] = match ctx.election {
+                    Some(e) => e.status_view(),
+                    None => serde_json::json!({"on": false, "why": "this sidecar runs no election (no main_project)"}),
                 };
                 // B-27 (6.14.5): per-session activity and conversation, fresh or unknown.
                 if let Some(m) = ctx.meter {

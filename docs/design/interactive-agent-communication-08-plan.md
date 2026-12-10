@@ -18,6 +18,7 @@ with the operator's explicit, documented approval (**NID**); thresholds measure 
 | 0.3 | 2026-11-12 | Repair after the independent review r2 (amber; `.context/reviews/evidence/T-3357/AC1-judge-t-3357-r1-6126e8d19de0.md`). F-5: the PH-2 exit P-40 now covers FP 6.2.3.d (1)..(8), each named, plus H-26 (FP 6.1.b (v)); its check lists every item and H-n with PASS and evidence and fails on any item missing or without evidence. F-6: the arc closing P-71 lists FP 6.2.7.a (6) (a)..(d), H-29 (e) and the A-6 register (f), each with PASS and evidence, failing on any item without. Sweep: P-54 and P-63 add H-26 (FP 6.1.b (v)) and P-63 names what fails it; the report checks of P-25, P-35, P-37 and P-52 now name their failing condition. Edges, order and drawings unchanged | T-3357 |
 | 0.4 | 2026-11-12 | After G-0 (operator ruling A, PD-1..PD-3): the work-item map (12.4..12.7). 66 P-n and 7 X-n mapped to exactly one task each (57 new tasks T-3692..T-3748; 16 existing tasks updated, one of them closed); the 5 requests (P-44..P-47, P-69) recorded as not sent; the 9 gates noted. Section 7 proposals applied to their tasks with a "2026-11-12 — plan G-0" Decisions entry (T-3359 marked superseded, not closed). Units, edges, order, coverage and drawings unchanged | T-3357 |
 | 0.5 | 2026-12-09 | Section 14: three change requests from the build of P-30 (T-3669): CR-8.7 (ruled 2026-12-08), CR-8.8 and CR-8.9 (both ruled 2026-12-09). No unit, order or map changed. | T-3669 |
+| 0.6 | 2026-12-10 | Section 14: CR-8.10, the election of the main (OD-18) was ruled and dropped out of the build; ruled by the operator 2026-12-10 (option A: build it now, then the sender's ladder P-19). T-3359 is built outside the unit map until the map is revised. | T-3359 |
 
 ## 1 Inputs of record
 
@@ -1190,6 +1191,37 @@ right after a start: hold up to 30 s for the first read, then deliver as before 
 consulted (832-Workflow-designer, 1409-sprind, 999-Agentic-Engineering-Framework); each chose C and asked for (c).
 Left for their own rulings: the main unreachable (T-3928), order across a forward (T-3929), saying so at a hand-over
 at a non-main agent (T-3930). Request: reword 7.1, 7.2 and 7.2.d so, and E-32 with them.
+
+14.10 **CR-8.10 (step 4, ARC 6.13.4 and 10.2.2 (b); step 8, units P-4, P-19, P-32, P-57 and the map 12.4; added in
+v0.6, T-3359). The election of the main was ruled and dropped out of the build.** *Ruled by the operator on
+2026-12-10: option A, build it now.* The ruling OD-18 (2026-10-06, R-67.a) says: takeover after lapse plus quiet period
+plus cooldown; selection by operator pin, else healthy incumbent, else priority, then reachability, then stable id; a
+readiness-gated lease (adapter ready plus a real hand-over or an idle readiness check), held by code, with no AI agent
+on the path. The architecture's 6.13.4 then said "A lapsed lease stays LAPSED until a human prompt claims it", and
+this plan's unit P-4 "proposes superseding T-3359", the task that carried the election. So with nobody typing in any
+session of a project, the project had no main, and the build of P-30 (CR-8.9 (c)) patched the hole by handing role
+mail over at a non-main agent. The operator, 2026-12-10: "if the one main agent is not available then we have an
+election process to select a new main agent"; "The election doesn't need a human prompt. That's silly. We also
+discussed how to do that."; and on the sender's ladder (OD-3, R-30, R-31, unit P-19): "there's a retry mechanism for
+the sender if there's not an acknowledgement of the receipt and injection ... at some point the sender would just
+ask, hey, have you got my email?". He chose: build the election now (T-3359), then the sender's ladder (T-3358,
+P-19, with what it needs of P-17), and made "build the ruled design as designed" the focus anchor.
+What T-3359 builds, and what it changes in the earlier steps: (a) 6.13.4 becomes: a vacant or lapsed lease is taken,
+after the quiet period and the cooldown, by the sidecar of a ready, eligible agent, with the reason `election`; no
+prompt is involved. (b) The candidates announce themselves on `main-election:<project>` at the home hub and every
+sidecar computes the same winner from that log by the ruled order; the hub claim stays the mutual exclusion.
+(c) The holder's sidecar renews the lease while the holder's session shows evidence of a possible turn (READY, or
+busy with activity inside one lease length); a live sidecar with an ended, dead or stuck session renews nothing.
+This replaces "only the holder's human-initiated prompts renew it" (10.2.2 (b)); R-67.c is kept, because the renewal
+rests on the session's readiness and not on the sidecar being alive. (d) The human-prompt rules of 6.13.1 to 6.13.3
+stay for what they were ruled for: an automated prompt never takes or renews main, and a human prompt in another
+session takes main at once from a holder with no human prompt for the quiet period, which now includes an elected
+holder that never had one. (e) Until signed profiles exist (P-57), an agent is eligible when the operator's runme
+action has set the switch `<store>/election-on` at its sidecar, and every priority is 0, so the stable id decides.
+(f) With no ready, eligible agent the vacancy is reported once as `main-unassigned` (R-67.a "unassigned").
+Request: reword 6.13.4, 10.2.2 (b) and the lease drawing so; put T-3359 back into the map as its own unit before
+P-32, whose standing takeover tests then test this election; and replace CR-8.9 (c), the hand-over of role mail at a
+non-main agent, by "role mail waits for the main and follows the lease" once the election and P-19 are live.
 
 ## 15 Open questions and decisions only the operator can take
 

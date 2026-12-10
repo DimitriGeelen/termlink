@@ -31,6 +31,7 @@ pub mod activity;
 pub mod liveness;
 pub mod lease;
 pub mod forward;
+pub mod election;
 pub mod meter;
 pub mod mail_waiting;
 pub mod enckey;

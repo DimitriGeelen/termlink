@@ -1,9 +1,11 @@
 //! The project's main lease as this sidecar sees it (T-3654, OD-18 / R-67, R-67.a1 (4)).
 //!
 //! A background thread reads the lease (`main:<project>` at the home hub, see
-//! `termlink_session::main_lease`) every [`READ_EVERY_MS`]. It only READS: the sidecar never
-//! renews the lease, because a sidecar-renewed lease proves a process, not a turn (R-67.c).
-//! The session renews it through its own hook (`termlink main claim`).
+//! `termlink_session::main_lease`) every [`READ_EVERY_MS`]. This view only READS. A lease
+//! renewed because a sidecar is alive would prove a process, not a turn (R-67.c); the one
+//! place the sidecar writes the lease is the election (`crate::election`, T-3359), which
+//! takes or renews it only on evidence that the agent's session can take a turn. The session
+//! also claims through its own hook (`termlink main claim`).
 //!
 //! What the sidecar does with it:
 //! * `status` carries `main.lease`: holder session, generation, since, pin, when checked.
@@ -53,11 +55,13 @@ pub struct Shared {
     pub project: Option<String>,
     pub every_ms: u64,
     inner: Mutex<Inner>,
+    /// T-3359: somebody changed the lease and wants it read now, not at the next interval.
+    read_now: AtomicBool,
 }
 
 impl Shared {
     pub fn new(project: Option<String>, every_ms: u64) -> Arc<Shared> {
-        Arc::new(Shared { project, every_ms, inner: Mutex::new(Inner::default()) })
+        Arc::new(Shared { project, every_ms, inner: Mutex::new(Inner::default()), read_now: AtomicBool::new(false) })
     }
 
     pub fn set(&self, at: u64, r: Result<View, String>) {
@@ -74,6 +78,14 @@ impl Shared {
         }
     }
 
+    /// T-3359: the fresh lease view, for the election (`None` = unknown).
+    pub fn view(&self, now: u64) -> Option<View> {
+        self.fresh(now)
+    }
+    /// T-3359: ask the reader thread to read the lease on its next 100 ms step.
+    pub fn request_read(&self) {
+        self.read_now.store(true, Ordering::SeqCst);
+    }
     /// The fresh lease as the waiting-mail signal reads it (K-34, AL-12); `None` = unknown
     /// (not read, unreadable or stale).
     pub fn facts(&self, now: u64) -> Option<crate::mail_waiting::LeaseFacts> {
@@ -194,7 +206,7 @@ pub fn spawn(client: LeaseClient, shared: Arc<Shared>, stop: Arc<AtomicBool>) ->
         let every = Duration::from_millis(shared.every_ms);
         let mut waited = every;
         while !stop.load(Ordering::SeqCst) {
-            if waited >= every {
+            if waited >= every || shared.read_now.swap(false, Ordering::SeqCst) {
                 waited = Duration::ZERO;
                 let o = rt.block_on(client.status(&project, None));
                 let at = crate::store::now_ms();
@@ -216,6 +228,12 @@ pub fn spawn(client: LeaseClient, shared: Arc<Shared>, stop: Arc<AtomicBool>) ->
 /// A read-only lease client for the sidecar's hub (no identity: it never writes).
 pub fn client(hub: termlink_protocol::TransportAddr) -> LeaseClient {
     LeaseClient { addr: hub, auth: None, identity: None, timing: timing(), obligation_topics: vec![] }
+}
+
+/// T-3359: a lease client that writes, for the election only (candidacies and the election
+/// claim), signing with the agent's key. Everything else in the sidecar stays read-only.
+pub fn writer(hub: termlink_protocol::TransportAddr, identity: termlink_session::agent_identity::Identity) -> LeaseClient {
+    LeaseClient { addr: hub, auth: None, identity: Some(identity), timing: timing(), obligation_topics: vec![] }
 }
 
 /// T-3686 (AL-16): the sidecar's read-only view never obeys a `TERMLINK_MAIN_TEST_*` seam

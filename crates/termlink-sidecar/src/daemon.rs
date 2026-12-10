@@ -88,6 +88,7 @@ pub struct Running {
     sweeper: Option<std::thread::JoinHandle<()>>,
     liveness: Option<std::thread::JoinHandle<()>>,
     lease: Option<std::thread::JoinHandle<()>>,
+    elector: Option<std::thread::JoinHandle<()>>,
 }
 
 /// How often open attempts are swept, and how old one must be for the final check.
@@ -101,6 +102,9 @@ impl Drop for Running {
             let _ = t.join();
         }
         if let Some(t) = self.liveness.take() {
+            let _ = t.join();
+        }
+        if let Some(t) = self.elector.take() {
             let _ = t.join();
         }
         if let Some(t) = self.lease.take() {
@@ -295,6 +299,14 @@ pub fn start(cfg: &Config, store_root: &Path, runtime: &Path, home: &Path) -> Re
     deliverer.set_forward_gate(forwarder.gate());
     receiver.set_forward_gate(forwarder.gate());
     api_cfg.forwarder = Some(forwarder.clone());
+    // T-3359 (OD-18, R-67.a): the election of the project's main. OFF until `<store>/election-on` exists.
+    let election = main_project.as_ref().map(|_| {
+        let (_, settle) = crate::election::timings(store.mode());
+        let mut e = crate::election::Election::new(&cfg.agent, &crate::election::hostname(), store.clone());
+        e.settle_ms = settle;
+        Arc::new(e)
+    });
+    api_cfg.election = election.clone();
     // K-34 (T-3694, AL-13): no out-of-band channel exists yet (GP-11), so `oob: not available`.
     let mail_waiting = main_project
         .as_deref()
@@ -313,12 +325,23 @@ pub fn start(cfg: &Config, store_root: &Path, runtime: &Path, home: &Path) -> Re
             Some(m.spawn(hub, sweep_stop.clone()))
         }
     };
+    let main_project_for_election = main_project.clone();
     let lease = match main_project {
         None => None,
         Some(_) => Some(
             crate::lease::spawn(crate::lease::client(cfg.hub.clone()), lease_shared.clone(), sweep_stop.clone())
                 .map_err(|e| format!("lease runtime: {e}"))?,
         ),
+    };
+    let elector = match (&main_project_for_election, &election) {
+        (Some(project), Some(e)) => {
+            let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().map_err(|e| format!("election runtime: {e}"))?;
+            let client = crate::lease::writer(cfg.hub.clone(), load_identity(cfg, production)?);
+            let ops = crate::election::HubOps { client, project: project.clone(), rt };
+            let (every, _) = crate::election::timings(store.mode());
+            Some(crate::election::spawn(e.clone(), ops, lease_shared.clone(), meter.clone(), every, sweep_stop.clone()))
+        }
+        _ => None,
     };
     // Decide attempts whose finalizer never ran or died (B13).
     let tick_beat = Arc::new(std::sync::atomic::AtomicU64::new(crate::store::now_ms()));
@@ -376,7 +399,7 @@ pub fn start(cfg: &Config, store_root: &Path, runtime: &Path, home: &Path) -> Re
         let r = receiver.clone();
         Box::new(move || r.last_beat_ms())
     };
-    Ok(Running { store, sender, deliverer, forwarder, _receiver: receiver, api, mail_waiting, lease_view: lease_shared, receiver_beat, tick_beat, sweep_stop, sweeper: Some(sweeper), liveness, lease })
+    Ok(Running { store, sender, deliverer, forwarder, _receiver: receiver, api, mail_waiting, lease_view: lease_shared, receiver_beat, tick_beat, sweep_stop, sweeper: Some(sweeper), liveness, lease, elector })
 }
 
 /// One meter tick as the daemon runs it (AL-3, AL-5, AL-8). T-3772: session
