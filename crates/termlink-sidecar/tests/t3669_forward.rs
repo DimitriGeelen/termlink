@@ -1036,6 +1036,45 @@ fn t3358_no_action_is_an_answer_the_sender_sees_and_it_ends_the_chase() {
     assert!(w.y.sender.no_action(&conv2, &id2, "x").is_err());
 }
 
+/// T-3358, field finding 2026-12-10: the SENDER holds main. Role mail it sends to another agent
+/// of its project is forwarded back to it and handed over at its own sidecar. No peer reports
+/// that hand-over, so the ladder must read its own record, or it chases a delivered message.
+#[test]
+fn t3358_mail_forwarded_back_to_the_sending_main_ends_the_chase_at_its_own_hand_over() {
+    use termlink_sidecar::deadline::Deadlines;
+    let w = world();
+    lease_on(&[&w.y, &w.s], "fx-s", 4);
+    on(&w.y);
+    std::fs::write(w.s.store.dir().join(termlink_sidecar::send::LADDER_ON_FLAG), b"").unwrap();
+    let (conv, id) = send_to_y(&w, "to my project's other agent");
+    assert_eq!(w.y.fwd.tick(now_ms()).forwarded, vec![id.clone()], "Y is not main: forwarded to the main, which is the sender");
+    assert!(matches!(w.s.rx.pass(), PassResult::CaughtUp { .. }));
+    let dl = Deadlines::R44E;
+    // stored at the sender's own sidecar, not yet handed over: still chased
+    let rep = w.s.sender.resend_overdue(now_ms() + 80_000, &dl);
+    assert!(rep.released.is_empty() && rep.resent == vec![id.clone()], "{rep:?}");
+    // handed over to the sender's own session, proven by its transcript
+    let f = w.s.d.pull("S-main", "post-tool-use", Some("t1")).unwrap();
+    assert_eq!(frame_ids(&f), vec![id.clone()]);
+    let Pulled::Frame { frame, .. } = f else { unreachable!() };
+    let transcript = w.e.root().join("s.jsonl");
+    std::fs::write(
+        &transcript,
+        format!(
+            "{}\n{}\n",
+            json!({"type": "attachment", "attachment": {"type": "hook_additional_context", "content": [frame.text], "toolUseID": "t1"}}),
+            json!({"type": "assistant", "message": {"content": [{"type": "text", "text": "next"}]}})
+        ),
+    )
+    .unwrap();
+    w.s.d.register_session("S-main", &transcript).unwrap();
+    w.s.d.sweep(now_ms(), u64::MAX);
+    assert_eq!(count(&w.s, &conv, &id, "HANDED_OVER"), 1);
+    let rep = w.s.sender.resend_overdue(now_ms() + 10 * 60_000, &dl);
+    assert_eq!(rep.released, vec![id.clone()], "its own hand-over ends the chase: {rep:?}");
+    assert!(rep.resent.is_empty());
+}
+
 /// The forward-post fault seam is per thread; a test that arms it disarms on drop even when it fails.
 struct FaultGuard;
 impl Drop for FaultGuard {

@@ -1064,10 +1064,11 @@ impl Inner {
         let at = wire::STAGE_ORDER.iter().position(|s| *s == "HANDED_OVER").unwrap_or(2);
         let me = self.cfg.identity.fingerprint();
         self.store.chain_lines(conv).unwrap_or_default().iter().any(|l| {
-            l.msg_id == msg_id
-                && l.peer_ts_ms.is_some()
-                && l.sender != me
-                && (l.event == wire::ACKNOWLEDGED_NO_ACTION || wire::STAGE_ORDER.iter().position(|s| *s == l.event).is_some_and(|r| r >= at))
+            let reached = l.event == wire::ACKNOWLEDGED_NO_ACTION || wire::STAGE_ORDER.iter().position(|s| *s == l.event).is_some_and(|r| r >= at);
+            // a peer's report; or this sidecar's own line, when the message came back to the
+            // sender's own agent (field finding 2026-12-10: the sender held main, the recipient
+            // forwarded the role mail to it, and it was handed over here; no peer ever reports that)
+            l.msg_id == msg_id && reached && ((l.peer_ts_ms.is_some() && l.sender != me) || (l.peer_ts_ms.is_none() && l.sender == me))
         })
     }
 
