@@ -5,6 +5,7 @@
 //! |---|---|---|
 //! | `send --to A --to-instance I --conv C --body B [--priority N]` | send | `send` |
 //! | `reply --conv C --in-reply-to ID --body B` | send | `reply` |
+//! | `no-action --conv C --msg-id ID [--why T]` | send | `no-action` (T-3358, R-28: the explicit "no action needed" answer) |
 //! | `status [--msg-id ID] [--conv C] [--json]` | status | `status` |
 //!
 //! The send socket is `$TERMLINK_SIDECAR_SOCKET` (the same variable the hooks
@@ -42,6 +43,7 @@ const TIMEOUT: Duration = Duration::from_secs(20);
 fn usage() -> i32 {
     eprintln!("usage: termlink-sidecar send --to <agent|main> [--to-instance <instance>] [--conv <conv>] --body <text> [--priority <n>]");
     eprintln!("       termlink-sidecar reply --conv <conv> --in-reply-to <msg_id> --body <text>");
+    eprintln!("       termlink-sidecar no-action --conv <conv> --msg-id <msg_id> [--why <text>]   (answer: no action needed)");
     eprintln!("       termlink-sidecar status [--msg-id <id>] [--conv <conv>] [--json]");
     eprintln!("       termlink-sidecar peek [--from <offset>] [--limit <n>] [--json]   (own inbox, signed read, changes nothing)");
     eprintln!("       termlink-sidecar admin held [--body] | allow|deny --key <fingerprint> --why <text> | drain|undrain --why <text> | attention [--since N] | owed | delivery off|on --why <text> [--all [--list FILE]] | forward-settle --msg-id <id> --as forwarded|local --why <text>  [--socket <admin socket>]");
@@ -261,6 +263,13 @@ pub fn main_client(verb: &str, args: &[&str]) -> i32 {
                 r["priority"] = json!(n);
             }
             (send_socket(), r)
+        }
+        // T-3358 (R-28): the explicit "no action needed" answer.
+        "no-action" => {
+            let (Some(conv), Some(id)) = (get("conv"), get("msg-id")) else {
+                return usage();
+            };
+            (send_socket(), json!({"op": "no-action", "conv": conv, "msg_id": id, "why": get("why").unwrap_or_default()}))
         }
         "reply" => {
             let (Some(conv), Some(irt), Some(body)) = (get("conv"), get("in_reply_to"), get("body")) else {

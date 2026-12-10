@@ -87,6 +87,8 @@ fn op_spec(op: &str) -> Option<(Scope, &'static [&'static str])> {
     Some(match op {
         "send" => (Scope::Send, &["to", "to_instance", "conv", "body", "priority", "session"]),
         "reply" => (Scope::Send, &["conv", "in_reply_to", "body", "session"]),
+        // T-3358 (R-28): the agent's explicit "no action needed" for a message stored here.
+        "no-action" => (Scope::Send, &["conv", "msg_id", "why", "session"]),
         // P-2 (CR-6.24): the hooks' `boot_id` and `mono_ns` order the call in the meter.
         "pull" => (Scope::Send, &["session", "hook", "tool_use_id", "boot_id", "mono_ns"]),
         "claim" => (Scope::Send, &["msg_id"]),
@@ -579,6 +581,7 @@ fn dispatch_inner(req: &Value, scope: Scope, store: &Store, agent: &str, hub_id:
             ready(obj, ctx.deliverer)
         }
         "reply" => bound_send(metered_send(reply(obj, sender), obj, ctx.meter), obj, ctx.deliverer, store),
+        "no-action" => no_action(obj, sender),
         _ => err(
             "not-implemented",
             &format!("op {op:?} is not served yet"),
@@ -730,6 +733,20 @@ fn ready(obj: &serde_json::Map<String, Value>, d: Option<&Deliverer>) -> Value {
     match d.mark_ready(session, crate::store::now_ms()) {
         Ok(()) => json!({"ok": true, "ready": true}),
         Err(e) => err("io", &format!("cannot record the session: {e}"), "the hook fails open; mail waits for the next tool call"),
+    }
+}
+
+fn no_action(obj: &serde_json::Map<String, Value>, sender: Option<&Sender>) -> Value {
+    let Some(sender) = sender else {
+        return err("not-configured", "this sidecar has no send path configured", "start it with a hub address and a hub id");
+    };
+    let text = |k: &str| obj.get(k).and_then(Value::as_str);
+    let (Some(conv), Some(msg_id)) = (text("conv"), text("msg_id")) else {
+        return err("bad-request", "no-action needs conv and msg_id", "{\"op\":\"no-action\",\"conv\":...,\"msg_id\":...,\"why\":...}");
+    };
+    match sender.no_action(conv, msg_id, text("why").unwrap_or("")) {
+        Ok(first) => json!({"ok": true, "conv": conv, "msg_id": msg_id, "stage": crate::wire::ACKNOWLEDGED_NO_ACTION, "recorded": if first { "now" } else { "before" }}),
+        Err(e) => err(e.code(), &e.to_string(), "nothing was recorded; answer only a message stored here that was not replied to"),
     }
 }
 

@@ -456,6 +456,12 @@ impl Sender {
         })
     }
 
+    /// T-3358 (R-28): answer `conv/msg_id` with "no action needed". `Ok(true)` when this call
+    /// recorded it, `Ok(false)` when it was recorded before (reported to the sender again).
+    pub fn no_action(&self, conv: &str, msg_id: &str, why: &str) -> Result<bool, SendError> {
+        self.inner.no_action(conv, msg_id, why)
+    }
+
     /// Messages still in the outbox.
     pub fn outbox_len(&self) -> u64 {
         self.inner.queue.size().unwrap_or(0)
@@ -1058,8 +1064,63 @@ impl Inner {
         let at = wire::STAGE_ORDER.iter().position(|s| *s == "HANDED_OVER").unwrap_or(2);
         let me = self.cfg.identity.fingerprint();
         self.store.chain_lines(conv).unwrap_or_default().iter().any(|l| {
-            l.msg_id == msg_id && l.peer_ts_ms.is_some() && l.sender != me && wire::STAGE_ORDER.iter().position(|s| *s == l.event).is_some_and(|r| r >= at)
+            l.msg_id == msg_id
+                && l.peer_ts_ms.is_some()
+                && l.sender != me
+                && (l.event == wire::ACKNOWLEDGED_NO_ACTION || wire::STAGE_ORDER.iter().position(|s| *s == l.event).is_some_and(|r| r >= at))
         })
+    }
+
+    /// T-3358 (R-28): the agent answers a message stored here with "no action needed". Records
+    /// ACKNOWLEDGED_NO_ACTION on this side's chain, once, and reports it to the sender, so the
+    /// message is owed by nobody. Refused for a message that is not stored here, was refused,
+    /// or was already replied to. Saying it twice changes nothing and is not an error.
+    fn no_action(&self, conv: &str, msg_id: &str, why: &str) -> Result<bool, SendError> {
+        let lines = self.store.chain_lines(conv).map_err(|e| SendError::Store(e.to_string()))?;
+        let own = |ev: &str| lines.iter().any(|l| l.event == ev && l.peer_ts_ms.is_none() && l.msg_id == msg_id);
+        let st = lines
+            .iter()
+            .find(|l| l.event == "STORED" && l.peer_ts_ms.is_none() && l.msg_id == msg_id)
+            .ok_or_else(|| SendError::BadRequest(format!("{conv}/{msg_id} is not a message stored here")))?;
+        if own("REFUSED") {
+            return Err(SendError::BadRequest(format!("{conv}/{msg_id} was refused; it cannot be answered")));
+        }
+        if own("REPLIED") {
+            return Err(SendError::BadRequest(format!("{conv}/{msg_id} was already replied to")));
+        }
+        let (_, payload) = self.store.read_record(conv, st.seq, msg_id).map_err(|e| SendError::Store(e.to_string()))?;
+        let orig = wire::parse_payload(&payload).map_err(|e| SendError::Store(format!("stored original: {e}")))?;
+        let short: String = why.chars().filter(|c| !c.is_control()).take(120).collect();
+        let extra = crate::store::LineExtra { reason: (!short.is_empty()).then(|| format!("why={short}")), ..Default::default() };
+        let (id, sender) = (msg_id.to_owned(), st.sender.clone());
+        let first = self
+            .store
+            .append_event_unless(conv, wire::ACKNOWLEDGED_NO_ACTION, msg_id, &st.sender, &st.digest, extra, move |ls| {
+                ls.iter().any(|l| l.event == wire::ACKNOWLEDGED_NO_ACTION && l.peer_ts_ms.is_none() && l.msg_id == id && l.sender == sender)
+            })
+            .map_err(|e| SendError::Store(format!("ACKNOWLEDGED_NO_ACTION not recorded: {e}")))?
+            .is_some();
+        let at = self
+            .store
+            .chain_lines(conv)
+            .ok()
+            .and_then(|ls| ls.into_iter().find(|l| l.event == wire::ACKNOWLEDGED_NO_ACTION && l.peer_ts_ms.is_none() && l.msg_id == msg_id))
+            .and_then(|l| l.ts_ms)
+            .unwrap_or_else(crate::store::now_ms);
+        let stage = wire::Stage {
+            from: self.cfg.identity.fingerprint().to_owned(),
+            from_agent: self.cfg.agent.clone(),
+            to_agent: orig.from_agent.clone(),
+            conv: conv.to_owned(),
+            msg_id: msg_id.to_owned(),
+            stage: wire::ACKNOWLEDGED_NO_ACTION.into(),
+            ts_ms: at as i64,
+            chain_head: self.store.chain_head(conv).unwrap_or_default(),
+            detail: None,
+        };
+        // reported again when said again: the first report may be the one that was lost
+        self.post_stage(&orig.from_agent, &stage)?;
+        Ok(first)
     }
 
     /// T-3358: one pass of the ladder over every held message.

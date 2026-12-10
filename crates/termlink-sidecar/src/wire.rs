@@ -33,7 +33,7 @@ pub const STAGE_ORDER: [&str; 4] = ["RECEIVED", "STORED", "HANDED_OVER", "REPLIE
 /// stored message not handed over, or a handed-over one not answered, while the
 /// recipient's agent is ready. They are not stages of the order above; each is
 /// recorded once.
-pub const NOTICES: [&str; 8] = [
+pub const NOTICES: [&str; 9] = [
     "HELD",
     "ADMITTED",
     "DENIED",
@@ -45,7 +45,14 @@ pub const NOTICES: [&str; 8] = [
     // a receiver that no longer holds main tells the forwarder, and the sender for its record.
     crate::forward::VIA,
     crate::forward::FORWARD_STALE,
+    // T-3358 (R-28, OD-8 B): the recipient's agent answered "no action needed". The other
+    // terminal outcome beside REPLIED; it has no place in the forward-only order above
+    // because it replaces REPLIED, so it travels as a record of its own, once.
+    ACKNOWLEDGED_NO_ACTION,
 ];
+
+/// T-3358 (R-28): the terminal stage an agent sets by saying "no action".
+pub const ACKNOWLEDGED_NO_ACTION: &str = "ACKNOWLEDGED_NO_ACTION";
 
 /// T-3669: the optional `detail` of a stage record (only VIA and FORWARD_STALE carry one): a
 /// few `key=value` words. Plain characters only, at most 160 bytes: it is another agent's text

@@ -998,6 +998,44 @@ fn t3358_a_resent_copy_is_answered_with_the_hand_over_and_not_handed_over_twice(
     assert_eq!(after.iter().filter(|s| *s == "STORED").count(), 2, "{after:?}");
 }
 
+/// T-3358 (R-28): the receiving agent answers "no action needed". The sender sees the terminal
+/// stage, stops chasing, and the message is owed by nobody; a silent agent stays owed (E-123).
+#[test]
+fn t3358_no_action_is_an_answer_the_sender_sees_and_it_ends_the_chase() {
+    use termlink_sidecar::deadline::Deadlines;
+    use termlink_sidecar::meter::owed_view;
+    let w = world();
+    lease_on(&[&w.y, &w.x], "fx-y", 3);
+    std::fs::write(w.s.store.dir().join(termlink_sidecar::send::LADDER_ON_FLAG), b"").unwrap();
+    let (conv, id) = send_to_y(&w, "for your information");
+    let (conv2, id2) = send_to_y(&w, "the agent stays silent on this one");
+    let dl = Deadlines::R44E;
+    let owed_by_peers = |w: &World| owed_view(&w.s.store, now_ms(), dl.answer(false))["by_peers"].as_u64().unwrap();
+    assert_eq!(owed_by_peers(&w), 2, "both are owed an answer");
+
+    // not a message stored here; and the real one, twice
+    assert!(w.y.sender.no_action(&conv, "ffffffffffffffffffffffffffffffff", "x").is_err());
+    assert!(w.y.sender.no_action(&conv, &id, "read; nothing to do\nsecond line").unwrap());
+    assert!(!w.y.sender.no_action(&conv, &id, "again").unwrap(), "said before: recorded once");
+    assert_eq!(count(&w.y, &conv, &id, wire::ACKNOWLEDGED_NO_ACTION), 1);
+    let why = w.y.store.chain_lines(&conv).unwrap().into_iter().find(|l| l.event == wire::ACKNOWLEDGED_NO_ACTION).and_then(|l| l.reason);
+    assert_eq!(why.as_deref(), Some("why=read; nothing to dosecond line"), "the reason is kept on one line");
+
+    w.y.sender.pump();
+    assert!(matches!(w.s.rx.pass(), PassResult::CaughtUp { .. }));
+    let seen: Vec<(String, String)> = peer_lines(&w.s, &conv, &id, wire::ACKNOWLEDGED_NO_ACTION);
+    assert_eq!(seen.len(), 1, "the sender's record shows the answer once, although it was reported twice: {seen:?}");
+    assert_eq!(owed_by_peers(&w), 1, "only the silent one is still owed");
+    // the chase: the answered message is released, the silent one is re-sent on its ladder
+    let rep = w.s.sender.resend_overdue(now_ms() + 80_000, &dl);
+    assert_eq!(rep.released, vec![id.clone()], "{rep:?}");
+    assert_eq!(rep.resent, vec![id2.clone()], "stored at Y, never handed over, never answered: {rep:?}");
+    let _ = conv2;
+    // a message that was replied to cannot be turned into "no action" afterwards
+    w.y.sender.reply(&conv2, &id2, "on it").unwrap();
+    assert!(w.y.sender.no_action(&conv2, &id2, "x").is_err());
+}
+
 /// The forward-post fault seam is per thread; a test that arms it disarms on drop even when it fails.
 struct FaultGuard;
 impl Drop for FaultGuard {
