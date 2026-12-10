@@ -271,6 +271,9 @@ fn e32_role_mail_is_forwarded_once_and_handed_over_only_at_the_main() {
     assert!(t.forwarded.is_empty(), "hop rule: {t:?}");
     assert!(t.not_forwarded.iter().any(|(i, why)| i == &id2 && why.contains("arrived as a forward")), "{t:?}");
     assert!(inbox(&w, "fx-y", wire::FORWARD_TYPE).is_empty(), "nothing bounced back to Y");
+    // ... and it is not left waiting for a forwarder that will never move it: X, although no longer
+    // main and with forwarding on, hands the forward it accepted to its own session
+    assert_eq!(frame_ids(&w.x.d.pull("S-x", "post-tool-use", Some("t3")).unwrap()), vec![id2], "delivered at the agent that accepted it");
     let _ = conv2;
 }
 
@@ -827,13 +830,14 @@ fn e143_a_double_hand_over_and_a_forward_without_via_are_shown() {
     termlink_sidecar::store::arm(termlink_sidecar::store::Step::AppendChain);
     let _ = w.y.fwd.tick(now_ms());
     assert!(!w.y.store.attention_entries().iter().any(|l| l.contains("forward-without-via")), "not shown before it is overdue");
+    // the bound is five minutes, stated here and not taken from the code under test
     termlink_sidecar::store::arm(termlink_sidecar::store::Step::AppendChain);
-    let _ = w.y.fwd.tick(now_ms() + forward::VIA_OVERDUE_MS + 1_000);
+    let _ = w.y.fwd.tick(now_ms() + 6 * 60 * 1000);
     termlink_sidecar::store::disarm();
     let shown: Vec<String> = w.y.store.attention_entries().into_iter().filter(|l| l.contains("forward-without-via")).collect();
     assert!(shown.len() == 1 && shown[0].contains(&id2), "{shown:?}");
     // once the chain takes the line again the notice is recorded and nothing new is shown
-    let _ = w.y.fwd.tick(now_ms() + forward::VIA_OVERDUE_MS + 2_000);
+    let _ = w.y.fwd.tick(now_ms() + 7 * 60 * 1000);
     assert_eq!(count(&w.y, &conv2, &id2, forward::VIA), 1);
 }
 
