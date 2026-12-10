@@ -429,17 +429,66 @@ impl Ledger for StoreLedger {
 /// and in both cases it is not ended (REFUSED, DEAD, or older than the R-44.e
 /// "not answered" deadline). Receipts and notices are other events: never `m`.
 pub fn owed_in(lines: &[crate::store::ChainLine], now_ms: u64, answer_ms: u64) -> bool {
+    !owed_list_in(lines, now_ms, answer_ms).is_empty()
+}
+
+/// One owed answer (T-3358, K-12).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Owed {
+    pub msg_id: String,
+    /// `true`: handed over to this agent, this agent owes the answer. `false`: sent by this
+    /// agent, the peer owes it.
+    pub by_me: bool,
+    /// When it was handed over (by_me) or sent (by the peer), ms.
+    pub since_ms: Option<u64>,
+}
+
+/// T-3358 (K-12): the owed list of one conversation. The SAME computation as [`owed_in`]
+/// (06 answer 4.4: "one function, two readers, so that the two never disagree"): `owed_in` is
+/// "this list is not empty".
+pub fn owed_list_in(lines: &[crate::store::ChainLine], now_ms: u64, answer_ms: u64) -> Vec<Owed> {
     let own = |l: &crate::store::ChainLine| l.peer_ts_ms.is_none();
     let ended = |m: &str, since: Option<u64>| {
         lines.iter().any(|l| l.msg_id == m && ENDS.contains(&l.event.as_str())) || since.is_some_and(|t| now_ms.saturating_sub(t) > answer_ms)
     };
-    let handed = lines.iter().filter(|l| l.event == crate::deliver::HANDED_OVER && own(l)).any(|h| {
-        !lines.iter().any(|l| own(l) && l.msg_id == h.msg_id && ANSWERS.contains(&l.event.as_str())) && !ended(&h.msg_id, h.ts_ms)
-    });
-    handed
-        || lines.iter().filter(|l| l.event == "SENT" && own(l)).any(|s| {
-            !lines.iter().any(|l| !own(l) && l.msg_id == s.msg_id && ANSWERS.contains(&l.event.as_str())) && !ended(&s.msg_id, s.ts_ms)
-        })
+    let mut out: Vec<Owed> = vec![];
+    for h in lines.iter().filter(|l| l.event == crate::deliver::HANDED_OVER && own(l)) {
+        if !lines.iter().any(|l| own(l) && l.msg_id == h.msg_id && ANSWERS.contains(&l.event.as_str())) && !ended(&h.msg_id, h.ts_ms) && !out.iter().any(|o| o.by_me && o.msg_id == h.msg_id) {
+            out.push(Owed { msg_id: h.msg_id.clone(), by_me: true, since_ms: h.ts_ms });
+        }
+    }
+    for s in lines.iter().filter(|l| l.event == "SENT" && own(l)) {
+        if !lines.iter().any(|l| !own(l) && l.msg_id == s.msg_id && ANSWERS.contains(&l.event.as_str())) && !ended(&s.msg_id, s.ts_ms) && !out.iter().any(|o| !o.by_me && o.msg_id == s.msg_id) {
+            out.push(Owed { msg_id: s.msg_id.clone(), by_me: false, since_ms: s.ts_ms });
+        }
+    }
+    out
+}
+
+/// T-3358 (K-12, E-89): `owed` for `status`: every owed answer over all conversations of this
+/// store, computed now, never stored.
+pub fn owed_view(store: &crate::store::Store, now_ms: u64, answer_ms: u64) -> Value {
+    let mut by_me = vec![];
+    let mut by_peer = vec![];
+    let mut unreadable = 0u64;
+    for conv in store.conversations() {
+        let Ok(lines) = store.chain_lines(&conv) else {
+            unreadable += 1;
+            continue;
+        };
+        for o in owed_list_in(&lines, now_ms, answer_ms) {
+            let row = json!({"conv": conv, "msg_id": o.msg_id, "since_ms": o.since_ms, "age_s": o.since_ms.map(|t| now_ms.saturating_sub(t) / 1000)});
+            if o.by_me { by_me.push(row) } else { by_peer.push(row) }
+        }
+    }
+    json!({
+        "answer_deadline_s": answer_ms / 1000,
+        "by_this_agent": by_me.len(),
+        "by_peers": by_peer.len(),
+        "conversations_unreadable": unreadable,
+        "this_agent_owes": by_me,
+        "peers_owe": by_peer,
+    })
 }
 
 /// A ledger that cannot be read (tests, and a sidecar without a store).

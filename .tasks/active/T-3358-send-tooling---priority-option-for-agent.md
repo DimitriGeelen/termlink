@@ -26,7 +26,7 @@ depends_on: [T-3705]
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-10-06T10:14:38Z
-last_update: 2026-12-10T17:31:04Z
+last_update: 2026-12-10T17:33:31Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -234,6 +234,30 @@ bash tests/send-priority-fixtures.sh
 -->
 
 ## Decisions
+
+### 2026-12-10 — built before P-17 on the operator's ruling; what the ladder chases, and two points where the design texts differ
+- **Operator ruling (2026-12-10, option A):** after the election (T-3359), build the sender's ladder, with what it
+  needs of P-17. His words: "there's a retry mechanism for the sender if there's not an acknowledgement of the receipt
+  and injection, right? So at some point the sender would just ask, hey, have you got my email?" Of P-17 only the
+  jitter and the early re-send refusal (AL-24 `resend`, E-54) are built here; the sender window and the receiver
+  quotas stay P-17 (T-3705).
+- **Chose: the ladder re-sends until the recipient reports HANDED_OVER (or REPLIED), not until STORED and not until
+  an answer.** Why: it is what the operator said ("receipt and injection"), and the design texts differ: AL-37 and
+  E-89 say "re-sent on each rung until answered or ended by its deadline"; the owed rule (06 4.4) ends a message at
+  its "not answered" deadline (1 h, 5 min urgent); R-30 has rungs up to a year and R-30.a3 says polling continues
+  behind the state label. Read together: as long as the mail has not reached the agent, the sender keeps asking, to
+  the end of the ladder; once it was handed over, whether the agent answers is the owed list's and the answer
+  deadline's business (STUCK "not answered"), not a reason to re-send. **The operator may overrule this reading**
+  (the alternative: keep re-sending after the hand-over until REPLIED or the answer deadline).
+- **Rejected:** releasing at STORED as T-3461 does (mail stored at a sidecar whose agent never gets it would not be
+  chased: the case the operator named); re-sending for years after a hand-over (duplicates at an agent that already
+  has the message).
+- **Discrepancy reported, not resolved:** R-30.a2 lists 37 poll moments for the urgent ladder and says "43 polls".
+  The listed moments are built (`ladder::URGENT_MOMENTS`). Which is meant is a question for the requirements.
+- **Chose: behind its own switch `<store>/ladder-on`** (the plan's rollback line for P-19: "ladders off; the field
+  stays"). Without it the T-3461 re-send is unchanged.
+- **Chose: the receiver answers a re-sent copy with every later stage it reached** (HANDED_OVER, REPLIED), so a lost
+  receipt cannot make a sender chase a delivered message to the end of its ladder.
 
 ### 2026-11-12 — plan G-0
 - **Chose:** confirm and extend as proposed in plan 08 v0.3 section 7.1 (approved by the operator 2026-11-12, ruling A with PD-2, recorded in T-3357): this task is unit P-19 and grows from `--priority` to all of B-9 (ladders as sidecar code, owed list, answer deadline).

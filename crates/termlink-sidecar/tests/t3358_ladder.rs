@@ -240,3 +240,46 @@ fn a_receiver_answers_a_resent_copy_with_the_later_stages_it_reached() {
     store.append_event_unless("k-7", "HANDED_OVER", "m3", &from, "d", LineExtra { peer_ts_ms: Some(1), ..Default::default() }, |_| false).unwrap();
     assert!(reached("m3").is_empty());
 }
+
+/// E-89 / E-123: the owed list names every message that waits for an answer, on both sides, and
+/// is the same computation as the one-bit owed rule. A hand-over is not an answer.
+#[test]
+fn e89_the_owed_list_names_each_unanswered_message_and_agrees_with_the_owed_rule() {
+    use termlink_sidecar::meter::{owed_in, owed_list_in, owed_view};
+    let e = Estate::create().unwrap();
+    let store = Store::open(&e.store_root(), "agent-a").unwrap();
+    let me = e.identity("a").unwrap().fingerprint().to_owned();
+    let peer = e.identity("b").unwrap().fingerprint().to_owned();
+    let t0 = now_ms();
+    let own = |conv: &str, ev: &str, id: &str, by: &str| {
+        store.append_event_unless(conv, ev, id, by, "d", LineExtra::default(), |_| false).unwrap();
+    };
+    let from_peer = |conv: &str, ev: &str, id: &str| {
+        store.append_event_unless(conv, ev, id, &peer, "d", LineExtra { peer_ts_ms: Some(now_ms()), ..Default::default() }, |_| false).unwrap();
+    };
+    // c1: this agent sent m1; the peer handed it over and never answered (the silent agent of E-123)
+    own("c1", "SENT", "m1", &me);
+    from_peer("c1", "HANDED_OVER", "m1");
+    // c2: m2 was handed over to this agent, which has not answered; m3 was, and it replied
+    own("c2", "HANDED_OVER", "m2", &peer);
+    own("c2", "HANDED_OVER", "m3", &peer);
+    own("c2", "REPLIED", "m3", &peer);
+    // c3: this agent sent m4 and the peer replied: nothing owed
+    own("c3", "SENT", "m4", &me);
+    from_peer("c3", "REPLIED", "m4");
+    let now = t0 + 60_000;
+    let list = |c: &str| owed_list_in(&store.chain_lines(c).unwrap(), now, DL.answer(false));
+    assert_eq!(list("c1").iter().map(|o| (o.msg_id.as_str(), o.by_me)).collect::<Vec<_>>(), [("m1", false)], "handed over is not answered");
+    assert_eq!(list("c2").iter().map(|o| (o.msg_id.as_str(), o.by_me)).collect::<Vec<_>>(), [("m2", true)]);
+    assert!(list("c3").is_empty());
+    for c in ["c1", "c2", "c3"] {
+        assert_eq!(owed_in(&store.chain_lines(c).unwrap(), now, DL.answer(false)), !list(c).is_empty(), "{c}: the two readers agree");
+    }
+    let v = owed_view(&store, now, DL.answer(false));
+    assert_eq!((v["by_this_agent"].as_u64(), v["by_peers"].as_u64()), (Some(1), Some(1)), "{v}");
+    assert_eq!(v["this_agent_owes"][0]["msg_id"], "m2");
+    assert_eq!(v["peers_owe"][0]["msg_id"], "m1");
+    // past the answer deadline a message is ended for the owed list (it shows as STUCK "not answered" instead)
+    let late = owed_view(&store, t0 + DL.answer(false) + 120_000, DL.answer(false));
+    assert_eq!((late["by_this_agent"].as_u64(), late["by_peers"].as_u64()), (Some(0), Some(0)), "{late}");
+}
