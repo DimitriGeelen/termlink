@@ -6,10 +6,10 @@ description: >
   with a durable generation, quiet period and cooldown, operator pin, vacancy to the
   operator, visible holder and audited override.
 
-status: captured
+status: started-work
 workflow_type: build
 owner: agent
-horizon: later
+horizon: now
 tags: [arc:arc-011]
 arc_id: arc-011
 components: []
@@ -25,7 +25,7 @@ related_tasks: [T-3344, T-3357, T-3654, T-3694, T-3730]
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-10-06T10:14:53Z
-last_update: 2026-10-28T17:21:03Z
+last_update: 2026-12-10T16:01:24Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -78,28 +78,79 @@ bvp_scores_proposed:
       D2=0 (no-signal); D3=0 (no-signal); D4=3 (body:portability-abstraction); F-RECALL=2
       (body:lightly-promoted); F-ORCH=0 (no-signal)'
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-10T16:00:38Z'
+    estimator: bvp-estimator-v1-heuristic
+    scores:
+      AS_DELIVERY_TRUTH: 3
+      AS_FAILURE_SURFACED: 3
+      AS_OPERATOR_SIMPLICITY: 0
+      D1: 0
+      D2: 0
+      D3: 0
+      D4: 3
+      F-TRUST: 0
+      F-SURFACE: 0
+      F-CONV-RECALL: 0
+    rationale: 'AS_DELIVERY_TRUTH=3 (L3:path=crates/termlink-sidecar/src/*.rs~crates/termlink-sidecar/src/book.rs);
+      AS_FAILURE_SURFACED=3 (L1:keyword=message loss,L3:keyword=needs-attention);
+      AS_OPERATOR_SIMPLICITY=0 (L0: no signal); D1=0 (no-signal); D2=0 (no-signal);
+      D3=0 (no-signal); D4=3 (body:portability-abstraction); F-TRUST=0 (L0: no signal);
+      F-SURFACE=0 (L0: no signal); F-CONV-RECALL=0 (L0: no signal)'
+    rubric_sha: e4a00f38e801
+    driver_set: product
 ---
 
 # T-3359: Role 'main': readiness-gated fenced lease at the home hub (OD-18)
 
 ## Context
 
-OD-18 ruling (log OD-18 point 3; review docs/reports/T-3344-od18-review/). Hub claims with leases exist (T-2019, T-2046) without a generation. Related: T-2455 (lease expiry on wall clock). Durations from step 4. Ruling summary: docs/reports/T-3344-step1-rulings-summary.md. Do not start before the step-8 plan confirms scope.
+**Background / trigger:** The operator ruled on 2026-10-06 (OD-18, requirement R-67.a) that a project has one main
+agent and that, when it has none, the next ready agent becomes main by a fixed rule run in code at the home hub, with
+no AI agent and no person on that path. On 2026-12-10 he found that this was never built: "The election doesn't need a
+human prompt. That's silly. We also discussed how to do that." and chose option A: build the election now, then the
+sender's ladder (T-3358). What is built is the interim lease of T-3654 plus the tightening of plan unit P-4
+(architecture 6.13): a lapsed lease "stays LAPSED until a human prompt claims it". The plan (v0.4) recorded P-4 as
+"proposes superseding T-3359", which is how the election dropped out of the build order.
 
-Arc: arc-011. Rulings summary: `docs/reports/T-3344-step1-rulings-summary.md`.
+**Problem / hypothesis:** With nobody typing in any session of a project, no session becomes main. Role mail then
+waits, or (after T-3669) is handed over at a non-main agent as a fallback, which is the very thing the one-main
+protocol exists to prevent. The rule that only a human prompt renews or takes the lease was meant to stop a forgotten
+session from keeping main through automated prompts; the design already answers that differently: the lease is gated
+on readiness (the adapter reports READY, and a real hand-over or an idle readiness check succeeds), never on a
+heartbeat.
+
+**Goal:** When the main lease of a project is vacant or lapsed, the next ready, eligible agent takes it without a
+human prompt, by the ruled order (operator pin, else healthy incumbent, else priority, reachability, stable id), and
+keeps it only while it stays ready. A human prompt remains a way to move main to the session the operator is using;
+the pin is unchanged.
+
+**Expected outcome:** A project whose main has gone away gets a new main within the lapse and quiet period with no
+person present; role mail waiting at any agent of the project then reaches that main; role mail is never handed over
+at a non-main agent because "no main" has become a short, bounded state.
+
+OD-18 ruling (log OD-18 point 3; review docs/reports/T-3344-od18-review/). Related: T-2455 (lease expiry on wall
+clock), T-3654 (built interim lease: generation, pin, duplicate resolution, CLI and MCP), T-3694 (P-4 tightening),
+T-3669 (forward-once), T-3928 (answered by this task and T-3358), T-3730 (P-57: priority and eligibility from signed
+profiles). Ruling summary: docs/reports/T-3344-step1-rulings-summary.md.
+
+Arc: arc-011.
 
 ## Acceptance Criteria
 
 ### Agent
-- [ ] Lease is granted only with adapter READY plus a real hand-over or idle readiness check; a live sidecar alone never keeps it
-- [ ] Durable generation never reused, checked at role state changes; the old holder is told
-- [ ] Selection order: operator pin, healthy incumbent, priority, reachability, stable id; vacancy shows 'unassigned' and reaches the operator
-- [ ] Two live copies of the project yield 'authority unknown', never two holders
-- [ ] 'Who holds main' readable via CLI and MCP; overrides audited
+- [ ] A vacant or lapsed lease is taken without a human prompt by a ready, eligible agent of the project, after the quiet period and cooldown; the record names the reason `election` and the generation increases
+- [ ] The election is code (sidecar and hub), no model turn; an agent whose adapter is not READY, or that is declared not eligible, never takes the lease this way
+- [ ] Among several ready candidates exactly one becomes main, by the ruled order (pin, healthy incumbent, priority, reachability, stable id); shown by a test with at least three candidates
+- [ ] An elected holder keeps main only while its readiness is renewed by evidence of a possible turn (READY from the adapter, or a real hand-over); a live sidecar with a dead or stuck session loses it at lapse and the next agent is elected
+- [ ] A human prompt in another session still takes main from an elected holder that has had no human prompt for the quiet period (fast takeover unchanged); the pin still overrides
+- [ ] Role mail waiting at an agent when the lease moves reaches the new main (delivered there if this agent was elected, forwarded if another was); the hand-over of role mail at a non-main agent after failed forwards is removed and replaced by waiting plus a needs-attention notice
+- [ ] With no eligible ready agent the lease shows `unassigned` in `termlink main status` and a needs-attention notice is raised
+- [ ] The difference to architecture 6.13 ("stays LAPSED until a human prompt claims it") is recorded as a change request in the plan, with the operator's words
 
 ## Verification
 
-bash tests/main-role-lease-fixtures.sh
+cargo test -p termlink-session main_lease > .context/working/.t3359-session.out 2>&1
+cargo test -p termlink-sidecar --test t3359_election > .context/working/.t3359-election.out 2>&1
 
 ## RCA
 
@@ -217,3 +268,7 @@ bash tests/main-role-lease-fixtures.sh
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-3359-role-main-readiness-gated-fenced-lease-a.md
 - **Context:** Initial task creation
+
+### 2026-12-10T16:00:37Z — status-update [task-update-agent]
+- **Change:** status: captured → started-work
+- **Change:** horizon: later → now (auto-sync)

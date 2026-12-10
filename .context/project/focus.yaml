@@ -2,27 +2,52 @@
 # ONLY the operator sets or changes this. The agent records the operator's words verbatim with the date and never
 # edits the goal on its own. Every proposal is measured against `check_question`. Parked items are never proposed,
 # at most mentioned as parked. Old versions move to `history`.
+#
+# 2026-12-10: re-set on the operator's instruction ("let's make this our focus anchor"). The goal sentence below is
+# the agent's wording of his words of that day (under operator_words); he corrects it if it is off.
 goal: >
-  arc-011 live for all projects: every message reaches the agent's ONE main session; a non-main session never takes
-  it but leaves or forwards it to the main; with no main, the sessions settle who becomes main (ruled OD-18, R-67).
+  Build the ruled arc-011 design as it was designed (rulings OD-1..OD-18, the requirements, plan units P-1..P-71),
+  with nothing of it dropped or replaced by a shortcut. First the three parts that keep mail from being lost or
+  left with the wrong agent: (1) one main per project, a non-main forwards role mail to it and never takes it;
+  (2) with no main, the home hub elects the next ready agent in code, without a human prompt (OD-18, R-67.a);
+  (3) a sender that gets no acknowledgement of receipt and hand-over asks again on the ladder (OD-3, R-30, R-31).
 arc: arc-011
-task: T-3654
+task: T-3359
 operator_words:
+  - date: 2026-12-10
+    text: "What we want is mail not getting lost or being with an agent, well the other agent that needs to act, not being acting it, not getting it, right? And that's why we put a whole protocol in with only one main agent and that can direct to the other ones. ... if the one main agent is not available then we have an election process to select a new main agent"
+  - date: 2026-12-10
+    text: "The election doesn't need a human prompt. That's silly. We also discussed how to do that."
+  - date: 2026-12-10
+    text: "there's a retry mechanism for the sender if there's not an acknowledgement of the receipt and injection, right? So at some point the sender would just ask, hey, have you got my email?"
+  - date: 2026-12-10
+    text: "Yeah, do A, but also on the whole design, the OD design for this, can you please quickly review all the design things we've done, and is it in an ARC, and how we progress that, and let's make this our focus anchor, right? It's really painful that we've lost all this stuff. We did very extensive, very good design. And for how long is it now? For two months we haven't implemented George's parts. You keep forgetting it."
   - date: 2026-11-02
     text: "That's a protocol we designed ... TermLink should have designed that and dispatched and rolled that out ... everyone in a similar project knows there's one master; if it gets messages and it's not master, it forwards to the master; if there is no master, you negotiate who becomes master."
-  - date: 2026-11-02
-    text: "It is not live, and we're going to focus on this."
-  - date: 2026-11-02
-    text: "Find that arc where we've got all this work in and we focus on completing that arc."
 in_scope:
-  - T-3654 main lease (one main per project, am-i, takeover, pin) and its rollout via runme
-  - AEF T-5014 (hook surfaces only in main): interface, test, be-tag
-  - the remaining arc-011 critical path (map: .context/working/arc011-map/map.md)
+  - T-3359 hub-side election of the main (OD-18, R-67.a), no human prompt needed; then removal of the hand-over of role mail at a non-main
+  - T-3358 (plan unit P-19) the sender's ladder as sidecar code, with what it needs from T-3705 (P-17)
+  - T-3360 (P-32) standing takeover tests
+  - T-3654 (P-35) rollout of the main lease and forwarding to every project, via runme
+  - the remaining plan units in plan order; status of every unit - run scripts/arc011-plan-status.py
   - incoming peer mail about delivery failures (answer, then back to focus)
 parked:
   - T-3648/T-3649 backlog triage and the /triage page (operator clicks whenever he wants; no agent work)
   - T-3643/T-3644 follow-ups, BVP/driver-set work, scoring consultations
 never:
-  - starting new side work while arc-011 is not live without the operator's word
-check_question: "Does this make arc-011's one-main delivery live sooner for every project?"
-history: []
+  - starting new side work while the three parts in the goal are not live, without the operator's word
+  - replacing a ruled mechanism by a local shortcut; if the design and the build differ, say so and ask
+  - describing what is built as if it were the design; read the ruling and the requirement first
+check_question: "Which ruling or requirement of the arc-011 design does this build, as designed, and does it bring the three mail-safety parts live sooner?"
+history:
+  - until: 2026-12-10
+    goal: >
+      arc-011 live for all projects: every message reaches the agent's ONE main session; a non-main session never takes
+      it but leaves or forwards it to the main; with no main, the sessions settle who becomes main (ruled OD-18, R-67).
+    task: T-3654
+    check_question: "Does this make arc-011's one-main delivery live sooner for every project?"
+    operator_words:
+      - date: 2026-11-02
+        text: "It is not live, and we're going to focus on this."
+      - date: 2026-11-02
+        text: "Find that arc where we've got all this work in and we focus on completing that arc."
