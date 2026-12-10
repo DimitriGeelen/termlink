@@ -19,7 +19,7 @@ with the operator's explicit, documented approval (**NID**); thresholds measure 
 | 0.4 | 2026-11-12 | After G-0 (operator ruling A, PD-1..PD-3): the work-item map (12.4..12.7). 66 P-n and 7 X-n mapped to exactly one task each (57 new tasks T-3692..T-3748; 16 existing tasks updated, one of them closed); the 5 requests (P-44..P-47, P-69) recorded as not sent; the 9 gates noted. Section 7 proposals applied to their tasks with a "2026-11-12 — plan G-0" Decisions entry (T-3359 marked superseded, not closed). Units, edges, order, coverage and drawings unchanged | T-3357 |
 | 0.5 | 2026-12-09 | Section 14: three change requests from the build of P-30 (T-3669): CR-8.7 (ruled 2026-12-08), CR-8.8 and CR-8.9 (both ruled 2026-12-09). No unit, order or map changed. | T-3669 |
 | 0.6 | 2026-12-10 | Section 14: CR-8.10, the election of the main (OD-18) was ruled and dropped out of the build; ruled by the operator 2026-12-10 (option A: build it now, then the sender's ladder P-19). T-3359 is built outside the unit map until the map is revised. | T-3359 |
-| 0.7 | 2026-12-10 | Section 14: CR-8.11 (PROPOSED), the missing unit that gives the other projects on a host their TermLink sidecar (P-36a, between P-36 and P-40; P-41 depends on it). Map 12.4: P-45 recorded as sent. Nothing else changed. | T-3654 |
+| 0.7 | 2026-12-10 | Section 14: CR-8.11 (approved by the operator 2026-12-10, option A), the missing unit that gives the other projects on a host their TermLink sidecar (P-36a, between P-36 and P-40; P-41 depends on it). Map 12.4: P-45 recorded as sent. Nothing else changed. | T-3654 |
 
 ## 1 Inputs of record
 
@@ -1048,6 +1048,7 @@ maps to exactly one id, or is a request; no `plan_unit` appears twice) and `mkit
 | P-34 | PH-2 | T-3433 | existing, updated | next |
 | P-35 | PH-2 | T-3654 | existing, updated | now (kept; see 12.6) |
 | P-36 | PH-2 | T-3715 | new | next |
+| P-36a | PH-2 | T-3936 | new (CR-8.11, approved 2026-12-10) | next |
 | P-37 | PH-2 | T-3716 | new | next |
 | P-38 | PH-2 | T-3717 | new | next |
 | P-39 | PH-2 | T-3718 | new | next |
@@ -1225,8 +1226,10 @@ P-32, whose standing takeover tests then test this election; and replace CR-8.9 
 non-main agent, by "role mail waits for the main and follows the lease" once the election and P-19 are live.
 
 14.11 **CR-8.11 (step 8, section 4 units and 5.7 order; step 4, ARC 6.11; added in v0.7, T-3654). No unit gives the
-other projects on a host their TermLink sidecar.** *PROPOSED, not approved: the operator ruled on 2026-12-10 that it
-be written up as a change request ("A"); nothing in it is built or installed until he approves it.* The ruling OD-9 C
+other projects on a host their TermLink sidecar.** *Ruled by the operator on 2026-12-10: A, approved as written with the three recommendations
+(one sidecar per agent id a project uses; order 117, 832, AEF, the ontology agent, then the rest; the hook wiring in
+another project's repository is written by that project's own agent on a request from us). Work item: T-3936. It
+takes its place in plan order and is not started ahead of the units before it.* The ruling OD-9 C
 (R-49.a) says: exactly one receiver serves an inbox; AEF's receiver is the running one wherever AEF is installed;
 `termlink sidecar` is built to the same contract and replaces it **per host** after the two-agent acceptance test,
 and AEF's receiver is then retired on that host. This plan has P-36 (W3: "every agent of **this project** on .107
