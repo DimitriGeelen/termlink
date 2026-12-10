@@ -45,7 +45,7 @@ depends_on: [T-3704, T-3696, T-3695]
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-11-03T20:28:11Z
-last_update: 2026-12-10T06:34:31Z
+last_update: 2026-12-10T11:20:49Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -496,6 +496,11 @@ grep -q "CR-8.9" docs/design/interactive-agent-communication-08-plan.md
 - **Operator's words:** "A" (2026-12-10).
 - **Built:** runme action 4f, declared state `FWD_TRIAL_STATE` (on; off is the way back; or delete the file, read at every tick, no restart). `on` is all-or-nothing: every W1 unit must show in its own status the forward build with the hold after a start and a main lease it reads, else HELD for all. Verified from the running sidecar's status, not from the file. 12 hermetic cases in tests/runme-fixtures.sh (suite: 522 passed, 0 failed).
 - **After the run (agent):** one probe: a role message to the non-main agent, sent by the main agent itself, must come back forwarded exactly once with the "delivered via" notice; the result is reported before the task is closed.
+
+### 2026-12-10 — field trial switched on; first probe
+- **Run:** runme-20261210T094409Z (rc 0): action 4f OK for claude-termlink and claude-termlink-alt, each `forward-on` created and read back as `main.forward.on=true`; termlink 0.12.13+588. The host rebooted at 11:10Z; both sidecars came back with forwarding on.
+- **Probe (11:19Z, msg c784d627…, conv c-2bc9460f7b2c8ac7):** role mail sent by the main agent (claude-termlink, key 6738c073) to the non-main agent (claude-termlink-alt, key 84c04584). At alt: RECEIVED, STORED, FORWARD_INTENT, FORWARDED, VIA within 0.6 s of arrival (forward at arrival, live). At main: alt's RECEIVED and STORED, then FORWARD_IN (via alt, generation 5 = now 5), RECEIVED, STORED, and alt's VIA "delivered via claude-termlink-alt; main is claude-termlink (generation 5)". Exactly one forward on the hub; alt did not hand it over.
+- **Where it stopped:** HELD at main, awaiting the operator: the probe's sender is the main's own key, which is not on its own allow-list ("a sender outside the allow-list is knocking"). Not a forward defect: the receiver checks ran on the forwarded message as on any other. The hand-over at main is therefore NOT yet shown live. Also seen: the main's own RECEIVED/STORED reports to the sender (itself) were ignored as "sender is not in the roster".
 
 ## Updates
 
