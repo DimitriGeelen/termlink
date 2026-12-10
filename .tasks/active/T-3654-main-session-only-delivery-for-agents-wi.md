@@ -17,7 +17,7 @@ plan_unit: P-35
 arc_id: arc-011
 depends_on: [T-3694, T-3695]
 created: 2026-11-02T12:11:07Z
-last_update: 2026-12-07T20:17:34Z
+last_update: 2026-12-10T12:38:30Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -141,8 +141,11 @@ Depends on: gate G-0 (decision: plan approved 2026-11-12; satisfied)
       override written to an audit record and visible in status
 - [x] One answer for hooks: `termlink main am-i --session <id>` (and the sidecar status socket / MCP) returns
       main | not-main(holder) | unknown; fail-closed (hub down -> unknown, never main)
-- [ ] Non-main copy behaviour (R-67.a1 (4)): role-addressed mail seen by a non-main is left unread for main / forwarded
+- [x] Non-main copy behaviour (R-67.a1 (4)): role-addressed mail seen by a non-main is left unread for main / forwarded
       once to main with the original signature; the sender is told "delivered via X; main is Y (generation N)"
+      (left unread: T-3695; forwarded once: T-3669, closed 2026-12-10 through its gate, verification 13/13; live on
+      010-termlink's two sidecars since runme-20261210T094409Z, probe c784d627 handed over once at the main; other
+      projects have no second sidecar to forward from yet)
 - [x] Tests: two-session fixture on a throwaway hub: only the holder handles mail; holder dies -> takeover after the
       stated delay with generation+1; pin overrides; hub down -> unknown; plus the two R-68 tests (lapse during an open
       obligation; stuck holder with live sidecar) end in a visible takeover

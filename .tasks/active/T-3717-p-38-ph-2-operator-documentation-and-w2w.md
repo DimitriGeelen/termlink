@@ -45,7 +45,7 @@ origin: {kind: "operator", source: "T-3357", ref: "G-0"}
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-11-12T16:56:57Z
-last_update: '2026-11-23T14:45:35Z'
+last_update: '2026-12-10T12:04:01Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -77,6 +77,23 @@ bvp_scores_proposed:
       (L0: no signal); F-SURFACE=0 (L0: no signal); F-CONV-RECALL=0 (L0: no signal)'
     rubric_sha: e4a00f38e801
     driver_set: product
+  - ts: '2026-12-10T12:04:01Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 0
+      D2: 2
+      D3: 3
+      D4: 1
+      F-RECALL: 3
+    rationale: D1=0 (Docs only; no failure turned into a test, gate or check.); 
+      D2=2 (Runbooks name the proving status line per action, making wave 
+      rollout and rollback observable to the operator locally.); D3=3 (Operator 
+      can run W2..W4 and roll back alone via runbooks naming exact runme 
+      actions; component-level friction removed.); D4=1 (Documents macOS 
+      degraded watchdog mode; incidental, no environment dependency changes.); 
+      F-RECALL=3 (Durable operator docs under docs/operations capture PH-2 
+      fields and procedures so future sessions need not rediscover them.)
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-11-23T14:45:35Z'
     estimator: bvp-estimator-v1-heuristic

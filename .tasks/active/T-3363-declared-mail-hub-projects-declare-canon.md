@@ -28,7 +28,7 @@ depends_on: [T-3366]
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-10-06T10:16:06Z
-last_update: '2026-11-23T14:45:30Z'
+last_update: '2026-12-10T12:03:27Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -89,6 +89,24 @@ bvp_scores_proposed:
       D2=0 (no-signal); D3=0 (no-signal); D4=0 (no-signal); F-RECALL=2 (body:lightly-promoted);
       F-ORCH=0 (no-signal)'
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-10T12:03:27Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 3
+      D2: 4
+      D3: 2
+      D4: 2
+      F-RECALL: 0
+    rationale: 'D1=3 (Converts the stray-hub split incident into a standing refusal
+      check in the sidecar, with fixture suite and killed mutants guarding the class.);
+      D2=4 (Removes silent mail misrouting: the sidecar verifies the declared hub
+      id and fails loudly with a named reason, with no silent local fallback.); D3=2
+      (Mismatch refusals carry a named reason and a re-home hint, so the operator
+      can act without diagnosing the split by hand.); D4=2 (Decouples hub selection
+      from TERMLINK_RUNTIME_DIR via a per-project declaration; the verification is
+      limited to the sidecar in this unit.); F-RECALL=0 (No effect on durable or retrievable
+      knowledge; the declaration is configuration, not memory.)'
+    rubric_sha: cd2bc95ac9a3
 ---
 
 # T-3363: Declared mail hub: projects declare canonical hub id, clients verify hub_id and refuse on mismatch (CAND-8)

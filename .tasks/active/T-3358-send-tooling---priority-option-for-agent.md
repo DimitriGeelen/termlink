@@ -26,7 +26,7 @@ depends_on: [T-3705]
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-10-06T10:14:38Z
-last_update: '2026-11-23T14:45:28Z'
+last_update: '2026-12-10T12:02:51Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -87,6 +87,23 @@ bvp_scores_proposed:
       D2=0 (no-signal); D3=0 (no-signal); D4=0 (no-signal); F-RECALL=2 (body:lightly-promoted);
       F-ORCH=0 (no-signal)'
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-10T12:02:51Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 3
+      D3: 3
+      D4: 0
+      F-RECALL: 0
+    rationale: D1=1 (Sender-side range refusal with fixture and mutant tests 
+      guards priority input; no incident-driven class protection mechanism.); 
+      D2=3 (Owed list and answer deadline make unanswered messages visible and 
+      tracked in agent mail instead of silently lapsing.); D3=3 (Senders mark 
+      urgency with one --priority flag instead of hand-writing metadata, plus 
+      priority ladders on receive across mail paths.); D4=0 (No environment, 
+      path or provider assumption changes.); F-RECALL=0 (No durable knowledge or
+      retrieval improvement; owed list is message tracking, not recall.)
+    rubric_sha: cd2bc95ac9a3
 ---
 
 # T-3358: Send tooling: --priority option for agent mail (CAND-4)

@@ -44,7 +44,7 @@ origin: {kind: "operator", source: "T-3357", ref: "G-0"}
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-11-12T16:56:41Z
-last_update: '2026-11-23T14:45:32Z'
+last_update: '2026-12-10T12:02:45Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -76,6 +76,23 @@ bvp_scores_proposed:
       F-SURFACE=0 (L0: no signal); F-CONV-RECALL=0 (L0: no signal)'
     rubric_sha: e4a00f38e801
     driver_set: product
+  - ts: '2026-12-10T12:02:45Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 2
+      D2: 3
+      D3: 0
+      D4: 0
+      F-RECALL: 0
+    rationale: D1=2 (Quotas, window and hop limit prevent flood and 
+      forwarding-loop failure classes in the agent-communication component, 
+      pinned by spec fixtures and mutants.); D2=3 (Removes unbounded flooding 
+      and forwarding loops in agent messaging, making receiver load predictable 
+      within the communication subsystem.); D3=0 (No user- or agent-facing 
+      surface, defaults or error messages described.); D4=0 (No environment, 
+      provider or path assumption changes.); F-RECALL=0 (No effect on durable or
+      retrievable knowledge.)
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-11-23T14:45:32Z'
     estimator: bvp-estimator-v1-heuristic

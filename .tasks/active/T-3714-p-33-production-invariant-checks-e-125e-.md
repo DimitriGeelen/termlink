@@ -45,7 +45,7 @@ origin: {kind: "operator", source: "T-3357", ref: "G-0"}
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-11-12T16:56:53Z
-last_update: '2026-11-23T14:45:33Z'
+last_update: '2026-12-10T12:03:50Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -77,6 +77,23 @@ bvp_scores_proposed:
       F-SURFACE=0 (L0: no signal); F-CONV-RECALL=0 (L0: no signal)'
     rubric_sha: e4a00f38e801
     driver_set: product
+  - ts: '2026-12-10T12:03:50Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 3
+      D2: 3
+      D3: 1
+      D4: 0
+      F-RECALL: 0
+    rationale: D1=3 (Production invariants E-125..E-152 gain readers and firing 
+      controls, so broken invariants in the arc-011 subsystem get caught going 
+      forward.); D2=3 (Removes the silent-failure mode where specified 
+      invariants went unread in production; status, canary and guard run now 
+      surface them.); D3=1 (Status shows invariant results; incidental 
+      visibility for operators, no workflow friction removed.); D4=0 (No effect 
+      on environment, path or provider assumptions.); F-RECALL=0 (No effect on 
+      durable or retrievable knowledge for future sessions.)
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-11-23T14:45:33Z'
     estimator: bvp-estimator-v1-heuristic

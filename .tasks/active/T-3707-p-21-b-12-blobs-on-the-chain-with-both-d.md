@@ -43,7 +43,7 @@ origin: {kind: "operator", source: "T-3357", ref: "G-0"}
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-11-12T16:56:44Z
-last_update: '2026-11-23T14:45:33Z'
+last_update: '2026-12-10T12:03:08Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -75,6 +75,23 @@ bvp_scores_proposed:
       F-SURFACE=0 (L0: no signal); F-CONV-RECALL=0 (L0: no signal)'
     rubric_sha: e4a00f38e801
     driver_set: product
+  - ts: '2026-12-10T12:03:08Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 2
+      D3: 1
+      D4: 0
+      F-RECALL: 0
+    rationale: D1=1 (Fixture suite with killed mutants pins this unit's blob 
+      behaviour; no failure incident or class-level gate behind it.); D2=2 
+      (Blobs become verifiable via both digests on the chain and are refused 
+      rather than stored as plaintext; local to the blob path.); D3=1 (Large 
+      payloads gain a supported carriage path on the chain; incidental 
+      user-facing change, no friction removal described.); D4=0 (No environment,
+      provider or path assumption changes.); F-RECALL=0 (No effect on durable 
+      retrievable knowledge; inventory row is bookkeeping, not recall.)
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-11-23T14:45:33Z'
     estimator: bvp-estimator-v1-heuristic

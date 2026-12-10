@@ -47,7 +47,7 @@ depends_on: [T-3696]
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-10-27T22:31:29Z
-last_update: '2026-11-23T14:45:30Z'
+last_update: '2026-12-10T12:03:14Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -79,6 +79,24 @@ bvp_scores_proposed:
       F-SURFACE=0 (L0: no signal); F-CONV-RECALL=0 (L0: no signal)'
     rubric_sha: e4a00f38e801
     driver_set: product
+  - ts: '2026-12-10T12:03:14Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 2
+      D3: 2
+      D4: 3
+      F-RECALL: 0
+    rationale: D1=1 (Plaintext-remote-put refusal is a guard for one command 
+      path, not a class-wide incident-to-protection mechanism.); D2=2 (Remote 
+      put refuses plaintext with a stated reason and is pinned by fixture suite 
+      with mutants; one command's behaviour made explicit.); D3=2 (Adds --hub to
+      artifact put/get and put without --to, removing a workaround for one 
+      command pair.); D4=3 (Artifact store no longer locked to the local hub; 
+      put/get work against any remote hub, a component-level environment 
+      unlock.); F-RECALL=0 (No effect on durable or retrievable project 
+      knowledge.)
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-11-23T14:45:30Z'
     estimator: bvp-estimator-v1-heuristic

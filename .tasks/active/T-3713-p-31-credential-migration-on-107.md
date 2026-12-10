@@ -44,7 +44,7 @@ origin: {kind: "operator", source: "T-3357", ref: "G-0"}
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-11-12T16:56:51Z
-last_update: '2026-11-23T14:45:27Z'
+last_update: '2026-12-10T12:03:35Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -76,6 +76,24 @@ bvp_scores_proposed:
       (L0: no signal); F-SURFACE=0 (L0: no signal); F-CONV-RECALL=0 (L0: no signal)'
     rubric_sha: e4a00f38e801
     driver_set: product
+  - ts: '2026-12-10T12:03:35Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 3
+      D3: 1
+      D4: 0
+      F-RECALL: 0
+    rationale: D1=1 (Deployment of credentials; staged log-then-enforce rollout 
+      and hermetic fixture add minor protection, no new failure-class 
+      mechanism.); D2=3 (Idempotent self-verifying runme action with E-144 key 
+      match and hub status check makes credential state on .107 observable and 
+      checked.); D3=1 (Operator gets a single runme action instead of manual key
+      setup; incidental usability effect.); D4=0 (Deployment on one specific 
+      host; no environment assumption becomes neutral.); F-RECALL=0 (No effect 
+      on durable retrievable knowledge; key cards are credentials, not recall 
+      artefacts.)
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-11-23T14:45:27Z'
     estimator: bvp-estimator-v1-heuristic

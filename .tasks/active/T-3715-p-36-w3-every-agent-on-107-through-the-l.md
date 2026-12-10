@@ -44,7 +44,7 @@ origin: {kind: "operator", source: "T-3357", ref: "G-0"}
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-11-12T16:56:54Z
-last_update: '2026-11-23T14:45:34Z'
+last_update: '2026-12-10T12:04:06Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -76,6 +76,23 @@ bvp_scores_proposed:
       (L0: no signal); F-SURFACE=0 (L0: no signal); F-CONV-RECALL=0 (L0: no signal)'
     rubric_sha: e4a00f38e801
     driver_set: product
+  - ts: '2026-12-10T12:04:06Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 2
+      D3: 1
+      D4: 0
+      F-RECALL: 0
+    rationale: D1=1 (Rollout step with a hermetic runme fixture for the action; 
+      no failure class turned into standing protection.); D2=2 (Idempotent 
+      self-verifying rollout action; consumer list shows one identity per inbox,
+      observable via canary log for this project's agents.); D3=1 (Agents 
+      started uniformly through the launcher; incidental operator-facing change,
+      no new friction removed beyond rollout.); D4=0 (Pins agents to host .107; 
+      no environment assumption made more neutral.); F-RECALL=0 (No effect on 
+      durable or retrievable knowledge.)
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-11-23T14:45:34Z'
     estimator: bvp-estimator-v1-heuristic

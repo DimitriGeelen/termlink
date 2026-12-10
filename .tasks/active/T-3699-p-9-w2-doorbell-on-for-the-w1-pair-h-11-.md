@@ -44,7 +44,7 @@ origin: {kind: "operator", source: "T-3357", ref: "G-0"}
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-11-12T16:56:34Z
-last_update: '2026-11-23T14:45:31Z'
+last_update: '2026-12-10T12:04:11Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -76,6 +76,24 @@ bvp_scores_proposed:
       (L0: no signal); F-SURFACE=0 (L0: no signal); F-CONV-RECALL=0 (L0: no signal)'
     rubric_sha: e4a00f38e801
     driver_set: product
+  - ts: '2026-12-10T12:04:11Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 2
+      D3: 1
+      D4: 0
+      F-RECALL: 2
+    rationale: D1=1 (Adds a hermetic runme fixture case for the new action only;
+      no failure class converted into standing protection.); D2=2 (Idempotent 
+      self-verifying rollout action plus a 7-day measured reliability window for
+      the doorbell, local to one operation.); D3=1 (Switching the doorbell on 
+      gives the W1 pair notifications; the task itself is an operator rollout 
+      step with minimal friction change.); D4=0 (Targets one host path 
+      (/opt/termlink, .107); no environment assumptions loosened.); F-RECALL=2 
+      (A 7-day H-11 measurement report under docs/reports/ is a findable 
+      artefact that later tasks (P-36) reuse.)
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-11-23T14:45:31Z'
     estimator: bvp-estimator-v1-heuristic

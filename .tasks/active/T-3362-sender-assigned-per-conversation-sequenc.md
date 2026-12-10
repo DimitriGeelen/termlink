@@ -27,7 +27,7 @@ depends_on: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-10-06T10:15:50Z
-last_update: '2026-11-23T14:45:29Z'
+last_update: '2026-12-10T12:02:55Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -88,6 +88,25 @@ bvp_scores_proposed:
       D2=0 (no-signal); D3=0 (no-signal); D4=0 (no-signal); F-RECALL=2 (body:lightly-promoted);
       F-ORCH=0 (no-signal)'
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-10T12:02:55Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 3
+      D2: 4
+      D3: 0
+      D4: 0
+      F-RECALL: 0
+    rationale: D1=3 (Gap, duplicate and reused-number classes become detectable 
+      in agent messaging, pinned by B-8 fixture specs and a killed-mutant 
+      suite.); D2=4 (Silent message loss, duplication and reordering per 
+      conversation become observable via sender numbers, cumulative up_to 
+      receipts and hub offset mapping.); D3=0 (No human- or agent-facing 
+      friction, default or error message changes described.); D4=0 (No 
+      environment, provider or path assumption changes; persistence across 
+      restart is durability, not portability.); F-RECALL=0 (No effect on durable
+      retrievable knowledge; hub offset mapping is transport bookkeeping, not 
+      recall.)
+    rubric_sha: cd2bc95ac9a3
 ---
 
 # T-3362: Sender-assigned per-conversation sequence numbers with cumulative up_to (CAND-18)

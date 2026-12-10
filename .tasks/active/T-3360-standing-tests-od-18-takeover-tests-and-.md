@@ -26,7 +26,7 @@ depends_on: [T-3694, T-3709]
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-10-06T10:15:12Z
-last_update: '2026-11-23T14:45:29Z'
+last_update: '2026-12-10T12:03:46Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -87,6 +87,23 @@ bvp_scores_proposed:
       D2=0 (no-signal); D3=0 (no-signal); D4=0 (no-signal); F-RECALL=2 (body:lightly-promoted);
       F-ORCH=0 (no-signal)'
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-10T12:03:46Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 4
+      D2: 3
+      D3: 0
+      D4: 0
+      F-RECALL: 1
+    rationale: D1=4 (Turns three real past incidents and takeover failures into 
+      kill-checked standing controls running continuously in the guard layer.); 
+      D2=3 (Makes takeover visibility and diagnosis-within-declared-time 
+      verified, so silent regressions in the lease subsystem would turn red.); 
+      D3=0 (No human- or agent-facing surface changes; tests only.); D4=0 (No 
+      environment, path or provider assumption changes.); F-RECALL=1 (Encodes 
+      known incident knowledge as executable controls, incidentally preserving 
+      it; no retrieval improvement.)
+    rubric_sha: cd2bc95ac9a3
 ---
 
 # T-3360: Standing tests: OD-18 takeover tests and CAND-3 real-failure controls

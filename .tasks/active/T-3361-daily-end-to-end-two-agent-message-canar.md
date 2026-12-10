@@ -27,7 +27,7 @@ depends_on: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-10-06T10:15:30Z
-last_update: '2026-11-23T14:45:29Z'
+last_update: '2026-12-10T12:03:41Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -88,6 +88,24 @@ bvp_scores_proposed:
       no signal); D1=4 (body:structural-gate); D2=0 (no-signal); D3=0 (no-signal);
       D4=0 (no-signal); F-RECALL=2 (body:lightly-promoted); F-ORCH=0 (no-signal)'
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-10T12:03:41Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 3
+      D2: 4
+      D3: 1
+      D4: 0
+      F-RECALL: 0
+    rationale: 'D1=3 (Daily canary with negative control catches the silent message-delivery
+      failure class for the two-agent comms subsystem going forward.); D2=4 (Makes
+      comms failures observable daily: staleness alarm on 26 h and failures land in
+      needs-attention, closing a monitoring loop with escalation.); D3=1 (Failures
+      surface in session-start needs-attention list; incidental visibility for main
+      agent, no workflow friction removed.); D4=0 (No environment, path or provider
+      assumption changes; runs on the existing testdev pair.); F-RECALL=0 (No durable
+      retrievable knowledge artefact; canary log is operational signal, not reusable
+      memory.)'
+    rubric_sha: cd2bc95ac9a3
 ---
 
 # T-3361: Daily end-to-end two-agent message canary with needs-attention landing (OD-14)

@@ -44,7 +44,7 @@ origin: {kind: "operator", source: "T-3357", ref: "G-0"}
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-11-12T16:56:46Z
-last_update: '2026-11-23T14:45:33Z'
+last_update: '2026-12-10T12:03:20Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -76,6 +76,24 @@ bvp_scores_proposed:
       F-SURFACE=0 (L0: no signal); F-CONV-RECALL=0 (L0: no signal)'
     rubric_sha: e4a00f38e801
     driver_set: product
+  - ts: '2026-12-10T12:03:20Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 3
+      D2: 3
+      D3: 0
+      D4: 0
+      F-RECALL: 1
+    rationale: D1=3 (Six fault injectors plus a drill that fails below 100/100 
+      make failure-handling classes in the agent-communication subsystem 
+      continuously exercised.); D2=3 (Injected faults prove failure handling 
+      observable and correct in the interactive agent-communication component, 
+      with a drill report evidencing each run.); D3=0 (Test-only injectors and 
+      drill; no user- or agent-facing surface changes.); D4=0 (No environment, 
+      path or provider assumption changes.); F-RECALL=1 (Drill report in 
+      docs/reports records results; incidental retrievable artefact, no 
+      retrieval improvement.)
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-11-23T14:45:33Z'
     estimator: bvp-estimator-v1-heuristic

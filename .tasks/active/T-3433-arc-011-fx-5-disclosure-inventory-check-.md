@@ -45,7 +45,7 @@ depends_on: [T-3707, T-3614]
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-10-13T16:12:07Z
-last_update: '2026-11-23T14:45:24Z'
+last_update: '2026-12-10T12:03:56Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -71,6 +71,23 @@ bvp_scores_proposed:
       (body:component-discoverability); D4=2 (body:env-class-handled); 
       F-RECALL=2 (body:lightly-promoted); F-ORCH=0 (no-signal)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-10T12:03:56Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 4
+      D2: 3
+      D3: 1
+      D4: 0
+      F-RECALL: 2
+    rationale: 'D1=4 (Replaces field count with a diffable inventory check plus firing
+      fixture, catching the plaintext-store and reader-widening class for all hub
+      stores.); D2=3 (Removes a silent blind spot: new plaintext stores or widened
+      readers now surface as an inventory diff failure within the hub.); D3=1 (Inventory
+      gives a readable per-store disclosure view; incidental usability gain only.);
+      D4=0 (No effect on environment, provider or path assumptions.); F-RECALL=2 (Inventory
+      is a durable, findable record of hub store form, readers and retention, reusable
+      by later disclosure reviews.)'
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-11-23T14:45:24Z'
     estimator: bvp-estimator-v1-heuristic
