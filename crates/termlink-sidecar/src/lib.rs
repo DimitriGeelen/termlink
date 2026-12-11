@@ -6,6 +6,7 @@
 pub mod estate;
 pub mod testkit;
 pub mod wire;
+pub mod wiring;
 pub mod store;
 pub mod api;
 pub mod send;

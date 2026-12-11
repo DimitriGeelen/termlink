@@ -27,6 +27,7 @@ pub fn reexec_prefix() -> &'static [String] {
 fn usage(cmd: &str) -> i32 {
     eprintln!("usage: {cmd} start --config <file>");
     eprintln!("       {cmd} hook post-tool-use|session-start|stop|session-end|vendor-channel [--tool T]");
+    eprintln!("       {cmd} hooks print [--lines] | hooks check --settings <file>   (the session hooks a project wires)");
     eprintln!("       {cmd} finalize --nonce <nonce>");
     eprintln!("       {cmd} send|reply|status ... (run with no arguments for their usage)");
     eprintln!("       {cmd} hub-id --hub-socket <path>   (print the hub's own id, read-only)");
@@ -158,6 +159,8 @@ pub fn run(prefix: &[&str], args: &[String]) -> i32 {
         ["enc-key", "provision", "--agent", agent, "--store-root", root, "--register", reg] => {
             enc_key_provision_main(agent, std::path::Path::new(root), Some(std::path::Path::new(reg)))
         }
+        // T-3936 (P-36a): the session hooks a project wires, named in one place. Read-only.
+        ["hooks", rest @ ..] => crate::wiring::main(rest),
         ["hook", event] => hook::main_hook(event),
         ["hook", event, "--tool", t] => hook::main_hook_with(event, Some(t)),
         ["finalize", "--nonce", n] => hook::main_finalize(n),

@@ -2,9 +2,11 @@
 id: T-3936
 name: "P-36a: a TermLink sidecar for every project on this host (CR-8.11)"
 description: >
-  Plan unit P-36a, added by change request CR-8.11, approved by the operator on 2026-12-10 (option A, as written with the three recommendations). Not started: it takes its place in plan order, after P-36 and before P-40.
+  Plan unit P-36a, added by change request CR-8.11, approved by the operator on 2026-12-10
+  (option A, as written with the three recommendations). Not started: it takes its
+  place in plan order, after P-36 and before P-40.
 
-status: captured
+status: started-work
 workflow_type: build
 owner: agent
 horizon: now
@@ -41,8 +43,8 @@ depends_on: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-10T22:04:39Z
-last_update: 2026-12-10T23:44:57Z
-date_finished: null
+last_update: 2026-12-11T00:12:34Z
+date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -53,6 +55,26 @@ date_finished: null
 #                                 # from bvp_scores: on any driver (M3 v2-delta). Shape: list of timestamped entries.
 # cost_estimate:                  # F8 composite: 0.6×blast_radius + 0.3×tier + 0.1×effort.
 #                                 # Q2 fallback: T-shirt S/M/L/XL mapped to 2/4/6/8 when blast_radius is not yet computable.
+bvp_scores_proposed:
+  - ts: '2026-12-11T00:04:15Z'
+    estimator: bvp-estimator-v1-heuristic
+    scores:
+      AS_DELIVERY_TRUTH: 0
+      AS_FAILURE_SURFACED: 0
+      AS_OPERATOR_SIMPLICITY: 5
+      D1: 0
+      D2: 0
+      D3: 0
+      D4: 0
+      F-TRUST: 0
+      F-SURFACE: 0
+      F-CONV-RECALL: 0
+    rationale: 'AS_DELIVERY_TRUTH=0 (L0: no signal); AS_FAILURE_SURFACED=0 (L0: no
+      signal); AS_OPERATOR_SIMPLICITY=5 (L3:keyword=one sidecar per agent,L5:path=scripts/arc011-w1-provision.sh~scripts/arc011-w1-provision.sh);
+      D1=0 (no-signal); D2=0 (no-signal); D3=0 (no-signal); D4=0 (no-signal); F-TRUST=0
+      (L0: no signal); F-SURFACE=0 (L0: no signal); F-CONV-RECALL=0 (L0: no signal)'
+    rubric_sha: e4a00f38e801
+    driver_set: product
 ---
 
 # T-3936: P-36a: a TermLink sidecar for every project on this host (CR-8.11)
@@ -369,6 +391,24 @@ wiring in another project's repository is written by that project's own agent on
 
 ## Decisions
 
+### 2026-12-11 — how the pair-only provisioning is made general (agent choices inside CR-8.11)
+- **Chose:** D-1 one provisioning script: `scripts/arc011-w1-provision.sh` gains a mode for another project
+  (`W1_FOREIGN=1`), driven per project by a declared table in `/opt/termlink/runme.sh`; the pair's behaviour is unchanged.
+  D-2 the agent ids are input, named by the project itself. An id equal to the project id is refused while AEF's
+  receiver serves that inbox (`inbox:<hub>/<project id>`): two readers on one inbox break R-49.
+  D-3 a key is minted only for an agent id that has neither a key file nor a register entry (first provisioning by
+  the runme action that names it); a key file missing while the register exists stays FAILED (P7-2: no silent re-mint).
+  D-4 nothing is written into another project's directory: `SIDECAR_KEEP_RUNNING` and the hooks are checked and
+  reported, the admin-socket list of another project is kept under `/etc/termlink-sidecar/`.
+  D-5 a project with one agent id gets its own AEF receiver as the book's peer (`<project>` -> `<project>.aef-receiver`,
+  the form AEF's own trial sidecar `aef-meter` runs with): production refuses an empty book.
+  D-6 the hooks ship in the binary: `termlink sidecar hooks print|check|install`.
+- **Why:** one path keeps the pair and every other project on the same tested code; the approval (operator,
+  2026-12-10) says the files in another project's repository are written by that project's own agent.
+- **Rejected:** a second script for other projects (two code paths drift); writing `.framework.yaml` or
+  `.claude/settings.json` of another project from here (against the approval); a sidecar on the project id itself
+  beside AEF's receiver (two readers on one inbox).
+
 <!-- Record decisions ONLY when choosing between alternatives.
      Skip for tasks with no meaningful choices.
      Format:
@@ -397,3 +437,6 @@ wiring in another project's repository is written by that project's own agent on
 
 ### 2026-12-10T23:44:57Z — status-update [task-update-agent]
 - **Change:** horizon: next → now
+
+### 2026-12-11T00:04:13Z — status-update [task-update-agent]
+- **Change:** status: captured → started-work

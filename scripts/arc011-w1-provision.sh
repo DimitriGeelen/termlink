@@ -24,10 +24,25 @@
 #                  with a fresh heartbeat and the expected supervisor
 #             Prints OK / skip / FAILED per step. Exit 0 all good, 1 any FAILED.
 #
+# Another project on this host (T-3936, arc-011 P-36a, CR-8.11): W1_FOREIGN=1 with W1_PROJECT,
+#   W1_PROJECT_DIR and W1_PAIR (the agent ids that project named; one or more). Differences:
+#     - an agent id equal to the project id is refused: AEF's receiver reads that inbox (R-49, one reader)
+#     - a key is minted for an agent id that has NEITHER a key file NOR a register entry (first
+#       provisioning); a key file missing while the register exists stays NOT READY (P7-2)
+#     - nothing is written into the project's directory: SIDECAR_KEEP_RUNNING and the four session
+#       hooks must already be there (written by that project's own agent); else NOT READY
+#     - the admin-socket list is /etc/termlink-sidecar/<project>.admin-sockets.list
+#     - a project with one agent id gets its AEF receiver as book peer (production refuses an empty book)
+#     - the inbox must show one reader ("one (proven)") within W1_CONSUMERS_WAIT seconds
+#     - the switches (forward-on, election-on, ladder-on) are never created here
+#   --has-sidecar   exit 0 when every agent id of W1_PAIR answers status in production mode, 1 when
+#                   one does not (named), 2 tooling. Read-only. P-41's action calls it and refuses on 1.
+#
 # Seams (fixtures): W1_PROJECT, W1_PROJECT_DIR, W1_PAIR, W1_MAIN, W1_STAMP,
 #   W1_IDENT_DIR, W1_ETC, W1_VARLIB, W1_HUB_RT, W1_BIN, W1_HOME, W1_SUPERVISE,
 #   W1_SUPERVISE_ENV (extra env for the supervise call), W1_ADMIN_LIST,
-#   W1_WAIT_SECS, W1_EXPECT_SUPERVISOR.
+#   W1_WAIT_SECS, W1_EXPECT_SUPERVISOR, W1_FOREIGN, W1_BOOK_EXTRA ("name=instance ..."),
+#   W1_CONSUMERS_WAIT.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -37,6 +52,12 @@ PAIR="${W1_PAIR:-claude-termlink claude-termlink-alt}"
 # The pin for a FIRST provisioning. Once a config exists its book.main is kept (T-3651): a re-pin
 # made by runme action 4c must not be reverted by the next provisioning pass. W1_MAIN overrides both.
 MAIN_DEFAULT="claude-termlink"
+FOREIGN="${W1_FOREIGN:-0}"
+if [ "$FOREIGN" = 1 ]; then
+    [ -n "${W1_PROJECT:-}" ] && [ -n "${W1_PROJECT_DIR:-}" ] && [ -n "${W1_PAIR:-}" ] || {
+        echo "  NOT READY  W1_FOREIGN=1 needs W1_PROJECT, W1_PROJECT_DIR and W1_PAIR"; exit 2; }
+    MAIN_DEFAULT="${PAIR%% *}"
+fi
 IDENT="${W1_IDENT_DIR:-${HOME:-/root}/.termlink/identities}"
 ETC="${W1_ETC:-/etc/termlink-sidecar}"
 VARLIB="${W1_VARLIB:-/var/lib/termlink-sidecar}"
@@ -50,7 +71,12 @@ else BIN="$(command -v termlink || echo "$_cargo_bin")"; fi
 SHOME="${W1_HOME:-${HOME:-/root}}"
 SUPERVISE="${W1_SUPERVISE:-$ROOT/scripts/sidecar-supervise.sh}"
 CFG_CHANGED=""   # T-3823: agents whose config this run changed (restarted to load it)
-ADMIN_LIST="${W1_ADMIN_LIST:-$PDIR/.context/working/sidecar-admin-sockets.list}"
+if [ "$FOREIGN" = 1 ]; then ADMIN_LIST="${W1_ADMIN_LIST:-$ETC/$PROJECT.admin-sockets.list}"
+else ADMIN_LIST="${W1_ADMIN_LIST:-$PDIR/.context/working/sidecar-admin-sockets.list}"; fi
+# D-5: one agent id -> its project's AEF receiver is the book's peer (a production book may not be empty)
+BOOK_EXTRA="${W1_BOOK_EXTRA:-}"
+if [ "$FOREIGN" = 1 ] && [ -z "$BOOK_EXTRA" ] && [ "$PAIR" = "${PAIR%% *}" ]; then BOOK_EXTRA="$PROJECT=$PROJECT.aef-receiver"; fi
+CONS_WAIT="${W1_CONSUMERS_WAIT:-45}"
 WAIT="${W1_WAIT_SECS:-30}"
 EXPECT_SUP="${W1_EXPECT_SUPERVISOR:-systemd}"
 MAGIC="termlink-sidecar-production v1"
@@ -65,6 +91,41 @@ pubkey() {  # <key file> -> 64 hex, or nothing
         python3 -c 'import json,sys; print(json.load(sys.stdin).get("public_key_hex",""))' 2>/dev/null
 }
 hub_id() { "$BIN" sidecar hub-id --hub-socket "$HUB_RT/hub.sock" 2>/dev/null; }
+keep_running_on() { grep -qE '^SIDECAR_KEEP_RUNNING:[[:space:]]*(on|true|yes|1)[[:space:]]*$' "$PDIR/.framework.yaml" 2>/dev/null; }
+status_of() { TERMLINK_SIDECAR_STATUS_SOCKET="$HUB_RT/sidecar/$1.status.sock" "$BIN" sidecar status --json 2>/dev/null; }
+in_production() {  # <status json> <agent>
+    python3 -c 'import json,sys; d=json.loads(sys.argv[1]); sys.exit(0 if d.get("mode")=="production" and d.get("agent")==sys.argv[2] else 1)' "$1" "$2" 2>/dev/null
+}
+
+# The project's own part (D-4): never written from here, only read.
+check_foreign() {
+    local rc=0 a out
+    [ -d "$PDIR" ] || { echo "  NOT READY  project directory $PDIR does not exist"; return 1; }
+    for a in $PAIR; do
+        if [ "$a" = "$PROJECT" ]; then
+            echo "  NOT READY  $a: the agent id equals the project id; AEF's receiver reads inbox $PROJECT, and an inbox has one reader (R-49). Name another id"; rc=1
+        fi
+    done
+    if keep_running_on; then echo "  ready      SIDECAR_KEEP_RUNNING is on in $PDIR/.framework.yaml"
+    else echo "  NOT READY  SIDECAR_KEEP_RUNNING is not on in $PDIR/.framework.yaml (that project's own agent sets it; nothing is written there from here)"; rc=1; fi
+    if out=$("$BIN" sidecar hooks check --settings "$PDIR/.claude/settings.json" 2>&1); then
+        echo "  ready      the four session hooks are wired in $PDIR/.claude/settings.json"
+    else
+        echo "  NOT READY  session hooks: ${out:-check failed} (that project wires them itself; the lines: termlink sidecar hooks print --lines)"; rc=1
+    fi
+    return $rc
+}
+
+has_sidecar() {
+    local a st rc=0
+    [ -x "$BIN" ] || { echo "  cannot look: termlink binary not found at $BIN"; return 2; }
+    for a in $PAIR; do
+        st=$(status_of "$a")
+        if in_production "$st" "$a"; then echo "  has     $PROJECT: $a answers status in production mode"
+        else echo "  none    $PROJECT: $a does not answer status in production mode"; rc=1; fi
+    done
+    return $rc
+}
 
 check() {
     local a k p reg rc=0 hid
@@ -73,9 +134,13 @@ check() {
     grep -q 'hub-id' <<< "$usage" || { echo "  NOT READY  $BIN has no 'sidecar hub-id' verb (install the current build first)"; rc=1; }
     hid=$(hub_id)
     [ -n "$hid" ] && echo "  ready      hub $HUB_RT/hub.sock answers with id $hid" || { echo "  NOT READY  hub at $HUB_RT/hub.sock does not answer with an id"; rc=1; }
+    if [ "$FOREIGN" = 1 ]; then check_foreign || rc=1; fi
     for a in $PAIR; do
         k="$IDENT/$a.key"
-        if [ ! -f "$k" ]; then echo "  NOT READY  $a: key file $k is missing (W1 never mints a key)"; rc=1; continue; fi
+        if [ ! -f "$k" ] && [ "$FOREIGN" = 1 ] && [ ! -e "$ETC/keys/$a.pub" ]; then
+            echo "  ready      $a: no key and no register entry yet; the key is minted at provisioning (first use of this agent id)"; continue
+        fi
+        if [ ! -f "$k" ]; then echo "  NOT READY  $a: key file $k is missing (W1 never mints a key; a key is never re-minted beside a register entry)"; rc=1; continue; fi
         p=$(pubkey "$k")
         [ ${#p} -eq 64 ] || { echo "  NOT READY  $a: cannot read the public key of $k"; rc=1; continue; }
         reg="$ETC/keys/$a.pub"
@@ -108,8 +173,15 @@ apply() {
     local stamp="${W1_STAMP:-w1-$(date -u +%Y%m%d)}"
     # 1-3: register, instance, store + marker
     for a in $PAIR; do
-        k="$IDENT/$a.key"; p=$(pubkey "$k"); PUB[$a]="$p"
-        reg="$ETC/keys/$a.pub"
+        k="$IDENT/$a.key"; reg="$ETC/keys/$a.pub"
+        if [ "$FOREIGN" = 1 ] && [ ! -f "$k" ] && [ ! -e "$reg" ]; then
+            # D-3: first provisioning of this agent id. The resolver creates the key on first use.
+            install -d -m 0700 "$IDENT" && TERMLINK_IDENTITY_FILE="$k" "$BIN" identity show --resolve --json >/dev/null 2>&1
+            p=""; [ -f "$k" ] && chmod 600 "$k" && p=$(pubkey "$k")
+            if [ ${#p} -eq 64 ]; then ok "$a: key minted (first provisioning of this agent id): $k"
+            else bad "$a: could not mint a key at $k"; continue; fi
+        fi
+        p=$(pubkey "$k"); PUB[$a]="$p"
         if [ -f "$reg" ]; then
             [ "$(tr -d '[:space:]' < "$reg")" = "$p" ] && skip "$a: key register matches" || { bad "$a: $reg differs from $k; not changed"; continue; }
         else
@@ -133,6 +205,8 @@ apply() {
             # post signed by that key that claims another name)
             roster="$roster$sep\"$peer=${PUB[$peer]}\""; peers="$peers$sep\"$peer\": \"${INST[$peer]}\""; sep=", "
         done
+        local x xsep=""; [ -n "$peers" ] && xsep=", "
+        for x in $BOOK_EXTRA; do peers="$peers$xsep\"${x%%=*}\": \"${x#*=}\""; xsep=", "; done
         local cfg main="${W1_MAIN:-}"
         [ -n "$main" ] || main=$(python3 -c 'import json,sys; print((json.load(open(sys.argv[1])).get("book") or {}).get("main") or "")' "$ETC/$a.json" 2>/dev/null)
         [ -n "$main" ] || main="$MAIN_DEFAULT"
@@ -176,7 +250,8 @@ TERMLINK_MAIN_PROJECT=$PROJECT
     write_if_changed "$ADMIN_LIST" 0644 "$list" "admin-socket list"
     # 7: the project setting (P7-3 B)
     local y="$PDIR/.framework.yaml"
-    if grep -qE '^SIDECAR_KEEP_RUNNING:[[:space:]]*(on|true|yes|1)[[:space:]]*$' "$y" 2>/dev/null; then skip "SIDECAR_KEEP_RUNNING already on in $y"
+    if [ "$FOREIGN" = 1 ]; then skip "SIDECAR_KEEP_RUNNING is the project's own setting (checked on, not written)"
+    elif grep -qE '^SIDECAR_KEEP_RUNNING:[[:space:]]*(on|true|yes|1)[[:space:]]*$' "$y" 2>/dev/null; then skip "SIDECAR_KEEP_RUNNING already on in $y"
     elif grep -q '^SIDECAR_KEEP_RUNNING:' "$y" 2>/dev/null; then
         sed -i 's/^SIDECAR_KEEP_RUNNING:.*/SIDECAR_KEEP_RUNNING: on/' "$y" && grep -q '^SIDECAR_KEEP_RUNNING: on$' "$y" && ok "SIDECAR_KEEP_RUNNING set on in $y" || bad "cannot set SIDECAR_KEEP_RUNNING in $y"
     else
@@ -209,17 +284,37 @@ EOF
         done
         [ "$good" = 1 ] || { bad "$a: no fresh heartbeat under supervisor $EXPECT_SUP within ${WAIT}s ($hb)"; continue; }
         local st
-        st=$(TERMLINK_SIDECAR_STATUS_SOCKET="$HUB_RT/sidecar/$a.status.sock" "$BIN" sidecar status --json 2>/dev/null)
-        if python3 -c 'import json,sys; d=json.loads(sys.argv[1]); sys.exit(0 if d.get("mode")=="production" and d.get("agent")==sys.argv[2] else 1)' "$st" "$a" 2>/dev/null; then
+        st=$(status_of "$a")
+        if in_production "$st" "$a"; then
             ok "$a: running in production mode under $EXPECT_SUP, heartbeat fresh, instance ${INST[$a]}"
         else
-            bad "$a: status does not answer in production mode (got: ${st:0:160})"
+            bad "$a: status does not answer in production mode (got: ${st:0:160})"; continue
         fi
+        [ "$FOREIGN" = 1 ] || continue
+        # One reader per inbox (R-49): the sidecar checks its inbox's consumer list every 30 s.
+        local line="" w=0
+        while :; do
+            line=$(python3 -c 'import json,sys
+try: print(((json.loads(sys.argv[1]).get("consumers") or {}).get("consumers")) or "")
+except Exception: print("")' "$(status_of "$a")" 2>/dev/null)
+            case "$line" in "one (proven)"|"inbox consumed by"*) break ;; esac
+            [ "$w" -ge "$CONS_WAIT" ] && break
+            sleep 5; w=$((w + 5))
+        done
+        case "$line" in
+            "one (proven)") ok "$a: inbox has one reader (itself, proven)" ;;
+            "inbox consumed by"*) bad "$a: $line (a second reader on its inbox)" ;;
+            *) bad "$a: the inbox's reader list is not known after ${CONS_WAIT}s (got: '${line}')" ;;
+        esac
+        local sw on=""
+        for sw in forward-on election-on ladder-on; do [ -e "$VARLIB/$a/sidecar/$a/$sw" ] && on="$on $sw"; done
+        if [ -z "$on" ]; then ok "$a: switches off (forwarding, election, ladder)"; else skip "$a: switched on by its operator:$on"; fi
     done
 }
 
 case "${1:-}" in
     --check) check; exit $? ;;
     --apply) apply; [ "$FAILED" = 0 ]; exit $? ;;
-    *) sed -n '2,32p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+    --has-sidecar) has_sidecar; exit $? ;;
+    *) sed -n '2,47p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac
