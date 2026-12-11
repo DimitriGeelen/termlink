@@ -3597,7 +3597,10 @@ arc011_w1
 #            Forwarding, election and ladder are never switched on here.
 # Seams (fixtures only): RUNME_P36A_PROJECTS, RUNME_P36A_PROVISION; RUNME_W1_CONF_DIR as action 4c.
 # ---------------------------------------------------------------------------
-P36A_PROJECTS="${RUNME_P36A_PROJECTS-}"
+# Rows, in the ruled order. Each is added on the project's own report (tracker: docs/reports/T-3654-main-only-rollout.md, P-36a).
+#   117: own part reported done 2026-12-11 (msg 90fbbb17: agent id claude-117, setting on, hooks check exit 0).
+P36A_PROJECTS_DEFAULT="117-android-game-player|/opt/117-android-game-player|claude-117"
+P36A_PROJECTS="${RUNME_P36A_PROJECTS-$P36A_PROJECTS_DEFAULT}"
 seam P36A_PROVISION RUNME_P36A_PROVISION "env W1_BIN=$W1_BIN bash $PROJECT_ROOT/scripts/arc011-w1-provision.sh"
 p36a_provisioned() {  # <agent ids>: 0 when any of them already has a sidecar config
     local a; for a in $1; do [ -e "$W1_CONF_DIR/$a.json" ] && return 0; done; return 1
