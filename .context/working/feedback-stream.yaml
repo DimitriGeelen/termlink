@@ -26629,3 +26629,39 @@ scan_id: R-acd45f30
 task_id: T-3934
 payload:
   task_file: .tasks/active/T-3934-election-finds-no-candidate-in-the-field.md
+---
+kind: scan_emitted
+timestamp: '2026-12-11T11:43:25Z'
+scan_id: R-5d2e7233
+task_id: T-3362
+payload:
+  overall: PASS
+  finding_count: 0
+  suppressed_count: 0
+  auto_ticked_count: 0
+  catalogue_version: v1.3-seed
+---
+kind: verdict_recorded
+timestamp: '2026-12-11T11:43:25Z'
+scan_id: R-5d2e7233
+task_id: T-3362
+payload:
+  task_file: .tasks/active/T-3362-sender-assigned-per-conversation-sequenc.md
+---
+kind: scan_emitted
+timestamp: '2026-12-11T11:44:34Z'
+scan_id: R-b36d7e32
+task_id: T-3362
+payload:
+  overall: PASS
+  finding_count: 0
+  suppressed_count: 0
+  auto_ticked_count: 0
+  catalogue_version: v1.3-seed
+---
+kind: verdict_recorded
+timestamp: '2026-12-11T11:44:34Z'
+scan_id: R-b36d7e32
+task_id: T-3362
+payload:
+  task_file: .tasks/active/T-3362-sender-assigned-per-conversation-sequenc.md

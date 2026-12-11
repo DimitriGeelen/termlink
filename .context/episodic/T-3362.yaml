@@ -1,0 +1,108 @@
+# ============================================================================
+# EPISODIC MEMORY - T-3362: Sender-assigned per-conversation sequence numbers with cumulative up_to (CAND-18)
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-11T11:44:45Z
+# ============================================================================
+
+task_id: T-3362
+task_name: "Sender-assigned per-conversation sequence numbers with cumulative up_to (CAND-18)"
+workflow_type: build
+enrichment_status: complete  # AC checked + decisions recorded
+
+# Timeline
+created: 2026-10-06T10:15:50Z
+completed: 2026-12-11T11:43:30Z
+duration_days: 66
+updates_count: 3
+first_commit: 2026-12-11T12:05:20+01:00
+last_commit: 2026-12-11T12:37:49+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  P-18 build — sender-assigned numbers per conversation (from 1, durable, never reused, continued above the receiver's receipts), the receiver's window (equivocation and out-of-window refused with a signed reason), the gap wait (stored at once, held from hand-over, one resend request at 2 ticks, released marked at 10) and up_to with number and hub offset on the signed STORED receipt; behind the switch seq-window-on, off by default. 8 real-hub tests, 7 unit tests, the unit's fixture suite with a PASS line per spec; whole sidecar suite passes. decisions and what the build showed recorded (two differences from the AL-36 pseudo-code flagged for the operator); component cards filled. three tests the mutants showed were missing — the mark on the frame the session reads, nothing held behind a given-up gap while its number is still missing, and the switch off releasing an earlier hold
+
+# Key outcomes
+outcomes:
+  - 'Sender number persisted and survives a sender restart without reuse — test `the_sender_numbers_from_one_per_conversation_durably_and_never_reuses_a_number` (restart continues at 4; an older number record plus the receiver''s receipts continues at 5; a record that is not a number sends nothing)'
+  - 'Receipts carry `up_to`; receiver flags gap, duplicate, reused-number cases — E-88 test (`n=3 off=1 up_to=1` with 1 and 3 stored); gap: SEQ_HELD, one resend request, needs-attention `seq-gap`; a re-sent copy is one stored message; a reused number is REFUSED `equivocation` with needs-attention and a signed notice'
+  - 'Hub record maps (conversation, sender number) to hub offset — the signed STORED receipt on the hub carries `n=<number> off=<offset on the receiver''s inbox topic>` (Decisions D-7; E-88 test asserts both offsets)'
+  - 'The B-8 specs pass (sequence window, `up_to`, gap wait per DR-12 A) — `bash tests/conversation-seq-fixtures.sh` 2026-12-11: PASS for E-86, E-87, E-88, E-128 and R-59'
+  - 'The unit''s fixture suite exits 0 with a PASS line per B-8 E-n and its mutant list is all killed (FP 3.1.b) — suite rc 0, 5 of 5 lines; mutants (separate clone, 2026-12-11): 38 applied, 37 killed, including the three controls the specs name (`fc-10-no-digest-comparison`, no release bound, `up_to` as highest stored). One is equivalent and cannot be killed: S15 (`hold_if_beyond_gap` returning early at `seq <= floor + 1`): the floor is computed with the message itself already stored, so `seq == floor + 1` cannot occur. Three first-round survivors (hold with the switch off, release without `skip`, the note on the frame) showed missing tests; the tests were added and the mutants are killed'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  - description: 'P-18 build — sender-assigned numbers per conversation (from 1, durable, never reused, continued above the receiver''s receipts), the receiver''s window (equivocation and out-of-window refused with a signed reason), the gap wait (stored at once, held from hand-over, one resend request at 2 ticks, released marked at 10) and up_to with number and hub offset on the signed STORED receipt; behind the switch seq-window-on, off by default. 8 real-hub tests, 7 unit tests, the unit''s fixture suite with a PASS line per spec; whole sidecar suite passes'
+    source: git-mined
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  - decision: '2026-12-11 — how AL-36 is built (agent choices inside the ruled design; D-3 and D-4 differ from the pseudo-code and are flagged to the operator)'
+    chose: 'D-1 No separate window state. The stored numbers are read from the stored records, and the hold, the request and the release are lines on the conversation chain (`SEQ_HELD`, `RESEND_REQUESTED`, `SEQ_RELEASED`). 06a CR-6.16 wants the window and STORED "committed together or not at all"; one source of truth gives that without a second lock. D-2 The number space is the agent name when the roster binds it to a key (a key rotation keeps the space, E-86), else the key fingerprint (a sender the roster does not name is only its key). D-3 **Differs from AL-36.** After a gap is given up at 10 ticks, the "floor" moves past it (`skip=A-B` on the release line) so later messages are not held again, while `up_to` on receipts stays the highest contiguous STORED number. The window bound (256) is measured from the floor, not from `up_to`: measured from `up_to` every message more than 256 after a given-up gap would be refused for ever. AL-36 does not say what happens after a release. D-4 **Differs from AL-36.** `held_since` is the time of the `SEQ_HELD` line (the store''s clock, durable), not `mono()`: a monotonic reading does not survive a sidecar restart, and a held message must not wait 10 ticks again after each restart. D-5 The resend request is a signed notice about the first held message (a stage record needs a message id of the sender''s), with `gap=A-B`, once per gap. The sender re-posts the held copies with those numbers and says so when it holds none. D-6 The sender writes its last number to the store before the message is queued: a crash in between burns a number and can never reuse one. A conversation begun before this counted its SENT lines from 0 and continues after them. D-7 The hub record''s mapping (R-59.a) is the signed STORED receipt on the hub: `n=<number> off=<offset of the message on the receiver''s inbox topic> up_to=<n>`. D-8 The receiver side is behind the switch `<store>/seq-window-on`, off by default (the task''s rollback: "window off; numbers still written").'
+    rationale: 'each keeps the invariants of AL-36 (never handed over before the gap fills or the bound passes; first copy kept on equivocation) with the store that exists.'
+    alternatives_rejected: ['a window file beside the store (two things to keep in step, the failure CR-6.16 names); the number space by key only (fails E-86''s rotation clause); holding again after a given-up gap (every later message would wait 5 minutes).']
+  - decision: '2026-11-12 — plan G-0'
+    chose: 'confirm as proposed in plan 08 v0.3 section 7.1 (approved by the operator 2026-11-12, ruling A with PD-2, recorded in T-3357): this task is unit P-18 (B-8), scope unchanged, with the B-8 specs added to its criteria.'
+    rationale: 'the step-1 scope matches B-8.'
+    alternatives_rejected: ['none.']
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.fabric/components/crates-termlink-sidecar-src-seqwin.yaml'
+  - '.fabric/components/crates-termlink-sidecar-tests-t3362_seq_window.yaml'
+  - '.fabric/components/tests-conversation-seq-fixtures.yaml'
+  - '.tasks/active/T-3362-sender-assigned-per-conversation-sequenc.md'
+  - 'crates/termlink-sidecar/src/api.rs'
+  - 'crates/termlink-sidecar/src/deliver.rs'
+  - 'crates/termlink-sidecar/src/frame.rs'
+  - 'crates/termlink-sidecar/src/lib.rs'
+  - 'crates/termlink-sidecar/src/pull.rs'
+  - 'crates/termlink-sidecar/src/send.rs'
+  - 'crates/termlink-sidecar/src/seqwin.rs'
+  - 'crates/termlink-sidecar/src/wire.rs'
+  - 'crates/termlink-sidecar/tests/api_tests.rs'
+  - 'crates/termlink-sidecar/tests/deliver_tests.rs'
+  - 'crates/termlink-sidecar/tests/send_hub.rs'
+  - 'crates/termlink-sidecar/tests/t3362_seq_window.rs'
+  - 'tests/conversation-seq-fixtures.sh'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-12-11T12:05:20'
+    action: 'T-3362: P-18 build — sender-assigned numbers per conversation (from 1, durable, never reused, continued above the receiver''s receipts), the receiver''s window (equivocation and out-of-window refused with a signed reason), the gap wait (stored at once, held from hand-over, one resend request at 2 ticks, released marked at 10) and up_to with number and hub offset on the signed STORED receipt; behind the switch seq-window-on, off by default. 8 real-hub tests, 7 unit tests, the unit''s fixture suite with a PASS line per spec; whole sidecar suite passes'
+  - time: '2026-12-11T12:07:42'
+    action: 'T-3362: decisions and what the build showed recorded (two differences from the AL-36 pseudo-code flagged for the operator); component cards filled'
+  - time: '2026-12-11T12:37:49'
+    action: 'T-3362: three tests the mutants showed were missing — the mark on the frame the session reads, nothing held behind a given-up gap while its number is still missing, and the switch off releasing an earlier hold'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 3 commit(s), 95127 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: [arc:arc-011]
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 95127
+  commits: 4
+  files_changed: 20
+  lines_added: 1542
+  lines_removed: 45
+  footprint_refreshed_at: '2026-12-11T11:44:55Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-3362-sender-assigned-per-conversation-sequenc.md
+generated_by: context-agent-hybrid

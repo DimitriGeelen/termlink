@@ -6,13 +6,13 @@ description: >
   a cumulative up_to; receivers flag gaps, duplicates and reused numbers; the hub
   record maps sender numbers to hub offsets.
 
-status: started-work
+status: work-completed
 workflow_type: build
 owner: agent
-horizon: now
+horizon: null
 tags: [arc:arc-011]
 arc_id: arc-011
-components: []
+components: [crates/termlink-sidecar/src/api.rs, crates/termlink-sidecar/src/deliver.rs, crates/termlink-sidecar/src/frame.rs, crates/termlink-sidecar/src/lib.rs, crates/termlink-sidecar/src/pull.rs, crates/termlink-sidecar/src/send.rs, crates/termlink-sidecar/src/seqwin.rs, crates/termlink-sidecar/src/wire.rs, crates/termlink-sidecar/tests/api_tests.rs, crates/termlink-sidecar/tests/deliver_tests.rs, crates/termlink-sidecar/tests/send_hub.rs, crates/termlink-sidecar/tests/t3362_seq_window.rs, tests/conversation-seq-fixtures.sh]
 related_tasks: [T-3344, T-3357, T-3706]
 plan_unit: P-18
 depends_on: []
@@ -27,8 +27,8 @@ depends_on: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-10-06T10:15:50Z
-last_update: 2026-12-11T11:37:49Z
-date_finished:
+last_update: 2026-12-11T11:43:30Z
+date_finished: 2026-12-11T11:43:30Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -155,11 +155,11 @@ Unblocks: P-20 (T-3706); part of gate G-2.
 ## Acceptance Criteria
 
 ### Agent
-- [ ] Sender number persisted and survives a sender restart without reuse
-- [ ] Receipts carry `up_to`; receiver flags gap, duplicate, reused-number cases
-- [ ] Hub record maps (conversation, sender number) to hub offset
-- [ ] The B-8 specs pass (sequence window, `up_to`, gap wait per DR-12 A)
-- [ ] The unit's fixture suite exits 0 with a PASS line per B-8 E-n and its mutant list is all killed (FP 3.1.b)
+- [x] Sender number persisted and survives a sender restart without reuse — test `the_sender_numbers_from_one_per_conversation_durably_and_never_reuses_a_number` (restart continues at 4; an older number record plus the receiver's receipts continues at 5; a record that is not a number sends nothing)
+- [x] Receipts carry `up_to`; receiver flags gap, duplicate, reused-number cases — E-88 test (`n=3 off=1 up_to=1` with 1 and 3 stored); gap: SEQ_HELD, one resend request, needs-attention `seq-gap`; a re-sent copy is one stored message; a reused number is REFUSED `equivocation` with needs-attention and a signed notice
+- [x] Hub record maps (conversation, sender number) to hub offset — the signed STORED receipt on the hub carries `n=<number> off=<offset on the receiver's inbox topic>` (Decisions D-7; E-88 test asserts both offsets)
+- [x] The B-8 specs pass (sequence window, `up_to`, gap wait per DR-12 A) — `bash tests/conversation-seq-fixtures.sh` 2026-12-11: PASS for E-86, E-87, E-88, E-128 and R-59
+- [x] The unit's fixture suite exits 0 with a PASS line per B-8 E-n and its mutant list is all killed (FP 3.1.b) — suite rc 0, 5 of 5 lines; mutants (separate clone, 2026-12-11): 38 applied, 37 killed, including the three controls the specs name (`fc-10-no-digest-comparison`, no release bound, `up_to` as highest stored). One is equivalent and cannot be killed: S15 (`hold_if_beyond_gap` returning early at `seq <= floor + 1`): the floor is computed with the message itself already stored, so `seq == floor + 1` cannot occur. Three first-round survivors (hold with the switch off, release without `skip`, the note on the frame) showed missing tests; the tests were added and the mutants are killed
 
 ## Verification
 
@@ -310,3 +310,16 @@ bash tests/conversation-seq-fixtures.sh
 ### 2026-12-11T10:37:06Z — status-update [task-update-agent]
 - **Change:** status: captured → started-work
 - **Change:** horizon: next → now (auto-sync)
+
+### 2026-12-11T11:43:30Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-b36d7e32
+- **Timestamp:** 2026-12-11T11:44:34Z
+- **Catalogue:** v1.3-seed
+- **Overall:** PASS
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** none
