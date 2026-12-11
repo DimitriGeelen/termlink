@@ -15,7 +15,8 @@ check() { if eval "$2"; then ok "$1"; else bad "$1"; fi; }
 grep_all() { grep "$@" >/dev/null; }
 
 P=117-game; A=claude-117
-mkdir -p "$T/proj/.claude" "$T/bin"
+mkdir -p "$T/proj/.claude" "$T/bin" "$T/etc/instances"
+echo "claude-termlink.w1-20261014" > "$T/etc/instances/claude-termlink"   # this project's main sidecar: the mail partner
 printf 'project_name: %s\nSIDECAR_KEEP_RUNNING: on\n' "$P" > "$T/proj/.framework.yaml"
 echo '{"hooks":"wired"}' > "$T/proj/.claude/settings.json"
 
@@ -71,7 +72,7 @@ sed -i 's/^SIDECAR_KEEP_RUNNING: on/SIDECAR_KEEP_RUNNING: off/' "$T/proj/.framew
 out=$(bash "$SUT" --check 2>&1); rc=$?
 check "1b the setting off is NOT READY" '[ $rc = 1 ] && grep_all "SIDECAR_KEEP_RUNNING is not on" <<< "$out"'
 out=$(bash "$SUT" --apply 2>&1); rc=$?
-check "1c apply with the setting off is FAILED, provisions nothing and does not write the setting" '[ $rc = 1 ] && grep_all FAILED <<< "$out" && [ ! -e "$T/etc" ] && grep_all -x "SIDECAR_KEEP_RUNNING: off" "$T/proj/.framework.yaml"'
+check "1c apply with the setting off is FAILED, provisions nothing and does not write the setting" '[ $rc = 1 ] && grep_all FAILED <<< "$out" && [ ! -e "$T/etc/keys" ] && [ ! -e "$T/etc/$A.json" ] && grep_all -x "SIDECAR_KEEP_RUNNING: off" "$T/proj/.framework.yaml"'
 sed -i 's/^SIDECAR_KEEP_RUNNING: off/SIDECAR_KEEP_RUNNING: on/' "$T/proj/.framework.yaml"
 for form in "'on'" '"on"' True YES 1 "true   "; do
     printf 'SIDECAR_KEEP_RUNNING: %s\n' "$form" > "$T/proj/.framework.yaml"
@@ -107,7 +108,7 @@ out=$(bash "$SUT" --apply 2>&1); rc=$?
 check "2a apply succeeds" '[ $rc = 0 ] && ! grep_all FAILED <<< "$out"'
 check "2b the key is minted once, owner-only, and registered" '[ "$(wc -l < "$T/mints")" = 1 ] && [ "$(stat -c %a "$T/ident/$A.key")" = 600 ] && [ "$(cat "$T/etc/keys/$A.pub")" = "$(pub $A)" ] && grep_all "key minted" <<< "$out"'
 check "2c instance id and production marker" '[ "$(cat "$T/etc/instances/$A")" = "$A.p36a-20261211" ] && [ "$(head -1 "$T/varlib/$A/.termlink-sidecar-root")" = "termlink-sidecar-production v1" ] && [ "$(stat -c %a "$T/varlib/$A")" = 700 ]'
-check "2d config: empty roster, the project AEF receiver as book peer, main = the agent" '[ "$(cfg $A "c[\"roster\"]==[] and c[\"book\"]=={\"peers\":{\"$P\":\"$P.aef-receiver\"},\"main\":\"$A\"} and c[\"agent\"]==\"$A\"")" = True ]'
+check "2d config: empty roster (the partner is admitted, not rostered), the main sidecar of this project as book peer with its instance, main = the agent" '[ "$(cfg $A "c[\"roster\"]==[] and c[\"book\"]=={\"peers\":{\"claude-termlink\":\"claude-termlink.w1-20261014\"},\"main\":\"$A\"} and c[\"agent\"]==\"$A\"")" = True ]'
 check "2e settings file names the project directory and the main project" 'grep_all -x "PROJECT_DIR=$T/proj" "$T/etc/$P--$A.env" && [ "$(tail -1 "$T/etc/$P--$A.env")" = "TERMLINK_MAIN_PROJECT=$P" ]'
 check "2f admin-socket list is under the config directory, not in the project" 'grep_all -x "$T/rt/sidecar/$A.admin.sock" "$T/etc/$P.admin-sockets.list" && [ ! -e "$T/proj/.context" ]'
 check "2g nothing in the project directory was written" '[ "$(tree)" = "$BEFORE" ]'
@@ -167,10 +168,19 @@ P2=832-wf; mkdir -p "$T/proj2/.claude"
 printf 'SIDECAR_KEEP_RUNNING: on\n' > "$T/proj2/.framework.yaml"; echo '{"hooks":"wired"}' > "$T/proj2/.claude/settings.json"
 out=$(W1_PROJECT="$P2" W1_PROJECT_DIR="$T/proj2" W1_PAIR="wf-main wf-alt" bash "$SUT" --apply 2>&1); rc=$?
 check "7a apply for two agent ids succeeds and mints two keys" '[ $rc = 0 ] && [ "$(wc -l < "$T/mints")" = 3 ]'
-check "7b roster binds the partner key to its name, book maps the partner, main = the first id" '[ "$(cfg wf-alt "c[\"roster\"]==[\"wf-main=$(pub wf-main)\"] and c[\"book\"]=={\"peers\":{\"wf-main\":\"wf-main.p36a-20261211\"},\"main\":\"wf-main\"}")" = True ] && [ "$(cfg wf-main "c[\"book\"][\"main\"]")" = wf-main ]'
+check "7b roster binds the partner key to its name, book maps the partner, main = the first id" '[ "$(cfg wf-alt "c[\"roster\"]==[\"wf-main=$(pub wf-main)\"] and c[\"book\"]=={\"peers\":{\"wf-main\":\"wf-main.p36a-20261211\",\"claude-termlink\":\"claude-termlink.w1-20261014\"},\"main\":\"wf-main\"}")" = True ] && [ "$(cfg wf-main "c[\"book\"][\"main\"]")" = wf-main ]'
 check "7c each project has its own admin-socket list; the first project is untouched" '[ "$(wc -l < "$T/etc/$P2.admin-sockets.list")" = 2 ] && [ "$(wc -l < "$T/etc/$P.admin-sockets.list")" = 1 ] && cmp -s "$T/cfg.before" "$T/etc/$A.json"'
 out=$(W1_PROJECT="$P2" W1_PROJECT_DIR="$T/proj2" W1_PAIR="wf-main" W1_BOOK_EXTRA="x=x.inst" bash "$SUT" --check 2>&1); rc=$?
 check "7d a declared extra book peer is accepted by the check" '[ $rc = 0 ]'
+mv "$T/etc/instances/claude-termlink" "$T/partner.inst"
+out=$(W1_PROJECT=p4 W1_PROJECT_DIR="$T/proj2" W1_PAIR="p4-agent" bash "$SUT" --check 2>&1); rc=$?
+check "7e without the partner's instance id a new project is NOT READY" '[ $rc = 1 ] && grep_all "has no provisioned instance id" <<< "$out"'
+out=$(W1_PROJECT=p4 W1_PROJECT_DIR="$T/proj2" W1_PAIR="p4-agent" bash "$SUT" --apply 2>&1); rc=$?
+check "7f and apply provisions nothing for it" '[ $rc = 1 ] && [ ! -e "$T/etc/p4-agent.json" ] && [ ! -e "$T/etc/keys/p4-agent.pub" ]'
+mv "$T/partner.inst" "$T/etc/instances/claude-termlink"
+out=$(W1_PROJECT=p4 W1_PROJECT_DIR="$T/proj2" W1_PAIR="claude-termlink" bash "$SUT" --check 2>&1); rc=$?
+check "7g the partner's own id cannot be another project's agent id" '[ $rc = 1 ] && grep_all "mail partner.s own id" <<< "$out"'
+check "7h the partner's key is on no roster of a provisioned project" '! grep_all -r "claude-termlink=" "$T/etc/$A.json" "$T/etc/wf-main.json" "$T/etc/wf-alt.json"'
 
 # 8 a mint that fails is FAILED
 touch "$T/no-mint"; mkdir -p "$T/proj3/.claude"; printf 'SIDECAR_KEEP_RUNNING: on\n' > "$T/proj3/.framework.yaml"; echo '{"hooks":"wired"}' > "$T/proj3/.claude/settings.json"

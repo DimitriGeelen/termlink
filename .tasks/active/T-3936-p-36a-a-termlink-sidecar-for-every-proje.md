@@ -43,7 +43,7 @@ depends_on: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-10T22:04:39Z
-last_update: 2026-12-11T07:57:12Z
+last_update: 2026-12-11T08:15:51Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -411,6 +411,20 @@ grep -q "p36a_sidecars" runme.sh && grep -q "P-36a: a dry run reads readiness an
 -->
 
 ## Decisions
+
+### 2026-12-11 — the probe partner for a project with one agent id (operator ruling)
+- **Chose:** option A. Asked "Which option: A, B, C or D?" with the recommendation A, the operator answered: "A".
+  Option A as put to him: "Probe against our main sidecar, by admission. Each new sidecar gets `claude-termlink` in
+  its address book and we get theirs; each side's key is admitted through the existing 'operator admits a key' step,
+  not put on the roster. Mail between projects over TermLink sidecars then works on this host now. It uses
+  mechanisms already ruled, but it stretches 'own project only' for this phase."
+- **Why:** the framework receiver has no instance id and does not take our sidecar's mail format (framework project,
+  msg 8bb1b3d6; own probe 85673822 left no row at our second sidecar), so a one-agent project has no mail partner
+  inside its own project. An admitted key gets the lower trust class (never urgent, never own-project).
+- **Rejected:** B two agent ids per project (heavy for them); C provision now, probe later (a sidecar of no use until
+  PH-3); D stop for one-agent projects.
+- **Consequence for D-5 below:** the peer of a new sidecar is `claude-termlink` with its provisioned instance, not
+  `<project>.aef-receiver`.
 
 ### 2026-12-11 — how the pair-only provisioning is made general (agent choices inside CR-8.11)
 - **Chose:** D-1 one provisioning script: `scripts/arc011-w1-provision.sh` gains a mode for another project

@@ -113,6 +113,15 @@ check "7c a changed config restarts that sidecar (stop, then start) so it is loa
     'grep -qx "stop 010-termlink--claude-termlink" "$T/calls" && ! grep -qx "stop 010-termlink--claude-termlink-alt" "$T/calls"'
 rm -f "$T/etc/keys/claude-termlink.x25519.pub"
 
+# 8 T-3936 (operator ruling A, 2026-12-11): another project's sidecar becomes a book peer of the pair, never a roster entry
+bash "$SUT" --apply >/dev/null 2>&1; : > "$T/calls"
+out=$(W1_BOOK_EXTRA="claude-117=claude-117.w1-x other-a=other-a.i" bash "$SUT" --apply 2>&1); rc=$?
+check "8a the pair's books gain the other projects' sidecars; the partner of the pair stays; the roster does not change" \
+    '[ $rc = 0 ] && python3 -c "import json,sys; c=json.load(open(\"$T/etc/claude-termlink.json\")); sys.exit(0 if c[\"book\"][\"peers\"]=={\"claude-termlink-alt\":\"claude-termlink-alt.w1-20261013\",\"claude-117\":\"claude-117.w1-x\",\"other-a\":\"other-a.i\"} and c[\"roster\"]==[\"claude-termlink-alt=$(pub claude-termlink-alt)\"] and c[\"book\"][\"main\"]==\"claude-termlink\" else 1)"'
+check "8b both sidecars are restarted to load the changed book" 'grep -qx "stop 010-termlink--claude-termlink" "$T/calls" && grep -qx "stop 010-termlink--claude-termlink-alt" "$T/calls"'
+: > "$T/calls"; out=$(W1_BOOK_EXTRA="claude-117=claude-117.w1-x other-a=other-a.i" bash "$SUT" --apply 2>&1); rc=$?
+check "8c a second apply with the same peers changes nothing and restarts nothing" '[ $rc = 0 ] && ! grep -q "written and verified" <<< "$out" && ! grep -q "^stop " "$T/calls"'
+
 echo "---"
 echo "arc011-w1-provision fixtures: $PASS passed, $FAIL failed"
 [ "$FAIL" = 0 ]

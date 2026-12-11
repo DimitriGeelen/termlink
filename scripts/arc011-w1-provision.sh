@@ -32,7 +32,9 @@
 #     - nothing is written into the project's directory: SIDECAR_KEEP_RUNNING and the four session
 #       hooks must already be there (written by that project's own agent); else NOT READY
 #     - the admin-socket list is /etc/termlink-sidecar/<project>.admin-sockets.list
-#     - a project with one agent id gets its AEF receiver as book peer (production refuses an empty book)
+#     - every agent id gets this project's main sidecar agent (W1_PARTNER, default claude-termlink) as a
+#       book peer, with the partner's provisioned instance id (operator ruling A, 2026-12-11: the probe
+#       partner; its key is ADMITTED by the operator, never put on the roster)
 #     - the inbox must show one reader ("one (proven)") within W1_CONSUMERS_WAIT seconds
 #     - the switches (forward-on, election-on, ladder-on) are never created here
 #   --has-sidecar   exit 0 when every agent id of W1_PAIR answers status in production mode, 1 when
@@ -73,9 +75,16 @@ SUPERVISE="${W1_SUPERVISE:-$ROOT/scripts/sidecar-supervise.sh}"
 CFG_CHANGED=""   # T-3823: agents whose config this run changed (restarted to load it)
 if [ "$FOREIGN" = 1 ]; then ADMIN_LIST="${W1_ADMIN_LIST:-$ETC/$PROJECT.admin-sockets.list}"
 else ADMIN_LIST="${W1_ADMIN_LIST:-$PDIR/.context/working/sidecar-admin-sockets.list}"; fi
-# D-5: one agent id -> its project's AEF receiver is the book's peer (a production book may not be empty)
+# Operator ruling A (2026-12-11): the mail partner of another project's sidecar is this project's main sidecar
+# agent, named in the book with its provisioned instance id. Its key is not put on the roster (admitted by the
+# operator at the receiving sidecar instead). W1_BOOK_EXTRA, when given, is used as it is.
 BOOK_EXTRA="${W1_BOOK_EXTRA:-}"
-if [ "$FOREIGN" = 1 ] && [ -z "$BOOK_EXTRA" ] && [ "$PAIR" = "${PAIR%% *}" ]; then BOOK_EXTRA="$PROJECT=$PROJECT.aef-receiver"; fi
+PARTNER="${W1_PARTNER-claude-termlink}"
+PARTNER_MISSING=""
+if [ "$FOREIGN" = 1 ] && [ -z "$BOOK_EXTRA" ] && [ -n "$PARTNER" ]; then
+    if [ -s "$ETC/instances/$PARTNER" ]; then BOOK_EXTRA="$PARTNER=$(cat "$ETC/instances/$PARTNER")"
+    else PARTNER_MISSING=1; fi
+fi
 CONS_WAIT="${W1_CONSUMERS_WAIT:-45}"
 WAIT="${W1_WAIT_SECS:-30}"
 EXPECT_SUP="${W1_EXPECT_SUPERVISOR:-systemd}"
@@ -107,6 +116,12 @@ in_production() {  # <status json> <agent>
 check_foreign() {
     local rc=0 a out
     [ -d "$PDIR" ] || { echo "  NOT READY  project directory $PDIR does not exist"; return 1; }
+    if [ -n "$PARTNER_MISSING" ]; then
+        echo "  NOT READY  the mail partner $PARTNER has no provisioned instance id ($ETC/instances/$PARTNER); provision this project's own sidecars first"; rc=1
+    fi
+    for a in $PAIR; do
+        [ "$a" = "$PARTNER" ] && { echo "  NOT READY  $a: the agent id is the mail partner's own id"; rc=1; }
+    done
     for a in $PAIR; do
         if [ "$a" = "$PROJECT" ]; then
             echo "  NOT READY  $a: the agent id equals the project id; AEF's receiver reads inbox $PROJECT, and an inbox has one reader (R-49). Name another id"; rc=1

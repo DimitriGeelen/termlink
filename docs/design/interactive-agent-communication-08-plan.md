@@ -20,6 +20,7 @@ with the operator's explicit, documented approval (**NID**); thresholds measure 
 | 0.5 | 2026-12-09 | Section 14: three change requests from the build of P-30 (T-3669): CR-8.7 (ruled 2026-12-08), CR-8.8 and CR-8.9 (both ruled 2026-12-09). No unit, order or map changed. | T-3669 |
 | 0.6 | 2026-12-10 | Section 14: CR-8.10, the election of the main (OD-18) was ruled and dropped out of the build; ruled by the operator 2026-12-10 (option A: build it now, then the sender's ladder P-19). T-3359 is built outside the unit map until the map is revised. | T-3359 |
 | 0.7 | 2026-12-10 | Section 14: CR-8.11 (approved by the operator 2026-12-10, option A), the missing unit that gives the other projects on a host their TermLink sidecar (P-36a, between P-36 and P-40; P-41 depends on it). Map 12.4: P-45 recorded as sent. Nothing else changed. | T-3654 |
+| 0.8 | 2026-12-11 | Section 14: CR-8.12 (ruled by the operator 2026-12-11, option A): the mail partner of a one-agent project's new sidecar is this project's main sidecar, by admission; mail between projects over TermLink sidecars therefore starts on this host in PH-2. Map 12.4: P-46 recorded as built by AEF. Nothing else changed. | T-3936 |
 
 ## 1 Inputs of record
 
@@ -1260,6 +1261,24 @@ agent); (3) whether the files a project needs in its own repository (hook wiring
 agent on a request from us, since this project does not write other projects' files.
 Request: add P-36a to section 4, to drawing D-1 and to the map; make P-41 depend on it; reword ARC 6.11.1 and 6.11.3
 so W3 names "every agent of every project on this host".
+
+14.12 **CR-8.12 (step 8, unit P-36a exit; step 4, ARC 6.11 and the PH-2 address book rule; added in v0.8, T-3936).
+A one-agent project has no mail partner inside its own project.** *Ruled by the operator on 2026-12-11: A.* Found
+while building P-36a: (1) the PH-2 address book rule ("an agent may send only to agents of its own project", book.rs,
+SI-21) leaves a project with ONE agent id nobody to exchange mail with except its own AEF receiver; (2) AEF's receiver
+has no instance id and does not read `to_instance` (framework project, msg 8bb1b3d6, 2026-12-11), and a message sent
+on the framework route to a TermLink sidecar inbox left no row there (own probe, client msg 85673822); so the exit
+condition of P-36a ("one probe in each direction") cannot be met inside such a project. Options put to the operator:
+A probe against this project's main sidecar, by admission; B two agent ids per project; C provision now, probe later;
+D stop P-36a for one-agent projects. He answered "A". **What A is:** each new sidecar's address book names
+`claude-termlink` with its provisioned instance id, and this project's pair names each provisioned sidecar; neither
+key goes on a roster; each side's key is admitted by the operator through the existing admin step (`sidecar admin
+allow`, runme action 4g) after its first message is held, so its trust class is `admitted-by-operator` (never
+urgent, never own-project). **What it changes in the design:** mail between projects over TermLink sidecars starts
+in PH-2 on this host, one phase before the directory (P-48); the PH-2 rule "own project only" becomes "own project,
+plus this host's sidecars the operator admitted". Nothing else moves: no directory, no cross-hub mail, no change to
+the roster or to urgency.
+Request: reword ARC 6.11 and the address-book rule accordingly at the next revision of step 4.
 
 ## 15 Open questions and decisions only the operator can take
 
