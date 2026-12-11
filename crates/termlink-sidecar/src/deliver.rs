@@ -155,6 +155,8 @@ struct Candidate {
     next_attempt: u32,
     msg: Msg,
     assessment: Assessment,
+    /// T-3362: `gap before N` for a message released after its gap wait.
+    note: Option<String>,
 }
 
 /// A message a drain keeps (PH-2 row P4).
@@ -404,6 +406,11 @@ impl Deliverer {
                 if crate::forward::blocks_delivery(&lines, &st.msg_id, &st.sender) {
                     continue;
                 }
+                // T-3362 (AL-36, FCW-141): a message beyond a gap in its sender's numbers is not
+                // offered until the gap is filled or the wait is over.
+                if crate::seqwin::blocks_delivery(&self.store, &lines, &st.msg_id, &st.sender) {
+                    continue;
+                }
                 // T-3669: forwarding is on and the lease names another agent as main: this role
                 // message is the forwarder's to move, not this agent's session's to take.
                 if let Some(gate) = &forward_gate
@@ -444,6 +451,7 @@ impl Deliverer {
                     digest: st.digest.clone(),
                     seq: st.seq,
                     next_attempt: attempts.last().copied().unwrap_or(0) + 1,
+                    note: crate::seqwin::mark(&lines, &st.msg_id, &st.sender),
                     msg,
                     assessment,
                 });
@@ -796,7 +804,7 @@ impl Deliverer {
             }
         }
         kp(KillPoint::AfterClaimed)?;
-        let items: Vec<Item<'_>> = won.iter().map(|c| Item { msg: &c.msg, assessment: &c.assessment }).collect();
+        let items: Vec<Item<'_>> = won.iter().map(|c| Item { msg: &c.msg, assessment: &c.assessment, note: c.note.as_deref() }).collect();
         let frame = frame::build(&items, &nonce, waiting);
         Ok(Pulled::Frame { frame, waiting })
     }

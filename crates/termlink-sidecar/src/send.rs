@@ -262,6 +262,11 @@ pub struct Sender {
     thread: Option<JoinHandle<()>>,
 }
 
+/// T-3362: store state holding the last number this sender used on a conversation.
+pub fn seq_state_name(conv: &str) -> String {
+    format!("sendseq-{}", &wire::digest_hex(conv.as_bytes())[..32])
+}
+
 pub fn inbox_topic(hub_id: &str, to_agent: &str) -> String {
     format!("inbox:{hub_id}/{to_agent}")
 }
@@ -417,6 +422,11 @@ impl Sender {
         self.inner.resend_overdue(now_ms, dl)
     }
 
+    /// T-3362: re-send this sender's held messages numbered `a..=b` on `conv` (a receiver's gap request).
+    pub fn resend_numbers(&self, conv: &str, a: u64, b: u64) -> Vec<String> {
+        self.inner.resend_numbers(conv, a, b)
+    }
+
     /// Msg ids the sender still holds awaiting a STORED report.
     pub fn awaiting(&self) -> Vec<String> {
         self.inner.awaiting_ids()
@@ -563,13 +573,7 @@ impl Inner {
         }
         let me = &self.cfg.identity;
         let conv = conv.map(str::to_owned).unwrap_or_else(|| format!("c-{}", &wire::mint_msg_id()[..16]));
-        let seq = self
-            .store
-            .chain_lines(&conv)
-            .map_err(|e| SendError::Store(e.to_string()))?
-            .iter()
-            .filter(|l| l.event == "SENT" && l.sender == me.fingerprint())
-            .count() as u64;
+        let seq = self.next_number(&conv)?;
         let ts_ms = crate::store::now_ms();
         let msg = Msg {
             from: me.fingerprint().to_owned(),
@@ -627,6 +631,70 @@ impl Inner {
             let _ = self.mark_waiting(&conv, &msg.msg_id, &digest);
         }
         Ok(sent)
+    }
+
+    /// T-3362 (R-59.a): the next number of this sender in `conv`: from 1, durable, never reused.
+    /// The last number used is written to the store BEFORE the message is queued, so a crash in
+    /// between burns a number (a gap the receiver waits out) and can never reuse one. A sender
+    /// whose store was restored to an older state continues above what the receiver's signed
+    /// receipts say it holds (R-59.e, CR-4). A conversation begun before numbers were durable
+    /// counted from 0 by its SENT lines; it continues after its last one.
+    fn next_number(&self, conv: &str) -> Result<u64, SendError> {
+        let me = self.cfg.identity.fingerprint();
+        let lines = self.store.chain_lines(conv).map_err(|e| SendError::Store(e.to_string()))?;
+        let state = seq_state_name(conv);
+        let recorded = self.store.read_state(&state).map_err(|e| SendError::Store(e.to_string()))?;
+        let last = match recorded.as_deref().map(str::trim) {
+            Some(v) => v.parse::<u64>().map_err(|_| SendError::Store(format!("{state} is not a number: nothing is sent on {conv} until it is repaired")))?,
+            None => (lines.iter().filter(|l| l.event == "SENT" && l.sender == me).count() as u64).saturating_sub(1),
+        };
+        // what a recipient's signed receipt says it holds from us on this conversation
+        let seen_by_peers = lines
+            .iter()
+            .filter(|l| l.peer_ts_ms.is_some())
+            .filter_map(|l| l.reason.as_deref())
+            .flat_map(|r| ["n", "up_to"].into_iter().filter_map(move |k| crate::seqwin::word(r, k)?.parse::<u64>().ok()))
+            .max()
+            .unwrap_or(0);
+        let n = last.max(seen_by_peers).checked_add(1).ok_or_else(|| SendError::Store(format!("{conv}: the number space is used up")))?;
+        self.store.write_state(&state, &n.to_string()).map_err(|e| SendError::Store(format!("number not recorded: {e}")))?;
+        Ok(n)
+    }
+
+    /// T-3362 (AL-36): the receiver asked for numbers `a..=b` of `conv`. Every message of ours
+    /// with such a number that is still held for re-sending is posted again (same post, same
+    /// client_msg_id). A number we no longer hold a copy of is said so, once.
+    fn resend_numbers(&self, conv: &str, a: u64, b: u64) -> Vec<String> {
+        let mut out = vec![];
+        let mut mem = match self.pump.lock() {
+            Ok(m) => m,
+            Err(p) => p.into_inner(),
+        };
+        let me = self.cfg.identity.fingerprint().to_owned();
+        let Ok(scan) = self.awaiting_records() else { return out };
+        for rec in scan.records.iter().filter(|r| r.conv == conv) {
+            let Ok(m) = wire::parse_payload(&rec.post.payload) else { continue };
+            if m.seq < a || m.seq > b {
+                continue;
+            }
+            if !self.resend_reached_hub(&mut mem, &rec.post) {
+                continue;
+            }
+            let digest = rec.post.metadata.get("sidecar_digest").cloned().unwrap_or_default();
+            let extra = crate::store::LineExtra { reason: Some(format!("gap-request n={}", m.seq)), ..Default::default() };
+            let _ = self.store.append_event_unless(conv, RESENT, &rec.msg_id, &me, &digest, extra, |_| false);
+            out.push(rec.msg_id.clone());
+        }
+        if out.is_empty() {
+            let _ = self.store.attention_coalesced(
+                "resend-request-unmet",
+                &format!("{conv}/{a}-{b}"),
+                &format!("{conv}: the recipient asked for numbers {a}-{b} again and this sender holds no copy of them to re-send"),
+            );
+        } else {
+            let _ = self.pump_locked(&mut mem);
+        }
+        out
     }
 
     fn post_note(&self, topic: &str, msg_type: &str, payload: &[u8], retention: Value) -> Result<(), String> {

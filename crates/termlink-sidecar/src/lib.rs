@@ -10,6 +10,7 @@ pub mod wiring;
 pub mod store;
 pub mod api;
 pub mod send;
+pub mod seqwin;
 pub mod pull;
 pub mod hub_key_pin;
 pub mod revocation;

@@ -1,0 +1,21 @@
+id: tests/conversation-seq-fixtures.sh
+name: conversation-seq-fixtures
+type: script
+subsystem: guard-layer
+location: tests/conversation-seq-fixtures.sh
+tags: []
+
+purpose: "T-3362 (arc-011 P-18, B-8) — the unit's fixture suite: sender-assigned numbers per conversation, the receiver's window and gap wait, `up_to` on the signed receipt."
+purpose_source: header-comment
+
+depends_on:
+  # Format: - target: <relative-path>
+  #          type: calls|reads|writes|triggers|renders
+  []
+
+depended_by:
+  # Same format as depends_on — filled by enrich.py or manually
+  []
+
+last_verified: 2026-12-11
+created_by: unknown

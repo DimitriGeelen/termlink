@@ -62,7 +62,10 @@ fn api_other_uid_refused_on_every_scope() {
     }
     // And the same connection is served when the owner is right.
     let ok = rig();
-    assert_eq!(call(&ok, Scope::Status, json!({"op": "status"}))["ok"], true);
+    let st = call(&ok, Scope::Status, json!({"op": "status"}));
+    assert_eq!(st["ok"], true);
+    // T-3362: status says whether the sequence window is on and what it holds (OBS-63)
+    assert_eq!((st["seq_window"]["on"].as_bool(), st["seq_window"]["window"].as_u64(), st["seq_window"]["max_held"].as_u64()), (Some(false), Some(256), Some(0)), "{}", st["seq_window"]);
 }
 
 #[test]

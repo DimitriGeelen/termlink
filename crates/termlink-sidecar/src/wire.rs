@@ -33,7 +33,10 @@ pub const STAGE_ORDER: [&str; 4] = ["RECEIVED", "STORED", "HANDED_OVER", "REPLIE
 /// stored message not handed over, or a handed-over one not answered, while the
 /// recipient's agent is ready. They are not stages of the order above; each is
 /// recorded once.
-pub const NOTICES: [&str; 9] = [
+pub const NOTICES: [&str; 11] = [
+    // T-3362 (AL-36): the receiver asks for the numbers of a gap; a number it refused, with the reason.
+    crate::seqwin::RESEND_REQUEST,
+    crate::seqwin::SEQ_REFUSED,
     "HELD",
     "ADMITTED",
     "DENIED",
@@ -328,6 +331,11 @@ impl Roster {
     pub fn bind(&mut self, agent: &str, pk: VerifyingKey) -> String {
         self.1.insert(agent.to_string(), pk);
         self.add(pk)
+    }
+
+    /// T-3362: whether `agent` is a named entry (its number space then survives a key rotation).
+    pub fn binds(&self, agent: &str) -> bool {
+        self.1.contains_key(agent)
     }
 
     /// Number of named entries (status: "bound" vs "unbound" senders).

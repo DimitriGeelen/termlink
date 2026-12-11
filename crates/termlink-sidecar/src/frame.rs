@@ -53,6 +53,9 @@ pub fn header_prefix(nonce: &str) -> String {
 pub struct Item<'a> {
     pub msg: &'a Msg,
     pub assessment: &'a Assessment,
+    /// T-3362 (V-6): `gap before N` when the message is handed over although numbers before it
+    /// never arrived. Written by this sidecar, never taken from the message.
+    pub note: Option<&'a str>,
 }
 
 #[derive(Debug, Clone)]
@@ -74,7 +77,7 @@ fn shown(s: &str) -> String {
 
 fn item_header(i: usize, n: usize, it: &Item<'_>) -> String {
     let a = it.assessment;
-    format!(
+    let head = format!(
         "--- message {} of {}: from={} agent={} trust={} priority={} urgent={} conv={} msg_id={}",
         i + 1,
         n,
@@ -85,7 +88,12 @@ fn item_header(i: usize, n: usize, it: &Item<'_>) -> String {
         if a.urgent { "yes" } else { "no" },
         shown(&it.msg.conv),
         shown(&it.msg.msg_id),
-    )
+    );
+    // a frame without a note is byte for byte what it was before T-3362
+    match it.note {
+        Some(n) => format!("{head} note=\"{}\"", shown(&n.replace(' ', "-"))),
+        None => head,
+    }
 }
 
 /// How many of `items` (in order) fit one frame: at least one, then while the

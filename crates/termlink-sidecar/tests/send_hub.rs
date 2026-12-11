@@ -142,7 +142,7 @@ fn send_hub_hub_down_waits_then_flows_on_without_loss_or_duplicate() {
     // A second message while down queues behind the first.
     let s2 = r.sender.send("agent-b", "inst-b", Some("conv-w"), "also down", None).unwrap();
     assert_eq!(r.sender.outbox_len(), 2);
-    assert_eq!(s2.seq, 1);
+    assert_eq!(s2.seq, 2, "T-3362: numbers run from 1");
     r.e.restart_hub().unwrap();
     assert_eq!(r.sender.pump(), PumpResult::Drained);
     assert_eq!(r.sender.outbox_len(), 0);

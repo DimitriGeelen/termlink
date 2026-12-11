@@ -1417,6 +1417,7 @@ fn status_at(
         "outbox": sender.map(|s| json!({"pending": s.outbox_len(), "held": s.held()})),
         // T-3358 (OD-3): the messages this sender still chases, and where each is on its ladder.
         "ladder": sender.map(|s| s.ladder_view()),
+        "seq_window": crate::seqwin::status(store),
         // T-3358 (K-12, E-89): the owed answers, both ways, computed now by the one owed rule.
         "owed": crate::meter::owed_view(store, crate::store::now_ms(), crate::deadline::Deadlines::R44E.answer(false)),
         "supervision": crate::beat::view(store.dir(), now_ms),

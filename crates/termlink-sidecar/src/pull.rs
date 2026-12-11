@@ -243,6 +243,15 @@ impl Receiver {
         self.inner.run_pass()
     }
 
+    /// T-3362: one tick of the gap wait at `now_ms` (every pass runs it with the clock's own time).
+    pub fn seq_tick(&self, now_ms: u64) -> crate::seqwin::Tick {
+        let _pass = match self.inner.pass.lock() {
+            Ok(m) => m,
+            Err(p) => p.into_inner(),
+        };
+        self.inner.seq_tick(now_ms)
+    }
+
     /// When the background receive loop last came round (ms since the epoch).
     pub fn last_beat_ms(&self) -> u64 {
         self.inner.beat.load(Ordering::SeqCst)
@@ -486,7 +495,10 @@ impl Inner {
             Ok(m) => m,
             Err(p) => p.into_inner(),
         };
-        self.pass_locked(&mut mem)
+        let r = self.pass_locked(&mut mem);
+        // T-3362: the gap wait is judged after the inbox was read, under the same lock as admission.
+        self.seq_tick(crate::store::now_ms());
+        r
     }
 
     fn pass_locked(&self, mem: &mut PassMemory) -> PassResult {
@@ -767,6 +779,38 @@ impl Inner {
         // signed priority only.
         let a = self.policy.assess(&msg);
         let digest = msg.digest();
+        // T-3362 (AL-36 steps 1 and 2; AL-23 step 7): the sender's number, a check only. A number already
+        // stored with other content is an equivocation (the first copy is kept); a number below 1 or beyond
+        // the window is refused. Either way the sender is told why.
+        let seq_on = crate::seqwin::on(&self.store);
+        let ns = crate::seqwin::namespace(&msg, &self.cfg.roster);
+        if seq_on {
+            let lines = match self.store.chain_lines(&msg.conv) {
+                Ok(l) => l,
+                Err(e) => return Outcome::Retry(format!("chain: {e}")),
+            };
+            let entries = crate::seqwin::stored(&self.store, &lines, &msg.conv, &ns, &self.cfg.roster);
+            let refusal = match crate::seqwin::check(&lines, &entries, msg.seq, &digest) {
+                crate::seqwin::Check::Admit { .. } => None,
+                crate::seqwin::Check::Equivocation { first_msg_id } => {
+                    crate::seqwin::note_equivocation(&self.store, &msg, &first_msg_id);
+                    Some((crate::seqwin::EQUIVOCATION, format!("number {} is already stored with other content (message {first_msg_id})", msg.seq)))
+                }
+                crate::seqwin::Check::OutOfWindow { floor } => {
+                    Some((crate::seqwin::OUT_OF_WINDOW, format!("number {} is outside the window ({}..={})", msg.seq, 1, floor.saturating_add(crate::seqwin::WINDOW))))
+                }
+            };
+            if let Some((code, why)) = refusal {
+                let out = self.refuse(env, Some(&msg), code, &why);
+                if matches!(out, Outcome::Done) {
+                    let detail = format!("why={code} n={} up_to={}", msg.seq, crate::seqwin::up_to(&entries));
+                    if let Err(e) = self.report_detail(&msg, crate::seqwin::SEQ_REFUSED, &detail) {
+                        eprintln!("termlink-sidecar: SEQ_REFUSED notice for {}/{} not queued: {e}", msg.conv, msg.msg_id);
+                    }
+                }
+                return out;
+            }
+        }
         let (conv, id, from) = (msg.conv.as_str(), msg.msg_id.as_str(), msg.from.as_str());
         let once = |event: &'static str, reason: Option<&str>| {
             let d = digest.clone();
@@ -813,7 +857,19 @@ impl Inner {
                 {
                     eprintln!("termlink-sidecar: original signature of {conv}/{id} not kept: {e}");
                 }
-                if let Err(e) = self.report(&msg, STORED) {
+                // T-3362: with the window on, a message beyond a gap is held from hand-over (stored first,
+                // FCW-141), and the STORED receipt carries the number, the hub offset and `up_to` (SI-6).
+                let stored_report = if seq_on {
+                    if let Err(e) = crate::seqwin::hold_if_beyond_gap(&self.store, &msg, &digest, &ns, &self.cfg.roster) {
+                        return Outcome::Retry(e);
+                    }
+                    let lines = self.store.chain_lines(conv).unwrap_or_default();
+                    let entries = crate::seqwin::stored(&self.store, &lines, conv, &ns, &self.cfg.roster);
+                    self.report_stage_detail(&msg, STORED, &crate::seqwin::receipt_detail(msg.seq, env.offset, crate::seqwin::up_to(&entries)))
+                } else {
+                    self.report(&msg, STORED)
+                };
+                if let Err(e) = stored_report {
                     return Outcome::Retry(e);
                 }
                 // T-3358 (OD-3: "have you got my mail?"): a re-sent copy of a message this
@@ -911,6 +967,42 @@ impl Inner {
         self.sender
             .post_stage(&msg.from_agent, &st)
             .map_err(|e| format!("{stage} stage not queued: {e}"))
+    }
+
+    /// T-3362: a notice about `msg` with a detail (RESEND_REQUEST, SEQ_REFUSED).
+    fn report_detail(&self, msg: &Msg, stage: &str, detail: &str) -> Result<(), String> {
+        let st = build_notice(&self.store, self.me(), &self.cfg.agent, &msg.from_agent, &msg.conv, &msg.msg_id, stage, detail)?;
+        self.sender.post_stage(&msg.from_agent, &st).map_err(|e| format!("{stage} notice not queued: {e}"))
+    }
+
+    /// T-3362: a stage record (its time is the stage line's own) that also carries a detail.
+    fn report_stage_detail(&self, msg: &Msg, stage: &str, detail: &str) -> Result<(), String> {
+        if !wire::notice_detail_ok(detail) {
+            return Err(format!("stage detail {detail:?} is not plain"));
+        }
+        let mut st = build_stage(&self.store, self.me(), &self.cfg.agent, msg, stage)?;
+        st.detail = Some(detail.to_owned());
+        self.sender.post_stage(&msg.from_agent, &st).map_err(|e| format!("{stage} stage not queued: {e}"))
+    }
+
+    /// T-3362 (AL-36 release): once per pass. Messages whose gap filled are released; a gap two ticks old
+    /// is asked for once; after ten ticks the held messages are released marked.
+    pub fn seq_tick(&self, now_ms: u64) -> crate::seqwin::Tick {
+        if !crate::seqwin::on(&self.store) {
+            return crate::seqwin::Tick::default();
+        }
+        let t = crate::seqwin::tick(&self.store, &self.cfg.roster, now_ms, crate::seqwin::tick_ms(&self.store));
+        for (msg, gap) in &t.requests {
+            if let Err(e) = self.report_detail(msg, crate::seqwin::RESEND_REQUEST, gap) {
+                eprintln!("termlink-sidecar: RESEND_REQUEST for {} {gap} not queued: {e}", msg.conv);
+            }
+        }
+        if !(t.filled.is_empty() && t.marked.is_empty())
+            && let Some(g) = self.forward_gate.lock().ok().and_then(|g| g.clone())
+        {
+            g.nudge();
+        }
+        t
     }
 
     /// Record a refusal on the chain (once per digest, with its reason code) and
@@ -1012,8 +1104,15 @@ impl Inner {
                 None => mine.into_iter().any(|l| l.event == event && (dedupe_detail.is_none() || l.reason == dedupe_detail)),
             }
         }) {
-            Ok(_) => {
+            Ok(first) => {
                 self.check_one_hand_over(&st);
+                // T-3362: the receiver asks for numbers it never got (once per gap; a repeat is a no-op).
+                if first.is_some()
+                    && st.stage == crate::seqwin::RESEND_REQUEST
+                    && let Some((a, b)) = st.detail.as_deref().and_then(|d| crate::seqwin::word(d, "gap")).and_then(crate::seqwin::range)
+                {
+                    self.sender.resend_numbers(&st.conv, a, b);
+                }
                 Outcome::Done
             }
             Err(e) => Outcome::Retry(format!("stage not recorded: {e}")),
