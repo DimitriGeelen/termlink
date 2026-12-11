@@ -73,6 +73,20 @@ check "1b the setting off is NOT READY" '[ $rc = 1 ] && grep_all "SIDECAR_KEEP_R
 out=$(bash "$SUT" --apply 2>&1); rc=$?
 check "1c apply with the setting off is FAILED, provisions nothing and does not write the setting" '[ $rc = 1 ] && grep_all FAILED <<< "$out" && [ ! -e "$T/etc" ] && grep_all -x "SIDECAR_KEEP_RUNNING: off" "$T/proj/.framework.yaml"'
 sed -i 's/^SIDECAR_KEEP_RUNNING: off/SIDECAR_KEEP_RUNNING: on/' "$T/proj/.framework.yaml"
+for form in "'on'" '"on"' True YES 1 "true   "; do
+    printf 'SIDECAR_KEEP_RUNNING: %s\n' "$form" > "$T/proj/.framework.yaml"
+    out=$(bash "$SUT" --check 2>&1); rc=$?
+    check "1j the setting written as [$form] reads as on, as the supervisor reads it" '[ $rc = 0 ] && grep_all "SIDECAR_KEEP_RUNNING is on" <<< "$out"'
+done
+for form in "'off'" no 0 "" "maybe"; do
+    printf 'SIDECAR_KEEP_RUNNING: %s\n' "$form" > "$T/proj/.framework.yaml"
+    out=$(bash "$SUT" --check 2>&1); rc=$?
+    check "1k the setting written as [$form] is NOT READY" '[ $rc = 1 ] && grep_all "SIDECAR_KEEP_RUNNING is not on" <<< "$out"'
+done
+printf 'SIDECAR_KEEP_RUNNING: off\nSIDECAR_KEEP_RUNNING: on\n' > "$T/proj/.framework.yaml"
+out=$(bash "$SUT" --check 2>&1); rc=$?
+check "1l with two lines the first one counts, as for the supervisor" '[ $rc = 1 ]'
+printf 'project_name: %s\nSIDECAR_KEEP_RUNNING: on\n' "$P" > "$T/proj/.framework.yaml"
 echo '{}' > "$T/proj/.claude/settings.json"
 out=$(bash "$SUT" --check 2>&1); rc=$?
 check "1d hooks not wired is NOT READY and names the missing hook" '[ $rc = 1 ] && grep_all "session hooks: missing" <<< "$out" && grep_all "hooks print --lines" <<< "$out"'

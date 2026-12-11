@@ -91,7 +91,13 @@ pubkey() {  # <key file> -> 64 hex, or nothing
         python3 -c 'import json,sys; print(json.load(sys.stdin).get("public_key_hex",""))' 2>/dev/null
 }
 hub_id() { "$BIN" sidecar hub-id --hub-socket "$HUB_RT/hub.sock" 2>/dev/null; }
-keep_running_on() { grep -qE '^SIDECAR_KEEP_RUNNING:[[:space:]]*(on|true|yes|1)[[:space:]]*$' "$PDIR/.framework.yaml" 2>/dev/null; }
+# Read exactly as scripts/sidecar-supervise.sh keep_running() reads it (first line, quotes and blanks dropped, any
+# case): the supervisor is what acts on the setting, so the check must not be stricter or laxer than it.
+keep_running_on() {
+    local v
+    v=$(sed -n 's/^SIDECAR_KEEP_RUNNING:[[:space:]]*//p' "$PDIR/.framework.yaml" 2>/dev/null | head -1 | tr -d '"'"'"' ' | tr 'A-Z' 'a-z')
+    case "$v" in true|on|yes|1) return 0 ;; *) return 1 ;; esac
+}
 status_of() { TERMLINK_SIDECAR_STATUS_SOCKET="$HUB_RT/sidecar/$1.status.sock" "$BIN" sidecar status --json 2>/dev/null; }
 in_production() {  # <status json> <agent>
     python3 -c 'import json,sys; d=json.loads(sys.argv[1]); sys.exit(0 if d.get("mode")=="production" and d.get("agent")==sys.argv[2] else 1)' "$1" "$2" 2>/dev/null
