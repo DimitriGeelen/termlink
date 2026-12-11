@@ -47,7 +47,7 @@ depends_on: [T-3696]
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-10-27T22:31:29Z
-last_update: 2026-12-11T12:00:03Z
+last_update: 2026-12-11T12:00:51Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -411,6 +411,17 @@ bash tests/artifact-remote-fixtures.sh
      (logged Tier-2). Non-arc tasks may leave this empty.
 -->
 
+### 2026-12-11 — what the build showed
+- **What changed:** (1) The pseudo-code (AL-28) says the CLI prints "cipher digest and wrapped key for the recipient";
+  the recipient also needs the associated-data fields to open the object, so the put writes a receipt (JSON, also to a
+  file with `--receipt`) and `artifact get --decrypt-with <receipt> --enc-key <file>` opens it. (2) clap lets
+  `--encrypt-to` through beside `--to` (a conflict relaxes `requires`), which would have been a silent plaintext local
+  put; the command refuses it. (3) The recipient's key comes from the register only: the hub key card as a second
+  source (AL-28 step 2 "or the remote hub's key card") belongs to P-16 (T-3704), which is still in work.
+- **Plan impact:** P-34 (the disclosure inventory row for the remote put) can be written against this.
+- **Triggered:** the field criterion (ring20 node1 pool transfer) needs the recipient's public key in this host's
+  root-owned register and ring20's agent on the new build: a request to ring20 and an operator step (see Decisions).
+
 ## Recommendation
 
 <!-- T-2945: same shape as inception.md's block — the gate that reads it
@@ -441,6 +452,22 @@ bash tests/artifact-remote-fixtures.sh
 -->
 
 ## Decisions
+
+### 2026-12-11 — how AL-28's CLI half is built (agent choices inside the ruled design)
+- **Chose:** D-1 the refusal of a plaintext cross-hub put comes first, before the file is read, a key looked up or a
+  hub contacted, and names the rule (O-1 A) and the form. D-2 the object is stored with the wrapper writer class, so
+  the hub's own check (FCW-117, built in P-6) refuses anything unwrapped even if this code were wrong. D-3 the
+  associated data names the recipient agent, so a receipt re-addressed to another agent opens nothing. D-4 a receipt
+  (JSON) carries what the recipient needs; `get --decrypt-with` checks the opened content against its digest and size
+  and writes nothing on any failure; a missing private key is never minted. D-5 a register entry must be a regular
+  file owned by root (or by the caller) and not writable by group or others. D-6 the recipient key comes from the
+  register only (the hub key card is P-16).
+- **Why:** each is a fails-closed clause of AL-28 (FCW-117, 118, 119) or keeps E-49's canary out of every hub file.
+- **Rejected:** printing only the digest and wrapped key (the recipient could not rebuild the associated data);
+  encrypting silently when `--encrypt-to` is given with `--to` (the local route posts a manifest and bytes in a
+  different format; pretending would mislead).
+- **Open for the operator (field criterion):** adding another host's agent key to this host's root-owned register is
+  a trust act (the key arrives by message). It needs his word and a runme action; not done.
 
 ### 2026-11-12 — plan G-0
 - **Chose:** re-scope as proposed in plan 08 v0.3 section 7.2 (approved by the operator 2026-11-12, ruling A, recorded in T-3357): this task is unit P-22, B-13, remote put with `--encrypt-to` only, plaintext refused (O-1 A).
