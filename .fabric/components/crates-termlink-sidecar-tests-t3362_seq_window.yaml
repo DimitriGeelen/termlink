@@ -5,8 +5,8 @@ subsystem: sidecar
 location: crates/termlink-sidecar/tests/t3362_seq_window.rs
 tags: []
 
-purpose: "TODO: describe what this component does"
-purpose_source: none
+purpose: "Real-hub tests of the sequence window, gap wait and up_to receipts: specs E-86, E-87, E-88 (T-3362, arc-011 P-18)"
+purpose_source: header-comment
 
 depends_on:
   # Format: - target: <relative-path>

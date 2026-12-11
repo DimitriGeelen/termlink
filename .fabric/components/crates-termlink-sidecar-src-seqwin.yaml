@@ -5,8 +5,8 @@ subsystem: sidecar
 location: crates/termlink-sidecar/src/seqwin.rs
 tags: []
 
-purpose: "TODO: describe what this component does"
-purpose_source: none
+purpose: "Sender-assigned sequence numbers per conversation: the receiver window, the gap wait and up_to receipts (T-3362, arc-011 P-18)"
+purpose_source: header-comment
 
 depends_on:
   # Format: - target: <relative-path>

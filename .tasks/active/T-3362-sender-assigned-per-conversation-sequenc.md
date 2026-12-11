@@ -27,7 +27,7 @@ depends_on: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-10-06T10:15:50Z
-last_update: 2026-12-11T11:05:20Z
+last_update: 2026-12-11T11:07:42Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -205,6 +205,17 @@ bash tests/conversation-seq-fixtures.sh
      (logged Tier-2). Non-arc tasks may leave this empty.
 -->
 
+### 2026-12-11 — what the build showed
+- **What changed:** (1) The wire message already carried a number (`seq`), counted from 0 by SENT lines; the unit
+  makes it durable and 1-based and gives the receiver the window. One old test pinned the 0-based value. (2) A stage
+  record can only be about a message the sender sent, so "ask for the gap" is a notice about the held message.
+  (3) After a 10-tick release the pseudo-code leaves the later messages undefined (see Decisions D-3). (4) A message
+  released behind the same given-up gap as an earlier one must carry the mark too; the first build marked only the
+  first (caught by the E-87 test).
+- **Plan impact:** none on other units. P-20 (reconciliation) can read the stored numbers the same way.
+- **Triggered:** switching the window on in the field is not part of this unit's criteria and needs the operator's
+  word and a runme action with fixtures (question recorded in the handover).
+
 ## Recommendation
 
 <!-- T-2945: same shape as inception.md's block — the gate that reads it
@@ -235,6 +246,35 @@ bash tests/conversation-seq-fixtures.sh
 -->
 
 ## Decisions
+
+### 2026-12-11 — how AL-36 is built (agent choices inside the ruled design; D-3 and D-4 differ from the pseudo-code and are flagged to the operator)
+- **Chose:**
+  D-1 No separate window state. The stored numbers are read from the stored records, and the hold, the request and
+  the release are lines on the conversation chain (`SEQ_HELD`, `RESEND_REQUESTED`, `SEQ_RELEASED`). 06a CR-6.16 wants
+  the window and STORED "committed together or not at all"; one source of truth gives that without a second lock.
+  D-2 The number space is the agent name when the roster binds it to a key (a key rotation keeps the space, E-86),
+  else the key fingerprint (a sender the roster does not name is only its key).
+  D-3 **Differs from AL-36.** After a gap is given up at 10 ticks, the "floor" moves past it (`skip=A-B` on the
+  release line) so later messages are not held again, while `up_to` on receipts stays the highest contiguous STORED
+  number. The window bound (256) is measured from the floor, not from `up_to`: measured from `up_to` every message
+  more than 256 after a given-up gap would be refused for ever. AL-36 does not say what happens after a release.
+  D-4 **Differs from AL-36.** `held_since` is the time of the `SEQ_HELD` line (the store's clock, durable), not
+  `mono()`: a monotonic reading does not survive a sidecar restart, and a held message must not wait 10 ticks again
+  after each restart.
+  D-5 The resend request is a signed notice about the first held message (a stage record needs a message id of the
+  sender's), with `gap=A-B`, once per gap. The sender re-posts the held copies with those numbers and says so when
+  it holds none.
+  D-6 The sender writes its last number to the store before the message is queued: a crash in between burns a number
+  and can never reuse one. A conversation begun before this counted its SENT lines from 0 and continues after them.
+  D-7 The hub record's mapping (R-59.a) is the signed STORED receipt on the hub: `n=<number> off=<offset of the
+  message on the receiver's inbox topic> up_to=<n>`.
+  D-8 The receiver side is behind the switch `<store>/seq-window-on`, off by default (the task's rollback: "window
+  off; numbers still written").
+- **Why:** each keeps the invariants of AL-36 (never handed over before the gap fills or the bound passes; first copy
+  kept on equivocation) with the store that exists.
+- **Rejected:** a window file beside the store (two things to keep in step, the failure CR-6.16 names); the number
+  space by key only (fails E-86's rotation clause); holding again after a given-up gap (every later message would
+  wait 5 minutes).
 
 ### 2026-11-12 — plan G-0
 - **Chose:** confirm as proposed in plan 08 v0.3 section 7.1 (approved by the operator 2026-11-12, ruling A with PD-2, recorded in T-3357): this task is unit P-18 (B-8), scope unchanged, with the B-8 specs added to its criteria.
