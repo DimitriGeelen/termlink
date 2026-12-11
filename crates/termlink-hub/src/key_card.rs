@@ -181,6 +181,19 @@ pub fn valid_name(s: &str) -> bool {
         && !s.contains("..")
 }
 
+/// A project id: as `valid_name`, and ASCII capitals are allowed too. Project ids are directory names chosen by
+/// their projects, and real ones on the first host carry capitals (`832-Workflow-designer`,
+/// `999-Agentic-Engineering-Framework`); the hub refused their agents' cards (T-3936, operator run
+/// 2026-12-11 15:40Z). Agent and instance names stay lower-case. Two ids that differ only in case are two projects.
+pub fn valid_project_name(s: &str) -> bool {
+    let b = s.as_bytes();
+    !b.is_empty()
+        && b.len() <= 64
+        && b[0].is_ascii_alphanumeric()
+        && b.iter().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'_' | b'-'))
+        && !s.contains("..")
+}
+
 fn parse_prefixed_key(s: &str, prefix: &str) -> Option<[u8; 32]> {
     let hex = s.strip_prefix(prefix)?;
     if hex.len() != 64 || !hex.bytes().all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c)) {
@@ -390,7 +403,7 @@ pub fn put(
     if !valid_name(&req.agent) {
         return Err(format!("agent {:?} is not a plain name", req.agent));
     }
-    if !valid_name(&req.project) {
+    if !valid_project_name(&req.project) {
         return Err(format!("project {:?} is not a plain name", req.project));
     }
     if parse_signing_key(&req.signing_key).is_none() {
@@ -596,6 +609,29 @@ mod tests {
         for bad in ["", "../../tmp/x", "a..b", "A", "-a", ".a", "a/b", "a b", &"a".repeat(65)] {
             assert!(!valid_name(bad), "{bad:?}");
         }
+    }
+
+    #[test]
+    fn project_ids_may_carry_capitals_and_nothing_else_more() {
+        for ok in ["010-termlink", "832-Workflow-designer", "999-Agentic-Engineering-Framework", "AEF-ontology-agent", "A", "a.b_c-d"] {
+            assert!(valid_project_name(ok), "{ok}");
+        }
+        for bad in ["", "../../tmp/x", "a..b", "-a", ".a", "_a", "a/b", "a b", "Ünïcode", "a\nb", &"A".repeat(65)] {
+            assert!(!valid_project_name(bad), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn a_card_for_a_project_with_capitals_is_stored_and_a_capital_agent_is_refused() {
+        let d = tempfile::tempdir().unwrap();
+        let r = put_req("fx-a", "832-Workflow-designer", 1);
+        let (card, old) = put(d.path(), &r, 1, |_, _| Ok(())).unwrap();
+        assert_eq!(card.project, "832-Workflow-designer");
+        assert!(old.is_none());
+        let bad = put_req("Fx-b", "832-Workflow-designer", 2);
+        assert_eq!(put(d.path(), &bad, 2, |_, _| Ok(())).unwrap_err(), "agent \"Fx-b\" is not a plain name");
+        let bad = put_req("fx-c", "a/b", 3);
+        assert_eq!(put(d.path(), &bad, 3, |_, _| Ok(())).unwrap_err(), "project \"a/b\" is not a plain name");
     }
 
     #[test]

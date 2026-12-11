@@ -189,7 +189,7 @@ fn check_names(r: &Revoke) -> Result<(), String> {
     if !valid_key(&r.key) {
         return Err(format!("key {:?} is not ed25519:<64 lower hex> (the key fingerprint)", r.key));
     }
-    if !crate::key_card::valid_name(&r.project) {
+    if !crate::key_card::valid_project_name(&r.project) {
         return Err(format!("project {:?} is not a plain name", r.project));
     }
     if !crate::key_card::valid_name(&r.agent) {
