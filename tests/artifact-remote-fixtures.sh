@@ -14,6 +14,7 @@ grep_all() { grep "$@" >/dev/null; }
 cargo test -p termlink --test t3614_artifact_remote >"$OUT" 2>&1; rc1=$?
 cargo test -p termlink --bin termlink artifact >>"$OUT" 2>&1; rc2=$?
 cargo test -p termlink-hub --lib t3696_wrapper_writer >>"$OUT" 2>&1; rc3=$?
+cargo test -p termlink-session --lib t3614_wrapped_chunks >>"$OUT" 2>&1; rc4=$?
 if ! grep_all '^test result:' "$OUT"; then echo "TOOLING  the tests did not run:"; tail -5 "$OUT"; exit 2; fi
 
 FAIL=0; LINES=0
@@ -33,13 +34,14 @@ spec FCW-119 "an agent without a usable encryption key is refused, never downgra
 spec FCW-117 "the hub refuses an object of the wrapper writer class that is not wrapped (the control the CLI cannot bypass)" \
     t3696_wrapper_writer_plaintext_refused_and_never_stored \
     t3696_wrapper_writer_chunked_plaintext_refused_at_finalize \
-    t3696_wrapper_writer_wrapped_object_accepted
+    t3696_wrapper_writer_wrapped_object_accepted \
+    t3614_wrapped_chunks_declare_the_writer_class
 spec B-13-get "get from the other hub: opens with the receipt and the recipient's key only; ciphertext without the receipt" \
     get_from_the_other_hub_opens_with_the_receipt_and_the_recipients_key_only
 spec NID "the local put and get parse and behave as before" \
     artifact_put_parses_to_flag artifact_get_parses_output_short_flag artifact_get_requires_expected_sha256
 
 echo "---"
-if [ "$rc1" != 0 ] || [ "$rc2" != 0 ] || [ "$rc3" != 0 ]; then echo "artifact-remote fixtures: a test run exited non-zero ($rc1, $rc2, $rc3)"; FAIL=$((FAIL + 1)); fi
+if [ "$rc1" != 0 ] || [ "$rc2" != 0 ] || [ "$rc3" != 0 ] || [ "$rc4" != 0 ]; then echo "artifact-remote fixtures: a test run exited non-zero ($rc1, $rc2, $rc3, $rc4)"; FAIL=$((FAIL + 1)); fi
 echo "artifact-remote fixtures: $LINES spec lines, $FAIL failed"
 [ "$FAIL" = 0 ]

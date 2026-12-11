@@ -186,6 +186,15 @@ fn get_from_the_other_hub_opens_with_the_receipt_and_the_recipients_key_only() {
     let nope = w.work.path.join("nope.txt");
     assert_ne!(get(&["--decrypt-with", forged.to_str().unwrap(), "--enc-key", w.key_file.to_str().unwrap()], &nope).0, 0);
     assert!(!nope.exists());
+    // a receipt that belongs to another object is refused as that, before anything is fetched
+    let mut other: serde_json::Value = serde_json::from_slice(&std::fs::read(&receipt).unwrap()).unwrap();
+    other["cipher_sha256"] = "0".repeat(64).into();
+    let other_path = w.work.path.join("other-receipt.json");
+    std::fs::write(&other_path, other.to_string()).unwrap();
+    let (rc, so, se) = get(&["--decrypt-with", other_path.to_str().unwrap(), "--enc-key", w.key_file.to_str().unwrap()], &nope);
+    assert_ne!(rc, 0);
+    assert!(format!("{so}{se}").contains("the receipt is for object"), "{so}{se}");
+    assert!(!nope.exists());
     // a private key that does not exist is not minted: nothing fetched, nothing written
     let absent = w.work.path.join("absent.key");
     assert_ne!(get(&["--decrypt-with", receipt.to_str().unwrap(), "--enc-key", absent.to_str().unwrap()], &nope).0, 0);
@@ -199,6 +208,10 @@ fn an_agent_without_a_usable_key_is_refused_and_nothing_is_stored() {
     use std::os::unix::fs::PermissionsExt;
     let w = world("nokey");
     let missing = w.work.path.join("nobody.x25519.pub");
+    // a name that is not a plain agent name is refused as such, while the register entry itself is good
+    let (rc, so, se) = put(&w, &["--encrypt-to", "../agent-x", "--key-register", w.register.to_str().unwrap()]);
+    assert_ne!(rc, 0);
+    assert!(format!("{so}{se}").contains("is not a plain agent name"), "{so}{se}");
     let (rc, so, se) = put(&w, &["--encrypt-to", "nobody", "--key-register", missing.to_str().unwrap()]);
     assert_ne!(rc, 0);
     let said = format!("{so}{se}");

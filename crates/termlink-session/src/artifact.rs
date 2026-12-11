@@ -525,6 +525,22 @@ fn artifact_download_would_exceed(current: u64, incoming: u64, cap: u64) -> bool
 /// drive the in-memory `out` buffer to OOM-kill the receiver. The trailing SHA
 /// verify is a post-read integrity check, not a size guard, so the cap must live
 /// inside the loop.
+/// The `artifact.put` parameters of one chunk of a wrapped object. Every chunk declares the wrapper
+/// writer class: that is what makes the hub apply its own check (FCW-117) to this upload.
+pub fn wrapped_chunk_params(staging_id: &str, offset: u64, chunk: &[u8], is_final: bool, obj_sha256: &str) -> serde_json::Value {
+    let mut params = json!({
+        "staging_id": staging_id,
+        "offset": offset,
+        "chunk_b64": B64.encode(chunk),
+        "is_final": is_final,
+        termlink_protocol::tlblob::WRITER_PARAM: termlink_protocol::tlblob::WRITER_ARC011,
+    });
+    if is_final {
+        params["expected_sha256"] = json!(obj_sha256);
+    }
+    params
+}
+
 /// T-3614 (arc-011 P-22, B-13; 06a AL-28): store one WRAPPED object (the TLBLOB ciphertext of
 /// `artifact put --hub --encrypt-to`) in the connected hub's artifact store. Every chunk names the
 /// wrapper writer class, so the hub itself refuses anything that does not start with the wrapper
@@ -537,16 +553,7 @@ pub async fn put_wrapped_object_via_client(client: &mut Client, obj: &[u8], obj_
     let mut offset: u64 = 0;
     while let Some(chunk) = iter.next() {
         let is_final = iter.peek().is_none();
-        let mut params = json!({
-            "staging_id": staging_id,
-            "offset": offset,
-            "chunk_b64": B64.encode(chunk),
-            "is_final": is_final,
-            termlink_protocol::tlblob::WRITER_PARAM: termlink_protocol::tlblob::WRITER_ARC011,
-        });
-        if is_final {
-            params["expected_sha256"] = json!(obj_sha256);
-        }
+        let params = wrapped_chunk_params(&staging_id, offset, chunk, is_final, obj_sha256);
         let resp = client
             .call(control::method::ARTIFACT_PUT, json!(format!("artifact-put-wrapped-{offset}")), params)
             .await
@@ -1136,5 +1143,18 @@ mod tests {
         assert!(ctx.is_legacy_only("fake:legacy-recv"));
         drop(client);
         let _ = server.await;
+    }
+
+    /// T-3614: every chunk of a wrapped upload names the wrapper writer class (so the hub checks it,
+    /// FCW-117), and only the last chunk carries the digest.
+    #[test]
+    fn t3614_wrapped_chunks_declare_the_writer_class() {
+        let mid = wrapped_chunk_params("s", 0, b"abc", false, "d");
+        let last = wrapped_chunk_params("s", 3, b"def", true, "d");
+        for p in [&mid, &last] {
+            assert_eq!(p[termlink_protocol::tlblob::WRITER_PARAM], termlink_protocol::tlblob::WRITER_ARC011);
+        }
+        assert!(mid.get("expected_sha256").is_none());
+        assert_eq!((last["expected_sha256"].as_str(), last["offset"].as_u64(), last["is_final"].as_bool()), (Some("d"), Some(3), Some(true)));
     }
 }
