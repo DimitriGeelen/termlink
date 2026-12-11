@@ -1736,7 +1736,7 @@ except Exception: pass' "$1" "$2" 2>/dev/null
 }
 
 p31_credentials() {
-    local unit inst env agent cfg store proj reg out st pub keyreg sig card cur_sig cur_enc changed nfail=0 want_enc tries
+    local unit inst env agent cfg store proj reg out st pub keyreg sig card cur_sig cur_enc changed nfail=0 want_enc tries card_inst
     local units="$P31_UNITS $(p36a_units)"
     if [ -z "${units// /}" ]; then say "  skip    no W1 units configured"; SKIPPED=$((SKIPPED+1)); return; fi
     for unit in $units; do
@@ -1762,6 +1762,7 @@ p31_credentials() {
         # (b) config points at the register
         changed=0
         if [ "$(p31_json "$(cat "$cfg")" 'v.get("enc_key_register","")')" != "$reg" ]; then
+            if [ "$DRY_RUN" = "1" ]; then say "  [DRY]   would set enc_key_register in $cfg, restart $unit, publish $agent's card"; DONE=$((DONE+1)); continue; fi
             cp -p "$cfg" "$cfg.bak-$(date -u +%Y%m%dT%H%M%SZ)-t3713"
             python3 -c 'import json,sys
 p,r=sys.argv[1],sys.argv[2]; v=json.load(open(p)); v["enc_key_register"]=r
@@ -1795,11 +1796,17 @@ t=p+".tmp"; open(t,"w").write(json.dumps(v,indent=2)); import os; os.replace(t,p
             [ "$st" = present ] && [ "$changed" = 0 ] && { say "  skip    $agent: key pair, register in config, status match and card already in place"; SKIPPED=$((SKIPPED+1)); }
             continue
         fi
+        # The card's instance is the sidecar's own instance id (the provisioning writes it to instances/<agent>),
+        # not the systemd unit name: a unit name carries the project id, and the hub refuses capitals in an instance
+        # name (operator run 2026-12-11 19:14Z, 832-Workflow-designer). Without that file, the unit name as before.
+        card_inst="$inst"; [ -s "$W1_CONF_DIR/instances/$agent" ] && card_inst="$(tr -d '[:space:]' < "$W1_CONF_DIR/instances/$agent")"
         if [ -n "$cur_sig" ]; then
             say "  FAILED  $agent: the hub already holds a card with other keys ($cur_sig); replacing a card is its own named action"; FAILED=$((FAILED+1)); continue
         fi
+        # a preview publishes nothing (before 2026-12-11 a --dry-run with the key present put the card)
+        if [ "$DRY_RUN" = "1" ]; then say "  [DRY]   would publish $agent's key card (project $proj, instance $card_inst)"; DONE=$((DONE+1)); continue; fi
         if ! out="$(TERMLINK_RUNTIME_DIR="$HUB_RT" "$P31_TL" hub key-card put --agent "$agent" --project "$proj" --signing-key "$sig" \
-                --encryption-key "$want_enc" --instance "$inst" --json 2>&1)"; then
+                --encryption-key "$want_enc" --instance "$card_inst" --json 2>&1)"; then
             say "  FAILED  $agent: key-card put refused: $(printf '%s' "$out" | tail -1)"; FAILED=$((FAILED+1)); continue
         fi
         card="$(TERMLINK_RUNTIME_DIR="$HUB_RT" "$P31_TL" hub key-card get "$agent" --json 2>/dev/null)"

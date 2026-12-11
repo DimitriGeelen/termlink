@@ -4330,19 +4330,20 @@ if [ "$rc" = 1 ] && echo "$x" | grep_all 'FAILED  fx-p: status does not read key
 else bad "35 e144" "rc=$rc: $x"; fi
 # T-3936: 35 and 4b also cover every other project's sidecar that 17a has provisioned (its settings file exists).
 # Field 2026-12-11 15:01Z: without a key card the hub lists the sidecar's own reads as "claimed: no key card".
-P36U="termlink-sidecar@fxproj--fx-p.service"; P36ROW="fxproj|/nonexistent/fxproj|fx-p"
+P36U="termlink-sidecar@Fx-Proj--fx-p.service"; P36ROW="Fx-Proj|/nonexistent/fxproj|fx-p"   # capitals, as real project ids have
 p36u_seed() { p3_seed; rm -f "$W1R/conf/u-p31.env" "$W1R/conf/termlink-sidecar@u-p31.service.env"
-    printf 'AGENT=fx-p\nSIDECAR_CONFIG=%s\nSIDECAR_BIN=%s\nTERMLINK_SIDECAR_STORE=%s\nTERMLINK_MAIN_PROJECT=fxproj\n' "$P3/fx-p.json" "$W1R/termlink-new" "$P3/store" > "$W1R/conf/fxproj--fx-p.env"
-    cp "$W1R/conf/fxproj--fx-p.env" "$W1R/conf/$P36U.env"; }
-p3_seed; rm -f "$W1R/conf/fxproj--fx-p.env"
+    printf 'AGENT=fx-p\nSIDECAR_CONFIG=%s\nSIDECAR_BIN=%s\nTERMLINK_SIDECAR_STORE=%s\nTERMLINK_MAIN_PROJECT=Fx-Proj\n' "$P3/fx-p.json" "$W1R/termlink-new" "$P3/store" > "$W1R/conf/Fx-Proj--fx-p.env"
+    cp "$W1R/conf/Fx-Proj--fx-p.env" "$W1R/conf/$P36U.env"; mkdir -p "$W1R/conf/instances"; echo fx-p.w1-fixture > "$W1R/conf/instances/fx-p"; }
+p3_seed; rm -f "$W1R/conf/Fx-Proj--fx-p.env"
 out=$(RUNME_P36A_PROJECTS="$P36ROW" run); x=$(s35 "$out"); y=$(s4b "$out")
-if echo "$x" | grep_all 'skip    no W1 units configured' && ! echo "$x$y" | grep_all 'fxproj'; then ok "35/4b: a table project never provisioned contributes no unit"; else bad "35 p36a unprovisioned" "$x / $y"; fi
+if echo "$x" | grep_all 'skip    no W1 units configured' && ! echo "$x$y" | grep_all 'Fx-Proj'; then ok "35/4b: a table project never provisioned contributes no unit"; else bad "35 p36a unprovisioned" "$x / $y"; fi
 p36u_seed; w1_unit "$P36U" 7071 termlink-old
 out=$(RUNME_P36A_PROJECTS="$P36ROW" FAKE_P36A_DONE=1 run); rc=$?; x=$(s35 "$out"); y=$(s4b "$out")
 if echo "$x" | grep_all 'OK      fx-p: encryption key provisioned' && echo "$x" | grep_all "names its register; $P36U restarted" \
-   && echo "$x" | grep_all 'OK      fx-p: key card published (project fxproj' && grep -q 'x25519-pub:abcd' "$P3/card.fx-p" \
-   && echo "$y" | grep_all "skip    $P36U already runs the installed binary"; then
-    ok "35: another project's provisioned sidecar gets its encryption key and key card (project from its own settings)"
+   && echo "$x" | grep_all 'OK      fx-p: key card published (project Fx-Proj' && grep -q 'x25519-pub:abcd' "$P3/card.fx-p" \
+   && echo "$y" | grep_all "skip    $P36U already runs the installed binary" \
+   && grep_all -- '--project Fx-Proj .*--instance fx-p.w1-fixture --json' "$P3/calls" && ! grep_all -- '--instance Fx-Proj' "$P3/calls"; then
+    ok "35: another project's provisioned sidecar gets its encryption key and key card (project from its own settings, the sidecar's instance id, never the unit name)"
 else bad "35 p36a full" "rc=$rc: $x / $y"; fi
 w1_unit "$P36U" 7072 termlink-old
 out=$(RUNME_P36A_PROJECTS="$P36ROW" FAKE_P36A_DONE=1 run); rc=$?; x=$(s35 "$out"); y=$(s4b "$out")
@@ -4350,10 +4351,21 @@ if echo "$x" | grep_all 'skip    fx-p: key pair, register in config, status matc
    && echo "$y" | grep_all "OK      $P36U restarted and verified: active, pid" && [ "$(grep -c 'key-card put' "$P3/calls")" = 1 ]; then
     ok "4b: another project's sidecar on older code is restarted onto the installed binary; 35 skips the second time"
 else bad "4b p36a restart" "rc=$rc: $x / $y"; fi
+# a preview with the key already provisioned changes nothing: no config write, no restart, no card
+p36u_seed; w1_unit "$P36U" 7076 termlink-new; echo "ab$(printf 'cd%.0s' $(seq 31))" > "$P3/keys/fx-p.x25519.pub"; rm -f "$W1R/restarts"
+out=$(RUNME_P36A_PROJECTS="$P36ROW" FAKE_P36A_DONE=1 run --dry-run); x=$(s35 "$out")
+if echo "$x" | grep_all '\[DRY\]   would set enc_key_register' && ! grep -q 'key-card put' "$P3/calls" && ! grep -q enc_key_register "$P3/fx-p.json" && [ ! -e "$W1R/restarts" ]; then
+    ok "35: --dry-run with the key present writes no config, restarts nothing, publishes no card"
+else bad "35 dry with key" "$x / $(cat "$P3/calls")"; fi
+python3 -c 'import json,sys; p,r=sys.argv[1:3]; v=json.load(open(p)); v["enc_key_register"]=r; open(p,"w").write(json.dumps(v))' "$P3/fx-p.json" "$P3/keys/fx-p.x25519.pub"
+out=$(RUNME_P36A_PROJECTS="$P36ROW" FAKE_P36A_DONE=1 run --dry-run); x=$(s35 "$out")
+if echo "$x" | grep_all "\[DRY\]   would publish fx-p's key card (project Fx-Proj, instance fx-p.w1-fixture)" && ! grep -q 'key-card put' "$P3/calls"; then
+    ok "35: --dry-run with key and config in place names the card it would publish and publishes none"
+else bad "35 dry card" "$x / $(cat "$P3/calls")"; fi
 # field 2026-12-11 15:30Z: a sidecar restarted a moment ago does not answer status yet; 35 asks again after a restart
 p36u_seed; w1_unit "$P36U" 7073 termlink-old
 out=$(FAKE_P31_STATUS=late RUNME_P36A_PROJECTS="$P36ROW" FAKE_P36A_DONE=1 run); rc=$?; x=$(s35 "$out")
-if echo "$x" | grep_all "names its register; $P36U restarted" && echo "$x" | grep_all 'OK      fx-p: key card published (project fxproj' \
+if echo "$x" | grep_all "names its register; $P36U restarted" && echo "$x" | grep_all 'OK      fx-p: key card published (project Fx-Proj' \
    && ! echo "$x" | grep_all 'FAILED' && [ "$(grep -c '^sidecar status' "$P3/calls")" = 4 ]; then
     ok "35: after a restart the status is asked again until it reads match (3 late answers, then the card)"
 else bad "35 late status" "rc=$rc: $x / $(grep -c '^sidecar status' "$P3/calls")"; fi
@@ -4363,14 +4375,14 @@ if [ "$rc" = 1 ] && echo "$x" | grep_all 'FAILED  fx-p: status does not read key
     ok "35: a status that never reads match is FAILED after 10 asks, no card"
 else bad "35 never match" "rc=$rc: $x / $(grep -c '^sidecar status' "$P3/calls")"; fi
 # a sidecar provisioned in this run gets its key and card in the same run (17a runs action 35 again)
-p36u_seed; mv "$W1R/conf/fxproj--fx-p.env" "$P3/fxproj.env.later"; w1_unit "$P36U" 7075 termlink-new
-printf '#!/usr/bin/env bash\ncase "$*" in *--has-sidecar*) exit 1 ;; *--check*) exit 0 ;; esac\ncp "%s" "%s"\necho "  OK      fx-p sidecar config written and verified"\n' "$P3/fxproj.env.later" "$W1R/conf/fxproj--fx-p.env" > "$P3/prov-new"
+p36u_seed; mv "$W1R/conf/Fx-Proj--fx-p.env" "$P3/fxproj.env.later"; w1_unit "$P36U" 7075 termlink-new
+printf '#!/usr/bin/env bash\ncase "$*" in *--has-sidecar*) exit 1 ;; *--check*) exit 0 ;; esac\ncp "%s" "%s"\necho "  OK      fx-p sidecar config written and verified"\n' "$P3/fxproj.env.later" "$W1R/conf/Fx-Proj--fx-p.env" > "$P3/prov-new"
 out=$(RUNME_P36A_PROJECTS="$P36ROW" RUNME_P36A_PROVISION="bash $P3/prov-new" run); rc=$?; x=$(s35 "$out"); z=$(echo "$out" | sed -n '/^.*17a\. A TermLink sidecar/,/^.*18\. Cap leftover/p')
 if echo "$x" | grep_all 'skip    no W1 units configured' && echo "$z" | grep_all 'note    a sidecar was provisioned in this run' \
-   && echo "$z" | grep_all 'OK      fx-p: key card published (project fxproj' && [ -e "$P3/card.fx-p" ]; then
+   && echo "$z" | grep_all 'OK      fx-p: key card published (project Fx-Proj' && [ -e "$P3/card.fx-p" ]; then
     ok "17a: a sidecar provisioned in this run gets its encryption key and key card in the same run"
 else bad "17a credentials for a new sidecar" "rc=$rc: $x / $z"; fi
-rm -f "$W1R/conf/fxproj--fx-p.env" "$W1R/conf/$P36U.env"
+rm -f "$W1R/conf/Fx-Proj--fx-p.env" "$W1R/conf/$P36U.env" "$W1R/conf/instances/fx-p"
 
 # T-3700 action 37 — P-12 live check (verification only).
 s37() { echo "$1" | sed -n '/^.*37\. P-12 live/,/^.*5b\. Acknowledge/p'; }
