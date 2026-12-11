@@ -47,7 +47,7 @@ depends_on: [T-3696]
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-10-27T22:31:29Z
-last_update: 2026-12-11T12:24:29Z
+last_update: 2026-12-11T12:29:22Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -157,11 +157,11 @@ Unblocks: P-34 (T-3433); part of gate G-2.
 ## Acceptance Criteria
 
 ### Agent
-- [ ] `artifact put --hub` (and get) works against a second hub with `--encrypt-to`
-- [ ] A remote put without `--encrypt-to` is refused with a stated reason (DR-5 A); local put is unchanged
-- [ ] The B-13 spec passes
-- [ ] The ring20 node1 pool transfer works encrypted
-- [ ] The unit's fixture suite exits 0 with a PASS line per listed E-n and its mutant list is all killed (FP 3.1.b)
+- [x] `artifact put --hub` (and get) works against a second hub with `--encrypt-to` — two throwaway TCP hubs: tests `e49_…` and `get_from_the_other_hub_opens_with_the_receipt_and_the_recipients_key_only` (2026-12-11)
+- [x] A remote put without `--encrypt-to` is refused with a stated reason (DR-5 A); local put is unchanged — E-49 test (exit non-zero, "O-1 A", the `--encrypt-to <agent>` form, nothing in the remote artifact store); the three earlier parse tests of the local form pass unchanged; an encryption flag beside `--to` is refused
+- [x] The B-13 spec passes — `bash tests/artifact-remote-fixtures.sh` 2026-12-11: PASS for E-49, FCW-119, FCW-117, the get, and the unchanged local form
+- [ ] The ring20 node1 pool transfer works encrypted — NOT DONE. Needs the ring20 recipient's public encryption key in this host's root-owned register (an operator step: taking a key that arrives by message is a trust act) and ring20's agent on a build with this command. Nothing asked of ring20 yet
+- [x] The unit's fixture suite exits 0 with a PASS line per listed E-n and its mutant list is all killed (FP 3.1.b) — suite rc 0, 5 lines; mutants (separate clone, 2026-12-11): 13 applied, 12 killed, including the control E-49 names (downgrade to plaintext on a missing key). One is equivalent and cannot be killed: A6 (skip the digest and size check after opening): both values are part of the associated data, so a receipt that states them wrongly already fails the authenticated open. Three first-round survivors showed missing tests (plain agent name, a receipt for another object, the writer class on each chunk); the tests were added and the mutants are killed
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
