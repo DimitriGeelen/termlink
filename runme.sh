@@ -3599,7 +3599,9 @@ arc011_w1
 # ---------------------------------------------------------------------------
 # Rows, in the ruled order. Each is added on the project's own report (tracker: docs/reports/T-3654-main-only-rollout.md, P-36a).
 #   117: own part reported done 2026-12-11 (msg 90fbbb17: agent id claude-117, setting on, hooks check exit 0).
-P36A_PROJECTS_DEFAULT="117-android-game-player|/opt/117-android-game-player|claude-117"
+#   832: own part reported done 2026-12-11 (msg fc6c0318: agent id claude-832-designer, setting on, hooks check exit 0).
+P36A_PROJECTS_DEFAULT="117-android-game-player|/opt/117-android-game-player|claude-117
+832-Workflow-designer|/opt/832-Workflow-designer|claude-832-designer"
 P36A_PROJECTS="${RUNME_P36A_PROJECTS-$P36A_PROJECTS_DEFAULT}"
 seam P36A_PROVISION RUNME_P36A_PROVISION "env W1_BIN=$W1_BIN bash $PROJECT_ROOT/scripts/arc011-w1-provision.sh"
 p36a_provisioned() {  # <agent ids>: 0 when any of them already has a sidecar config

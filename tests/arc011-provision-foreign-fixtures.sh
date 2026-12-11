@@ -133,6 +133,8 @@ out=$(FAKE_CONSUMERS="inbox consumed by 2: $A, other" bash "$SUT" --apply 2>&1);
 check "5e a second reader on the inbox is FAILED and named" '[ $rc = 1 ] && grep_all "a second reader on its inbox" <<< "$out" && grep_all "other" <<< "$out"'
 out=$(FAKE_CONSUMERS="unknown (no check yet)" bash "$SUT" --apply 2>&1); rc=$?
 check "5f an unknown reader list is FAILED, never OK" '[ $rc = 1 ] && grep_all "reader list is not known" <<< "$out"'
+out=$(FAKE_CONSUMERS="no reader in the window" bash "$SUT" --apply 2>&1); rc=$?
+check "5h a new inbox with no reader at all (no mail yet) passes and says so; it is not reported as one reader" '[ $rc = 0 ] && grep_all "no reader on its inbox yet" <<< "$out" && ! grep_all "inbox has one reader" <<< "$out"'
 out=$(FAKE_CONSUMERS="" bash "$SUT" --apply 2>&1); rc=$?
 check "5g a status without a reader list is FAILED" '[ $rc = 1 ] && grep_all "reader list is not known" <<< "$out"'
 

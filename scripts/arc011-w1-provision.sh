@@ -297,13 +297,16 @@ EOF
             line=$(python3 -c 'import json,sys
 try: print(((json.loads(sys.argv[1]).get("consumers") or {}).get("consumers")) or "")
 except Exception: print("")' "$(status_of "$a")" 2>/dev/null)
-            case "$line" in "one (proven)"|"inbox consumed by"*) break ;; esac
+            case "$line" in "one (proven)"|"inbox consumed by"*|"no reader in the window") break ;; esac
             [ "$w" -ge "$CONS_WAIT" ] && break
             sleep 5; w=$((w + 5))
         done
         case "$line" in
             "one (proven)") ok "$a: inbox has one reader (itself, proven)" ;;
             "inbox consumed by"*) bad "$a: $line (a second reader on its inbox)" ;;
+            # A new agent id has no inbox on the hub until its first message: the hub then lists no reader at
+            # all, this sidecar included. That is "no second reader"; "one (proven)" is asserted at the probe.
+            "no reader in the window") ok "$a: no reader on its inbox yet (no mail has arrived; no second reader)" ;;
             *) bad "$a: the inbox's reader list is not known after ${CONS_WAIT}s (got: '${line}')" ;;
         esac
         local sw on=""
