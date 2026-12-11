@@ -38,7 +38,7 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-10-23T13:29:19Z
-last_update: 2026-12-11T12:32:54Z
+last_update: 2026-12-11T14:39:32Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -70,12 +70,19 @@ bvp_scores_proposed:
 
 <!-- One sentence for small tasks. Link to design docs for substantial ones. -->
 
+**Background / trigger:** The framework's handover agent and the pre-compact hook commit each session's handover under this task id (`T-3564: Session handover S-…`). The hook writes the file with `[TODO]` sections that the agent fills afterwards.
+
+**Problem / hypothesis:** A handover commit needs a task id, and a handover belongs to no single build task. Without a standing home, the fill-in commit is refused by the task gates (seen 2026-12-11: placeholder criteria, then missing context).
+
+**Goal:** One standing task under which handover files are written, filled and committed.
+
+**Expected outcome:** Every session ends with a filled handover that is committed and pushed; this task never closes.
+
 ## Acceptance Criteria
 
 ### Agent
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
-- [ ] [First criterion]
-- [ ] [Second criterion]
+- [ ] Standing (never ticked; this task stays open as the home of handover commits): every session's handover under `.context/handovers/` has no `[TODO]` left above its "Handover Quality Feedback" section, and is committed and pushed to OneDev
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
