@@ -797,6 +797,7 @@ chmod +x "$SCU/systemctl"
 cat > "$SCU/w1" <<'EOS'
 #!/usr/bin/env bash
 echo "$*" >> "$FAKE_W1_CALLS"
+[ -z "${FAKE_W1_ENVLOG:-}" ] || echo "$1 extra=${W1_BOOK_EXTRA-unset}" >> "$FAKE_W1_ENVLOG"
 case "$1" in
     --check) echo "  ready      fake"; exit "${FAKE_W1_CHECK_RC:-0}" ;;
     --apply) echo "  OK      fake key register written and verified: /x"; exit "${FAKE_W1_APPLY_RC:-0}" ;;
@@ -815,6 +816,7 @@ case " ${FAKE_P36A_NOTREADY:-} " in *" ${W1_PROJECT:-} "*) [ "$1" = --check ] &&
 case "$1" in
     --check) echo "  ready      fake"; exit 0 ;;
     --apply) [ "${FAKE_P36A_APPLY_RC:-0}" = 0 ] || { echo "  FAILED  fake step"; exit 1; }
+             [ -z "${FAKE_P36A_INSTANCE:-}" ] || echo "claude-117.fake" > "$FAKE_P36A_INSTANCE"
              if [ "${FAKE_P36A_DONE:-0}" = 1 ]; then echo "  skip    fake unchanged"; else echo "  OK      fake config written and verified: /x"; fi; exit 0 ;;
 esac
 exit 9
@@ -2333,6 +2335,30 @@ if [ "$rc" = "0" ] && echo "$out" | grep_all "skip    117-game: not ready" && ec
    && [ "$(grep -c -- "--apply" "$SCU/p36a-calls")" = 1 ] && ! echo "$out" | grep_all "no project declared yet"; then
     ok "P-36a: each project is handled on its own; a waiting one does not hold back a ready one; comments and blank lines are ignored"
 else bad "P-36a two rows" "rc=$rc: $out"; fi
+# Ruling A: the pair's address book names every provisioned sidecar of the table.
+mkdir -p "$W1R/conf/instances"; : > "$SCU/w1-env"
+out=$(RUNME_P36A_PROJECTS="$P36A_ROW" RUNME_W1_GO="2026-10-13|fixture" FAKE_W1_ENVLOG="$SCU/w1-env" run); rc=$?
+if [ "$rc" = "0" ] && grep -qx -- "--check extra=" "$SCU/w1-env" && ! grep -q "extra=claude-117" "$SCU/w1-env"; then
+    ok "P-36a: an agent id with no instance id yet is not written into the pair's address book"
+else bad "P-36a pair book none" "rc=$rc: $(cat "$SCU/w1-env")"; fi
+echo "claude-117.w1-x" > "$W1R/conf/instances/claude-117"; : > "$SCU/w1-env"
+out=$(RUNME_P36A_PROJECTS="$P36A_ROW
+832-wf|/x/832|wf-main wf-alt" RUNME_W1_GO="2026-10-13|fixture" FAKE_W1_ENVLOG="$SCU/w1-env" run); rc=$?
+if [ "$rc" = "0" ] && grep -qx -- "--apply extra=claude-117=claude-117.w1-x" "$SCU/w1-env" && echo "$out" | grep_all "book    other projects' sidecars this pair can write to: claude-117=claude-117.w1-x" \
+   && [ "$(grep -c -- "--apply" "$SCU/w1-env")" = 1 ]; then
+    ok "P-36a: a provisioned sidecar is passed to the pair's provisioning as a book peer, once, and unprovisioned ids are left out"
+else bad "P-36a pair book" "rc=$rc: $(cat "$SCU/w1-env")"; fi
+# a sidecar provisioned DURING the run reaches the pair's book in the same run (the fake writes the instance on apply)
+rm -f "$W1R/conf/instances/claude-117"; : > "$SCU/w1-env"
+out=$(RUNME_P36A_PROJECTS="$P36A_ROW" RUNME_W1_GO="2026-10-13|fixture" FAKE_W1_ENVLOG="$SCU/w1-env" FAKE_P36A_INSTANCE="$W1R/conf/instances/claude-117" run); rc=$?
+if [ "$rc" = "0" ] && [ "$(tail -1 "$SCU/w1-env")" = "--apply extra=claude-117=claude-117.fake" ] && echo "$out" | grep_all "OK      this project's pair now has in its address book: claude-117=claude-117.fake"; then
+    ok "P-36a: a sidecar provisioned in this run is written into the pair's address book in the same run"
+else bad "P-36a pair book same run" "rc=$rc: $(cat "$SCU/w1-env")"; fi
+: > "$SCU/w1-env"
+out=$(RUNME_P36A_PROJECTS="$P36A_ROW" RUNME_W1_GO="2026-10-13|fixture" FAKE_W1_ENVLOG="$SCU/w1-env" FAKE_W1_APPLY_RC=1 FAKE_P36A_INSTANCE="$W1R/conf/instances/claude-117b" run); rc=$?
+rm -f "$W1R/conf/instances/claude-117" "$W1R/conf/instances/claude-117b"
+if [ "$rc" != "0" ]; then ok "P-36a: a pair provisioning that fails is FAILED"
+else bad "P-36a pair book fail" "rc=$rc"; fi
 : > "$SCU/p36a-calls"; out=$(RUNME_P36A_PROJECTS="$P36A_ROW" run --dry-run); rc=$?
 if [ "$rc" = "0" ] && echo "$out" | grep_all "would provision and start a sidecar for 117-game: claude-117" && ! grep -q -- "--apply" "$SCU/p36a-calls"; then
     ok "P-36a: a dry run reads readiness and provisions nothing"

@@ -1265,7 +1265,13 @@ fwd_trial
 # Verified from the sidecar: after `allow`, `held` must no longer list the key.
 # Seams (fixtures only): RUNME_FWD_ALLOW_ROWS (plus the W1 seams).
 # ---------------------------------------------------------------------------
-seam FWD_ALLOW_ROWS RUNME_FWD_ALLOW_ROWS "claude-termlink|6738c073bbcc587a|T-3669 field trial, operator ruling A 2026-12-10: the main agent may send role mail to its own project"
+#   T-3936 (P-36a; operator ruling A 2026-12-11, plan CR-8.12): the mail partner of another project's sidecar is
+#   this project's main sidecar, by admission. Two rows per provisioned project, each effective only after that
+#   key's first message is held (a key that never knocked cannot be admitted: skip):
+#     <their agent>|6738c073bbcc587a   our main agent's key, admitted at their sidecar
+#     claude-termlink|<their key>      their agent's key, admitted at our main sidecar
+#   117-android-game-player: claude-117, key fingerprint 59b8deedc49e4d36 (sha256 of the registered public key).
+seam FWD_ALLOW_ROWS RUNME_FWD_ALLOW_ROWS "claude-termlink|6738c073bbcc587a|T-3669 field trial, operator ruling A 2026-12-10: the main agent may send role mail to its own project;claude-117|6738c073bbcc587a|T-3936 P-36a, operator ruling A 2026-12-11: the main sidecar of 010-termlink is the mail partner of 117-android-game-player;claude-termlink|59b8deedc49e4d36|T-3936 P-36a, operator ruling A 2026-12-11: claude-117 of 117-android-game-player is a mail partner of the main sidecar"
 fwd_held_has() {  # <agent> <key>: 0 listed, 1 not listed, 2 the held list cannot be read
     local out
     out="$($W1_STATUS_TL sidecar admin held --socket "$W1_SOCK_DIR/$1.admin.sock" 2>/dev/null)"
@@ -3543,13 +3549,35 @@ install_claude_fw_router
 # fresh heartbeat. Idempotent: a second run changes nothing.
 # Seams (fixtures only): RUNME_W1_PROVISION, RUNME_W1_GO.
 # ---------------------------------------------------------------------------
+# The P-36a table (action 17a), defined here because action 17 reads it for the pair's address book.
+# Rows, in the ruled order: <project id>|<project directory>|<agent ids>. Each is added on the project's own report.
+P36A_PROJECTS_DEFAULT="117-android-game-player|/opt/117-android-game-player|claude-117
+832-Workflow-designer|/opt/832-Workflow-designer|claude-832-designer"
 # The recorded operator go for W1: "<date>|<where it is recorded>". Empty = not given.
 ARC011_W1_GO="${RUNME_W1_GO-2026-10-14|T-3426 Decisions: W1 go, operator ruling B}"
 # T-3845: the provisioner writes SIDECAR_BIN = the binary runme installs and verifies (W1_BIN), never
 # whatever `command -v termlink` finds on the PATH of the shell runme was started from.
 seam W1_PROVISION RUNME_W1_PROVISION "env W1_BIN=$W1_BIN bash $PROJECT_ROOT/scripts/arc011-w1-provision.sh"
+# T-3936 (operator ruling A, 2026-12-11): this project's sidecars are the mail partner of every other project's
+# sidecar on this host. Their address book therefore names each agent id of the P-36a table (action 17a) that has a
+# provisioned instance id. Prints "agent=instance ..." in table order; empty when none is provisioned.
+p36a_pair_extra() {
+    local row agents a f out=""
+    while IFS= read -r row; do
+        row="${row#"${row%%[![:space:]]*}"}"
+        case "$row" in ""|"#"*) continue ;; esac
+        agents="${row##*|}"
+        for a in $agents; do
+            f="$W1_CONF_DIR/instances/$a"
+            [ -s "$f" ] && out="$out${out:+ }$a=$(cat "$f")"
+        done
+    done <<< "${RUNME_P36A_PROJECTS-$P36A_PROJECTS_DEFAULT}"
+    printf '%s' "$out"
+}
 arc011_w1() {
     local out rc
+    export W1_BOOK_EXTRA; W1_BOOK_EXTRA="$(p36a_pair_extra)"
+    [ -z "$W1_BOOK_EXTRA" ] || say "  book    other projects' sidecars this pair can write to: $W1_BOOK_EXTRA"
     out=$($W1_PROVISION --check 2>&1); rc=$?
     printf '%s\n' "$out" | sed 's/^/  /'
     if [ -z "$ARC011_W1_GO" ]; then
@@ -3600,8 +3628,7 @@ arc011_w1
 # Rows, in the ruled order. Each is added on the project's own report (tracker: docs/reports/T-3654-main-only-rollout.md, P-36a).
 #   117: own part reported done 2026-12-11 (msg 90fbbb17: agent id claude-117, setting on, hooks check exit 0).
 #   832: own part reported done 2026-12-11 (msg fc6c0318: agent id claude-832-designer, setting on, hooks check exit 0).
-P36A_PROJECTS_DEFAULT="117-android-game-player|/opt/117-android-game-player|claude-117
-832-Workflow-designer|/opt/832-Workflow-designer|claude-832-designer"
+# (P36A_PROJECTS_DEFAULT is defined before action 17, which reads it for the pair's address book.)
 P36A_PROJECTS="${RUNME_P36A_PROJECTS-$P36A_PROJECTS_DEFAULT}"
 seam P36A_PROVISION RUNME_P36A_PROVISION "env W1_BIN=$W1_BIN bash $PROJECT_ROOT/scripts/arc011-w1-provision.sh"
 p36a_provisioned() {  # <agent ids>: 0 when any of them already has a sidecar config
@@ -3641,6 +3668,15 @@ p36a_sidecars() {
         fi
     done <<< "$P36A_PROJECTS"
     if [ "$n" = 0 ]; then say "  skip    no project declared yet (each is added when its agent has named its agent id)"; SKIPPED=$((SKIPPED+1)); fi
+    # A sidecar provisioned in this run is new to the pair's address book: write it now, not one run later.
+    local extra; extra="$(p36a_pair_extra)"
+    if [ "$extra" != "${W1_BOOK_EXTRA-}" ] && [ -n "$ARC011_W1_GO" ] && [ "$DRY_RUN" != "1" ]; then
+        export W1_BOOK_EXTRA="$extra"
+        out=$($W1_PROVISION --apply 2>&1); rc=$?
+        printf '%s\n' "$out"
+        if [ "$rc" = 0 ]; then say "  OK      this project's pair now has in its address book: $extra"; DONE=$((DONE+1))
+        else say "  FAILED  writing the new sidecars into the pair's address book (lines above)"; FAILED=$((FAILED+1)); fi
+    fi
 }
 head2 "17a. A TermLink sidecar for every other project on this host (T-3936, P-36a)"
 p36a_sidecars
