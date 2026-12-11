@@ -959,7 +959,7 @@ seam W1_BIN RUNME_W1_BIN "${HOME:-/root}/.cargo/bin/termlink"
 w1_same_bin() { [ "$1" -ef "$2" ] || cmp -s "$1" "$2"; }
 w1_restart_onto_binary() {
     local unit pid i
-    for unit in $W1_UNITS; do
+    for unit in $W1_UNITS $(p36a_units); do
         pid="$($W1_SYSTEMCTL show -p MainPID --value "$unit" 2>/dev/null)"
         if [ -z "$pid" ] || [ "$pid" = "0" ]; then
             say "  skip    $unit not running (W1 not provisioned here, or stopped on purpose)"; SKIPPED=$((SKIPPED+1)); continue
@@ -1018,6 +1018,26 @@ w1_restart_unit() {
 W1_REPIN_MAIN="${RUNME_W1_REPIN_MAIN-}"
 seam W1_CONF_DIR RUNME_W1_CONF_DIR "/etc/termlink-sidecar"
 seam W1_SOCK_DIR RUNME_W1_SOCK_DIR "/var/lib/termlink/sidecar"
+# The P-36a table (action 17a), defined here because action 17 reads it for the pair's address book.
+# Rows, in the ruled order: <project id>|<project directory>|<agent ids>. Each is added on the project's own report.
+P36A_PROJECTS_DEFAULT="117-android-game-player|/opt/117-android-game-player|claude-117
+832-Workflow-designer|/opt/832-Workflow-designer|claude-832-designer"
+# p36a_units: the systemd unit of every agent id in the table that action 17a has provisioned (its settings file
+# exists in $W1_CONF_DIR). Read by 35 (encryption key and key card: without a card the hub lists the sidecar's own
+# reads as "claimed: no key card" and its reader check fails, operator run 2026-12-11 15:01Z) and by 4b (installed
+# binary). A project never provisioned contributes nothing.
+p36a_units() {
+    local row proj agents a out=""
+    while IFS= read -r row; do
+        row="${row#"${row%%[![:space:]]*}"}"
+        case "$row" in ""|"#"*) continue ;; esac
+        proj="${row%%|*}"; agents="${row##*|}"
+        for a in $agents; do
+            [ -r "$W1_CONF_DIR/$proj--$a.env" ] && out="$out${out:+ }termlink-sidecar@$proj--$a.service"
+        done
+    done <<< "${RUNME_P36A_PROJECTS-$P36A_PROJECTS_DEFAULT}"
+    printf '%s' "$out"
+}
 seam W1_STATUS_TL RUNME_W1_STATUS_TL "$W1_BIN"
 seam W1_PIN_AUDIT RUNME_W1_PIN_AUDIT "$PROJECT_ROOT/.context/audits/w1-main-repins.jsonl"
 w1_agent_of() { local a="${1#termlink-sidecar@010-termlink--}"; echo "${a%.service}"; }
@@ -1716,9 +1736,10 @@ except Exception: pass' "$1" "$2" 2>/dev/null
 }
 
 p31_credentials() {
-    local unit inst env agent cfg store proj reg out st pub keyreg sig card cur_sig cur_enc changed nfail=0 want_enc
-    if [ -z "$P31_UNITS" ]; then say "  skip    no W1 units configured"; SKIPPED=$((SKIPPED+1)); return; fi
-    for unit in $P31_UNITS; do
+    local unit inst env agent cfg store proj reg out st pub keyreg sig card cur_sig cur_enc changed nfail=0 want_enc tries
+    local units="$P31_UNITS $(p36a_units)"
+    if [ -z "${units// /}" ]; then say "  skip    no W1 units configured"; SKIPPED=$((SKIPPED+1)); return; fi
+    for unit in $units; do
         inst="$(w1_instance_of "$unit")"; env="$W1_CONF_DIR/$inst.env"
         if [ ! -r "$env" ]; then say "  FAILED  $unit: no env file $env"; FAILED=$((FAILED+1)); continue; fi
         agent="$(p31_env_get "$env" AGENT)"; cfg="$(p31_env_get "$env" SIDECAR_CONFIG)"
@@ -1754,7 +1775,15 @@ t=p+".tmp"; open(t,"w").write(json.dumps(v,indent=2)); import os; os.replace(t,p
             if ! w1_restart_unit "$unit"; then say "  FAILED  $W1_WHY"; FAILED=$((FAILED+1)); continue; fi
             say "  OK      $agent: $cfg names its register; $unit restarted (pid $W1_PID)"; DONE=$((DONE+1))
         fi
-        out="$(TERMLINK_SIDECAR_STATUS_SOCKET="$W1_SOCK_DIR/$agent.status.sock" "$P31_TL" sidecar status --json 2>/dev/null)"
+        # A sidecar restarted a moment ago does not answer its status socket yet (operator run 2026-12-11 15:30Z:
+        # both new sidecars read "not match" here and "match" seconds later). After a restart, ask up to 10 times.
+        tries=1; [ "$changed" = 1 ] && tries=10
+        while :; do
+            out="$(TERMLINK_SIDECAR_STATUS_SOCKET="$W1_SOCK_DIR/$agent.status.sock" "$P31_TL" sidecar status --json 2>/dev/null)"
+            [ "$(p31_json "$out" 'v["keys"]["encryption"]["register"]')" = "match" ] && break
+            tries=$((tries-1)); [ "$tries" -le 0 ] && break
+            [ "${RUNME_FIXTURE:-0}" = "1" ] || sleep 1
+        done
         if [ "$(p31_json "$out" 'v["keys"]["encryption"]["register"]')" != "match" ]; then
             say "  FAILED  $agent: status does not read keys.encryption register=match after provisioning (E-144)"; FAILED=$((FAILED+1)); continue
         fi
@@ -1810,7 +1839,7 @@ p31_mode_log() {
     fi
 }
 
-head2 "35. Encryption keys and key cards for the W1 agents (T-3713, arc-011 P-31)"
+head2 "35. Encryption keys and key cards for the W1 agents and the other projects' sidecars (T-3713, arc-011 P-31; T-3936)"
 p31_credentials
 
 head2 "36. Key-card check to log once the W1 cards are published (T-3713)"
@@ -3550,10 +3579,6 @@ install_claude_fw_router
 # fresh heartbeat. Idempotent: a second run changes nothing.
 # Seams (fixtures only): RUNME_W1_PROVISION, RUNME_W1_GO.
 # ---------------------------------------------------------------------------
-# The P-36a table (action 17a), defined here because action 17 reads it for the pair's address book.
-# Rows, in the ruled order: <project id>|<project directory>|<agent ids>. Each is added on the project's own report.
-P36A_PROJECTS_DEFAULT="117-android-game-player|/opt/117-android-game-player|claude-117
-832-Workflow-designer|/opt/832-Workflow-designer|claude-832-designer"
 # The recorded operator go for W1: "<date>|<where it is recorded>". Empty = not given.
 ARC011_W1_GO="${RUNME_W1_GO-2026-10-14|T-3426 Decisions: W1 go, operator ruling B}"
 # T-3845: the provisioner writes SIDECAR_BIN = the binary runme installs and verifies (W1_BIN), never
@@ -3638,6 +3663,7 @@ p36a_provisioned() {  # <agent ids>: 0 when any of them already has a sidecar co
     local a; for a in $1; do [ -e "$W1_CONF_DIR/$a.json" ] && return 0; done; return 1
 }
 p36a_sidecars() {
+    local units_before; units_before="$(p36a_units)"
     local row proj dir agents out rc n=0
     while IFS= read -r row; do
         row="${row#"${row%%[![:space:]]*}"}"
@@ -3671,6 +3697,13 @@ p36a_sidecars() {
         fi
     done <<< "$P36A_PROJECTS"
     if [ "$n" = 0 ]; then say "  skip    no project declared yet (each is added when its agent has named its agent id)"; SKIPPED=$((SKIPPED+1)); fi
+    # A sidecar provisioned in this run has no key card yet (action 35 ran before it existed). Without a card the
+    # hub lists the sidecar's own first reads as "claimed: no key card", and that line stays in the reader list for
+    # the 24 h window (field 2026-12-11, claude-117). So its key and card are made now, before mail can arrive.
+    if [ "$(p36a_units)" != "$units_before" ] && [ "$DRY_RUN" != "1" ]; then
+        say "  note    a sidecar was provisioned in this run: its encryption key and key card now (action 35 again)"
+        p31_credentials
+    fi
     # A sidecar provisioned in this run is new to the pair's address book: write it now, not one run later.
     local extra; extra="$(p36a_pair_extra)"
     if [ "$extra" != "${P36A_PAIR_EXTRA-}" ] && [ -n "$ARC011_W1_GO" ] && [ "$DRY_RUN" != "1" ]; then

@@ -43,7 +43,7 @@ depends_on: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-10T22:04:39Z
-last_update: 2026-12-11T15:43:55Z
+last_update: 2026-12-11T16:17:11Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -380,6 +380,27 @@ grep -q "p36a_sidecars" runme.sh && grep -q "P-36a: a dry run reads readiness an
   Mail between projects over TermLink sidecars stays where the plan has it (PH-3 and later).
 - **Triggered:** requests to 117, 832, the framework project and the ontology agent (2026-12-11, tracker
   `docs/reports/T-3654-main-only-rollout.md` section P-36a); a criterion on T-3720 (P-41 refuses without a sidecar).
+
+### 2026-12-11 (afternoon) — what the admission run showed (operator runs 15:01Z, 15:30Z, 15:40Z)
+- **What changed:** (6) The admissions worked (action 4g, four OK): the return probes of 117 and 832 were stored and
+  handed over at our main sidecar and answered; ours are stored at their sidecars and wait for their sessions.
+  (7) A sidecar needs a **key card at the hub** before its first mail: without one the hub lists the sidecar's own
+  reads as `claimed: no key card`, the sidecar reports "inbox consumed by two identities", and that line stays in the
+  hub's reader list for the 24 h window even after the card is published (claude-117: proven from 15:40Z, the old
+  line ages out about 15:40Z on 2026-12-12). Action 35 published cards only for the pair. Now 35 and 4b read the
+  P-36a table too, and 17a runs 35 again in the same run for a sidecar it has just provisioned.
+  (8) The hub refused the card of claude-832-designer: its name rule (T-3704 design v2, C-M1: lower-case only) also
+  covered the project id, and real project ids carry capitals (832-Workflow-designer, 999-Agentic-Engineering-Framework,
+  AEF-ontology-agent). Project ids on cards and revocations may now carry ASCII capitals; agent and instance names
+  stay lower-case (commit f6995f493). This is a change to a rule of T-3704's reviewed design, made by the agent and
+  reported to the operator.
+  (9) Action 35 read a sidecar's status in the instant after restarting it and failed on a sidecar that answered
+  "match" seconds later; it now asks up to 10 times after a restart.
+  (10) The operator's 15:30Z and 15:40Z runs used the working-tree script before the change was committed (the
+  script in the tree is the one that runs); nothing was lost by it, but an uncommitted script change is live at once.
+- **Plan impact:** none on the order. P-31's credential step now covers the P-36a sidecars.
+- **Triggered:** fixture cases in `tests/runme-fixtures.sh` (35/4b for another project's sidecar, late status, same-run
+  credentials); two hub unit tests.
 
 ## Recommendation
 
