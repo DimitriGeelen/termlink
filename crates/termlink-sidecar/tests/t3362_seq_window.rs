@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use termlink_protocol::control::channel::canonical_sign_bytes;
 use termlink_session::agent_identity::Identity;
-use termlink_sidecar::deliver::Deliverer;
+use termlink_sidecar::deliver::{Deliverer, Pulled};
 use termlink_sidecar::frame::{self, Item};
 use termlink_sidecar::policy::{BuiltIn, Policy};
 use termlink_sidecar::pull::*;
@@ -286,15 +286,23 @@ fn e87_gap_wait_stores_at_once_holds_asks_once_and_releases_marked_after_the_bou
     let st = seqwin::status(&b.store);
     assert_eq!((st["max_held"].as_u64(), st["held"].as_u64(), st["resend_requests"].as_u64()), (Some(2), Some(0), Some(1)), "{st}");
 
+    // the session reads the mark on the frame, on the two released messages and not on message 1
+    let Pulled::Frame { frame, .. } = b.d.pull("sess-1", "post-tool-use", None).unwrap() else { panic!("a frame") };
+    let header = |id: &str| frame.text.lines().find(|l| l.starts_with("--- message") && l.contains(id)).unwrap_or_default().to_owned();
+    assert!(header(&m(3).msg_id).ends_with("note=\"gap-before-3\""), "{}", header(&m(3).msg_id));
+    assert!(header(&m(4).msg_id).ends_with("note=\"gap-before-4\""), "{}", header(&m(4).msg_id));
+    assert!(!header(&m(1).msg_id).contains("note="), "{}", header(&m(1).msg_id));
+
+    // nothing waits behind the given-up gap any more: 5 arrives while 2 is still missing and is not held
+    post(&e, &key, &m(5));
+    assert_eq!(caught_up(b.rx.pass()), 1);
+    assert!(line(&b.store, "g", &m(5).msg_id, seqwin::SEQ_HELD).is_none(), "the given-up gap moved the floor");
+    assert!(b.d.pending_ids().contains(&m(5).msg_id));
     // 2 arrives late: taken, not held, offered on arrival
     post(&e, &key, &m(2));
     assert_eq!(caught_up(b.rx.pass()), 1);
     assert!(line(&b.store, "g", &m(2).msg_id, seqwin::SEQ_HELD).is_none(), "the late number is never held");
     assert!(b.d.pending_ids().contains(&m(2).msg_id));
-    // and nothing waits behind the given-up gap any more
-    post(&e, &key, &m(5));
-    assert_eq!(caught_up(b.rx.pass()), 1);
-    assert!(line(&b.store, "g", &m(5).msg_id, seqwin::SEQ_HELD).is_none());
 }
 
 /// A gap that fills before the bound: the held message is released unmarked on the next pass.
@@ -321,6 +329,12 @@ fn a_gap_that_fills_releases_the_held_message_without_a_mark() {
     assert_eq!(caught_up(b.rx.pass()), 2);
     assert_eq!(b.store.chain_lines("f").unwrap().iter().filter(|l| l.event == seqwin::SEQ_HELD && l.msg_id == m(5).msg_id).count(), 1);
     assert_eq!(b.store.chain_lines("f").unwrap().iter().filter(|l| l.event == "REFUSED").count(), 0);
+    // rollback: with the switch off a hold written earlier blocks nothing; on again, it holds again
+    assert!(!b.d.pending_ids().contains(&m(5).msg_id), "held while the window is on");
+    std::fs::remove_file(b.store.dir().join(seqwin::ON_FLAG)).unwrap();
+    assert!(b.d.pending_ids().contains(&m(5).msg_id), "window off: the held message is offered");
+    std::fs::write(b.store.dir().join(seqwin::ON_FLAG), b"").unwrap();
+    assert!(!b.d.pending_ids().contains(&m(5).msg_id));
 }
 
 /// E-88: `up_to` on the signed STORED receipt is the highest CONTIGUOUS stored number (1 when 1 and 3 are
