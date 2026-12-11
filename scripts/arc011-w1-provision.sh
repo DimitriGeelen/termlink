@@ -122,6 +122,12 @@ check_foreign() {
     for a in $PAIR; do
         [ "$a" = "$PARTNER" ] && { echo "  NOT READY  $a: the agent id is the mail partner's own id"; rc=1; }
     done
+    # A sidecar refuses to start with a book that names itself or a partner twice; never write one.
+    local x
+    for x in $BOOK_EXTRA; do
+        case " $PAIR " in *" ${x%%=*} "*) echo "  NOT READY  the extra book peer ${x%%=*} is one of this project's own agent ids ($PAIR); a book never lists its own agents twice"; rc=1 ;; esac
+        case "$x" in ?*=?*) ;; *) echo "  NOT READY  the extra book peer '$x' is not <agent>=<instance>"; rc=1 ;; esac
+    done
     for a in $PAIR; do
         if [ "$a" = "$PROJECT" ]; then
             echo "  NOT READY  $a: the agent id equals the project id; AEF's receiver reads inbox $PROJECT, and an inbox has one reader (R-49). Name another id"; rc=1

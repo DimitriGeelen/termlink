@@ -178,6 +178,11 @@ check "7e without the partner's instance id a new project is NOT READY" '[ $rc =
 out=$(W1_PROJECT=p4 W1_PROJECT_DIR="$T/proj2" W1_PAIR="p4-agent" bash "$SUT" --apply 2>&1); rc=$?
 check "7f and apply provisions nothing for it" '[ $rc = 1 ] && [ ! -e "$T/etc/p4-agent.json" ] && [ ! -e "$T/etc/keys/p4-agent.pub" ]'
 mv "$T/partner.inst" "$T/etc/instances/claude-termlink"
+cp "$T/etc/$A.json" "$T/cfg.7i"
+out=$(W1_BOOK_EXTRA="$A=$A.p36a-20261211" bash "$SUT" --apply 2>&1); rc=$?
+check "7i a book peer that is the project's own agent id is refused and the config is not rewritten (field: 117 refused to start)" '[ $rc = 1 ] && grep_all "own agent ids" <<< "$out" && cmp -s "$T/cfg.7i" "$T/etc/$A.json"'
+out=$(W1_BOOK_EXTRA="justaname" bash "$SUT" --check 2>&1); rc=$?
+check "7j a book peer without an instance is refused" '[ $rc = 1 ] && grep_all "is not <agent>=<instance>" <<< "$out"'
 out=$(W1_PROJECT=p4 W1_PROJECT_DIR="$T/proj2" W1_PAIR="claude-termlink" bash "$SUT" --check 2>&1); rc=$?
 check "7g the partner's own id cannot be another project's agent id" '[ $rc = 1 ] && grep_all "mail partner.s own id" <<< "$out"'
 check "7h the partner's key is on no roster of a provisioned project" '! grep_all -r "claude-termlink=" "$T/etc/$A.json" "$T/etc/wf-main.json" "$T/etc/wf-alt.json"'

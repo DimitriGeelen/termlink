@@ -812,6 +812,7 @@ EOS
 cat > "$SCU/p36a" <<'EOS'
 #!/usr/bin/env bash
 echo "$1 foreign=${W1_FOREIGN:-} project=${W1_PROJECT:-} dir=${W1_PROJECT_DIR:-} agents=${W1_PAIR:-}" >> "$FAKE_P36A_CALLS"
+[ -z "${FAKE_P36A_ENVLOG:-}" ] || echo "$1 project=${W1_PROJECT:-} extra=${W1_BOOK_EXTRA-unset}" >> "$FAKE_P36A_ENVLOG"
 case " ${FAKE_P36A_NOTREADY:-} " in *" ${W1_PROJECT:-} "*) [ "$1" = --check ] && { echo "  NOT READY  fake"; exit 1; } ;; esac
 case "$1" in
     --check) echo "  ready      fake"; exit 0 ;;
@@ -2341,9 +2342,12 @@ out=$(RUNME_P36A_PROJECTS="$P36A_ROW" RUNME_W1_GO="2026-10-13|fixture" FAKE_W1_E
 if [ "$rc" = "0" ] && grep -qx -- "--check extra=" "$SCU/w1-env" && ! grep -q "extra=claude-117" "$SCU/w1-env"; then
     ok "P-36a: an agent id with no instance id yet is not written into the pair's address book"
 else bad "P-36a pair book none" "rc=$rc: $(cat "$SCU/w1-env")"; fi
-echo "claude-117.w1-x" > "$W1R/conf/instances/claude-117"; : > "$SCU/w1-env"
+echo "claude-117.w1-x" > "$W1R/conf/instances/claude-117"; : > "$SCU/w1-env"; : > "$SCU/p36a-env"
 out=$(RUNME_P36A_PROJECTS="$P36A_ROW
-832-wf|/x/832|wf-main wf-alt" RUNME_W1_GO="2026-10-13|fixture" FAKE_W1_ENVLOG="$SCU/w1-env" run); rc=$?
+832-wf|/x/832|wf-main wf-alt" RUNME_W1_GO="2026-10-13|fixture" FAKE_W1_ENVLOG="$SCU/w1-env" FAKE_P36A_ENVLOG="$SCU/p36a-env" run); rc=$?
+if [ "$(grep -c "extra=unset" "$SCU/p36a-env")" = 4 ] && ! grep -q "extra=claude" "$SCU/p36a-env"; then
+    ok "P-36a: the pair's book peers never reach another project's provisioning (field: a sidecar was written a book naming itself)"
+else bad "P-36a pair book leak" "$(cat "$SCU/p36a-env")"; fi
 if [ "$rc" = "0" ] && grep -qx -- "--apply extra=claude-117=claude-117.w1-x" "$SCU/w1-env" && echo "$out" | grep_all "book    other projects' sidecars this pair can write to: claude-117=claude-117.w1-x" \
    && [ "$(grep -c -- "--apply" "$SCU/w1-env")" = 1 ]; then
     ok "P-36a: a provisioned sidecar is passed to the pair's provisioning as a book peer, once, and unprovisioned ids are left out"

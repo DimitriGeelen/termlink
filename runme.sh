@@ -1271,7 +1271,8 @@ fwd_trial
 #     <their agent>|6738c073bbcc587a   our main agent's key, admitted at their sidecar
 #     claude-termlink|<their key>      their agent's key, admitted at our main sidecar
 #   117-android-game-player: claude-117, key fingerprint 59b8deedc49e4d36 (sha256 of the registered public key).
-seam FWD_ALLOW_ROWS RUNME_FWD_ALLOW_ROWS "claude-termlink|6738c073bbcc587a|T-3669 field trial, operator ruling A 2026-12-10: the main agent may send role mail to its own project;claude-117|6738c073bbcc587a|T-3936 P-36a, operator ruling A 2026-12-11: the main sidecar of 010-termlink is the mail partner of 117-android-game-player;claude-termlink|59b8deedc49e4d36|T-3936 P-36a, operator ruling A 2026-12-11: claude-117 of 117-android-game-player is a mail partner of the main sidecar"
+#   832-Workflow-designer: claude-832-designer, key fingerprint 95dc180495844d02.
+seam FWD_ALLOW_ROWS RUNME_FWD_ALLOW_ROWS "claude-termlink|6738c073bbcc587a|T-3669 field trial, operator ruling A 2026-12-10: the main agent may send role mail to its own project;claude-117|6738c073bbcc587a|T-3936 P-36a, operator ruling A 2026-12-11: the main sidecar of 010-termlink is the mail partner of 117-android-game-player;claude-termlink|59b8deedc49e4d36|T-3936 P-36a, operator ruling A 2026-12-11: claude-117 of 117-android-game-player is a mail partner of the main sidecar;claude-832-designer|6738c073bbcc587a|T-3936 P-36a, operator ruling A 2026-12-11: the main sidecar of 010-termlink is the mail partner of 832-Workflow-designer;claude-termlink|95dc180495844d02|T-3936 P-36a, operator ruling A 2026-12-11: claude-832-designer of 832-Workflow-designer is a mail partner of the main sidecar"
 fwd_held_has() {  # <agent> <key>: 0 listed, 1 not listed, 2 the held list cannot be read
     local out
     out="$($W1_STATUS_TL sidecar admin held --socket "$W1_SOCK_DIR/$1.admin.sock" 2>/dev/null)"
@@ -3576,9 +3577,11 @@ p36a_pair_extra() {
 }
 arc011_w1() {
     local out rc
-    export W1_BOOK_EXTRA; W1_BOOK_EXTRA="$(p36a_pair_extra)"
-    [ -z "$W1_BOOK_EXTRA" ] || say "  book    other projects' sidecars this pair can write to: $W1_BOOK_EXTRA"
-    out=$($W1_PROVISION --check 2>&1); rc=$?
+    # Never exported: it is the PAIR's book only. Exported, it reached action 17a's calls and wrote another
+    # project's sidecar a book naming itself (operator run 2026-12-11 09:49Z: claude-117 refused to start).
+    P36A_PAIR_EXTRA="$(p36a_pair_extra)"
+    [ -z "$P36A_PAIR_EXTRA" ] || say "  book    other projects' sidecars this pair can write to: $P36A_PAIR_EXTRA"
+    out=$(W1_BOOK_EXTRA="$P36A_PAIR_EXTRA" $W1_PROVISION --check 2>&1); rc=$?
     printf '%s\n' "$out" | sed 's/^/  /'
     if [ -z "$ARC011_W1_GO" ]; then
         if [ "$rc" = 0 ]; then say "  skip    W1 is ready; waiting for the operator's go (nothing provisioned or started)"
@@ -3588,7 +3591,7 @@ arc011_w1() {
     if [ "$DRY_RUN" = "1" ]; then
         say "  [DRY]   would provision and start the W1 pair (go: $ARC011_W1_GO)"; DONE=$((DONE+1)); return
     fi
-    out=$($W1_PROVISION --apply 2>&1); rc=$?
+    out=$(W1_BOOK_EXTRA="$P36A_PAIR_EXTRA" $W1_PROVISION --apply 2>&1); rc=$?
     printf '%s\n' "$out"
     if [ "$rc" = 0 ]; then
         if grep -qE "written and verified|SIDECAR_KEEP_RUNNING (set|added)" <<< "$out"; then
@@ -3644,7 +3647,7 @@ p36a_sidecars() {
         if [ -z "$proj" ] || [ -z "$dir" ] || [ -z "$agents" ]; then
             say "  FAILED  table line $n is not <project>|<directory>|<agent ids>: $row"; FAILED=$((FAILED+1)); continue
         fi
-        out=$(W1_FOREIGN=1 W1_PROJECT="$proj" W1_PROJECT_DIR="$dir" W1_PAIR="$agents" $P36A_PROVISION --check 2>&1); rc=$?
+        out=$(env -u W1_BOOK_EXTRA W1_FOREIGN=1 W1_PROJECT="$proj" W1_PROJECT_DIR="$dir" W1_PAIR="$agents" $P36A_PROVISION --check 2>&1); rc=$?
         printf '%s\n' "$out" | sed 's/^/  /'
         if [ "$rc" != 0 ]; then
             if p36a_provisioned "$agents"; then
@@ -3657,7 +3660,7 @@ p36a_sidecars() {
         if [ "$DRY_RUN" = "1" ]; then
             say "  [DRY]   would provision and start a sidecar for $proj: $agents"; DONE=$((DONE+1)); continue
         fi
-        out=$(W1_FOREIGN=1 W1_PROJECT="$proj" W1_PROJECT_DIR="$dir" W1_PAIR="$agents" $P36A_PROVISION --apply 2>&1); rc=$?
+        out=$(env -u W1_BOOK_EXTRA W1_FOREIGN=1 W1_PROJECT="$proj" W1_PROJECT_DIR="$dir" W1_PAIR="$agents" $P36A_PROVISION --apply 2>&1); rc=$?
         printf '%s\n' "$out"
         if [ "$rc" != 0 ]; then
             say "  FAILED  $proj: provisioning (lines above name each failed step)"; FAILED=$((FAILED+1))
@@ -3670,9 +3673,9 @@ p36a_sidecars() {
     if [ "$n" = 0 ]; then say "  skip    no project declared yet (each is added when its agent has named its agent id)"; SKIPPED=$((SKIPPED+1)); fi
     # A sidecar provisioned in this run is new to the pair's address book: write it now, not one run later.
     local extra; extra="$(p36a_pair_extra)"
-    if [ "$extra" != "${W1_BOOK_EXTRA-}" ] && [ -n "$ARC011_W1_GO" ] && [ "$DRY_RUN" != "1" ]; then
-        export W1_BOOK_EXTRA="$extra"
-        out=$($W1_PROVISION --apply 2>&1); rc=$?
+    if [ "$extra" != "${P36A_PAIR_EXTRA-}" ] && [ -n "$ARC011_W1_GO" ] && [ "$DRY_RUN" != "1" ]; then
+        P36A_PAIR_EXTRA="$extra"
+        out=$(W1_BOOK_EXTRA="$extra" $W1_PROVISION --apply 2>&1); rc=$?
         printf '%s\n' "$out"
         if [ "$rc" = 0 ]; then say "  OK      this project's pair now has in its address book: $extra"; DONE=$((DONE+1))
         else say "  FAILED  writing the new sidecars into the pair's address book (lines above)"; FAILED=$((FAILED+1)); fi
