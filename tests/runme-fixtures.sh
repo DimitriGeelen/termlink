@@ -807,6 +807,20 @@ cat > "$SCU/tl" <<'EOS'
 echo "$*" >> "$FAKE_W1_CALLS"
 exit "${FAKE_KS_RC:-0}"
 EOS
+# T-3936 (P-36a): the provisioning script in its other-project mode, faked; it records each call with its env.
+cat > "$SCU/p36a" <<'EOS'
+#!/usr/bin/env bash
+echo "$1 foreign=${W1_FOREIGN:-} project=${W1_PROJECT:-} dir=${W1_PROJECT_DIR:-} agents=${W1_PAIR:-}" >> "$FAKE_P36A_CALLS"
+case " ${FAKE_P36A_NOTREADY:-} " in *" ${W1_PROJECT:-} "*) [ "$1" = --check ] && { echo "  NOT READY  fake"; exit 1; } ;; esac
+case "$1" in
+    --check) echo "  ready      fake"; exit 0 ;;
+    --apply) [ "${FAKE_P36A_APPLY_RC:-0}" = 0 ] || { echo "  FAILED  fake step"; exit 1; }
+             if [ "${FAKE_P36A_DONE:-0}" = 1 ]; then echo "  skip    fake unchanged"; else echo "  OK      fake config written and verified: /x"; fi; exit 0 ;;
+esac
+exit 9
+EOS
+chmod +x "$SCU/p36a"
+export RUNME_P36A_PROJECTS= RUNME_P36A_PROVISION="bash $SCU/p36a" FAKE_P36A_CALLS="$SCU/p36a-calls"
 chmod +x "$SCU/w1" "$SCU/tl"
 printf '/x/sidecar/claude-termlink.admin.sock\n' > "$SCU/admin.list"
 export RUNME_W1_GO= RUNME_W1_PROVISION="bash $SCU/w1" FAKE_W1_CALLS="$SCU/w1-calls" \
@@ -1289,7 +1303,7 @@ kill "$OTHER" 2>/dev/null; wait "$OTHER" 2>/dev/null
 REAL_RUN=1
 # The summary's already-done count is derived from runme.sh itself, never a literal:
 # a literal went stale when T-3068 added a third crontab and failed on every host.
-EXPECT_N=$(( $(grep -c '^install_crontab ' "$RUNME") + $(printf '%s\n' "$RUNME_TEST_CLOSES" | grep -c '|') + $(printf '%s\n' "$RUNME_TEST_APPROVED_DECISIONS" | grep -c '|')  + 66 ))   # +1 no key decision recorded (T-3669 action 4g); +2 main session socket: config key already set + no live main session (T-3882 action 42); +2 Homebrew tap repo + secret already in place (T-3879 action 41); +1 W1 prompt origin waits for 11a (T-3852 action 40); +1 origin reporting off, no go (T-3850 action 39); +1 no W1 units for P-24 (T-3708 action 38); +1 no W1 units for P-12 (T-3700 action 37); +2 no W1 units for P-31 (T-3713 actions 35, 36); +1 no stray key-card store (T-3822 action 34); +1 no revocation ruled on (T-3703 action 33); +1 restatement accepted (T-3814 action 32); +1 per-project tmux switch (T-3806 action 31); +1 T-3800 widening (T-3812 action 30); +1 podman install (T-3811 action 29); +1 aef-meter restart request (T-3789 action 22f); +1 hub link (T-3781 action 22e); +1 vendored framework at be.49 (T-3778 action 11a); +1 stale user termlink moved aside (T-3758 action 22d); +1 local design user token (T-3756 action 22c); +1 release list-only (T-3698 action 4e); +1 testdev long-lived token (T-3685 action 28); +1 docker tcp 2375 closed (T-3664 action 27); +1 drop T-3656 waiting (T-3657 action 26); +1 ntfy cron lines (T-3618 action 25); +3 T-3615 (action 1b background-class resync, action 23 fleet rollup, action 22b fleet token); +2 operator tick records (T-3611: T-3006, T-3200); +1 hub flap ack (T-3587 action 5b); +1 watchtower onto current (T-3568 action 11c); +1 audit crontab sync (T-3554 action 11b); +1 ring20 pack (T-3477 action 22); +1 .122 retention sweeper (T-3311 action 21); +6 driver specs (T-3440 5c: arc-substrate-fitness 3, arc-011 3); +1 W1 drill (T-3426); +1 inbox cap (T-3443); +1 W1 readiness/wait (T-3438); +2 sidecar supervision: settings dir + unit template (T-3435); +1 claude-fw router (T-3421); +1 testdev claude (T-3416); +5 operator tick records (T-3351, T-3393: T-3349, T-3351, T-3388; T-3460: T-3291, T-3302); +1 sidecar sweep cron (T-3370); +1 stray-hub stop (T-3343); +1 reindex schedule (T-3336); +1 termlink install (T-3287); +1 hub unit (T-3299); +1 hub restart (T-3290); +1 fleet hub (T-3290 action 6); +1 zombie reap (T-3297); +1 identity env (T-3303); +1 fedprobe bound (T-2988); +1 sidecar restart (T-3325)
+EXPECT_N=$(( $(grep -c '^install_crontab ' "$RUNME") + $(printf '%s\n' "$RUNME_TEST_CLOSES" | grep -c '|') + $(printf '%s\n' "$RUNME_TEST_APPROVED_DECISIONS" | grep -c '|')  + 67 ))   # +1 no project declared for P-36a (T-3936 action 17a); +1 no key decision recorded (T-3669 action 4g); +2 main session socket: config key already set + no live main session (T-3882 action 42); +2 Homebrew tap repo + secret already in place (T-3879 action 41); +1 W1 prompt origin waits for 11a (T-3852 action 40); +1 origin reporting off, no go (T-3850 action 39); +1 no W1 units for P-24 (T-3708 action 38); +1 no W1 units for P-12 (T-3700 action 37); +2 no W1 units for P-31 (T-3713 actions 35, 36); +1 no stray key-card store (T-3822 action 34); +1 no revocation ruled on (T-3703 action 33); +1 restatement accepted (T-3814 action 32); +1 per-project tmux switch (T-3806 action 31); +1 T-3800 widening (T-3812 action 30); +1 podman install (T-3811 action 29); +1 aef-meter restart request (T-3789 action 22f); +1 hub link (T-3781 action 22e); +1 vendored framework at be.49 (T-3778 action 11a); +1 stale user termlink moved aside (T-3758 action 22d); +1 local design user token (T-3756 action 22c); +1 release list-only (T-3698 action 4e); +1 testdev long-lived token (T-3685 action 28); +1 docker tcp 2375 closed (T-3664 action 27); +1 drop T-3656 waiting (T-3657 action 26); +1 ntfy cron lines (T-3618 action 25); +3 T-3615 (action 1b background-class resync, action 23 fleet rollup, action 22b fleet token); +2 operator tick records (T-3611: T-3006, T-3200); +1 hub flap ack (T-3587 action 5b); +1 watchtower onto current (T-3568 action 11c); +1 audit crontab sync (T-3554 action 11b); +1 ring20 pack (T-3477 action 22); +1 .122 retention sweeper (T-3311 action 21); +6 driver specs (T-3440 5c: arc-substrate-fitness 3, arc-011 3); +1 W1 drill (T-3426); +1 inbox cap (T-3443); +1 W1 readiness/wait (T-3438); +2 sidecar supervision: settings dir + unit template (T-3435); +1 claude-fw router (T-3421); +1 testdev claude (T-3416); +5 operator tick records (T-3351, T-3393: T-3349, T-3351, T-3388; T-3460: T-3291, T-3302); +1 sidecar sweep cron (T-3370); +1 stray-hub stop (T-3343); +1 reindex schedule (T-3336); +1 termlink install (T-3287); +1 hub unit (T-3299); +1 hub restart (T-3290); +1 fleet hub (T-3290 action 6); +1 zombie reap (T-3297); +1 identity env (T-3303); +1 fedprobe bound (T-2988); +1 sidecar restart (T-3325)
 
 if [ "$REAL_RUN" = "1" ]; then
 # ---------------------------------------------------------------------------
@@ -2275,6 +2289,54 @@ out=$(RUNME_W1_GO="2026-10-13|fixture" FAKE_W1_APPLY_RC=1 run); rc=$?
 if [ "$rc" != "0" ] && echo "$out" | grep_all "FAILED  W1 provisioning"; then
     ok "W1: a failed provisioning is FAILED, not OK"
 else bad "W1 apply fail" "rc=$rc: $out"; fi
+
+# T-3936 (P-36a): a sidecar for every other project, from the declared table.
+P36A_ROW="117-game|/x/117|claude-117"
+: > "$SCU/p36a-calls"; out=$(run); rc=$?
+if [ "$rc" = "0" ] && echo "$out" | grep_all "skip    no project declared yet" && [ ! -s "$SCU/p36a-calls" ]; then
+    ok "P-36a: an empty table provisions nothing and says so"
+else bad "P-36a empty" "rc=$rc: $out"; fi
+: > "$SCU/p36a-calls"; out=$(RUNME_P36A_PROJECTS="$P36A_ROW" run); rc=$?
+if [ "$rc" = "0" ] && echo "$out" | grep_all "OK      117-game: sidecar provisioned and running for claude-117 (switches off)" \
+   && grep -qx -- "--check foreign=1 project=117-game dir=/x/117 agents=claude-117" "$SCU/p36a-calls" \
+   && grep -qx -- "--apply foreign=1 project=117-game dir=/x/117 agents=claude-117" "$SCU/p36a-calls"; then
+    ok "P-36a: a ready project is provisioned in the other-project mode with its id, directory and agent ids"
+else bad "P-36a ready" "rc=$rc: $out"; fi
+out=$(RUNME_P36A_PROJECTS="$P36A_ROW" FAKE_P36A_DONE=1 run); rc=$?
+if [ "$rc" = "0" ] && echo "$out" | grep_all "skip    117-game: sidecar already provisioned and running" && ! echo "$out" | grep_all "OK      117-game"; then
+    ok "P-36a: a second run that writes nothing is skip, not OK"
+else bad "P-36a idempotent" "rc=$rc: $out"; fi
+: > "$SCU/p36a-calls"; out=$(RUNME_P36A_PROJECTS="$P36A_ROW" FAKE_P36A_NOTREADY="117-game" run); rc=$?
+if [ "$rc" = "0" ] && echo "$out" | grep_all "skip    117-game: not ready, nothing provisioned" && echo "$out" | grep_all "NOT READY  fake" && ! grep -q -- "--apply" "$SCU/p36a-calls"; then
+    ok "P-36a: a project whose own part is not done is skip with its reasons, and is not provisioned"
+else bad "P-36a waiting" "rc=$rc: $out"; fi
+echo '{}' > "$W1R/conf/claude-117.json"
+: > "$SCU/p36a-calls"; out=$(RUNME_P36A_PROJECTS="$P36A_ROW" FAKE_P36A_NOTREADY="117-game" run); rc=$?
+if [ "$rc" != "0" ] && echo "$out" | grep_all "FAILED  117-game: was provisioned and is no longer ready" && ! grep -q -- "--apply" "$SCU/p36a-calls"; then
+    ok "P-36a: a provisioned project that is no longer ready is FAILED, not skip"
+else bad "P-36a regression" "rc=$rc: $out"; fi
+rm -f "$W1R/conf/claude-117.json"
+out=$(RUNME_P36A_PROJECTS="$P36A_ROW" FAKE_P36A_APPLY_RC=1 run); rc=$?
+if [ "$rc" != "0" ] && echo "$out" | grep_all "FAILED  117-game: provisioning" && ! echo "$out" | grep_all "OK      117-game"; then
+    ok "P-36a: a failed provisioning is FAILED, not OK"
+else bad "P-36a apply fail" "rc=$rc: $out"; fi
+: > "$SCU/p36a-calls"; out=$(RUNME_P36A_PROJECTS="117-game|/x/117" run); rc=$?
+if [ "$rc" != "0" ] && echo "$out" | grep_all "FAILED  table line 1 is not <project>|<directory>|<agent ids>" && [ ! -s "$SCU/p36a-calls" ]; then
+    ok "P-36a: a table line without agent ids is FAILED and nothing is called"
+else bad "P-36a bad row" "rc=$rc: $out"; fi
+: > "$SCU/p36a-calls"; out=$(RUNME_P36A_PROJECTS="# order ruled 2026-12-10
+$P36A_ROW
+
+832-wf|/x/832|wf-main wf-alt" FAKE_P36A_NOTREADY="117-game" run); rc=$?
+if [ "$rc" = "0" ] && echo "$out" | grep_all "skip    117-game: not ready" && echo "$out" | grep_all "OK      832-wf: sidecar provisioned and running for wf-main wf-alt" \
+   && grep -qx -- "--apply foreign=1 project=832-wf dir=/x/832 agents=wf-main wf-alt" "$SCU/p36a-calls" \
+   && [ "$(grep -c -- "--apply" "$SCU/p36a-calls")" = 1 ] && ! echo "$out" | grep_all "no project declared yet"; then
+    ok "P-36a: each project is handled on its own; a waiting one does not hold back a ready one; comments and blank lines are ignored"
+else bad "P-36a two rows" "rc=$rc: $out"; fi
+: > "$SCU/p36a-calls"; out=$(RUNME_P36A_PROJECTS="$P36A_ROW" run --dry-run); rc=$?
+if [ "$rc" = "0" ] && echo "$out" | grep_all "would provision and start a sidecar for 117-game: claude-117" && ! grep -q -- "--apply" "$SCU/p36a-calls"; then
+    ok "P-36a: a dry run reads readiness and provisions nothing"
+else bad "P-36a dry run" "rc=$rc: $out"; fi
 
 # T-3438: the kill switch runs alone, needs a reason, reads each flip back.
 : > "$SCU/w1-calls"; out=$(run --sidecar-delivery off --why "fixture drill"); rc=$?

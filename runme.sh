@@ -3576,6 +3576,71 @@ head2 "17. arc-011 W1: the pair's sidecars (T-3438; readiness every run, switch-
 arc011_w1
 
 # ---------------------------------------------------------------------------
+# ACTION 17a — a TermLink sidecar for every other project on this host (T-3936, arc-011 P-36a)
+#
+# Plan change CR-8.11, approved by the operator on 2026-12-10 ("A"), order ruled 2026-12-11 ("yes":
+# before P-36). One sidecar per agent id a project uses; order 117, 832, the framework project, the
+# ontology agent, then the rest. The sidecar runs BESIDE AEF's receiver and reads only its own inbox.
+#
+# P36A_PROJECTS is the declared table, one line per project:
+#     <project id>|<project directory>|<agent ids, space separated>
+# A project is added to it when its own agent has named its agent id(s). The project's own part (the
+# setting SIDECAR_KEEP_RUNNING and the four session hooks, `termlink sidecar hooks print --lines`) is
+# written in its repository by that project, never from here: the action only reads it.
+# Per project:
+#   check not ready, never provisioned  -> skip (waiting for the project's own part; reasons printed)
+#   check not ready, already provisioned -> FAILED (something that worked is broken)
+#   ready -> provision (idempotent): key register (a key is minted only for an agent id with neither
+#            key nor register entry), instance id, store root + production marker, config, settings
+#            file, admin-socket list under /etc/termlink-sidecar, start under supervision; verified
+#            from each sidecar's status (production mode, fresh heartbeat, one reader on its inbox).
+#            Forwarding, election and ladder are never switched on here.
+# Seams (fixtures only): RUNME_P36A_PROJECTS, RUNME_P36A_PROVISION; RUNME_W1_CONF_DIR as action 4c.
+# ---------------------------------------------------------------------------
+P36A_PROJECTS="${RUNME_P36A_PROJECTS-}"
+seam P36A_PROVISION RUNME_P36A_PROVISION "env W1_BIN=$W1_BIN bash $PROJECT_ROOT/scripts/arc011-w1-provision.sh"
+p36a_provisioned() {  # <agent ids>: 0 when any of them already has a sidecar config
+    local a; for a in $1; do [ -e "$W1_CONF_DIR/$a.json" ] && return 0; done; return 1
+}
+p36a_sidecars() {
+    local row proj dir agents out rc n=0
+    while IFS= read -r row; do
+        row="${row#"${row%%[![:space:]]*}"}"
+        case "$row" in ""|"#"*) continue ;; esac
+        n=$((n+1))
+        IFS='|' read -r proj dir agents <<< "$row"
+        if [ -z "$proj" ] || [ -z "$dir" ] || [ -z "$agents" ]; then
+            say "  FAILED  table line $n is not <project>|<directory>|<agent ids>: $row"; FAILED=$((FAILED+1)); continue
+        fi
+        out=$(W1_FOREIGN=1 W1_PROJECT="$proj" W1_PROJECT_DIR="$dir" W1_PAIR="$agents" $P36A_PROVISION --check 2>&1); rc=$?
+        printf '%s\n' "$out" | sed 's/^/  /'
+        if [ "$rc" != 0 ]; then
+            if p36a_provisioned "$agents"; then
+                say "  FAILED  $proj: was provisioned and is no longer ready (lines above)"; FAILED=$((FAILED+1))
+            else
+                say "  skip    $proj: not ready, nothing provisioned (waiting for the project's own part, lines above)"; SKIPPED=$((SKIPPED+1))
+            fi
+            continue
+        fi
+        if [ "$DRY_RUN" = "1" ]; then
+            say "  [DRY]   would provision and start a sidecar for $proj: $agents"; DONE=$((DONE+1)); continue
+        fi
+        out=$(W1_FOREIGN=1 W1_PROJECT="$proj" W1_PROJECT_DIR="$dir" W1_PAIR="$agents" $P36A_PROVISION --apply 2>&1); rc=$?
+        printf '%s\n' "$out"
+        if [ "$rc" != 0 ]; then
+            say "  FAILED  $proj: provisioning (lines above name each failed step)"; FAILED=$((FAILED+1))
+        elif grep -qE "written and verified|key minted" <<< "$out"; then
+            say "  OK      $proj: sidecar provisioned and running for $agents (switches off)"; DONE=$((DONE+1))
+        else
+            say "  skip    $proj: sidecar already provisioned and running for $agents"; SKIPPED=$((SKIPPED+1))
+        fi
+    done <<< "$P36A_PROJECTS"
+    if [ "$n" = 0 ]; then say "  skip    no project declared yet (each is added when its agent has named its agent id)"; SKIPPED=$((SKIPPED+1)); fi
+}
+head2 "17a. A TermLink sidecar for every other project on this host (T-3936, P-36a)"
+p36a_sidecars
+
+# ---------------------------------------------------------------------------
 # ACTION 18 — cap leftover forever project inboxes at the newest 1000 (T-3443, decision 6 B)
 #
 # T-3310 made "newest 1000" the default for inbox:* topics; inboxes auto-created before it
