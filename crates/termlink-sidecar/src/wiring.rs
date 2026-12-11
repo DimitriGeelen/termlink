@@ -175,6 +175,19 @@ mod tests {
         assert_eq!(main(&["install"]), 2);
     }
 
+    #[test]
+    fn the_verb_exits_0_wired_and_1_missing() {
+        let d = std::env::temp_dir().join(format!("t3936-wiring-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let (wired, empty) = (d.join("wired.json"), d.join("empty.json"));
+        std::fs::write(&wired, block().to_string()).unwrap();
+        std::fs::write(&empty, "{}").unwrap();
+        assert_eq!(main(&["check", "--settings", wired.to_str().unwrap()]), 0);
+        assert_eq!(main(&["check", "--settings", empty.to_str().unwrap()]), 1);
+        assert_eq!(main(&["print"]), 0);
+        assert_eq!(main(&["print", "--lines"]), 0);
+    }
+
     /// This project's own settings file carries the four hooks the binary names.
     #[test]
     fn this_projects_settings_are_wired() {

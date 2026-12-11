@@ -43,7 +43,7 @@ depends_on: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-10T22:04:39Z
-last_update: 2026-12-11T00:20:14Z
+last_update: 2026-12-11T01:05:35Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -322,7 +322,7 @@ wiring in another project's repository is written by that project's own agent on
 
 bash tests/arc011-provision-foreign-fixtures.sh > .context/working/.p36a-v1.out 2>&1 && grep -q ", 0 failed" .context/working/.p36a-v1.out
 bash tests/arc011-w1-provision-fixtures.sh > .context/working/.p36a-v2.out 2>&1 && grep -q ", 0 failed" .context/working/.p36a-v2.out
-cargo test -p termlink-sidecar --lib wiring > .context/working/.p36a-v3.out 2>&1 && grep -q "test result: ok. 6 passed" .context/working/.p36a-v3.out
+cargo test -p termlink-sidecar --lib wiring > .context/working/.p36a-v3.out 2>&1 && grep -q "test result: ok. 7 passed" .context/working/.p36a-v3.out
 grep -q "p36a_sidecars" runme.sh && grep -q "P-36a: a dry run reads readiness and provisions nothing" tests/runme-fixtures.sh
 
 ## RCA

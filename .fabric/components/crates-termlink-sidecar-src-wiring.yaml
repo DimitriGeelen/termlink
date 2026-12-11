@@ -5,8 +5,8 @@ subsystem: sidecar
 location: crates/termlink-sidecar/src/wiring.rs
 tags: []
 
-purpose: "TODO: describe what this component does"
-purpose_source: none
+purpose: "The four session hooks a project wires for its sidecar, named in one place inside the binary (hooks print, hooks check); T-3936, arc-011 P-36a"
+purpose_source: header-comment
 
 depends_on:
   # Format: - target: <relative-path>
