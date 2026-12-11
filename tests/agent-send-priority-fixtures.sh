@@ -14,6 +14,10 @@ set -u
 SELF_DIR="$(cd "$(dirname "$0")" && pwd)"
 AS="$SELF_DIR/../scripts/agent-send.sh"
 OUT="$(mktemp -t agent-send-priority-XXXXXX)"
+# Every call here is a dry run, but agent-send.sh's give-up path appends to the real
+# woken-but-silent canary log unless this is set (scripts/check-canary-log-isolation.sh).
+export TERMLINK_WOKEN_SILENT_LOG="$OUT.woken-silent-canary.log"
+trap 'rm -f "$OUT" "$OUT.woken-silent-canary.log"' EXIT
 fails=0
 passes=0
 pass() { echo "  PASS: $1"; passes=$((passes+1)); }
