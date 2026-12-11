@@ -734,11 +734,40 @@ async fn real_main() -> Result<()> {
             }
         },
         Command::Artifact { action } => match action {
-            ArtifactAction::Put { path, to, json, timeout } => {
-                commands::artifact::cmd_artifact_put(&path, &to, json, timeout).await
-            }
-            ArtifactAction::Get { sha256, expected_sha256, output, json, timeout } => {
-                commands::artifact::cmd_artifact_get(&sha256, &expected_sha256, &output, json, timeout).await
+            ArtifactAction::Put { path, to, hub, encrypt_to, key_register, receipt, secret_file, secret, json, timeout } => match hub {
+                // T-3614 (O-1 A): a cross-hub put is encrypted or refused; the refusal comes before any profile lookup
+                Some(hub) => {
+                    let remote = commands::artifact::RemotePut {
+                        hub: &hub,
+                        encrypt_to: encrypt_to.as_deref(),
+                        key_register: key_register.as_deref(),
+                        receipt: receipt.as_deref(),
+                        secret_file: secret_file.as_deref(),
+                        secret: secret.as_deref(),
+                    };
+                    commands::artifact::cmd_artifact_put_remote(&path, &remote, json, timeout).await
+                }
+                // clap lets a flag that `requires = "hub"` through when --to (which conflicts with --hub) is given:
+                // an --encrypt-to that would be silently ignored is refused here, so nobody takes a local
+                // plaintext put for an encrypted one.
+                None if encrypt_to.is_some() || key_register.is_some() || receipt.is_some() || secret_file.is_some() || secret.is_some() => {
+                    anyhow::bail!("--encrypt-to, --key-register, --receipt, --secret-file and --secret belong to a cross-hub put (--hub <addr>); with --to nothing is encrypted, so nothing was sent")
+                }
+                None => commands::artifact::cmd_artifact_put(&path, to.as_deref().unwrap_or_default(), json, timeout).await,
+            },
+            ArtifactAction::Get { sha256, expected_sha256, output, hub, decrypt_with, enc_key, secret_file, secret, json, timeout } => {
+                if hub.is_none() && decrypt_with.is_none() {
+                    commands::artifact::cmd_artifact_get(&sha256, &expected_sha256, &output, json, timeout).await
+                } else {
+                    let remote = commands::artifact::RemoteGet {
+                        hub: hub.as_deref(),
+                        decrypt_with: decrypt_with.as_deref(),
+                        enc_key: enc_key.as_deref(),
+                        secret_file: secret_file.as_deref(),
+                        secret: secret.as_deref(),
+                    };
+                    commands::artifact::cmd_artifact_get_remote(&sha256, &expected_sha256, &output, &remote, json, timeout).await
+                }
             }
         },
         Command::Remote { action } => match action {

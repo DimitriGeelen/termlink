@@ -525,6 +525,40 @@ fn artifact_download_would_exceed(current: u64, incoming: u64, cap: u64) -> bool
 /// drive the in-memory `out` buffer to OOM-kill the receiver. The trailing SHA
 /// verify is a post-read integrity check, not a size guard, so the cap must live
 /// inside the loop.
+/// T-3614 (arc-011 P-22, B-13; 06a AL-28): store one WRAPPED object (the TLBLOB ciphertext of
+/// `artifact put --hub --encrypt-to`) in the connected hub's artifact store. Every chunk names the
+/// wrapper writer class, so the hub itself refuses anything that does not start with the wrapper
+/// header (FCW-117): this call cannot be used to place plaintext. Nothing is posted to a topic.
+/// `obj_sha256` is the hex sha256 of `obj`; the hub checks it at the last chunk.
+pub async fn put_wrapped_object_via_client(client: &mut Client, obj: &[u8], obj_sha256: &str) -> io::Result<()> {
+    termlink_protocol::tlblob::check_header(obj).map_err(|e| io::Error::other(format!("not a wrapped object: {e}")))?;
+    let staging_id = format!("wrap-{}-{}", std::process::id(), now_ms());
+    let mut iter = obj.chunks(ARTIFACT_PUT_CHUNK_SIZE).peekable();
+    let mut offset: u64 = 0;
+    while let Some(chunk) = iter.next() {
+        let is_final = iter.peek().is_none();
+        let mut params = json!({
+            "staging_id": staging_id,
+            "offset": offset,
+            "chunk_b64": B64.encode(chunk),
+            "is_final": is_final,
+            termlink_protocol::tlblob::WRITER_PARAM: termlink_protocol::tlblob::WRITER_ARC011,
+        });
+        if is_final {
+            params["expected_sha256"] = json!(obj_sha256);
+        }
+        let resp = client
+            .call(control::method::ARTIFACT_PUT, json!(format!("artifact-put-wrapped-{offset}")), params)
+            .await
+            .map_err(|e| io::Error::other(format!("artifact.put: {e}")))?;
+        if let RpcResponse::Error(e) = resp {
+            return Err(io::Error::other(format!("artifact.put error {}: {}", e.error.code, e.error.message)));
+        }
+        offset += chunk.len() as u64;
+    }
+    Ok(())
+}
+
 pub async fn download_artifact_via_client(
     client: &mut Client,
     sha256: &str,

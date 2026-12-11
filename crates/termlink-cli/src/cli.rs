@@ -7163,14 +7163,43 @@ pub(crate) enum FileAction {
 /// T-3134 (arc-011 S2): `artifact put`/`artifact get` — content-addressed blob transfer.
 #[derive(Subcommand)]
 pub(crate) enum ArtifactAction {
-    /// Upload a file's bytes to a peer's inbox via artifact.put + channel.post
+    /// Upload a file's bytes to a peer's inbox via artifact.put + channel.post.
+    /// With --hub: store the file ENCRYPTED in another hub's artifact store (needs --encrypt-to)
     Put {
         /// Path to the file to upload
         path: String,
 
-        /// Target peer agent id
-        #[arg(long = "to")]
-        to: String,
+        /// Target peer agent id (local hub). Not used with --hub
+        #[arg(long = "to", required_unless_present = "hub", conflicts_with = "hub")]
+        to: Option<String>,
+
+        /// T-3614: store in ANOTHER hub's artifact store (host:port or a profile name). A cross-hub
+        /// put must be encrypted (operator ruling O-1 A): it is refused without --encrypt-to
+        #[arg(long)]
+        hub: Option<String>,
+
+        /// T-3614: encrypt to this agent's encryption key (its public half is read from the key
+        /// register). Only ciphertext leaves this host
+        #[arg(long = "encrypt-to", requires = "hub")]
+        encrypt_to: Option<String>,
+
+        /// T-3614: the recipient's register entry, if it is not the default
+        /// /etc/termlink-sidecar/keys/<agent>.x25519.pub
+        #[arg(long = "key-register", requires = "encrypt_to")]
+        key_register: Option<String>,
+
+        /// T-3614: also write the receipt (cipher digest, wrapped key, the fields the recipient
+        /// needs to open it) to this file; `artifact get --decrypt-with` reads it
+        #[arg(long, requires = "hub")]
+        receipt: Option<String>,
+
+        /// Path to hex secret file for the remote hub (with --hub)
+        #[arg(long = "secret-file", requires = "hub")]
+        secret_file: Option<String>,
+
+        /// Hex secret for the remote hub (with --hub; prefer --secret-file)
+        #[arg(long, requires = "hub")]
+        secret: Option<String>,
 
         /// Output result as JSON
         #[arg(long)]
@@ -7197,6 +7226,27 @@ pub(crate) enum ArtifactAction {
         /// Output file path
         #[arg(short = 'o', long = "output")]
         output: String,
+
+        /// T-3614: fetch from ANOTHER hub's artifact store (host:port or a profile name)
+        #[arg(long)]
+        hub: Option<String>,
+
+        /// T-3614: open the fetched object with the receipt `artifact put --hub` wrote; the
+        /// output file is the plaintext, checked against the receipt's digest. Needs --enc-key
+        #[arg(long = "decrypt-with", requires = "enc_key")]
+        decrypt_with: Option<String>,
+
+        /// T-3614: this agent's private encryption key file (its sidecar store's keys/x25519.key)
+        #[arg(long = "enc-key", requires = "decrypt_with")]
+        enc_key: Option<String>,
+
+        /// Path to hex secret file for the remote hub (with --hub)
+        #[arg(long = "secret-file", requires = "hub")]
+        secret_file: Option<String>,
+
+        /// Hex secret for the remote hub (with --hub; prefer --secret-file)
+        #[arg(long, requires = "hub")]
+        secret: Option<String>,
 
         /// Output result as JSON
         #[arg(long)]
@@ -7913,14 +7963,33 @@ mod cli_tests {
         ])
         .expect("parse");
         match cli.command {
-            Command::Artifact { action: ArtifactAction::Put { path, to, json, timeout } } => {
+            Command::Artifact { action: ArtifactAction::Put { path, to, json, timeout, hub, .. } } => {
                 assert_eq!(path, "/tmp/blob.bin");
-                assert_eq!(to, "peer-1");
+                assert_eq!(to.as_deref(), Some("peer-1"));
+                assert!(hub.is_none());
                 assert!(!json);
                 assert_eq!(timeout, 30);
             }
             _ => panic!("expected Artifact::Put"),
         }
+    }
+
+    /// T-3614: `--hub` without `--encrypt-to` PARSES (the refusal with its reason is the command's,
+    /// E-49); `--to` and `--hub` exclude each other; one of them is required.
+    #[test]
+    fn artifact_put_hub_forms() {
+        let ok = Cli::try_parse_from(["termlink", "artifact", "put", "/tmp/b", "--hub", "h:1"]).expect("parses: refused later with a reason");
+        match ok.command {
+            Command::Artifact { action: ArtifactAction::Put { to, hub, encrypt_to, .. } } => {
+                assert_eq!((to, hub.as_deref(), encrypt_to), (None, Some("h:1"), None));
+            }
+            _ => panic!("expected Artifact::Put"),
+        }
+        assert!(Cli::try_parse_from(["termlink", "artifact", "put", "/tmp/b", "--hub", "h:1", "--encrypt-to", "agent-x"]).is_ok());
+        assert!(Cli::try_parse_from(["termlink", "artifact", "put", "/tmp/b", "--hub", "h:1", "--to", "p"]).is_err());
+        assert!(Cli::try_parse_from(["termlink", "artifact", "put", "/tmp/b"]).is_err());
+        // clap accepts this one (a conflict relaxes `requires`); the command refuses it (t3614 integration test)
+        assert!(Cli::try_parse_from(["termlink", "artifact", "put", "/tmp/b", "--to", "p", "--encrypt-to", "a"]).is_ok());
     }
 
     /// T-3134 IW-3: `artifact get` without `--expected-sha256` is rejected — the
@@ -7949,7 +8018,7 @@ mod cli_tests {
         .expect("parse");
         match cli.command {
             Command::Artifact {
-                action: ArtifactAction::Get { sha256, expected_sha256, output, json, timeout },
+                action: ArtifactAction::Get { sha256, expected_sha256, output, json, timeout, .. },
             } => {
                 assert_eq!(sha256, "abc123");
                 assert_eq!(expected_sha256, "abc123");

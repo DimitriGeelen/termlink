@@ -1,0 +1,21 @@
+id: crates/termlink-cli/tests/t3614_artifact_remote.rs
+name: t3614_artifact_remote
+type: script
+subsystem: cli
+location: crates/termlink-cli/tests/t3614_artifact_remote.rs
+tags: []
+
+purpose: "Two-hub tests of the encrypted cross-hub artifact put and get, spec E-49 (T-3614, arc-011 P-22)"
+purpose_source: header-comment
+
+depends_on:
+  # Format: - target: <relative-path>
+  #          type: calls|reads|writes|triggers|renders
+  []
+
+depended_by:
+  # Same format as depends_on — filled by enrich.py or manually
+  []
+
+last_verified: 2026-12-11
+created_by: unknown

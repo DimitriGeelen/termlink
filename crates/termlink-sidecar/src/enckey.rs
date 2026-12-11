@@ -324,6 +324,11 @@ pub fn seal(plain: &[u8], recipient: &PublicKey, aad: &[u8]) -> Result<Sealed, S
     Ok(Sealed { obj, wrapped_key, cipher_sha256 })
 }
 
+/// T-3614: [`seal`] to a recipient given as the 32 bytes of its register entry (see [`read_register`]).
+pub fn seal_to(plain: &[u8], recipient: &[u8; 32], aad: &[u8]) -> Result<Sealed, String> {
+    seal(plain, &PublicKey::from(*recipient), aad)
+}
+
 /// Open an object with this agent's key (AL-27 step 4). Any failure returns `Err` and no plaintext.
 pub fn open(obj: &[u8], wrapped_key: &[u8], me: &EncKey, aad: &[u8]) -> Result<Vec<u8>, String> {
     tlblob::check_header(obj)?;

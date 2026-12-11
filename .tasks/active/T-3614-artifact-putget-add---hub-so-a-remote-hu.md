@@ -10,10 +10,10 @@ description: >
   to both, with a test against a second hub; also allow put without --to (store +
   print sha256, no inbox post) so the reference can go on a job topic.
 
-status: captured
+status: started-work
 workflow_type: build
 owner: agent
-horizon: next
+horizon: now
 tags: []
 components: []
 related_tasks: [T-3357, T-3696, T-3433]
@@ -47,7 +47,7 @@ depends_on: [T-3696]
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-10-27T22:31:29Z
-last_update: '2026-12-10T12:03:14Z'
+last_update: 2026-12-11T12:00:03Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -97,6 +97,25 @@ bvp_scores_proposed:
       unlock.); F-RECALL=0 (No effect on durable or retrievable project 
       knowledge.)
     rubric_sha: cd2bc95ac9a3
+  - ts: '2026-12-11T11:46:49Z'
+    estimator: bvp-estimator-v1-heuristic
+    scores:
+      AS_DELIVERY_TRUTH: 0
+      AS_FAILURE_SURFACED: 0
+      AS_OPERATOR_SIMPLICITY: 3
+      D1: 2
+      D2: 0
+      D3: 0
+      D4: 0
+      F-TRUST: 0
+      F-SURFACE: 0
+      F-CONV-RECALL: 0
+    rationale: 'AS_DELIVERY_TRUTH=0 (L0: no signal); AS_FAILURE_SURFACED=0 (L0: no
+      signal); AS_OPERATOR_SIMPLICITY=3 (L3:keyword=rollback); D1=2 (body:learning-ref);
+      D2=0 (no-signal); D3=0 (no-signal); D4=0 (no-signal); F-TRUST=0 (L0: no signal);
+      F-SURFACE=0 (L0: no signal); F-CONV-RECALL=0 (L0: no signal)'
+    rubric_sha: e4a00f38e801
+    driver_set: product
 cost_estimate_proposed:
   - ts: '2026-11-23T14:45:30Z'
     estimator: bvp-estimator-v1-heuristic
@@ -350,6 +369,8 @@ Unblocks: P-34 (T-3433); part of gate G-2.
 # Origin: T-1849/T-1730/T-1731 each added a legitimate hook without refreshing
 # the baseline — FAIL sat for multiple sessions until T-1886 cleaned up.
 
+bash tests/artifact-remote-fixtures.sh
+
 ## RCA
 
 <!-- REQUIRED for bug-class tasks (workflow_type=build with bug-tag, OR title matches
@@ -451,3 +472,7 @@ Unblocks: P-34 (T-3433); part of gate G-2.
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-3614-artifact-putget-add---hub-so-a-remote-hu.md
 - **Context:** Initial task creation
+
+### 2026-12-11T11:46:47Z — status-update [task-update-agent]
+- **Change:** status: captured → started-work
+- **Change:** horizon: next → now (auto-sync)
