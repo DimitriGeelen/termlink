@@ -69,3 +69,21 @@ fan-dashboard, 0235, 0909-boot-into-timeshift-snapshots); 4 "accepted, no proven
 .122, aef-greenfield-test on .132, ring20-dashboard on .121: remote hubs, no receiver visible from here;
 0909-aef-greenfield-v22: no receiver registered on this host). RECEIVED means the receiver took it, not that a
 session has read it.
+
+## P-36a — a TermLink sidecar for every project on this host (T-3936; CR-8.11 approved 2026-12-10, before P-36 by the ruling of 2026-12-11)
+
+Rule: a row is PROVISIONED when the operator's run of `/opt/termlink/runme.sh` shows action 17a OK or skip for the
+project (sidecar answers status in production mode, one reader on its inbox). It is DONE when one probe in each
+direction is stored and handed over, with the message ids here. The switches (forwarding, election, ladder) stay off
+until that project's operator switches them on. The project's own part (agent id, `SIDECAR_KEEP_RUNNING: on`, the four
+session hooks) is written by that project; the request and the answer are linked per row.
+
+| # | Project | Request | Own part (agent id, setting, hooks) | Provisioned | Probe in | Probe out |
+|---|---|---|---|---|---|---|
+| 1 | 117-android-game-player | sent 2026-12-11, RECEIVED by its receiver, client_msg_id ed54b12c-7102-48e3-bdcf-ad1024230263, conversation termlink-p36a-sidecar-117-android-game-player | — | — | — | — |
+| 2 | 832-Workflow-designer | sent 2026-12-11, RECEIVED, client_msg_id aec704f6-49cf-4908-aa1f-640653094503, conversation termlink-p36a-sidecar-832-Workflow-designer | — | — | — | — |
+| 3 | 999-Agentic-Engineering-Framework | sent 2026-12-11, RECEIVED, client_msg_id 54faabf5-1e45-4c93-b7d3-cbdec6f90a3a, conversation termlink-p36a-sidecar-999-Agentic-Engineering-Framework. It already runs a trial sidecar `aef-meter` (its own T-5054) | — | — | — | — |
+| 4 | AEF-ontology-agent | sent 2026-12-11, RECEIVED, client_msg_id 0724eb97-5551-4671-a9da-0b9ae1ac300c, conversation termlink-p36a-sidecar-AEF-ontology-agent | — | — | — | — |
+| 5+ | the rest of the P-35 table above | not asked yet (after the first four, by the ruled order) | — | — | — | — |
+
+RECEIVED means the project's receiver took the request, not that a session has read it.

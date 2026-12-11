@@ -120,6 +120,7 @@ Unblocks: gate G-4 (PH-3 move: W4 done or explicitly deferred).
 ### Agent
 - [ ] The B-23 spec passes
 - [ ] The action refuses without the recorded approval (G-3, operator's words) and without the T-3656 drain (kept-and-listed)
+- [ ] The action refuses for a project that has no TermLink sidecar (CR-8.11, P-36a): per project it calls `scripts/arc011-w1-provision.sh --has-sidecar` in the other-project mode and switches nothing off for a project on exit 1 (none) or 2 (could not look); a fixture case covers each
 - [ ] The AEF receiver stays installed, off, until PH-3 exits
 - [ ] The action has a hermetic case in `tests/runme-fixtures.sh` through the `RUNME_*` seams
 - [ ] After the operator's run the latest runme log shows the action OK and `finished rc=0`; the AEF receiver unit is inactive for .107 inboxes and each inbox has one consumer

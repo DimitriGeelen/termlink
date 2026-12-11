@@ -43,7 +43,7 @@ depends_on: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-10T22:04:39Z
-last_update: 2026-12-11T00:12:34Z
+last_update: 2026-12-11T00:20:14Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -320,6 +320,11 @@ wiring in another project's repository is written by that project's own agent on
 # Origin: T-1849/T-1730/T-1731 each added a legitimate hook without refreshing
 # the baseline — FAIL sat for multiple sessions until T-1886 cleaned up.
 
+bash tests/arc011-provision-foreign-fixtures.sh > .context/working/.p36a-v1.out 2>&1 && grep -q ", 0 failed" .context/working/.p36a-v1.out
+bash tests/arc011-w1-provision-fixtures.sh > .context/working/.p36a-v2.out 2>&1 && grep -q ", 0 failed" .context/working/.p36a-v2.out
+cargo test -p termlink-sidecar --lib wiring > .context/working/.p36a-v3.out 2>&1 && grep -q "test result: ok. 6 passed" .context/working/.p36a-v3.out
+grep -q "p36a_sidecars" runme.sh && grep -q "P-36a: a dry run reads readiness and provisions nothing" tests/runme-fixtures.sh
+
 ## RCA
 
 <!-- REQUIRED for bug-class tasks (workflow_type=build with bug-tag, OR title matches
@@ -359,6 +364,22 @@ wiring in another project's repository is written by that project's own agent on
      section exists but is empty/template-only. Use --skip-evolution to bypass
      (logged Tier-2). Non-arc tasks may leave this empty.
 -->
+
+### 2026-12-11 — what the build showed that the change request did not say
+- **What changed:** (1) Another project cannot use its project id as the sidecar's agent id: AEF's receiver reads
+  `inbox:<hub>/<project id>` and an inbox has one reader, so every project must name a second id (as this project has
+  `claude-termlink` beside `010-termlink`, and AEF has `aef-meter`). (2) In PH-2 a sidecar may send only to agents in
+  its own book, so a sidecar in another project does not yet exchange mail with our sidecars; "one probe in each
+  direction" can only be between the project's sidecar and its own AEF receiver (or its own second agent id).
+  (3) A production sidecar refuses an empty book, so a project with one agent id needs a peer: its own AEF receiver.
+  (4) A later operator ruling (2026-11-24, T-5403: "the operator wires hooks") means the hooks in another project are
+  wired through that project's own route, not typed by its agent; the binary therefore prints and checks the lines
+  and installs nothing. (5) The pair-only script "never mints a key"; a new project has no key, so the first
+  provisioning of an agent id mints one.
+- **Plan impact:** criterion 5 (probe each way) is per project against its own receiver, not against this project.
+  Mail between projects over TermLink sidecars stays where the plan has it (PH-3 and later).
+- **Triggered:** requests to 117, 832, the framework project and the ontology agent (2026-12-11, tracker
+  `docs/reports/T-3654-main-only-rollout.md` section P-36a); a criterion on T-3720 (P-41 refuses without a sidecar).
 
 ## Recommendation
 
@@ -402,7 +423,9 @@ wiring in another project's repository is written by that project's own agent on
   reported, the admin-socket list of another project is kept under `/etc/termlink-sidecar/`.
   D-5 a project with one agent id gets its own AEF receiver as the book's peer (`<project>` -> `<project>.aef-receiver`,
   the form AEF's own trial sidecar `aef-meter` runs with): production refuses an empty book.
-  D-6 the hooks ship in the binary: `termlink sidecar hooks print|check|install`.
+  D-6 the hooks ship in the binary: `termlink sidecar hooks print [--lines]` and `hooks check --settings <file>`.
+  No `install` verb: the operator's ruling of 2026-11-24 (T-5403, "the operator wires hooks") applies in every
+  project on the current framework, so a settings file is changed through that project's own route.
 - **Why:** one path keeps the pair and every other project on the same tested code; the approval (operator,
   2026-12-10) says the files in another project's repository are written by that project's own agent.
 - **Rejected:** a second script for other projects (two code paths drift); writing `.framework.yaml` or
