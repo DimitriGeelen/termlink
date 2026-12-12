@@ -26,7 +26,7 @@ origin: {kind: "agent"}
 waiting_on: agent
 revisit_at: 2026-12-16
 created: 2026-12-09T22:31:20Z
-last_update: '2026-12-10T12:04:24Z'
+last_update: '2026-12-12T18:52:50Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -71,6 +71,16 @@ bvp_scores_proposed:
       F-RECALL=1 (Records the consultation outcome and operator decision as a 
       findable artefact; no retrieval improvement.)
     rubric_sha: cd2bc95ac9a3
+cost_estimate_proposed:
+  - ts: '2026-12-12T18:52:50Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 3
+      tier: 4
+      effort: 6
+    rationale: blast_radius=3 (target_blast_radius:inception-T-2189); tier=4 
+      (workflow:inception); effort=6 (lines=115,acs=4)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3928: Forward-once: what happens to role mail when the main is unreachable (sidecar down, or session not reading)

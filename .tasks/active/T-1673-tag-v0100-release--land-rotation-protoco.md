@@ -1,6 +1,7 @@
 ---
 id: T-1673
-name: "Tag v0.10.0 release — land rotation-protocol stack T-1666..T-1672 on operator binaries"
+name: "Tag v0.10.0 release — land rotation-protocol stack T-1666..T-1672 on operator
+  binaries"
 description: >
   Tag v0.10.0 release — land rotation-protocol stack T-1666..T-1672 on operator binaries
 
@@ -12,8 +13,18 @@ tags: []
 components: []
 related_tasks: []
 created: 2026-05-17T20:40:29Z
-last_update: 2026-05-17T20:42:10Z
+last_update: '2026-12-12T18:52:43Z'
 date_finished: 2026-05-17T20:42:10Z
+cost_estimate_proposed:
+  - ts: '2026-12-12T18:52:43Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 1
+      tier: 2
+      effort: 8
+    rationale: blast_radius=1 (1-file-ref-derived-T-3189); tier=2 
+      (workflow:build); effort=8 (lines=168,acs=6)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-1673: Tag v0.10.0 release — land rotation-protocol stack T-1666..T-1672 on operator binaries

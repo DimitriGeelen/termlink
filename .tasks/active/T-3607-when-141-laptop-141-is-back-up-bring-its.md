@@ -1,8 +1,13 @@
 ---
 id: T-3607
-name: "When .141 (laptop-141) is back up: bring its hub to current code and re-check (parked from T-2013)"
+name: "When .141 (laptop-141) is back up: bring its hub to current code and re-check
+  (parked from T-2013)"
 description: >
-  Operator ruling 2026-10-27 on T-2013: .141 is down and may come back some time; deal with it then. When .141 answers again: deploy the current binary (scripts/fleet-deploy-binary.sh laptop-141), time 5x channel info from .107 (<5 s each), and review the other open tasks that mention .141. Note runme action 6 deliberately excludes .141 (customer machine, ruling 2026-10-13).
+  Operator ruling 2026-10-27 on T-2013: .141 is down and may come back some time;
+  deal with it then. When .141 answers again: deploy the current binary (scripts/fleet-deploy-binary.sh
+  laptop-141), time 5x channel info from .107 (<5 s each), and review the other open
+  tasks that mention .141. Note runme action 6 deliberately excludes .141 (customer
+  machine, ruling 2026-10-13).
 
 status: captured
 workflow_type: build
@@ -38,8 +43,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-10-27T14:25:50Z
-last_update: 2026-10-27T14:25:50Z
-date_finished: null
+last_update: '2026-12-12T18:52:48Z'
+date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -50,6 +55,17 @@ date_finished: null
 #                                 # from bvp_scores: on any driver (M3 v2-delta). Shape: list of timestamped entries.
 # cost_estimate:                  # F8 composite: 0.6×blast_radius + 0.3×tier + 0.1×effort.
 #                                 # Q2 fallback: T-shirt S/M/L/XL mapped to 2/4/6/8 when blast_radius is not yet computable.
+cost_estimate_proposed:
+  - ts: '2026-12-12T18:52:48Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius:
+      tier: 2
+      effort: 8
+    rationale: blast_radius=? 
+      (no-components-no-fabric-paths-no-derived-UNMEASURED-not-zero); tier=2 
+      (workflow:build); effort=8 (lines=313,acs=4)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3607: When .141 (laptop-141) is back up: bring its hub to current code and re-check (parked from T-2013)

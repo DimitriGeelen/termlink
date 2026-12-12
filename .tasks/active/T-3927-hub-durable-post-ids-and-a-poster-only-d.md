@@ -53,7 +53,7 @@ arc_id: arc-011
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-09T12:07:19Z
-last_update: '2026-12-10T12:04:18Z'
+last_update: '2026-12-12T18:52:50Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -104,6 +104,17 @@ bvp_scores_proposed:
       retrievable knowledge for future sessions; message dedup state is not 
       recall.)
     rubric_sha: cd2bc95ac9a3
+cost_estimate_proposed:
+  - ts: '2026-12-12T18:52:50Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius:
+      tier: 2
+      effort: 8
+    rationale: blast_radius=? 
+      (no-components-no-fabric-paths-no-derived-UNMEASURED-not-zero); tier=2 
+      (workflow:build); effort=8 (lines=316,acs=4)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3927: Hub: durable post ids and a poster-only 'did you store my post' question (CR-8.8 ruling D, step 2)

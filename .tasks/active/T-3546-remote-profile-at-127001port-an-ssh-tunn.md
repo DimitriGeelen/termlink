@@ -1,8 +1,16 @@
 ---
 id: T-3546
-name: "Remote profile at 127.0.0.1:<port> (an SSH-tunnelled remote hub) is treated as the local hub: BadSignature + 'Localhost unreachable' hint"
+name: "Remote profile at 127.0.0.1:<port> (an SSH-tunnelled remote hub) is treated
+  as the local hub: BadSignature + 'Localhost unreachable' hint"
 description: >
-  Reported by ring20 (conversation remote-node-fleet-join, 2026-10-22): a hubs.toml profile whose address is 127.0.0.1:19100 (an SSH local forward to node1's hub) fails with 'invalid peer certificate: BadSignature' and the hint 'Localhost unreachable — hub not running on this host'; 127.0.0.2:19100 works. The client appears to special-case 127.0.0.1 as this host's own hub (cert/secret resolution or the hint path) instead of using the profile's own pin and secret. Reproduce with a forwarded port, find the special case, make a profile's address authoritative; keep the local-hub shortcut only for the local hub's own port.
+  Reported by ring20 (conversation remote-node-fleet-join, 2026-10-22): a hubs.toml
+  profile whose address is 127.0.0.1:19100 (an SSH local forward to node1's hub) fails
+  with 'invalid peer certificate: BadSignature' and the hint 'Localhost unreachable
+  — hub not running on this host'; 127.0.0.2:19100 works. The client appears to special-case
+  127.0.0.1 as this host's own hub (cert/secret resolution or the hint path) instead
+  of using the profile's own pin and secret. Reproduce with a forwarded port, find
+  the special case, make a profile's address authoritative; keep the local-hub shortcut
+  only for the local hub's own port.
 
 status: captured
 workflow_type: build
@@ -38,8 +46,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-10-22T12:30:55Z
-last_update: 2026-10-22T12:31:41Z
-date_finished: null
+last_update: '2026-12-12T18:52:48Z'
+date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -50,6 +58,17 @@ date_finished: null
 #                                 # from bvp_scores: on any driver (M3 v2-delta). Shape: list of timestamped entries.
 # cost_estimate:                  # F8 composite: 0.6×blast_radius + 0.3×tier + 0.1×effort.
 #                                 # Q2 fallback: T-shirt S/M/L/XL mapped to 2/4/6/8 when blast_radius is not yet computable.
+cost_estimate_proposed:
+  - ts: '2026-12-12T18:52:48Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius:
+      tier: 2
+      effort: 8
+    rationale: blast_radius=? 
+      (no-components-no-fabric-paths-no-derived-UNMEASURED-not-zero); tier=2 
+      (workflow:build); effort=8 (lines=313,acs=4)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3546: Remote profile at 127.0.0.1:<port> (an SSH-tunnelled remote hub) is treated as the local hub: BadSignature + 'Localhost unreachable' hint

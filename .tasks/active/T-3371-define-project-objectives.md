@@ -13,7 +13,7 @@ tags: [objectives-authoring]
 components: []
 related_tasks: []
 created: 2026-10-06T11:19:34Z
-last_update: 2026-10-20T23:47:14Z
+last_update: '2026-12-12T18:52:47Z'
 date_finished: 2026-10-20T21:41:31Z
 bvp_scores_proposed:
   - ts: '2026-10-20T19:51:39Z'
@@ -27,6 +27,16 @@ bvp_scores_proposed:
       F-ORCH: 0
     rationale: D1=0 (no-signal); D2=0 (no-signal); D3=0 (no-signal); D4=0 
       (no-signal); F-RECALL=0 (no-signal); F-ORCH=0 (no-signal)
+    rubric_sha: e4a00f38e801
+cost_estimate_proposed:
+  - ts: '2026-12-12T18:52:47Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 3
+      tier: 2
+      effort: 7
+    rationale: blast_radius=3 (2-file-refs-derived-T-3189); tier=2 
+      (workflow:build); effort=7 (lines=166,acs=4)
     rubric_sha: e4a00f38e801
 ---
 

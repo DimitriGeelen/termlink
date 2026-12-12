@@ -1,8 +1,10 @@
 ---
 id: T-3800
-name: "Backlog triage: classify the 89 started-work tasks (done / superseded / live / blocked / needs-operator)"
+name: "Backlog triage: classify the 89 started-work tasks (done / superseded / live
+  / blocked / needs-operator)"
 description: >
-  Backlog triage: classify the 89 started-work tasks (done / superseded / live / blocked / needs-operator)
+  Backlog triage: classify the 89 started-work tasks (done / superseded / live / blocked
+  / needs-operator)
 
 status: started-work
 workflow_type: build
@@ -38,8 +40,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-11-15T18:08:40Z
-last_update: 2026-11-15T18:08:40Z
-date_finished: null
+last_update: '2026-12-12T18:52:50Z'
+date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -50,6 +52,16 @@ date_finished: null
 #                                 # from bvp_scores: on any driver (M3 v2-delta). Shape: list of timestamped entries.
 # cost_estimate:                  # F8 composite: 0.6×blast_radius + 0.3×tier + 0.1×effort.
 #                                 # Q2 fallback: T-shirt S/M/L/XL mapped to 2/4/6/8 when blast_radius is not yet computable.
+cost_estimate_proposed:
+  - ts: '2026-12-12T18:52:50Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 1
+      tier: 2
+      effort: 8
+    rationale: blast_radius=1 (1-file-ref-derived-T-3189); tier=2 
+      (workflow:build); effort=8 (lines=329,acs=6)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3800: Backlog triage: classify the 89 started-work tasks (done / superseded / live / blocked / needs-operator)

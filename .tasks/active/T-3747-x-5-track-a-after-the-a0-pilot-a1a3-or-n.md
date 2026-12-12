@@ -2,7 +2,8 @@
 id: T-3747
 name: "X-5: Track A after the A0 pilot: A1..A3 or not"
 description: >
-  arc-011 plan unit X-5 (docs/design/interactive-agent-communication-08-plan.md v0.3, approved G-0 2026-11-12): Track A after the A0 pilot: go to A1..A3 or not
+  arc-011 plan unit X-5 (docs/design/interactive-agent-communication-08-plan.md v0.3,
+  approved G-0 2026-11-12): Track A after the A0 pilot: go to A1..A3 or not
 
 status: captured
 workflow_type: inception
@@ -16,8 +17,8 @@ arc_id: arc-011
 depends_on: [T-3725]
 origin: {kind: "operator", source: "T-3357", ref: "G-0"}
 created: 2026-11-12T16:57:30Z
-last_update: 2026-11-12T16:57:30Z
-date_finished: null
+last_update: '2026-12-12T18:52:49Z'
+date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── Inception scoring exception (T-2186 Slice 2 / T-2188). See 050-Inceptions.md §Scoring Exception. ──
@@ -27,6 +28,16 @@ target_blast_radius: 5            # int 0..9. T-3357: accounts on every host (P-
 voi_score: 0.7                    # float 0..1. T-3357: decides Track A A1..A3 (P-60) and so A4 (P-66). Value of Information — expected value of resolving this question,
                                   # independent of build cost. Higher when answer affects many tasks or unblocks a strategic decision. Required.
                                   # T-3172: deliberately EMPTY — set a considered value. 0.5 (and 0.3/0.4) score 2, the same as "not assessed".
+cost_estimate_proposed:
+  - ts: '2026-12-12T18:52:49Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 5
+      tier: 4
+      effort: 6
+    rationale: blast_radius=5 (target_blast_radius:inception-T-2189); tier=4 
+      (workflow:inception); effort=6 (lines=135,acs=4)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3747: X-5: Track A after the A0 pilot: A1..A3 or not

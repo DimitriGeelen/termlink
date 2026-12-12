@@ -1,8 +1,18 @@
 ---
 id: T-4058
-name: "orphan-inbox (doctor WARN): Orphan inbox inbox:cacc73ea32b121dd/t3684b-yisudn holds 1 unread post(s) that no k"
+name: "orphan-inbox (doctor WARN): Orphan inbox inbox:cacc73ea32b121dd/t3684b-yisudn
+  holds 1 unread post(s) that no k"
 description: >
-  arc-008 cycle 2026-12-12, finding F-C1-122 (source fw doctor, severity WARN as reported). Verbatim: "Orphan inbox inbox:cacc73ea32b121dd/t3684b-yisudn holds 1 unread post(s) that no known agent reads". Defect: an inbox on this host's hub holds unread posts that no known agent reads: mail with no reader (R-49 one reader per inbox; nothing will ever consume it). Implicated: inbox:cacc73ea32b121dd/t3684b-yisudn. Acceptance (falsifiable): (1) on the next cycle's full re-run of fw doctor, check 'orphan-inbox' no longer reports this finding for inbox:cacc73ea32b121dd/t3684b-yisudn; (2) the cause is fixed at the source, or explicitly acknowledged with a cited reason where the check supports acknowledgement, so it cannot return silently. Verification is the re-run, not the fixer's word. Findings table: .context/audits/arc-008-2026-12-12-findings.json.
+  arc-008 cycle 2026-12-12, finding F-C1-122 (source fw doctor, severity WARN as reported).
+  Verbatim: "Orphan inbox inbox:cacc73ea32b121dd/t3684b-yisudn holds 1 unread post(s)
+  that no known agent reads". Defect: an inbox on this host's hub holds unread posts
+  that no known agent reads: mail with no reader (R-49 one reader per inbox; nothing
+  will ever consume it). Implicated: inbox:cacc73ea32b121dd/t3684b-yisudn. Acceptance
+  (falsifiable): (1) on the next cycle's full re-run of fw doctor, check 'orphan-inbox'
+  no longer reports this finding for inbox:cacc73ea32b121dd/t3684b-yisudn; (2) the
+  cause is fixed at the source, or explicitly acknowledged with a cited reason where
+  the check supports acknowledgement, so it cannot return silently. Verification is
+  the re-run, not the fixer's word. Findings table: .context/audits/arc-008-2026-12-12-findings.json.
 
 status: captured
 workflow_type: build
@@ -40,8 +50,8 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:47:55Z
-last_update: 2026-12-12T18:47:55Z
-date_finished: null
+last_update: '2026-12-12T18:52:53Z'
+date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -52,6 +62,29 @@ date_finished: null
 #                                 # from bvp_scores: on any driver (M3 v2-delta). Shape: list of timestamped entries.
 # cost_estimate:                  # F8 composite: 0.6×blast_radius + 0.3×tier + 0.1×effort.
 #                                 # Q2 fallback: T-shirt S/M/L/XL mapped to 2/4/6/8 when blast_radius is not yet computable.
+bvp_scores_proposed:
+  - ts: '2026-12-12T18:52:12Z'
+    estimator: bvp-estimator-v1-heuristic
+    scores:
+      D1: 0
+      D2: 0
+      D3: 0
+      D4: 0
+      F-RECALL: 0
+    rationale: D1=0 (no-signal); D2=0 (no-signal); D3=0 (no-signal); D4=0 
+      (no-signal); F-RECALL=0 (no-signal)
+    rubric_sha: e4a00f38e801
+cost_estimate_proposed:
+  - ts: '2026-12-12T18:52:53Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius:
+      tier: 2
+      effort: 8
+    rationale: blast_radius=? 
+      (no-components-no-fabric-paths-no-derived-UNMEASURED-not-zero); tier=2 
+      (workflow:build); effort=8 (lines=313,acs=4)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-4058: orphan-inbox (doctor WARN): Orphan inbox inbox:cacc73ea32b121dd/t3684b-yisudn holds 1 unread post(s) that no k

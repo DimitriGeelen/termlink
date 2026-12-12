@@ -14,14 +14,15 @@ workflow_type: build
 owner: human
 horizon: now
 tags: []
-components: [crates/termlink-cli/src/commands/pty.rs, scripts/run-procasfit-round.sh]
+components: [crates/termlink-cli/src/commands/pty.rs, 
+      scripts/run-procasfit-round.sh]
 related_tasks: []
 # arc_id:                         # T-1849: optional — slug (e.g. "arc-grooming") OR arc-NNN (e.g. "arc-005")
 #                                 # When set, must resolve to .context/arcs/<id>.yaml; PreToolUse hook
 #                                 # (check-arc-id) blocks save under agent control if it doesn't resolve.
 #                                 # Empty/missing → unassigned (allowed). See CLAUDE.md §Task System.
 created: 2026-08-12T15:02:25Z
-last_update: 2026-09-29T16:07:49Z
+last_update: '2026-12-12T18:52:45Z'
 date_finished: 2026-09-29T16:07:04Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -66,6 +67,15 @@ cost_estimate_proposed:
       effort: 8
     rationale: blast_radius=1 (1-file-ref-derived-T-3189); tier=2 
       (workflow:build); effort=8 (lines=252,acs=9)
+    rubric_sha: e4a00f38e801
+  - ts: '2026-12-12T18:52:45Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 3
+      tier: 2
+      effort: 8
+    rationale: blast_radius=3 (2-components); tier=2 (workflow:build); effort=8 
+      (lines=290,acs=9)
     rubric_sha: e4a00f38e801
 ---
 

@@ -15,14 +15,27 @@ workflow_type: build
 owner: human
 horizon: now
 tags: []
-components: [scripts/check-cron-install-drift.sh, scripts/check-framework-pickup-freshness.sh, scripts/check-framework-tracking-drift.sh, scripts/check-vendor-divergence.sh, scripts/check-verification-pipefail.sh, scripts/fw-upgrade-safe.sh, scripts/remediate-main-checkout.sh, tests/cron-drift-firing-fixtures.sh, tests/framework-dangling-ref-fixtures.sh, tests/framework-tracking-drift-fixtures.sh, tests/gitignore-framework-scope-fixtures.sh, tests/gitignore-working-scope-fixtures.sh, tests/pickup-canary-selffilter-fixtures.sh, tests/pickup-failopen-fixtures.sh, tests/remediate-main-checkout-fixtures.sh, tests/verification-pipefail-check-fixtures.sh]
+components: [scripts/check-cron-install-drift.sh, 
+      scripts/check-framework-pickup-freshness.sh, 
+      scripts/check-framework-tracking-drift.sh, 
+      scripts/check-vendor-divergence.sh, scripts/check-verification-pipefail.sh,
+  scripts/fw-upgrade-safe.sh, scripts/remediate-main-checkout.sh, 
+      tests/cron-drift-firing-fixtures.sh, 
+      tests/framework-dangling-ref-fixtures.sh, 
+      tests/framework-tracking-drift-fixtures.sh, 
+      tests/gitignore-framework-scope-fixtures.sh, 
+      tests/gitignore-working-scope-fixtures.sh, 
+      tests/pickup-canary-selffilter-fixtures.sh, 
+      tests/pickup-failopen-fixtures.sh, 
+      tests/remediate-main-checkout-fixtures.sh, 
+      tests/verification-pipefail-check-fixtures.sh]
 related_tasks: []
 # arc_id:                         # T-1849: optional — slug (e.g. "arc-grooming") OR arc-NNN (e.g. "arc-005")
 #                                 # When set, must resolve to .context/arcs/<id>.yaml; PreToolUse hook
 #                                 # (check-arc-id) blocks save under agent control if it doesn't resolve.
 #                                 # Empty/missing → unassigned (allowed). See CLAUDE.md §Task System.
 created: 2026-06-06T11:14:02Z
-last_update: 2026-10-23T22:06:05Z
+last_update: '2026-12-12T18:52:44Z'
 date_finished: 2026-10-23T22:06:05Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -84,6 +97,15 @@ cost_estimate_proposed:
       effort: 8
     rationale: blast_radius=5 (5-file-refs-derived-T-3189); tier=2 
       (workflow:build); effort=8 (lines=296,acs=4)
+    rubric_sha: e4a00f38e801
+  - ts: '2026-12-12T18:52:44Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 9
+      tier: 2
+      effort: 8
+    rationale: blast_radius=9 (16-components-cross-cutting); tier=2 
+      (workflow:build); effort=8 (lines=313,acs=4)
     rubric_sha: e4a00f38e801
 ---
 

@@ -47,7 +47,7 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-11-12T20:31:49Z
-last_update: 2026-11-13T17:52:46Z
+last_update: '2026-12-12T18:52:50Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -90,6 +90,16 @@ bvp_scores_proposed:
       no signal)'
     rubric_sha: e4a00f38e801
     driver_set: product
+cost_estimate_proposed:
+  - ts: '2026-12-12T18:52:50Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 5
+      tier: 2
+      effort: 8
+    rationale: blast_radius=5 (2-fabric-paths, 3-dependents); tier=2 
+      (workflow:build); effort=8 (lines=357,acs=9)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3757: Clients and wakers declare their caller identity (from) on inject/exec, then owner-only becomes the default for launcher sessions

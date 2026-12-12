@@ -1,8 +1,13 @@
 ---
 id: T-3594
-name: "Mail addressed to the nickname 'termlink' lands in an inbox no agent reads (inbox:<hub>/termlink)"
+name: "Mail addressed to the nickname 'termlink' lands in an inbox no agent reads
+  (inbox:<hub>/termlink)"
 description: >
-  2026-10-27: inbox:cacc73ea32b121dd/termlink held 22 posts (832 consult T-1115 + 6 nudges, 055 T-588 proposal + 6 nudges, dimitri-mint-dev disk request) because senders used 'termlink' instead of '010-termlink'. Nothing reads it. Fix: register an alias so the sidecar receiver also drains it (see .context/checks/addressed-aliases) or have the hub/sender resolve the nickname; drain the backlog once answered.
+  2026-10-27: inbox:cacc73ea32b121dd/termlink held 22 posts (832 consult T-1115 +
+  6 nudges, 055 T-588 proposal + 6 nudges, dimitri-mint-dev disk request) because
+  senders used 'termlink' instead of '010-termlink'. Nothing reads it. Fix: register
+  an alias so the sidecar receiver also drains it (see .context/checks/addressed-aliases)
+  or have the hub/sender resolve the nickname; drain the backlog once answered.
 
 status: captured
 workflow_type: build
@@ -38,8 +43,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-10-26T23:11:13Z
-last_update: 2026-10-26T23:11:13Z
-date_finished: null
+last_update: '2026-12-12T18:52:48Z'
+date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -50,6 +55,17 @@ date_finished: null
 #                                 # from bvp_scores: on any driver (M3 v2-delta). Shape: list of timestamped entries.
 # cost_estimate:                  # F8 composite: 0.6×blast_radius + 0.3×tier + 0.1×effort.
 #                                 # Q2 fallback: T-shirt S/M/L/XL mapped to 2/4/6/8 when blast_radius is not yet computable.
+cost_estimate_proposed:
+  - ts: '2026-12-12T18:52:48Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius:
+      tier: 2
+      effort: 8
+    rationale: blast_radius=? 
+      (no-components-no-fabric-paths-no-derived-UNMEASURED-not-zero); tier=2 
+      (workflow:build); effort=8 (lines=313,acs=4)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3594: Mail addressed to the nickname 'termlink' lands in an inbox no agent reads (inbox:<hub>/termlink)

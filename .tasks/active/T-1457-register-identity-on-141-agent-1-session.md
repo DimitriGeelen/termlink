@@ -12,7 +12,7 @@ tags: []
 components: []
 related_tasks: []
 created: 2026-05-03T20:52:09Z
-last_update: 2026-10-26T15:36:31Z
+last_update: '2026-12-12T18:52:43Z'
 date_finished:
 bvp_scores_proposed:
   - ts: '2026-08-20T15:20:36Z'
@@ -55,6 +55,15 @@ cost_estimate_proposed:
       effort: 8
     rationale: blast_radius=1 (1-file-ref-derived-T-3189); tier=2 
       (workflow:build); effort=8 (lines=178,acs=6)
+    rubric_sha: e4a00f38e801
+  - ts: '2026-12-12T18:52:43Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 7
+      tier: 2
+      effort: 8
+    rationale: blast_radius=7 (1-fabric-paths, 8-dependents); tier=2 
+      (workflow:build); effort=8 (lines=199,acs=6)
     rubric_sha: e4a00f38e801
 ---
 

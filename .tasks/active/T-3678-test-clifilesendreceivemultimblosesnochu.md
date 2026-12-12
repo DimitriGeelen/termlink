@@ -2,7 +2,9 @@
 id: T-3678
 name: "Test cli_file_send_receive_multi_mb_loses_no_chunk times out (120 s) on HEAD"
 description: >
-  Found by T-3677 measurement 2026-11-09: the T-3661 regression test fails deterministically on HEAD (alone and in the suite): file receive Timeout waiting for file transfer (120s).
+  Found by T-3677 measurement 2026-11-09: the T-3661 regression test fails deterministically
+  on HEAD (alone and in the suite): file receive Timeout waiting for file transfer
+  (120s).
 
 status: started-work
 workflow_type: build
@@ -38,8 +40,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-11-09T17:34:45Z
-last_update: 2026-11-09T18:40:54Z
-date_finished: null
+last_update: '2026-12-12T18:52:48Z'
+date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -50,6 +52,16 @@ date_finished: null
 #                                 # from bvp_scores: on any driver (M3 v2-delta). Shape: list of timestamped entries.
 # cost_estimate:                  # F8 composite: 0.6×blast_radius + 0.3×tier + 0.1×effort.
 #                                 # Q2 fallback: T-shirt S/M/L/XL mapped to 2/4/6/8 when blast_radius is not yet computable.
+cost_estimate_proposed:
+  - ts: '2026-12-12T18:52:48Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 3
+      tier: 2
+      effort: 8
+    rationale: blast_radius=3 (1-fabric-paths, 1-dependents); tier=2 
+      (workflow:build); effort=8 (lines=340,acs=5)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3678: Test cli_file_send_receive_multi_mb_loses_no_chunk times out (120 s) on HEAD

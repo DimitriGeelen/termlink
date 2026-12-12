@@ -1,8 +1,14 @@
 ---
 id: T-3555
-name: "Reconcile 18 toolkit/template files where AEF be.3 ships a different version (.upstream copies from T-3554)"
+name: "Reconcile 18 toolkit/template files where AEF be.3 ships a different version
+  (.upstream copies from T-3554)"
 description: >
-  fw upgrade to v1.8.15-be.3 KEPT our copies of 6 slash commands, 10 messaging-toolkit scripts and 2 task templates (default.md 37 lines, inception.md 3) and wrote the framework's versions as .upstream. The toolkit originated here, so ours are authoritative, but upstream's templates may carry framework improvements (task template sections). Copies parked in .context/working/vendor-upstream-be3/. Decide per file: take upstream, keep ours, or file our version upstream.
+  fw upgrade to v1.8.15-be.3 KEPT our copies of 6 slash commands, 10 messaging-toolkit
+  scripts and 2 task templates (default.md 37 lines, inception.md 3) and wrote the
+  framework's versions as .upstream. The toolkit originated here, so ours are authoritative,
+  but upstream's templates may carry framework improvements (task template sections).
+  Copies parked in .context/working/vendor-upstream-be3/. Decide per file: take upstream,
+  keep ours, or file our version upstream.
 
 status: captured
 workflow_type: refactor
@@ -38,8 +44,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-10-22T20:26:13Z
-last_update: 2026-10-22T20:26:13Z
-date_finished: null
+last_update: '2026-12-12T18:52:48Z'
+date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -50,6 +56,16 @@ date_finished: null
 #                                 # from bvp_scores: on any driver (M3 v2-delta). Shape: list of timestamped entries.
 # cost_estimate:                  # F8 composite: 0.6×blast_radius + 0.3×tier + 0.1×effort.
 #                                 # Q2 fallback: T-shirt S/M/L/XL mapped to 2/4/6/8 when blast_radius is not yet computable.
+cost_estimate_proposed:
+  - ts: '2026-12-12T18:52:48Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 1
+      tier: 3
+      effort: 8
+    rationale: blast_radius=1 (1-fabric-paths, 0-dependents); tier=3 
+      (workflow:refactor); effort=8 (lines=319,acs=4)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3555: Reconcile 18 toolkit/template files where AEF be.3 ships a different version (.upstream copies from T-3554)

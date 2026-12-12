@@ -1,8 +1,10 @@
 ---
 id: T-2861
-name: "Continuous loop disarmed: termlink sessions launch unsupervised, and fw doctor's claude-fw remediation would break the T-2854 router"
+name: "Continuous loop disarmed: termlink sessions launch unsupervised, and fw doctor's
+  claude-fw remediation would break the T-2854 router"
 description: >
-  Continuous loop disarmed: termlink sessions launch unsupervised, and fw doctor's claude-fw remediation would break the T-2854 router
+  Continuous loop disarmed: termlink sessions launch unsupervised, and fw doctor's
+  claude-fw remediation would break the T-2854 router
 
 status: work-completed
 workflow_type: build
@@ -22,7 +24,7 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-08-30T18:36:31Z
-last_update: 2026-08-30T18:43:13Z
+last_update: '2026-12-12T18:52:45Z'
 date_finished: 2026-08-30T18:41:55Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -34,6 +36,16 @@ date_finished: 2026-08-30T18:41:55Z
 #                                 # from bvp_scores: on any driver (M3 v2-delta). Shape: list of timestamped entries.
 # cost_estimate:                  # F8 composite: 0.6×blast_radius + 0.3×tier + 0.1×effort.
 #                                 # Q2 fallback: T-shirt S/M/L/XL mapped to 2/4/6/8 when blast_radius is not yet computable.
+cost_estimate_proposed:
+  - ts: '2026-12-12T18:52:45Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 3
+      tier: 2
+      effort: 8
+    rationale: blast_radius=3 (2-file-refs-derived-T-3189); tier=2 
+      (workflow:build); effort=8 (lines=332,acs=9)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-2861: Continuous loop disarmed: termlink sessions launch unsupervised, and fw doctor's claude-fw remediation would break the T-2854 router

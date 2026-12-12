@@ -1,8 +1,16 @@
 ---
 id: T-3569
-name: "Host DM-rail mail is never surfaced to the session, and fw sidecar inbox does not advance its cursor"
+name: "Host DM-rail mail is never surfaced to the session, and fw sidecar inbox does
+  not advance its cursor"
 description: >
-  055 (fleet cockpit) sent a finding on 2026-10-20 to dm:3bba15e681b3a078:d1993c2c3ec44c94. It sat unread 3 days: session-start-alerts and the prompt-hook sidecar receiver surface only inbox:<host>/010-termlink, so the only signal was an audit WARN ('DM rail ... 3 unread') carried as background noise. The audit's remedy (fw sidecar inbox) prints the rail but does not advance its cursor (stays 136 of 139, even after receipts 137-138). Decide: surface host-DM-rail unread posts by sender in session-start-alerts (and/or the prompt hook), and make the remedy actually mark them read (vendored fw sidecar inbox: report to AEF, G-062).
+  055 (fleet cockpit) sent a finding on 2026-10-20 to dm:3bba15e681b3a078:d1993c2c3ec44c94.
+  It sat unread 3 days: session-start-alerts and the prompt-hook sidecar receiver
+  surface only inbox:<host>/010-termlink, so the only signal was an audit WARN ('DM
+  rail ... 3 unread') carried as background noise. The audit's remedy (fw sidecar
+  inbox) prints the rail but does not advance its cursor (stays 136 of 139, even after
+  receipts 137-138). Decide: surface host-DM-rail unread posts by sender in session-start-alerts
+  (and/or the prompt hook), and make the remedy actually mark them read (vendored
+  fw sidecar inbox: report to AEF, G-062).
 
 status: captured
 workflow_type: build
@@ -38,8 +46,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-10-23T17:56:02Z
-last_update: 2026-10-23T17:56:02Z
-date_finished: null
+last_update: '2026-12-12T18:52:48Z'
+date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -50,6 +58,17 @@ date_finished: null
 #                                 # from bvp_scores: on any driver (M3 v2-delta). Shape: list of timestamped entries.
 # cost_estimate:                  # F8 composite: 0.6×blast_radius + 0.3×tier + 0.1×effort.
 #                                 # Q2 fallback: T-shirt S/M/L/XL mapped to 2/4/6/8 when blast_radius is not yet computable.
+cost_estimate_proposed:
+  - ts: '2026-12-12T18:52:48Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius:
+      tier: 2
+      effort: 8
+    rationale: blast_radius=? 
+      (no-components-no-fabric-paths-no-derived-UNMEASURED-not-zero); tier=2 
+      (workflow:build); effort=8 (lines=313,acs=4)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3569: Host DM-rail mail is never surfaced to the session, and fw sidecar inbox does not advance its cursor

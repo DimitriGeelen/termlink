@@ -13,14 +13,17 @@ workflow_type: build
 owner: human
 horizon: now
 tags: []
-components: [crates/termlink-cli/src/commands/remote.rs, scripts/agent-respond.sh, scripts/agent-send.sh, scripts/lib-idle-gate.sh, scripts/tl-claude.sh, tests/agent-send-grace-window.sh, tests/agent-send-idle-gate.sh, tests/tl-claude-identity-binding.sh]
+components: [crates/termlink-cli/src/commands/remote.rs, 
+      scripts/agent-respond.sh, scripts/agent-send.sh, scripts/lib-idle-gate.sh, 
+      scripts/tl-claude.sh, tests/agent-send-grace-window.sh, 
+      tests/agent-send-idle-gate.sh, tests/tl-claude-identity-binding.sh]
 related_tasks: []
 # arc_id:                         # T-1849: optional — slug (e.g. "arc-grooming") OR arc-NNN (e.g. "arc-005")
 #                                 # When set, must resolve to .context/arcs/<id>.yaml; PreToolUse hook
 #                                 # (check-arc-id) blocks save under agent control if it doesn't resolve.
 #                                 # Empty/missing → unassigned (allowed). See CLAUDE.md §Task System.
 created: 2026-07-12T13:09:27Z
-last_update: 2026-08-23T20:39:23Z
+last_update: '2026-12-12T18:52:44Z'
 date_finished: 2026-08-23T20:39:23Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -55,6 +58,15 @@ cost_estimate_proposed:
       effort: 8
     rationale: blast_radius=0 (no-signal); tier=2 (no-signal); effort=8 
       (no-signal)
+    rubric_sha: e4a00f38e801
+  - ts: '2026-12-12T18:52:44Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 7
+      tier: 2
+      effort: 8
+    rationale: blast_radius=7 (8-components-large-blast); tier=2 
+      (workflow:build); effort=8 (lines=397,acs=7)
     rubric_sha: e4a00f38e801
 ---
 

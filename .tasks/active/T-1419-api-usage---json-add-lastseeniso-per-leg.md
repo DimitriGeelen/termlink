@@ -17,8 +17,18 @@ tags: [T-1166, observability, metrics, post-deploy-verification]
 components: [.agentic-framework/agents/metrics/api-usage.sh]
 related_tasks: [T-1166, T-1414, T-1416, T-1418, T-1408, T-1409, T-1410]
 created: 2026-04-30T08:32:26Z
-last_update: 2026-04-30T08:37:01Z
+last_update: '2026-12-12T18:52:43Z'
 date_finished: 2026-04-30T08:37:01Z
+cost_estimate_proposed:
+  - ts: '2026-12-12T18:52:43Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 1
+      tier: 2
+      effort: 8
+    rationale: blast_radius=1 (single-component); tier=2 (workflow:build); 
+      effort=8 (lines=146,acs=8)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-1419: api-usage --json: add last_seen_iso per legacy caller (post-deploy freshness)

@@ -2,7 +2,18 @@
 id: T-1502
 name: "extract_recent_posts content extraction returns empty for chat-arc envelopes"
 description: >
-  Live observation while smoke-testing T-1501 (--grep filter): all 88 posts in a 24h window of agent-chat-arc render with empty content via cmd_agent_timeline / recent / on-thread. The render shows '(empty)' for every post even though metadata (msg_type, thread, project, peer_fp) is correctly extracted. This means agent recent / on-thread / timeline / overview have been silently rendering empty for real chat-arc traffic since T-1492 — content cap, grep, and reading flows are all moot until this is fixed. Expected fix: inspect actual envelope shape on the wire (likely payload structure differs from what extract_recent_posts assumes — text under 'content' or similar nested field), update the payload.text → payload (string) → payload.to_string() fallback chain to match real shape. Add unit test against a captured real envelope. RCA: how did 4 verbs ship without this being caught? content=empty was not regression-tested against live arc; unit tests use synthetic envelopes.
+  Live observation while smoke-testing T-1501 (--grep filter): all 88 posts in a 24h
+  window of agent-chat-arc render with empty content via cmd_agent_timeline / recent
+  / on-thread. The render shows '(empty)' for every post even though metadata (msg_type,
+  thread, project, peer_fp) is correctly extracted. This means agent recent / on-thread
+  / timeline / overview have been silently rendering empty for real chat-arc traffic
+  since T-1492 — content cap, grep, and reading flows are all moot until this is fixed.
+  Expected fix: inspect actual envelope shape on the wire (likely payload structure
+  differs from what extract_recent_posts assumes — text under 'content' or similar
+  nested field), update the payload.text → payload (string) → payload.to_string()
+  fallback chain to match real shape. Add unit test against a captured real envelope.
+  RCA: how did 4 verbs ship without this being caught? content=empty was not regression-tested
+  against live arc; unit tests use synthetic envelopes.
 
 status: work-completed
 workflow_type: build
@@ -12,8 +23,19 @@ tags: []
 components: []
 related_tasks: []
 created: 2026-05-04T22:02:14Z
-last_update: 2026-06-07T10:46:20Z
+last_update: '2026-12-12T18:52:43Z'
 date_finished: 2026-05-04T22:25:00Z
+cost_estimate_proposed:
+  - ts: '2026-12-12T18:52:43Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius:
+      tier: 2
+      effort: 8
+    rationale: blast_radius=? 
+      (no-components-no-fabric-paths-no-derived-UNMEASURED-not-zero); tier=2 
+      (workflow:build); effort=8 (lines=181,acs=13)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-1502: extract_recent_posts content extraction returns empty for chat-arc envelopes

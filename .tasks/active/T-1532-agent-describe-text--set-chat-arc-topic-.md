@@ -12,8 +12,19 @@ tags: []
 components: []
 related_tasks: []
 created: 2026-05-05T09:07:05Z
-last_update: 2026-05-05T09:14:00Z
+last_update: '2026-12-12T18:52:43Z'
 date_finished: 2026-05-05T09:14:00Z
+cost_estimate_proposed:
+  - ts: '2026-12-12T18:52:43Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius:
+      tier: 2
+      effort: 8
+    rationale: blast_radius=? 
+      (no-components-no-fabric-paths-no-derived-UNMEASURED-not-zero); tier=2 
+      (workflow:build); effort=8 (lines=121,acs=7)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-1532: agent describe text — set chat-arc topic metadata

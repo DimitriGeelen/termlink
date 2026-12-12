@@ -2,7 +2,12 @@
 id: T-3920
 name: "check-platform-lock red: procinfo.rs reads /proc at three sites with no acknowledgement"
 description: >
-  FAIL-class guard scripts/check-platform-lock.sh fires (first seen red by the T-3917 sweep 2026-12-06T15:09:48Z): crates/termlink-session/src/procinfo.rs:52 (fn ppid), :70 (fn comm), :127 (fn start_time) depend on proc-path. macOS is a documented platform. Fix: guard behind a runtime probe that names the limitation (metadata.rs::procfs_available, T-2691), or, if the non-Linux path degrades gracefully, add the signatures to .context/checks/platform-lock-allowlist stating how it behaves. Done when the check exits 0.
+  FAIL-class guard scripts/check-platform-lock.sh fires (first seen red by the T-3917
+  sweep 2026-12-06T15:09:48Z): crates/termlink-session/src/procinfo.rs:52 (fn ppid),
+  :70 (fn comm), :127 (fn start_time) depend on proc-path. macOS is a documented platform.
+  Fix: guard behind a runtime probe that names the limitation (metadata.rs::procfs_available,
+  T-2691), or, if the non-Linux path degrades gracefully, add the signatures to .context/checks/platform-lock-allowlist
+  stating how it behaves. Done when the check exits 0.
 
 status: captured
 workflow_type: build
@@ -38,8 +43,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-06T21:29:15Z
-last_update: 2026-12-06T21:29:15Z
-date_finished: null
+last_update: '2026-12-12T18:52:50Z'
+date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -50,6 +55,16 @@ date_finished: null
 #                                 # from bvp_scores: on any driver (M3 v2-delta). Shape: list of timestamped entries.
 # cost_estimate:                  # F8 composite: 0.6×blast_radius + 0.3×tier + 0.1×effort.
 #                                 # Q2 fallback: T-shirt S/M/L/XL mapped to 2/4/6/8 when blast_radius is not yet computable.
+cost_estimate_proposed:
+  - ts: '2026-12-12T18:52:50Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 1
+      tier: 2
+      effort: 8
+    rationale: blast_radius=1 (1-file-ref-derived-T-3189); tier=2 
+      (workflow:build); effort=8 (lines=313,acs=4)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3920: check-platform-lock red: procinfo.rs reads /proc at three sites with no acknowledgement

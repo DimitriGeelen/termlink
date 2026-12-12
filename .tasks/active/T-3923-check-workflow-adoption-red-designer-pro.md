@@ -1,8 +1,15 @@
 ---
 id: T-3923
-name: "check-workflow-adoption red: designer project aef-inception-lifecycle is not in .fabric/workflow-adoption.yaml"
+name: "check-workflow-adoption red: designer project aef-inception-lifecycle is not
+  in .fabric/workflow-adoption.yaml"
 description: >
-  FAIL-class guard scripts/check-workflow-adoption.sh fires (first seen red by the T-3917 sweep 2026-12-06T15:09:48Z): 9 designer projects, 8 adopted, 1 failure: aef-inception-lifecycle is not in .fabric/workflow-adoption.yaml (adopt it or record why not). It also WARNs that eight adopted workflows have a newer version (e.g. aef-task-lifecycle v5 exists, adopted v3). Adopting a workflow is a choice about how this project works: propose adopt / record-why-not to the operator before editing the file. Done when the check exits 0.
+  FAIL-class guard scripts/check-workflow-adoption.sh fires (first seen red by the
+  T-3917 sweep 2026-12-06T15:09:48Z): 9 designer projects, 8 adopted, 1 failure: aef-inception-lifecycle
+  is not in .fabric/workflow-adoption.yaml (adopt it or record why not). It also WARNs
+  that eight adopted workflows have a newer version (e.g. aef-task-lifecycle v5 exists,
+  adopted v3). Adopting a workflow is a choice about how this project works: propose
+  adopt / record-why-not to the operator before editing the file. Done when the check
+  exits 0.
 
 status: captured
 workflow_type: build
@@ -38,8 +45,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-06T21:29:16Z
-last_update: 2026-12-06T21:29:16Z
-date_finished: null
+last_update: '2026-12-12T18:52:50Z'
+date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -50,6 +57,16 @@ date_finished: null
 #                                 # from bvp_scores: on any driver (M3 v2-delta). Shape: list of timestamped entries.
 # cost_estimate:                  # F8 composite: 0.6×blast_radius + 0.3×tier + 0.1×effort.
 #                                 # Q2 fallback: T-shirt S/M/L/XL mapped to 2/4/6/8 when blast_radius is not yet computable.
+cost_estimate_proposed:
+  - ts: '2026-12-12T18:52:50Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 1
+      tier: 2
+      effort: 8
+    rationale: blast_radius=1 (1-file-ref-derived-T-3189); tier=2 
+      (workflow:build); effort=8 (lines=313,acs=4)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3923: check-workflow-adoption red: designer project aef-inception-lifecycle is not in .fabric/workflow-adoption.yaml

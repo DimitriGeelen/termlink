@@ -1,8 +1,16 @@
 ---
 id: T-3907
-name: "file receive --replay serves only the newest transfer, so a batch of send-file to one session strands all but the last while every send reports ok:true"
+name: "file receive --replay serves only the newest transfer, so a batch of send-file
+  to one session strands all but the last while every send reports ok:true"
 description: >
-  Relayed by proxmox-ring20-management from AEF (msg 4ec6dfeb, 2026-12-04 ~22:05Z): four termlink remote send-file to tl-4764gspe on .107 all returned ok:true; receive --replay got only the last; three stayed on the hub. By design since T-2473 (select_newest_artifact, crates/termlink-cli/src/commands/file.rs:500-512, 'minimal fix for a retirement-track verb (T-1166)'), but neither side is told: the sender's ok means hub-accepted, the receiver is not told older transfers exist. Same accepted-is-not-delivered class as T-3903. Options: replay serves every un-received transfer, or names the skipped ones; send-file says hub-accepted, not ok.
+  Relayed by proxmox-ring20-management from AEF (msg 4ec6dfeb, 2026-12-04 ~22:05Z):
+  four termlink remote send-file to tl-4764gspe on .107 all returned ok:true; receive
+  --replay got only the last; three stayed on the hub. By design since T-2473 (select_newest_artifact,
+  crates/termlink-cli/src/commands/file.rs:500-512, 'minimal fix for a retirement-track
+  verb (T-1166)'), but neither side is told: the sender's ok means hub-accepted, the
+  receiver is not told older transfers exist. Same accepted-is-not-delivered class
+  as T-3903. Options: replay serves every un-received transfer, or names the skipped
+  ones; send-file says hub-accepted, not ok.
 
 status: captured
 workflow_type: build
@@ -38,8 +46,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-04T22:08:14Z
-last_update: 2026-12-04T22:08:20Z
-date_finished: null
+last_update: '2026-12-12T18:52:50Z'
+date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -50,6 +58,17 @@ date_finished: null
 #                                 # from bvp_scores: on any driver (M3 v2-delta). Shape: list of timestamped entries.
 # cost_estimate:                  # F8 composite: 0.6×blast_radius + 0.3×tier + 0.1×effort.
 #                                 # Q2 fallback: T-shirt S/M/L/XL mapped to 2/4/6/8 when blast_radius is not yet computable.
+cost_estimate_proposed:
+  - ts: '2026-12-12T18:52:50Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius:
+      tier: 2
+      effort: 8
+    rationale: blast_radius=? 
+      (no-components-no-fabric-paths-no-derived-UNMEASURED-not-zero); tier=2 
+      (workflow:build); effort=8 (lines=313,acs=4)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3907: file receive --replay serves only the newest transfer, so a batch of send-file to one session strands all but the last while every send reports ok:true

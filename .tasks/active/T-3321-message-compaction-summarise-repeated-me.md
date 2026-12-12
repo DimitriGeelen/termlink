@@ -1,8 +1,12 @@
 ---
 id: T-3321
-name: "Message compaction: summarise repeated messages (e.g. sidecar wake notices) without losing fidelity"
+name: "Message compaction: summarise repeated messages (e.g. sidecar wake notices)
+  without losing fidelity"
 description: >
-  Operator 2026-10-02 during T-3310: a job that collapses duplicate messages, like AEF folding repeated audit warnings into one task; fidelity risk acknowledged. Candidate shape: add a summary record, never delete originals early. LatestPerCvKey already covers keyed state topics.
+  Operator 2026-10-02 during T-3310: a job that collapses duplicate messages, like
+  AEF folding repeated audit warnings into one task; fidelity risk acknowledged. Candidate
+  shape: add a summary record, never delete originals early. LatestPerCvKey already
+  covers keyed state topics.
 
 status: captured
 workflow_type: inception
@@ -12,8 +16,8 @@ tags: [arc:arc-012]
 components: []
 related_tasks: [T-3319, T-3310]
 created: 2026-10-02T14:54:05Z
-last_update: 2026-10-02T14:54:05Z
-date_finished: null
+last_update: '2026-12-12T18:52:47Z'
+date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── Inception scoring exception (T-2186 Slice 2 / T-2188). See 050-Inceptions.md §Scoring Exception. ──
@@ -22,6 +26,16 @@ target_blast_radius: 3            # int 0..9. Anticipated component count of the
                                   # Guide: 0=docs only, 1=single file, 3=small subsystem (S), 5=cross-subsystem (M), 7=multi-arc (L), 9=framework-wide (XL).
 voi_score: 0.3                    # agent-set under operator delegation 2026-10-18: horizon later; LatestPerCvKey already covers keyed state topics, so the open part is narrow and carries a fidelity risk. — float 0..1. Value of Information — expected value of resolving this question,
                                   # independent of build cost. Higher when answer affects many tasks or unblocks a strategic decision. Required.
+cost_estimate_proposed:
+  - ts: '2026-12-12T18:52:47Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 3
+      tier: 4
+      effort: 6
+    rationale: blast_radius=3 (target_blast_radius:inception-T-2189); tier=4 
+      (workflow:inception); effort=6 (lines=112,acs=4)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3321: Message compaction: summarise repeated messages (e.g. sidecar wake notices) without losing fidelity

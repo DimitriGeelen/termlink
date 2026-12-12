@@ -26,7 +26,7 @@ depends_on: [T-3694, T-3709]
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-10-06T10:15:12Z
-last_update: 2026-12-11T11:46:40Z
+last_update: '2026-12-12T18:52:47Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -56,6 +56,15 @@ cost_estimate_proposed:
       effort: 7
     rationale: blast_radius=3 (3-file-refs-derived-T-3189); tier=2 
       (workflow:build); effort=7 (lines=145,acs=5)
+    rubric_sha: e4a00f38e801
+  - ts: '2026-12-12T18:52:47Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 7
+      tier: 2
+      effort: 8
+    rationale: blast_radius=7 (1-fabric-paths, 8-dependents); tier=2 
+      (workflow:build); effort=8 (lines=153,acs=5)
     rubric_sha: e4a00f38e801
 bvp_scores_proposed:
   - ts: '2026-10-06T10:17:57Z'

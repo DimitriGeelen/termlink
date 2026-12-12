@@ -1,6 +1,7 @@
 ---
 id: T-2836
-name: "Repair 29 unreadable episodic files so the episodic store is readable by its consumer"
+name: "Repair 29 unreadable episodic files so the episodic store is readable by its
+  consumer"
 description: >
   Repair 29 unreadable episodic files so the episodic store is readable by its consumer
 
@@ -16,7 +17,7 @@ related_tasks: []
 #                                 # (check-arc-id) blocks save under agent control if it doesn't resolve.
 #                                 # Empty/missing → unassigned (allowed). See CLAUDE.md §Task System.
 created: 2026-08-23T20:59:11Z
-last_update: 2026-08-23T21:04:56Z
+last_update: '2026-12-12T18:52:45Z'
 date_finished: 2026-08-23T21:04:56Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -28,6 +29,16 @@ date_finished: 2026-08-23T21:04:56Z
 #                                 # from bvp_scores: on any driver (M3 v2-delta). Shape: list of timestamped entries.
 # cost_estimate:                  # F8 composite: 0.6×blast_radius + 0.3×tier + 0.1×effort.
 #                                 # Q2 fallback: T-shirt S/M/L/XL mapped to 2/4/6/8 when blast_radius is not yet computable.
+cost_estimate_proposed:
+  - ts: '2026-12-12T18:52:45Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 3
+      tier: 3
+      effort: 8
+    rationale: blast_radius=3 (2-fabric-paths, 0-dependents); tier=3 
+      (workflow:refactor); effort=8 (lines=271,acs=8)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-2836: Repair 29 unreadable episodic files so the episodic store is readable by its consumer

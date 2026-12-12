@@ -2,7 +2,8 @@
 id: T-3829
 name: "WARN accumulation: 6 WARN guard members red at once (> 5) — pay down"
 description: >
-  6 WARN-tier guard members are red at the same time, above the accumulation limit of 5. Operator binding condition (T-3258 rulings): WARN debt must not build up.
+  6 WARN-tier guard members are red at the same time, above the accumulation limit
+  of 5. Operator binding condition (T-3258 rulings): WARN debt must not build up.
 
 status: captured
 workflow_type: build
@@ -38,8 +39,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-11-20T06:42:17Z
-last_update: 2026-11-20T06:42:17Z
-date_finished: null
+last_update: '2026-12-12T18:52:50Z'
+date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -50,6 +51,16 @@ date_finished: null
 #                                 # from bvp_scores: on any driver (M3 v2-delta). Shape: list of timestamped entries.
 # cost_estimate:                  # F8 composite: 0.6×blast_radius + 0.3×tier + 0.1×effort.
 #                                 # Q2 fallback: T-shirt S/M/L/XL mapped to 2/4/6/8 when blast_radius is not yet computable.
+cost_estimate_proposed:
+  - ts: '2026-12-12T18:52:50Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 3
+      tier: 2
+      effort: 8
+    rationale: blast_radius=3 (1-fabric-paths, 2-dependents); tier=2 
+      (workflow:build); effort=8 (lines=323,acs=3)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3829: WARN accumulation: 6 WARN guard members red at once (> 5) — pay down

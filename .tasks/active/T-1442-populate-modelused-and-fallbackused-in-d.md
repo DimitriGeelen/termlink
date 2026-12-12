@@ -12,8 +12,18 @@ tags: []
 components: []
 related_tasks: []
 created: 2026-05-01T20:42:49Z
-last_update: 2026-10-26T15:36:31Z
+last_update: '2026-12-12T18:52:43Z'
 date_finished: 2026-05-01T21:03:11Z
+cost_estimate_proposed:
+  - ts: '2026-12-12T18:52:43Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 3
+      tier: 2
+      effort: 8
+    rationale: blast_radius=3 (2-fabric-paths, 0-dependents); tier=2 
+      (workflow:build); effort=8 (lines=172,acs=11)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-1442: Populate model_used and fallback_used in dispatch meta.json

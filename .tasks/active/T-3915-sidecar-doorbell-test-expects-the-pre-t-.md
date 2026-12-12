@@ -1,8 +1,19 @@
 ---
 id: T-3915
-name: "sidecar doorbell test expects the pre-T-4773 line: tests/sidecar_doorbell_test.py golden lacks ', typed <ts>'; and the termlink pty notify route still types the line without the stamp"
+name: "sidecar doorbell test expects the pre-T-4773 line: tests/sidecar_doorbell_test.py
+  golden lacks ', typed <ts>'; and the termlink pty notify route still types the line
+  without the stamp"
 description: >
-  Found 2026-12-05 after T-3911 (present before it: be.95's inject.py already had the stamp): python3 -m pytest tests/sidecar_doorbell_test.py -> 1 failed, 5 passed; test_ids_reduce_exactly_as_injection_line_shows_them compares inject.injection_line() with GOLDEN_ONE, which has no ', typed 2026-..Z' (AEF T-4773: the injection time makes a replayed doorbell recognisable). Second half: the doorbells this session receives read '[sidecar] N peer message(s) waiting (ids X). The prompt hook…' with NO typed stamp, so the route in use (termlink pty notify, T-3533, where the session composes the line itself) does not carry it and parse_doorbell cannot date those lines. Fix the golden; decide whether pty notify composes the stamp too (Rust side) so both routes type the same line.
+  Found 2026-12-05 after T-3911 (present before it: be.95's inject.py already had
+  the stamp): python3 -m pytest tests/sidecar_doorbell_test.py -> 1 failed, 5 passed;
+  test_ids_reduce_exactly_as_injection_line_shows_them compares inject.injection_line()
+  with GOLDEN_ONE, which has no ', typed 2026-..Z' (AEF T-4773: the injection time
+  makes a replayed doorbell recognisable). Second half: the doorbells this session
+  receives read '[sidecar] N peer message(s) waiting (ids X). The prompt hook…' with
+  NO typed stamp, so the route in use (termlink pty notify, T-3533, where the session
+  composes the line itself) does not carry it and parse_doorbell cannot date those
+  lines. Fix the golden; decide whether pty notify composes the stamp too (Rust side)
+  so both routes type the same line.
 
 status: captured
 workflow_type: build
@@ -38,8 +49,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-05T19:40:54Z
-last_update: 2026-12-05T19:40:54Z
-date_finished: null
+last_update: '2026-12-12T18:52:50Z'
+date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -50,6 +61,16 @@ date_finished: null
 #                                 # from bvp_scores: on any driver (M3 v2-delta). Shape: list of timestamped entries.
 # cost_estimate:                  # F8 composite: 0.6×blast_radius + 0.3×tier + 0.1×effort.
 #                                 # Q2 fallback: T-shirt S/M/L/XL mapped to 2/4/6/8 when blast_radius is not yet computable.
+cost_estimate_proposed:
+  - ts: '2026-12-12T18:52:50Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 1
+      tier: 2
+      effort: 8
+    rationale: blast_radius=1 (1-file-ref-derived-T-3189); tier=2 
+      (workflow:build); effort=8 (lines=313,acs=4)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3915: sidecar doorbell test expects the pre-T-4773 line: tests/sidecar_doorbell_test.py golden lacks ', typed <ts>'; and the termlink pty notify route still types the line without the stamp

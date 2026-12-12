@@ -15,7 +15,7 @@ tags: []
 components: []
 related_tasks: []
 created: 2026-06-05T19:16:55Z
-last_update: '2026-09-27T21:34:04Z'
+last_update: '2026-12-12T18:52:44Z'
 revisit_at: 2026-09-25
   # T-2839 2026-08-26: DEFER had no usable return path, so this task could never
   # resurface (G-053/T-1451 — revisit_at makes DEFER a pause, not a silent drop).
@@ -52,6 +52,15 @@ cost_estimate_proposed:
       tier: 4
       effort: 7
     rationale: blast_radius=7 (9-file-refs-derived-T-3189); tier=4 
+      (workflow:inception); effort=7 (lines=199,acs=4)
+    rubric_sha: e4a00f38e801
+  - ts: '2026-12-12T18:52:44Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 1
+      tier: 4
+      effort: 7
+    rationale: blast_radius=1 (target_blast_radius:inception-T-2189); tier=4 
       (workflow:inception); effort=7 (lines=199,acs=4)
     rubric_sha: e4a00f38e801
 ---

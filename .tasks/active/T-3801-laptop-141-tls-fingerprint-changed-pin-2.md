@@ -1,8 +1,15 @@
 ---
 id: T-3801
-name: "laptop-141 TLS fingerprint changed (pin 2bde8ad8… vs wire 5fadad2f…): verify on the laptop before re-pinning"
+name: "laptop-141 TLS fingerprint changed (pin 2bde8ad8… vs wire 5fadad2f…): verify
+  on the laptop before re-pinning"
 description: >
-  fleet doctor 2026-11-15: TOFU VIOLATION on 192.168.10.141:9100. Pinned sha256:2bde8ad8f81a… (seen since May, T-1438); wire sha256:5fadad2f967f7bb9…, first seen 2026-11-15T17:03Z. No prior rotation in rotation.log. Likely benign (WSL laptop, volatile runtime dir, PL-021), but only a check on the laptop proves it. Operator: on .141 run 'termlink hub fingerprint'; if it prints sha256:5fadad2f967f7bb9fe8b6efe42172fb513c65b175fe96e0a65d3f191d6b0372b, the agent re-pins (tofu clear + fleet reauth). If not, treat as a possible MITM. Nothing changed by the agent.
+  fleet doctor 2026-11-15: TOFU VIOLATION on 192.168.10.141:9100. Pinned sha256:2bde8ad8f81a…
+  (seen since May, T-1438); wire sha256:5fadad2f967f7bb9…, first seen 2026-11-15T17:03Z.
+  No prior rotation in rotation.log. Likely benign (WSL laptop, volatile runtime dir,
+  PL-021), but only a check on the laptop proves it. Operator: on .141 run 'termlink
+  hub fingerprint'; if it prints sha256:5fadad2f967f7bb9fe8b6efe42172fb513c65b175fe96e0a65d3f191d6b0372b,
+  the agent re-pins (tofu clear + fleet reauth). If not, treat as a possible MITM.
+  Nothing changed by the agent.
 
 status: captured
 workflow_type: build
@@ -38,8 +45,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-11-15T20:34:35Z
-last_update: 2026-11-15T20:34:35Z
-date_finished: null
+last_update: '2026-12-12T18:52:50Z'
+date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -50,6 +57,17 @@ date_finished: null
 #                                 # from bvp_scores: on any driver (M3 v2-delta). Shape: list of timestamped entries.
 # cost_estimate:                  # F8 composite: 0.6×blast_radius + 0.3×tier + 0.1×effort.
 #                                 # Q2 fallback: T-shirt S/M/L/XL mapped to 2/4/6/8 when blast_radius is not yet computable.
+cost_estimate_proposed:
+  - ts: '2026-12-12T18:52:50Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius:
+      tier: 2
+      effort: 8
+    rationale: blast_radius=? 
+      (no-components-no-fabric-paths-no-derived-UNMEASURED-not-zero); tier=2 
+      (workflow:build); effort=8 (lines=313,acs=4)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3801: laptop-141 TLS fingerprint changed (pin 2bde8ad8… vs wire 5fadad2f…): verify on the laptop before re-pinning

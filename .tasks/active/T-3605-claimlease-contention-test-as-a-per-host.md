@@ -1,8 +1,14 @@
 ---
 id: T-3605
-name: "Claim/lease contention test as a per-host politeness lock (ring20 kommunal-pool, before B3)"
+name: "Claim/lease contention test as a per-host politeness lock (ring20 kommunal-pool,
+  before B3)"
 description: >
-  ring20 (kommunal-pool, msg 040f231c) will use channel claims as a minimum-interval politeness lock per target host for B1-B3 of the node1 worker pool, and asked for a contention test before relying on it beyond B3. Test: N workers on .107 and node1 claiming one polite:<host> topic offset 0 with ttl = interval, no release; measure spacing between successful claims, starvation/fairness, and latency over WireGuard. Start when ring20 says B3 is near.
+  ring20 (kommunal-pool, msg 040f231c) will use channel claims as a minimum-interval
+  politeness lock per target host for B1-B3 of the node1 worker pool, and asked for
+  a contention test before relying on it beyond B3. Test: N workers on .107 and node1
+  claiming one polite:<host> topic offset 0 with ttl = interval, no release; measure
+  spacing between successful claims, starvation/fairness, and latency over WireGuard.
+  Start when ring20 says B3 is near.
 
 status: captured
 workflow_type: test
@@ -38,8 +44,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-10-27T13:36:45Z
-last_update: 2026-10-27T13:36:45Z
-date_finished: null
+last_update: '2026-12-12T18:52:48Z'
+date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -50,6 +56,17 @@ date_finished: null
 #                                 # from bvp_scores: on any driver (M3 v2-delta). Shape: list of timestamped entries.
 # cost_estimate:                  # F8 composite: 0.6×blast_radius + 0.3×tier + 0.1×effort.
 #                                 # Q2 fallback: T-shirt S/M/L/XL mapped to 2/4/6/8 when blast_radius is not yet computable.
+cost_estimate_proposed:
+  - ts: '2026-12-12T18:52:48Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius:
+      tier: 1
+      effort: 8
+    rationale: blast_radius=? 
+      (no-components-no-fabric-paths-no-derived-UNMEASURED-not-zero); tier=1 
+      (workflow:test); effort=8 (lines=313,acs=4)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3605: Claim/lease contention test as a per-host politeness lock (ring20 kommunal-pool, before B3)

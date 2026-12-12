@@ -17,7 +17,7 @@ related_tasks: []
 #                                 # (check-arc-id) blocks save under agent control if it doesn't resolve.
 #                                 # Empty/missing → unassigned (allowed). See CLAUDE.md §Task System.
 created: 2026-08-09T11:21:41Z
-last_update: 2026-10-26T15:36:35Z
+last_update: '2026-12-12T18:52:44Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -61,6 +61,15 @@ cost_estimate_proposed:
       effort: 8
     rationale: blast_radius=1 (1-file-ref-derived-T-3189); tier=2 
       (workflow:build); effort=8 (lines=230,acs=5)
+    rubric_sha: e4a00f38e801
+  - ts: '2026-12-12T18:52:44Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 3
+      tier: 2
+      effort: 8
+    rationale: blast_radius=3 (2-file-refs-derived-T-3189); tier=2 
+      (workflow:build); effort=8 (lines=252,acs=5)
     rubric_sha: e4a00f38e801
 ---
 

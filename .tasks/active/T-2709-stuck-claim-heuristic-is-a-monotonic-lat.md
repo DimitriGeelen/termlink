@@ -15,14 +15,28 @@ workflow_type: build
 owner: human
 horizon: now
 tags: []
-components: [crates/termlink-bus/src/claim.rs, crates/termlink-bus/src/lib.rs, crates/termlink-bus/src/meta.rs, crates/termlink-cli/src/cli.rs, crates/termlink-cli/src/commands/channel.rs, crates/termlink-cli/src/commands/substrate.rs, crates/termlink-cli/src/main.rs, crates/termlink-hub/src/channel.rs, crates/termlink-mcp/src/tools.rs, crates/termlink-protocol/src/control.rs, crates/termlink-session/src/claim_client.rs, scripts/agent-conversation-selftest.sh, scripts/check-stuck-claims-freshness.sh, scripts/lib/reap-topic.sh, scripts/substrate-smoke.sh, scripts/substrate-worker-pickup.sh, scripts/test-agent-conversation-list.sh, scripts/test-agent-conversation-status.sh, scripts/test-agent-respond.sh, scripts/test-agent-send.sh, scripts/test-agent-send-transport.sh, scripts/test-journal-mirror.sh, tests/reap-topic-fixtures.sh, tests/stuck-claims-check-fixtures.sh]
+components: [crates/termlink-bus/src/claim.rs, crates/termlink-bus/src/lib.rs, 
+      crates/termlink-bus/src/meta.rs, crates/termlink-cli/src/cli.rs, 
+      crates/termlink-cli/src/commands/channel.rs, 
+      crates/termlink-cli/src/commands/substrate.rs, 
+      crates/termlink-cli/src/main.rs, crates/termlink-hub/src/channel.rs, 
+      crates/termlink-mcp/src/tools.rs, crates/termlink-protocol/src/control.rs, 
+      crates/termlink-session/src/claim_client.rs, 
+      scripts/agent-conversation-selftest.sh, 
+      scripts/check-stuck-claims-freshness.sh, scripts/lib/reap-topic.sh, 
+      scripts/substrate-smoke.sh, scripts/substrate-worker-pickup.sh, 
+      scripts/test-agent-conversation-list.sh, 
+      scripts/test-agent-conversation-status.sh, scripts/test-agent-respond.sh, 
+      scripts/test-agent-send.sh, scripts/test-agent-send-transport.sh, 
+      scripts/test-journal-mirror.sh, tests/reap-topic-fixtures.sh, 
+      tests/stuck-claims-check-fixtures.sh]
 related_tasks: []
 # arc_id:                         # T-1849: optional — slug (e.g. "arc-grooming") OR arc-NNN (e.g. "arc-005")
 #                                 # When set, must resolve to .context/arcs/<id>.yaml; PreToolUse hook
 #                                 # (check-arc-id) blocks save under agent control if it doesn't resolve.
 #                                 # Empty/missing → unassigned (allowed). See CLAUDE.md §Task System.
 created: 2026-08-14T16:38:41Z
-last_update: 2026-08-27T10:01:51Z
+last_update: '2026-12-12T18:52:45Z'
 date_finished: 2026-08-27T10:01:51Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -57,6 +71,15 @@ cost_estimate_proposed:
       effort: 8
     rationale: blast_radius=0 (no-signal); tier=2 (no-signal); effort=8 
       (no-signal)
+    rubric_sha: e4a00f38e801
+  - ts: '2026-12-12T18:52:45Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 9
+      tier: 2
+      effort: 8
+    rationale: blast_radius=9 (24-components-cross-cutting); tier=2 
+      (workflow:build); effort=8 (lines=404,acs=13)
     rubric_sha: e4a00f38e801
 ---
 

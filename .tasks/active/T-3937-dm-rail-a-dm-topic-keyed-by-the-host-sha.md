@@ -1,8 +1,19 @@
 ---
 id: T-3937
-name: "DM rail: a DM topic keyed by the host-shared key names two host keys, not two agents (reported by 100-Video T-427 via AEF)"
+name: "DM rail: a DM topic keyed by the host-shared key names two host keys, not two
+  agents (reported by 100-Video T-427 via AEF)"
 description: >
-  Reported 2026-12-11 by 999-Agentic-Engineering-Framework (msg b3734154, conversation consult-010-termlink), forwarding 100-Video's T-427. Data as reported, not yet checked here: topic dm:9219671e28054458:d1993c2c3ec44c94 offset 155, 2026-11-29 about 03:10Z, msg_type chat, sender_id d1993c2c3ec44c94, metadata from_project 050-email-archive, no recipient field. d1993c2c3ec44c94 is the host-wide DM key; 050 signed with it too, so every agent on that host sees the topic as an unanswered DM and the intended recipient may never have seen it (an operator-relayed urgent outage note, unanswered 296 h). Their suggestion: a per-project DM identity at both ends and a to_agent field in the DM envelope. Not started; needs checking against the hub record before any build, and a scope decision (the DM rail is the legacy route beside the arc-011 sidecar route).
+  Reported 2026-12-11 by 999-Agentic-Engineering-Framework (msg b3734154, conversation
+  consult-010-termlink), forwarding 100-Video's T-427. Data as reported, not yet checked
+  here: topic dm:9219671e28054458:d1993c2c3ec44c94 offset 155, 2026-11-29 about 03:10Z,
+  msg_type chat, sender_id d1993c2c3ec44c94, metadata from_project 050-email-archive,
+  no recipient field. d1993c2c3ec44c94 is the host-wide DM key; 050 signed with it
+  too, so every agent on that host sees the topic as an unanswered DM and the intended
+  recipient may never have seen it (an operator-relayed urgent outage note, unanswered
+  296 h). Their suggestion: a per-project DM identity at both ends and a to_agent
+  field in the DM envelope. Not started; needs checking against the hub record before
+  any build, and a scope decision (the DM rail is the legacy route beside the arc-011
+  sidecar route).
 
 status: captured
 workflow_type: build
@@ -38,8 +49,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-11T11:08:27Z
-last_update: 2026-12-11T11:08:27Z
-date_finished: null
+last_update: '2026-12-12T18:52:50Z'
+date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -50,6 +61,17 @@ date_finished: null
 #                                 # from bvp_scores: on any driver (M3 v2-delta). Shape: list of timestamped entries.
 # cost_estimate:                  # F8 composite: 0.6×blast_radius + 0.3×tier + 0.1×effort.
 #                                 # Q2 fallback: T-shirt S/M/L/XL mapped to 2/4/6/8 when blast_radius is not yet computable.
+cost_estimate_proposed:
+  - ts: '2026-12-12T18:52:50Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius:
+      tier: 2
+      effort: 8
+    rationale: blast_radius=? 
+      (no-components-no-fabric-paths-no-derived-UNMEASURED-not-zero); tier=2 
+      (workflow:build); effort=8 (lines=313,acs=4)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3937: DM rail: a DM topic keyed by the host-shared key names two host keys, not two agents (reported by 100-Video T-427 via AEF)

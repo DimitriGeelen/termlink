@@ -1,8 +1,12 @@
 ---
 id: T-1695
-name: "Restore OneDev → GitHub mirror — release pipeline silently broken since 2026-05-02 (G-058)"
+name: "Restore OneDev → GitHub mirror — release pipeline silently broken since 2026-05-02
+  (G-058)"
 description: >
-  OneDev → GitHub mirror has been broken since 2026-05-02. GH HEAD frozen at b39fc916, OneDev HEAD at b179b0cb. 16 days of commits + 3 release tags (v0.10.0, v0.11.0, v0.11.1) never reached GitHub Releases. Homebrew install path broken. Operator-only: needs OneDev UI access + likely github-push-token rotation.
+  OneDev → GitHub mirror has been broken since 2026-05-02. GH HEAD frozen at b39fc916,
+  OneDev HEAD at b179b0cb. 16 days of commits + 3 release tags (v0.10.0, v0.11.0,
+  v0.11.1) never reached GitHub Releases. Homebrew install path broken. Operator-only:
+  needs OneDev UI access + likely github-push-token rotation.
 
 status: work-completed
 workflow_type: build
@@ -12,8 +16,18 @@ tags: [release, operator-action, G-058]
 components: []
 related_tasks: [T-1691]
 created: 2026-05-18T10:43:28Z
-last_update: 2026-06-13T09:37:51Z
+last_update: '2026-12-12T18:52:43Z'
 date_finished: 2026-06-13T09:37:51Z
+cost_estimate_proposed:
+  - ts: '2026-12-12T18:52:43Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 9
+      tier: 2
+      effort: 8
+    rationale: blast_radius=9 (1-fabric-paths, 12-dependents-cross-cutting); 
+      tier=2 (workflow:build); effort=8 (lines=386,acs=5)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-1695: Restore OneDev → GitHub mirror (G-058)

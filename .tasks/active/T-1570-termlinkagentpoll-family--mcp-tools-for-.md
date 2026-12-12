@@ -12,8 +12,18 @@ tags: []
 components: []
 related_tasks: []
 created: 2026-05-05T13:53:23Z
-last_update: 2026-05-05T14:00:27Z
+last_update: '2026-12-12T18:52:43Z'
 date_finished: 2026-05-05T14:00:19Z
+cost_estimate_proposed:
+  - ts: '2026-12-12T18:52:43Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 9
+      tier: 2
+      effort: 8
+    rationale: blast_radius=9 (1-fabric-paths, 49-dependents-cross-cutting); 
+      tier=2 (workflow:build); effort=8 (lines=151,acs=9)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-1570: termlink_agent_poll family — MCP tools for chat-arc poll lifecycle (start/vote/end)

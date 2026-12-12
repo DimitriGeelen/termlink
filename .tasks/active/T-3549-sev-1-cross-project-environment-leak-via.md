@@ -1,8 +1,16 @@
 ---
 id: T-3549
-name: "SEV-1: cross-project environment leak via the shared tmux server recurred (TASKS_DIR/CONTEXT_DIR not in T-3445's deny-list) — joint RCA with AEF and 055, seven reviewers"
+name: "SEV-1: cross-project environment leak via the shared tmux server recurred (TASKS_DIR/CONTEXT_DIR
+  not in T-3445's deny-list) — joint RCA with AEF and 055, seven reviewers"
 description: >
-  2026-10-22 13:39-14:55 the host default tmux server carried /opt/1409-sprind CONTEXT_DIR/TASKS_DIR in its global environment (AEF RCA T-4635); every session started in the window inherited them, including this TermLink session. Recurrence of the 2026-10-16 class fixed by T-3445 (crates/termlink-cli/src/commands/tmux_spawn.rs PROJECT_SCOPED_ENV deny-list), which omits TASKS_DIR and CONTEXT_DIR. Joint with AEF (999) and the cockpit (055): brief, seven independent reviews, damage assessment across projects, remediation (source-side allowlist/clean env, detector, socket isolation decision). Inception T-3548 is subsumed for the design question.
+  2026-10-22 13:39-14:55 the host default tmux server carried /opt/1409-sprind CONTEXT_DIR/TASKS_DIR
+  in its global environment (AEF RCA T-4635); every session started in the window
+  inherited them, including this TermLink session. Recurrence of the 2026-10-16 class
+  fixed by T-3445 (crates/termlink-cli/src/commands/tmux_spawn.rs PROJECT_SCOPED_ENV
+  deny-list), which omits TASKS_DIR and CONTEXT_DIR. Joint with AEF (999) and the
+  cockpit (055): brief, seven independent reviews, damage assessment across projects,
+  remediation (source-side allowlist/clean env, detector, socket isolation decision).
+  Inception T-3548 is subsumed for the design question.
 
 status: started-work
 workflow_type: build
@@ -38,8 +46,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-10-22T13:20:42Z
-last_update: 2026-10-22T14:06:38Z
-date_finished: null
+last_update: '2026-12-12T18:52:48Z'
+date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -50,6 +58,16 @@ date_finished: null
 #                                 # from bvp_scores: on any driver (M3 v2-delta). Shape: list of timestamped entries.
 # cost_estimate:                  # F8 composite: 0.6×blast_radius + 0.3×tier + 0.1×effort.
 #                                 # Q2 fallback: T-shirt S/M/L/XL mapped to 2/4/6/8 when blast_radius is not yet computable.
+cost_estimate_proposed:
+  - ts: '2026-12-12T18:52:48Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 3
+      tier: 2
+      effort: 8
+    rationale: blast_radius=3 (3-file-refs-derived-T-3189); tier=2 
+      (workflow:build); effort=8 (lines=331,acs=6)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3549: SEV-1: cross-project environment leak via the shared tmux server recurred (TASKS_DIR/CONTEXT_DIR not in T-3445's deny-list) — joint RCA with AEF and 055, seven reviewers

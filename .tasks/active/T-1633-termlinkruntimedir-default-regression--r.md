@@ -18,7 +18,7 @@ tags: [T-1166, runtime-dir, regression, G-009]
 components: []
 related_tasks: [T-1166, T-1310, T-1290, T-1294]
 created: 2026-05-12T21:55:22Z
-last_update: '2026-09-27T21:34:03Z'
+last_update: '2026-12-12T18:52:43Z'
 date_finished:
 bvp_scores_proposed:
   - ts: '2026-08-20T15:20:36Z'
@@ -75,6 +75,15 @@ cost_estimate_proposed:
       effort: 8
     rationale: blast_radius=5 (5-file-refs-derived-T-3189); tier=2 
       (workflow:build); effort=8 (lines=231,acs=8)
+    rubric_sha: e4a00f38e801
+  - ts: '2026-12-12T18:52:43Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 9
+      tier: 2
+      effort: 8
+    rationale: blast_radius=9 (3-fabric-paths, 183-dependents-cross-cutting); 
+      tier=2 (workflow:build); effort=8 (lines=231,acs=8)
     rubric_sha: e4a00f38e801
 ---
 

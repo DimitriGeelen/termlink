@@ -2,7 +2,15 @@
 id: T-1722
 name: "Doctor/audit lint — cron-misload detection (PL-173 enforcement)"
 description: >
-  Add a fw doctor / fw audit check that catches the T-1721 cron-misload class structurally instead of waiting for the next silent failure. PL-173 documents the bidirectional signature: (1) a cron file present in BOTH /etc/cron.d/<name> AND root's user crontab → cron will run the wrong one or both; (2) a source-of-truth crontab at .context/cron/*.crontab using /etc/cron.d/ USER-field syntax ('m h dom mon dow USER cmd') with no matching /etc/cron.d/ counterpart → the crontab is dormant. The lint walks .context/cron/*.crontab files, classifies each by syntax (USER field present/absent), and verifies the install destination is correct. Wire into fw doctor under the existing 'cron registry' family of checks. Outcome: T-1721's silent failure mode becomes impossible to ship undetected.
+  Add a fw doctor / fw audit check that catches the T-1721 cron-misload class structurally
+  instead of waiting for the next silent failure. PL-173 documents the bidirectional
+  signature: (1) a cron file present in BOTH /etc/cron.d/<name> AND root's user crontab
+  → cron will run the wrong one or both; (2) a source-of-truth crontab at .context/cron/*.crontab
+  using /etc/cron.d/ USER-field syntax ('m h dom mon dow USER cmd') with no matching
+  /etc/cron.d/ counterpart → the crontab is dormant. The lint walks .context/cron/*.crontab
+  files, classifies each by syntax (USER field present/absent), and verifies the install
+  destination is correct. Wire into fw doctor under the existing 'cron registry' family
+  of checks. Outcome: T-1721's silent failure mode becomes impossible to ship undetected.
 
 status: work-completed
 workflow_type: build
@@ -12,8 +20,18 @@ tags: [cron, doctor, lint, PL-173, G-058, prevention]
 components: []
 related_tasks: [T-1721, T-1696]
 created: 2026-05-20T07:06:58Z
-last_update: 2026-10-26T15:36:33Z
+last_update: '2026-12-12T18:52:43Z'
 date_finished: 2026-05-26T22:44:25Z
+cost_estimate_proposed:
+  - ts: '2026-12-12T18:52:43Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 3
+      tier: 2
+      effort: 8
+    rationale: blast_radius=3 (2-file-refs-derived-T-3189); tier=2 
+      (workflow:build); effort=8 (lines=192,acs=6)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-1722: Doctor/audit lint — cron-misload detection (PL-173 enforcement)

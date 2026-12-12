@@ -2,7 +2,9 @@
 id: T-3746
 name: "X-4: PH-5 circuit sub-design and H-1 / H-27 value check"
 description: >
-  arc-011 plan unit X-4 (docs/design/interactive-agent-communication-08-plan.md v0.3, approved G-0 2026-11-12): PH-5 circuit sub-design, RC-7..RC-9 pseudo-code (F-43) and the H-1 / H-27 value check
+  arc-011 plan unit X-4 (docs/design/interactive-agent-communication-08-plan.md v0.3,
+  approved G-0 2026-11-12): PH-5 circuit sub-design, RC-7..RC-9 pseudo-code (F-43)
+  and the H-1 / H-27 value check
 
 status: captured
 workflow_type: inception
@@ -16,8 +18,8 @@ arc_id: arc-011
 depends_on: [T-3731]
 origin: {kind: "operator", source: "T-3357", ref: "G-0"}
 created: 2026-11-12T16:57:29Z
-last_update: 2026-11-12T16:57:29Z
-date_finished: null
+last_update: '2026-12-12T18:52:49Z'
+date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── Inception scoring exception (T-2186 Slice 2 / T-2188). See 050-Inceptions.md §Scoring Exception. ──
@@ -27,6 +29,16 @@ target_blast_radius: 5            # int 0..9. T-3357: PH-5 (P-62, P-63), cross-s
 voi_score: 0.8                    # float 0..1. T-3357: decides whether PH-5 is built at all (G-6, P-62, P-63). Value of Information — expected value of resolving this question,
                                   # independent of build cost. Higher when answer affects many tasks or unblocks a strategic decision. Required.
                                   # T-3172: deliberately EMPTY — set a considered value. 0.5 (and 0.3/0.4) score 2, the same as "not assessed".
+cost_estimate_proposed:
+  - ts: '2026-12-12T18:52:49Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 5
+      tier: 4
+      effort: 6
+    rationale: blast_radius=5 (target_blast_radius:inception-T-2189); tier=4 
+      (workflow:inception); effort=6 (lines=139,acs=4)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3746: X-4: PH-5 circuit sub-design and H-1 / H-27 value check

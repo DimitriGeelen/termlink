@@ -2,7 +2,11 @@
 id: T-1498
 name: "agent recent --watch — live single-peer streaming view"
 description: >
-  Add --watch flag to agent recent (T-1492) — symmetric to T-1494 (on-thread --watch) and T-1496 (overview --watch). Closes the watch trio: presence/on-thread/overview/recent all stream live. Single-peer streaming is the missing primitive for an operator who wants a live feed of one peer (e.g. babysitting a long-running build). Pure UX extension; underlying extract_recent_posts pure helper already shipped.
+  Add --watch flag to agent recent (T-1492) — symmetric to T-1494 (on-thread --watch)
+  and T-1496 (overview --watch). Closes the watch trio: presence/on-thread/overview/recent
+  all stream live. Single-peer streaming is the missing primitive for an operator
+  who wants a live feed of one peer (e.g. babysitting a long-running build). Pure
+  UX extension; underlying extract_recent_posts pure helper already shipped.
 
 status: work-completed
 workflow_type: build
@@ -12,8 +16,19 @@ tags: []
 components: []
 related_tasks: []
 created: 2026-05-04T19:54:18Z
-last_update: 2026-05-04T20:08:00Z
+last_update: '2026-12-12T18:52:43Z'
 date_finished: 2026-05-04T20:08:00Z
+cost_estimate_proposed:
+  - ts: '2026-12-12T18:52:43Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius:
+      tier: 2
+      effort: 8
+    rationale: blast_radius=? 
+      (no-components-no-fabric-paths-no-derived-UNMEASURED-not-zero); tier=2 
+      (workflow:build); effort=8 (lines=138,acs=12)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-1498: agent recent --watch — live single-peer streaming view

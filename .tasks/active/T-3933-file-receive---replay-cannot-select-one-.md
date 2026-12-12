@@ -1,8 +1,19 @@
 ---
 id: T-3933
-name: "file receive --replay cannot select one of two pending transfers: second file returned for the first file's sha256 (832 report)"
+name: "file receive --replay cannot select one of two pending transfers: second file
+  returned for the first file's sha256 (832 report)"
 description: >
-  Reported by 832-Workflow-designer with AEF-ontology-agent on 2026-12-10 (msg 6b1649fc, conversation consult-832-Workflow-designer): two files sent with the deprecated termlink file send to session tl-rzhfq3li both fell back to legacy events (T-1249 new-path send failed). termlink file receive <session> --replay --expected-sha256 <hash of first> received the SECOND file and reported SHA-256 MISMATCH; receive cannot choose a transfer by name or hash, so the first file was unreachable. Receiver also logged T-1250 new-path receive failed, falling back to legacy events (recv_artifacts_via_client initial). Workaround used: termlink artifact put by hash. Open: select by sha256 in --replay, or retire file send (operator decision; nothing working is switched off without his approval). Related: T-3663 (arc-011 exploration X-7, cross-machine file routes). Not started: focus anchor is arc-011 in plan order.
+  Reported by 832-Workflow-designer with AEF-ontology-agent on 2026-12-10 (msg 6b1649fc,
+  conversation consult-832-Workflow-designer): two files sent with the deprecated
+  termlink file send to session tl-rzhfq3li both fell back to legacy events (T-1249
+  new-path send failed). termlink file receive <session> --replay --expected-sha256
+  <hash of first> received the SECOND file and reported SHA-256 MISMATCH; receive
+  cannot choose a transfer by name or hash, so the first file was unreachable. Receiver
+  also logged T-1250 new-path receive failed, falling back to legacy events (recv_artifacts_via_client
+  initial). Workaround used: termlink artifact put by hash. Open: select by sha256
+  in --replay, or retire file send (operator decision; nothing working is switched
+  off without his approval). Related: T-3663 (arc-011 exploration X-7, cross-machine
+  file routes). Not started: focus anchor is arc-011 in plan order.
 
 status: captured
 workflow_type: build
@@ -38,8 +49,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-10T18:24:26Z
-last_update: 2026-12-10T18:24:26Z
-date_finished: null
+last_update: '2026-12-12T18:52:50Z'
+date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -50,6 +61,17 @@ date_finished: null
 #                                 # from bvp_scores: on any driver (M3 v2-delta). Shape: list of timestamped entries.
 # cost_estimate:                  # F8 composite: 0.6×blast_radius + 0.3×tier + 0.1×effort.
 #                                 # Q2 fallback: T-shirt S/M/L/XL mapped to 2/4/6/8 when blast_radius is not yet computable.
+cost_estimate_proposed:
+  - ts: '2026-12-12T18:52:50Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius:
+      tier: 2
+      effort: 8
+    rationale: blast_radius=? 
+      (no-components-no-fabric-paths-no-derived-UNMEASURED-not-zero); tier=2 
+      (workflow:build); effort=8 (lines=340,acs=4)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3933: file receive --replay cannot select one of two pending transfers: second file returned for the first file's sha256 (832 report)

@@ -41,7 +41,7 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-11-03T16:12:13Z
-last_update: 2026-11-11T17:10:37Z
+last_update: '2026-12-12T18:52:48Z'
 date_finished:
 revisit_at: 2026-11-10          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 revisit_evidence_needed: operator back from travel; then decide A (encrypted 
@@ -65,6 +65,17 @@ bvp_scores_proposed:
       F-RECALL: 0
     rationale: D1=0 (no-signal); D2=0 (no-signal); D3=0 (no-signal); D4=0 
       (no-signal); F-RECALL=0 (no-signal)
+    rubric_sha: e4a00f38e801
+cost_estimate_proposed:
+  - ts: '2026-12-12T18:52:48Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius:
+      tier: 4
+      effort: 8
+    rationale: blast_radius=? 
+      (no-components-no-fabric-paths-no-derived-UNMEASURED-not-zero); tier=4 
+      (workflow:specification); effort=8 (lines=337,acs=4)
     rubric_sha: e4a00f38e801
 ---
 

@@ -1,8 +1,12 @@
 ---
 id: T-3879
-name: "runme action: Homebrew tap repo + HOMEBREW_TAP_TOKEN secret via gh, token pasted hidden at the operator's terminal (T-3754 option A)"
+name: "runme action: Homebrew tap repo + HOMEBREW_TAP_TOKEN secret via gh, token pasted
+  hidden at the operator's terminal (T-3754 option A)"
 description: >
-  Operator ruling A on the Homebrew tap (2026-11-28, 'ok' after the split-route explanation): runme creates the public DimitriGeelen/homebrew-termlink repo with gh, the operator creates the fine-grained token in the browser, runme reads it hidden and stores it with gh secret set; verified, never logged.
+  Operator ruling A on the Homebrew tap (2026-11-28, 'ok' after the split-route explanation):
+  runme creates the public DimitriGeelen/homebrew-termlink repo with gh, the operator
+  creates the fine-grained token in the browser, runme reads it hidden and stores
+  it with gh secret set; verified, never logged.
 
 status: work-completed
 workflow_type: build
@@ -38,7 +42,7 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-11-28T08:33:00Z
-last_update: 2026-11-28T09:20:49Z
+last_update: '2026-12-12T18:52:50Z'
 date_finished: 2026-11-28T09:20:49Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -50,6 +54,16 @@ date_finished: 2026-11-28T09:20:49Z
 #                                 # from bvp_scores: on any driver (M3 v2-delta). Shape: list of timestamped entries.
 # cost_estimate:                  # F8 composite: 0.6×blast_radius + 0.3×tier + 0.1×effort.
 #                                 # Q2 fallback: T-shirt S/M/L/XL mapped to 2/4/6/8 when blast_radius is not yet computable.
+cost_estimate_proposed:
+  - ts: '2026-12-12T18:52:50Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 3
+      tier: 2
+      effort: 8
+    rationale: blast_radius=3 (2-components); tier=2 (workflow:build); effort=8 
+      (lines=355,acs=6)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3879: runme action: Homebrew tap repo + HOMEBREW_TAP_TOKEN secret via gh, token pasted hidden at the operator's terminal (T-3754 option A)

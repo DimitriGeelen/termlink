@@ -12,8 +12,19 @@ tags: []
 components: []
 related_tasks: []
 created: 2026-05-05T09:06:56Z
-last_update: 2026-05-05T09:13:59Z
+last_update: '2026-12-12T18:52:43Z'
 date_finished: 2026-05-05T09:13:59Z
+cost_estimate_proposed:
+  - ts: '2026-12-12T18:52:43Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius:
+      tier: 2
+      effort: 8
+    rationale: blast_radius=? 
+      (no-components-no-fabric-paths-no-derived-UNMEASURED-not-zero); tier=2 
+      (workflow:build); effort=8 (lines=121,acs=7)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-1530: agent edit offset text — edit a chat-arc post

@@ -41,7 +41,7 @@ related_tasks: [T-3357, T-3692, T-3693]
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-11-11T21:46:09Z
-last_update: 2026-11-12T19:37:05Z
+last_update: '2026-12-12T18:52:48Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -69,6 +69,16 @@ bvp_scores_proposed:
       no signal)'
     rubric_sha: e4a00f38e801
     driver_set: product
+cost_estimate_proposed:
+  - ts: '2026-12-12T18:52:48Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 9
+      tier: 2
+      effort: 8
+    rationale: blast_radius=9 (2-fabric-paths, 178-dependents-cross-cutting); 
+      tier=2 (workflow:build); effort=8 (lines=373,acs=7)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3687: arc-011 B-27: activity meter (S1 PTY input counters, S2 turn events and transcript growth, S3 sent/handed-over), conversation signal, status activity

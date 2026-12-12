@@ -2,7 +2,10 @@
 id: T-2210
 name: "G-008 backlog: gather fresh evidence for partial-complete Human ACs"
 description: >
-  For the ~48 partial-complete tasks, run the mechanically-verifiable Human-AC verification steps, capture fresh evidence, and inject timestamped Updates entries so the human can batch-confirm. Does NOT tick Human ACs (sovereignty). Surfaces operator-bound ACs separately. Batch-injection per G-008 pattern.
+  For the ~48 partial-complete tasks, run the mechanically-verifiable Human-AC verification
+  steps, capture fresh evidence, and inject timestamped Updates entries so the human
+  can batch-confirm. Does NOT tick Human ACs (sovereignty). Surfaces operator-bound
+  ACs separately. Batch-injection per G-008 pattern.
 
 status: work-completed
 workflow_type: build
@@ -16,7 +19,7 @@ related_tasks: []
 #                                 # (check-arc-id) blocks save under agent control if it doesn't resolve.
 #                                 # Empty/missing → unassigned (allowed). See CLAUDE.md §Task System.
 created: 2026-06-13T12:37:56Z
-last_update: 2026-06-13T13:54:51Z
+last_update: '2026-12-12T18:52:44Z'
 date_finished: 2026-06-13T13:54:17Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -28,6 +31,16 @@ date_finished: 2026-06-13T13:54:17Z
 #                                 # from bvp_scores: on any driver (M3 v2-delta). Shape: list of timestamped entries.
 # cost_estimate:                  # F8 composite: 0.6×blast_radius + 0.3×tier + 0.1×effort.
 #                                 # Q2 fallback: T-shirt S/M/L/XL mapped to 2/4/6/8 when blast_radius is not yet computable.
+cost_estimate_proposed:
+  - ts: '2026-12-12T18:52:44Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 1
+      tier: 2
+      effort: 7
+    rationale: blast_radius=1 (1-file-ref-derived-T-3189); tier=2 
+      (workflow:build); effort=7 (lines=147,acs=5)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-2210: G-008 backlog: gather fresh evidence for partial-complete Human ACs

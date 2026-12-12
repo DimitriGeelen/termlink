@@ -1,8 +1,16 @@
 ---
 id: T-3561
-name: "Keep TermLink's temp files off the shared 8G /tmp tmpfs (CLAUDE_CODE_TMPDIR + test/guard TMPDIR on disk)"
+name: "Keep TermLink's temp files off the shared 8G /tmp tmpfs (CLAUDE_CODE_TMPDIR
+  + test/guard TMPDIR on disk)"
 description: >
-  2026-10-22/23: /tmp (tmpfs, 8G, shared by every project) hit 100%; this session lost its scratchpad, tool output and a guard-layer result, and pushes failed. TermLink's own users of /tmp: Claude Code task output (CLAUDE_CODE_TMPDIR), cargo test temp dirs, guard-layer and fixture mktemp, dispatch worker dirs (/tmp/tl-dispatch). Proposal: CLAUDE_CODE_TMPDIR and TMPDIR for this project's runs on a disk-backed dir (e.g. /var/tmp/termlink), created by runme; tests that assume TMPDIR is outside every project fixed (two already, T-3552). Measure the remaining /tmp writers first. Changes .claude/settings.json (enforcement baseline).
+  2026-10-22/23: /tmp (tmpfs, 8G, shared by every project) hit 100%; this session
+  lost its scratchpad, tool output and a guard-layer result, and pushes failed. TermLink's
+  own users of /tmp: Claude Code task output (CLAUDE_CODE_TMPDIR), cargo test temp
+  dirs, guard-layer and fixture mktemp, dispatch worker dirs (/tmp/tl-dispatch). Proposal:
+  CLAUDE_CODE_TMPDIR and TMPDIR for this project's runs on a disk-backed dir (e.g.
+  /var/tmp/termlink), created by runme; tests that assume TMPDIR is outside every
+  project fixed (two already, T-3552). Measure the remaining /tmp writers first. Changes
+  .claude/settings.json (enforcement baseline).
 
 status: captured
 workflow_type: build
@@ -38,8 +46,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-10-23T10:08:12Z
-last_update: 2026-10-23T10:08:12Z
-date_finished: null
+last_update: '2026-12-12T18:52:48Z'
+date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -50,6 +58,17 @@ date_finished: null
 #                                 # from bvp_scores: on any driver (M3 v2-delta). Shape: list of timestamped entries.
 # cost_estimate:                  # F8 composite: 0.6×blast_radius + 0.3×tier + 0.1×effort.
 #                                 # Q2 fallback: T-shirt S/M/L/XL mapped to 2/4/6/8 when blast_radius is not yet computable.
+cost_estimate_proposed:
+  - ts: '2026-12-12T18:52:48Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius:
+      tier: 2
+      effort: 8
+    rationale: blast_radius=? 
+      (no-components-no-fabric-paths-no-derived-UNMEASURED-not-zero); tier=2 
+      (workflow:build); effort=8 (lines=313,acs=4)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3561: Keep TermLink's temp files off the shared 8G /tmp tmpfs (CLAUDE_CODE_TMPDIR + test/guard TMPDIR on disk)

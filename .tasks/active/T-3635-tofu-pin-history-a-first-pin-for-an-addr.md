@@ -1,8 +1,14 @@
 ---
 id: T-3635
-name: "TOFU pin history: a first pin for an address seen before without a tofu-clear is a distinct 'pin lost' event (T-3628 consult item 6)"
+name: "TOFU pin history: a first pin for an address seen before without a tofu-clear
+  is a distinct 'pin lost' event (T-3628 consult item 6)"
 description: >
-  T-3628 consultation (docs/reports/T-3628-consult/comparison.md item 6, all three seats): keep pin history / tombstones so that a first pin for an address that was pinned before, with no deliberate tofu-clear in between, is reported as 'pin lost' (distinct from a genuinely new hub), and a different fingerprint there is refused until the operator clears it. T-3628 fixed the cause of the losses; this makes any future loss unmistakable instead of looking like first contact.
+  T-3628 consultation (docs/reports/T-3628-consult/comparison.md item 6, all three
+  seats): keep pin history / tombstones so that a first pin for an address that was
+  pinned before, with no deliberate tofu-clear in between, is reported as 'pin lost'
+  (distinct from a genuinely new hub), and a different fingerprint there is refused
+  until the operator clears it. T-3628 fixed the cause of the losses; this makes any
+  future loss unmistakable instead of looking like first contact.
 
 status: captured
 workflow_type: build
@@ -38,8 +44,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-10-31T22:33:02Z
-last_update: 2026-10-31T22:33:06Z
-date_finished: null
+last_update: '2026-12-12T18:52:48Z'
+date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -50,6 +56,17 @@ date_finished: null
 #                                 # from bvp_scores: on any driver (M3 v2-delta). Shape: list of timestamped entries.
 # cost_estimate:                  # F8 composite: 0.6×blast_radius + 0.3×tier + 0.1×effort.
 #                                 # Q2 fallback: T-shirt S/M/L/XL mapped to 2/4/6/8 when blast_radius is not yet computable.
+cost_estimate_proposed:
+  - ts: '2026-12-12T18:52:48Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius:
+      tier: 2
+      effort: 8
+    rationale: blast_radius=? 
+      (no-components-no-fabric-paths-no-derived-UNMEASURED-not-zero); tier=2 
+      (workflow:build); effort=8 (lines=313,acs=4)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3635: TOFU pin history: a first pin for an address seen before without a tofu-clear is a distinct 'pin lost' event (T-3628 consult item 6)
