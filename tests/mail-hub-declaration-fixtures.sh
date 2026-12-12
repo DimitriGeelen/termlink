@@ -41,6 +41,7 @@ spec FCW-85 "the declaration missing in either place, or the two differing, refu
     what_cannot_be_read_exactly_is_refused \
     an_unreadable_project_file_is_an_error_never_no_declaration \
     both_written_forms_are_read_and_other_keys_are_left_alone \
+    the_literal_output_of_the_framework_writer_is_read \
     a_file_without_the_key_has_no_declaration
 spec FCW-86 "a pin, a dialled address or an answering hub other than the declared one is refused, naming both ids" \
     fcw_86_a_pin_or_a_dialled_address_other_than_the_declared_hub_is_refused \

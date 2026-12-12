@@ -215,7 +215,7 @@ pub fn check_start(
         }
         (Some(d), Some(c)) => (d, c),
     };
-    d2.validate().map_err(|e| format!("sidecar config copy: {e}"))?;
+    // the file's declaration is well-formed (the reader validated it), so a malformed copy can never equal it
     if d1 != *d2 {
         return Err(format!(
             "mail hub declaration and the sidecar config copy differ (declared: {} at {} in {}, config copy: {} at {}); re-home the project or correct the copy through the operator's script, the sidecar does not choose",
@@ -323,6 +323,21 @@ mod tests {
         assert_eq!(parse_project_file(&v6).unwrap(), Some(d(ID, "[2001:db8::1]:9100")));
     }
 
+    /// The literal lines AEF's writer emits (`fw config set-mail-hub`, be.115; reported by AEF on 2026-12-12 from
+    /// a run of the writer, msg dd9f7d6f): a block appended at the end of the file, two-space indent, both values
+    /// double-quoted, LF endings, nothing else.
+    #[test]
+    fn the_literal_output_of_the_framework_writer_is_read() {
+        let aef = "project: x\nCONTEXT_WINDOW: 800000\nmail_hub:\n  id: \"0123456789abcdef\"\n  address: \"192.0.2.1:9100\"\n";
+        assert_eq!(parse_project_file(aef).unwrap(), Some(d(ID, ADDR)));
+        // an id of digits only stays a string because it is quoted
+        let digits = "mail_hub:\n  id: \"0123456789012345\"\n  address: \"192.0.2.1:9100\"\n";
+        assert_eq!(parse_project_file(digits).unwrap(), Some(d("0123456789012345", ADDR)));
+        // replaced in place, with other keys after it
+        let mid = "a: 1\nmail_hub:\n  id: \"0123456789abcdef\"\n  address: \"192.0.2.1:9100\"\n\n# next\nb: 2\n";
+        assert_eq!(parse_project_file(mid).unwrap(), Some(d(ID, ADDR)));
+    }
+
     #[test]
     fn a_file_without_the_key_has_no_declaration() {
         assert_eq!(parse_project_file("project: x\n").unwrap(), None);
@@ -399,9 +414,9 @@ mod tests {
         assert!(e.contains("differ") && e.contains(ID) && e.contains(other), "{e}");
         let e = check_start(Some(&none), Some(&d(ID, "192.0.2.1:9101")), ID, &unix()).unwrap_err();
         assert!(e.contains("differ") && e.contains("192.0.2.1:9101") && e.contains(ADDR), "{e}");
-        // a config copy that is not well-formed is refused as such
+        // a config copy that is not well-formed can never equal the file's (which the reader validated)
         let e = check_start(Some(&none), Some(&d("XYZ", ADDR)), ID, &unix()).unwrap_err();
-        assert!(e.contains("sidecar config copy"), "{e}");
+        assert!(e.contains("differ") && e.contains("XYZ"), "{e}");
         std::fs::remove_dir_all(dir).ok();
     }
 
@@ -434,7 +449,9 @@ mod tests {
         let e = check_start(Some(&dir), Some(&d(ID, ADDR)), ID, &unix()).unwrap_err();
         assert!(e.contains("not a regular file"), "{e}");
         std::fs::write(&p, [0xff, 0xfe, 0x00]).unwrap();
-        assert!(check_start(Some(&p), Some(&d(ID, ADDR)), ID, &unix()).is_err());
+        // not text: the reason says the file could not be read, not that it declares nothing
+        let e = check_start(Some(&p), Some(&d(ID, ADDR)), ID, &unix()).unwrap_err();
+        assert!(e.contains("project file") && !e.contains("declared: none"), "{e}");
         assert_eq!(recorded_status(&dir.join("nowhere"))["check"], "unknown");
         std::fs::remove_dir_all(dir).ok();
     }

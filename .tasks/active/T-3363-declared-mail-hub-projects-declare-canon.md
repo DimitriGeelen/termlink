@@ -28,7 +28,7 @@ depends_on: [T-3366]
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-10-06T10:16:06Z
-last_update: 2026-12-12T11:34:24Z
+last_update: 2026-12-12T11:55:15Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -210,6 +210,33 @@ bash tests/mail-hub-declaration-fixtures.sh
      section exists but is empty/template-only. Use --skip-evolution to bypass
      (logged Tier-2). Non-arc tasks may leave this empty.
 -->
+
+### 2026-12-12 — what the build showed
+- **What changed:** (1) Half of AL-19 was already built in PH-1: every pass of the sender and the receiver asks
+  `hub.version` on the connection the sidecar really uses and holds on another id (status `hub {id, declared,
+  match}`, attention `hub-id-mismatch`). This unit adds what was missing: the reader of the project's file, the
+  comparison with the config copy and with the pinned id, the answering-hub check at START (the PH-1 build started
+  and then moved nothing; AL-19 says no start), and status `mail_hub`.
+  (2) The dependency on AEF (P-46) is activation only, as the task says: the build and its tests need no re-vendor.
+  My hand-back of 2026-12-11 said the unit waits on the re-vendor; that was wrong.
+- **Differences from 06a AL-19 as written (for the operator; D-n):**
+  - **D-1 (where the answering hub is asked):** AL-19 step 2 reads "hub.version at d1.address". The sidecar asks on
+    the connection it posts and pulls on (config `hub`). When that is TCP, the dialled host:port must equal the
+    declared address or the start is refused. When it is the hub host's own socket (every sidecar today), the
+    declared address is not dialled: the id answered on the connection in use is what binds (AL-19 2.3.f (2)). A
+    second connection to the declared address would check a path the sidecar does not send mail over.
+  - **D-2 (switch):** the check runs when the sidecar config names `project_file`; without it the sidecar runs as
+    before and status says `mail_hub.check: off`. AL-19 has no switch; the task's rollback ("reader off by config")
+    and the standing rule that nothing working is switched off ask for one.
+  - **D-3 (reader):** no YAML library in the sidecar. The reader accepts the key in two written forms (a block with
+    two indented keys, or one line with braces), bare or quoted values, and refuses anything else, including the key
+    twice, an unknown sub-key, a tab indent, an escape. A bracketed IPv6 address must be quoted. The literal form
+    AEF's `fw config set-mail-hub` writes (a three-line block, values double-quoted) was reported by AEF from a
+    run of its writer (msg dd9f7d6f, 2026-12-12) and is a fixture of the reader.
+- **Plan impact:** none on the order. Activation is a later operator step and is NOT built here: the provisioning
+  script writing `project_file` and `mail_hub` into each sidecar config, an action in the operator's script, and the
+  key in each project's `.framework.yaml` (written with AEF's verb, which needs the re-vendor to be.115 or later).
+- **Triggered:** nothing new filed; the activation step belongs to this unit's switch-on and to the re-vendor question.
 
 ## Recommendation
 
