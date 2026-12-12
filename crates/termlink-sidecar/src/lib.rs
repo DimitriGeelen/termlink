@@ -31,6 +31,7 @@ pub mod book;
 pub mod tools;
 pub mod activity;
 pub mod liveness;
+pub mod mailhub;
 pub mod lease;
 pub mod forward;
 pub mod election;

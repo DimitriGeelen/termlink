@@ -59,6 +59,8 @@ fn cfg(root: &Path, key_file: PathBuf, key_register: Option<PathBuf>, book: Book
         book,
         main_project: None,
         enc_key_register: None,
+        project_file: None,
+        mail_hub: None,
     }
 }
 

@@ -61,6 +61,14 @@ pub struct Config {
     /// start is refused (FCW-109, FCW-110). Unset: no encryption key; blobs are refused (rollback state).
     #[serde(default)]
     pub enc_key_register: Option<PathBuf>,
+    /// P-11 (T-3363, AL-19, V-7): the project's own file holding its `mail_hub` declaration, normally
+    /// `<project dir>/.framework.yaml`. Set: the declaration, the copy below and `hub_id` must agree or the start
+    /// is refused (FCW-85, FCW-86). Unset: the declaration is not checked (rollback state).
+    #[serde(default)]
+    pub project_file: Option<PathBuf>,
+    /// The sidecar's copy of the project's `mail_hub` declaration; must equal the project file's at start.
+    #[serde(default)]
+    pub mail_hub: Option<crate::mailhub::MailHub>,
 }
 
 fn default_poll_ms() -> u64 {
@@ -193,6 +201,18 @@ pub fn start(cfg: &Config, store_root: &Path, runtime: &Path, home: &Path) -> Re
     let enc_key = crate::enckey::startup(store.dir(), cfg.enc_key_register.as_deref(), production, reg_owner)?;
     crate::enckey::record_status(store.dir(), &crate::enckey::status_view(enc_key.as_ref()))
         .map_err(|e| format!("encryption key status: {e}"))?;
+    // P-11 (AL-19 step 1): the project's declared mail hub, its copy here and the pinned hub id agree, or no start.
+    let declared = crate::mailhub::check_start(cfg.project_file.as_deref(), cfg.mail_hub.as_ref(), &cfg.hub_id, &cfg.hub)?;
+    crate::mailhub::record_status(store.dir(), &crate::mailhub::status_view(cfg.project_file.as_deref(), declared.as_ref()))
+        .map_err(|e| format!("mail hub status: {e}"))?;
+    // AL-19 step 2 at start: the answering hub. Unreachable (FCW-87): start; every pass checks the id before it
+    // posts or pulls, so nothing moves until the declared hub answers. Another id (FCW-86): no start.
+    if let Some(d) = &declared
+        && let Ok(found) = crate::mailhub::answering_hub_id(&cfg.hub, Duration::from_secs(10))
+    {
+        crate::hub_key_pin::observe_hub_id(&store, &cfg.hub_id, found.as_deref());
+        crate::mailhub::refuse_answering(d, found.as_deref())?;
+    }
     if production && cfg.book.is_empty() {
         return Err("production needs an address book (book.peers) naming this project's agents".into());
     }
