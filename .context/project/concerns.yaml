@@ -2736,7 +2736,7 @@ concerns:
     mitigated_impact: 3
   introduced_by: T-3361
   exists_anyway: false
-  mitigation_task: T-3361
+  mitigation_task: T-3938
   created: 2026-12-12
 
 - id: R-004
@@ -2763,7 +2763,7 @@ concerns:
     mitigated_impact: 4
   introduced_by: T-3361
   exists_anyway: true
-  mitigation_task: T-3361
+  mitigation_task: T-3938
   created: 2026-12-12
 
 - id: R-005
@@ -2796,5 +2796,5 @@ concerns:
     mitigated_impact: 3
   introduced_by: T-3361
   exists_anyway: false
-  mitigation_task: T-3361
+  mitigation_task: T-3938
   created: 2026-12-12
