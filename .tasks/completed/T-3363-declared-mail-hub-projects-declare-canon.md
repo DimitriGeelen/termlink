@@ -7,13 +7,13 @@ description: >
   its mail hub by canonical id plus address; clients verify via hub.version hub_id
   (T-3345) and refuse on mismatch.
 
-status: started-work
+status: work-completed
 workflow_type: build
 owner: agent
-horizon: now
+horizon: null
 tags: [arc:arc-011]
 arc_id: arc-011
-components: []
+components: [crates/termlink-sidecar/src/api.rs, crates/termlink-sidecar/src/daemon.rs, crates/termlink-sidecar/src/lib.rs, crates/termlink-sidecar/tests/acceptance.rs, crates/termlink-sidecar/tests/b11_enckey_wiring.rs, crates/termlink-sidecar/tests/b25_mail_waiting_wiring.rs, crates/termlink-sidecar/tests/fc_matrix.rs, crates/termlink-sidecar/tests/hooks_live.rs, crates/termlink-sidecar/tests/hooks_tests.rs, crates/termlink-sidecar/tests/p7_wiring_tests.rs, crates/termlink-sidecar/tests/supervision_tests.rs, crates/termlink-sidecar/tests/t3769_meter_only.rs]
 related_tasks: [T-3344, T-3357, T-3366, T-3724]
 plan_unit: P-11
 depends_on: [T-3366]
@@ -28,8 +28,8 @@ depends_on: [T-3366]
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-10-06T10:16:06Z
-last_update: 2026-12-12T11:55:15Z
-date_finished:
+last_update: 2026-12-12T11:57:51Z
+date_finished: 2026-12-12T11:57:51Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -161,11 +161,11 @@ Unblocks: P-50 (T-3724).
 ## Acceptance Criteria
 
 ### Agent
-- [ ] The sidecar reads the `mail_hub` declaration and verifies the answering hub's id before it runs
-- [ ] Mismatch is refused loudly with a re-home hint and a named reason; no silent local fallback
-- [ ] Restart or cert rotation keeps the id and passes; a new hub id is refused
-- [ ] The spec tagged "B-1; AEF owns the key" passes
-- [ ] The unit's fixture suite exits 0 with a PASS line per listed E-n and its mutant list is all killed (FP 3.1.b)
+- [x] The sidecar reads the `mail_hub` declaration and verifies the answering hub's id before it runs — `mailhub.rs` (reader, start check), wired in `daemon::start`; tests `e38_matching_declaration_runs_and_status_shows_it`, `the_literal_output_of_the_framework_writer_is_read`
+- [x] Mismatch is refused loudly with a re-home hint and a named reason; no silent local fallback — the start returns an error naming both values (`e38_differing_or_missing_declaration_refuses_the_start_naming_both`, `e38_another_hub_at_the_declared_address_gets_no_message_and_status_names_both_ids`); no status socket and nothing posted after a refusal
+- [x] Restart or cert rotation keeps the id and passes; a new hub id is refused — `a_hub_restart_or_a_new_certificate_keeps_the_id_and_the_start_passes` (asserts a new certificate was made), and the two-hub case above
+- [x] The spec tagged "B-1; AEF owns the key" passes — E-38: PASS line of `tests/mail-hub-declaration-fixtures.sh`; its control is the built mutant `fc-14-no-hub-id-check`
+- [x] The unit's fixture suite exits 0 with a PASS line per listed E-n and its mutant list is all killed (FP 3.1.b) — 6 of 6 lines PASS (E-38, E-145, FCW-85, FCW-86, FCW-87, R-54); 30 mutants written: 28 killed at once, M18 mutated a redundant line (removed from the code), M25 killed after one sharper assertion (re-run 2026-12-12)
 
 ## Verification
 
@@ -303,3 +303,16 @@ bash tests/mail-hub-declaration-fixtures.sh
 ### 2026-12-12T11:19:42Z — status-update [task-update-agent]
 - **Change:** status: captured → started-work
 - **Change:** horizon: next → now (auto-sync)
+
+### 2026-12-12T11:57:51Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-a88f2da7
+- **Timestamp:** 2026-12-12T11:59:10Z
+- **Catalogue:** v1.3-seed
+- **Overall:** PASS
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** none

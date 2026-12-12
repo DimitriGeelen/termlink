@@ -8,7 +8,7 @@ description: >
 status: captured
 workflow_type: build
 owner: agent
-horizon: next
+horizon: now
 tags: [arc:arc-011]
 arc_id: arc-011
 components: []
@@ -26,7 +26,7 @@ depends_on: [T-3694, T-3709]
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-10-06T10:15:12Z
-last_update: '2026-12-10T12:03:46Z'
+last_update: 2026-12-11T11:46:40Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -104,6 +104,25 @@ bvp_scores_proposed:
       known incident knowledge as executable controls, incidentally preserving 
       it; no retrieval improvement.)
     rubric_sha: cd2bc95ac9a3
+  - ts: '2026-12-11T11:45:57Z'
+    estimator: bvp-estimator-v1-heuristic
+    scores:
+      AS_DELIVERY_TRUTH: 0
+      AS_FAILURE_SURFACED: 5
+      AS_OPERATOR_SIMPLICITY: 3
+      D1: 0
+      D2: 0
+      D3: 0
+      D4: 0
+      F-TRUST: 0
+      F-SURFACE: 0
+      F-CONV-RECALL: 0
+    rationale: 'AS_DELIVERY_TRUTH=0 (L0: no signal); AS_FAILURE_SURFACED=5 (L5:keyword=standing
+      control); AS_OPERATOR_SIMPLICITY=3 (L3:keyword=rollback,L3:keyword=GP-12); D1=0
+      (no-signal); D2=0 (no-signal); D3=0 (no-signal); D4=0 (no-signal); F-TRUST=0
+      (L0: no signal); F-SURFACE=0 (L0: no signal); F-CONV-RECALL=0 (L0: no signal)'
+    rubric_sha: e4a00f38e801
+    driver_set: product
 ---
 
 # T-3360: Standing tests: OD-18 takeover tests and CAND-3 real-failure controls
@@ -250,3 +269,11 @@ bash tests/arc011-standing-controls-fixtures.sh
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-3360-standing-tests-od-18-takeover-tests-and-.md
 - **Context:** Initial task creation
+
+### 2026-12-11T11:45:55Z — status-update [task-update-agent]
+- **Change:** status: captured → started-work
+- **Change:** horizon: next → now (auto-sync)
+
+### 2026-12-11T11:46:40Z — status-update [task-update-agent]
+- **Change:** status: started-work → captured
+- **Reason:** parked 2026-12-11: its plan dependency P-25 (T-3709, fault injectors) is not built; selected in error before the dependency was checked

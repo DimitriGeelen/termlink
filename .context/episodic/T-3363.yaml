@@ -1,0 +1,104 @@
+# ============================================================================
+# EPISODIC MEMORY - T-3363: Declared mail hub: projects declare canonical hub id, clients verify hub_id and refuse on mismatch (CAND-8)
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-12T11:59:25Z
+# ============================================================================
+
+task_id: T-3363
+task_name: "Declared mail hub: projects declare canonical hub id, clients verify hub_id and refuse on mismatch (CAND-8)"
+workflow_type: build
+enrichment_status: complete  # AC checked + decisions recorded
+
+# Timeline
+created: 2026-10-06T10:16:06Z
+completed: 2026-12-12T11:57:51Z
+duration_days: 67
+updates_count: 3
+first_commit: 2026-12-12T12:34:24+01:00
+last_commit: 2026-12-12T12:55:15+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  P-11 mail-hub declaration — the sidecar reads the project's mail_hub (strict reader, block and brace form), compares it with its config copy and its pinned hub id, asks the answering hub at start, and refuses the start on any difference naming both (AL-19, FCW-85/86/87); check on by project_file in the config, off otherwise; status mail_hub. 9 unit + 6 real-hub tests, fixture suite 6 of 6. fixture with the literal output of AEF's mail_hub writer; a redundant copy validation removed and the unreadable-file reason pinned (mutants M18, M25); what the build showed and three differences from AL-19 recorded
+
+# Key outcomes
+outcomes:
+  - 'The sidecar reads the `mail_hub` declaration and verifies the answering hub''s id before it runs — `mailhub.rs` (reader, start check), wired in `daemon::start`; tests `e38_matching_declaration_runs_and_status_shows_it`, `the_literal_output_of_the_framework_writer_is_read`'
+  - 'Mismatch is refused loudly with a re-home hint and a named reason; no silent local fallback — the start returns an error naming both values (`e38_differing_or_missing_declaration_refuses_the_start_naming_both`, `e38_another_hub_at_the_declared_address_gets_no_message_and_status_names_both_ids`); no status socket and nothing posted after a refusal'
+  - 'Restart or cert rotation keeps the id and passes; a new hub id is refused — `a_hub_restart_or_a_new_certificate_keeps_the_id_and_the_start_passes` (asserts a new certificate was made), and the two-hub case above'
+  - 'The spec tagged "B-1; AEF owns the key" passes — E-38: PASS line of `tests/mail-hub-declaration-fixtures.sh`; its control is the built mutant `fc-14-no-hub-id-check`'
+  - 'The unit''s fixture suite exits 0 with a PASS line per listed E-n and its mutant list is all killed (FP 3.1.b) — 6 of 6 lines PASS (E-38, E-145, FCW-85, FCW-86, FCW-87, R-54); 30 mutants written: 28 killed at once, M18 mutated a redundant line (removed from the code), M25 killed after one sharper assertion (re-run 2026-12-12)'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  - description: 'fixture with the literal output of AEF''s mail_hub writer; a redundant copy validation removed and the unreadable-file reason pinned (mutants M18, M25); what the build showed and three differences from AL-19 recorded'
+    source: git-mined
+  - description: 'P-11 mail-hub declaration — the sidecar reads the project''s mail_hub (strict reader, block and brace form), compares it with its config copy and its pinned hub id, asks the answering hub at start, and refuses the start on any difference naming both (AL-19, FCW-85/86/87); check on by project_file in the config, off otherwise; status mail_hub. 9 unit + 6 real-hub tests, fixture suite 6 of 6'
+    source: git-mined
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  - decision: '2026-11-12 — plan G-0'
+    chose: 'split as proposed in plan 08 v0.3 section 7.1 (approved by the operator 2026-11-12, ruling A with PD-2, recorded in T-3357): this task keeps the PH-2 reader and refusal by the sidecar (unit P-11); every client verifying the hub id and cross-hub mail moved to the new task T-3724 (unit P-50, PH-3).'
+    rationale: 'the sidecar check is useful in PH-2 on one hub; verification by every client needs the PH-3 roster (P-48).'
+    alternatives_rejected: ['one task across two phases (it could not close until PH-3).']
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.tasks/active/T-3361-daily-end-to-end-two-agent-message-canar.md'
+  - '.tasks/active/T-3363-declared-mail-hub-projects-declare-canon.md'
+  - 'crates/termlink-sidecar/src/api.rs'
+  - 'crates/termlink-sidecar/src/daemon.rs'
+  - 'crates/termlink-sidecar/src/lib.rs'
+  - 'crates/termlink-sidecar/src/mailhub.rs'
+  - 'crates/termlink-sidecar/tests/acceptance.rs'
+  - 'crates/termlink-sidecar/tests/b11_enckey_wiring.rs'
+  - 'crates/termlink-sidecar/tests/b25_mail_waiting_wiring.rs'
+  - 'crates/termlink-sidecar/tests/fc_matrix.rs'
+  - 'crates/termlink-sidecar/tests/hooks_live.rs'
+  - 'crates/termlink-sidecar/tests/hooks_tests.rs'
+  - 'crates/termlink-sidecar/tests/p7_wiring_tests.rs'
+  - 'crates/termlink-sidecar/tests/supervision_tests.rs'
+  - 'crates/termlink-sidecar/tests/t3363_mail_hub.rs'
+  - 'crates/termlink-sidecar/tests/t3769_meter_only.rs'
+  - 'tests/mail-hub-declaration-fixtures.sh'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-12-12T12:34:24'
+    action: 'T-3363: P-11 mail-hub declaration — the sidecar reads the project''s mail_hub (strict reader, block and brace form), compares it with its config copy and its pinned hub id, asks the answering hub at start, and refuses the start on any difference naming both (AL-19, FCW-85/86/87); check on by project_file in the config, off otherwise; status mail_hub. 9 unit + 6 real-hub tests, fixture suite 6 of 6'
+  - time: '2026-12-12T12:55:15'
+    action: 'T-3363: fixture with the literal output of AEF''s mail_hub writer; a redundant copy validation removed and the unreadable-file reason pinned (mutants M18, M25); what the build showed and three differences from AL-19 recorded'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 2 commit(s), 96581 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: [arc:arc-011]
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 96581
+  commits: 3
+  files_changed: 22
+  lines_added: 1047
+  lines_removed: 23
+  footprint_refreshed_at: '2026-12-12T11:59:33Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-3363-declared-mail-hub-projects-declare-canon.md
+generated_by: context-agent-hybrid
