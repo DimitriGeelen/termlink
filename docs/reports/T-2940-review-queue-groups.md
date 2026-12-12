@@ -93,6 +93,8 @@ T-2972 (post three replies to the 055 cockpit — 85 days old, likely stale), T-
 | B | Option A: approve the 6 that hold (T-1417, T-1435, T-1695 AC1, T-1795, T-2297, T-3337) via Watchtower; T-1695 AC2 (revoke the PAT) is the operator's; T-1419 recorded as no longer checkable, superseded (operator, 2026-12-12); bug tasks T-4082 (episodic page 500, blocks T-2836) and T-4083 (attach lingers, relates to T-2644); T-1673 waits on group E (brew) | 2026-12-12 |
 | C | Option B: approve T-2014, T-2015, T-2016, T-3139 as superseded, fixed upstream; T-2711 (still present) and T-2723 (confirm upstream handover.sh) sent to AEF over the sidecar, both stay open until AEF answers. AEF answered 2026-12-12 (msg 331dc20c): T-2711 fault confirmed at their HEAD, filed upstream as their T-5765; T-2723 confirmed, upstream handover.sh carries the behaviour | 2026-12-12 |
 | D (part 1) | Option A: approve T-2210, T-2402, T-2409 as overtaken and T-2211, T-2839 on the 2026-12-12 evidence; demo re-run defect tracked as T-4084; T-2385, T-2709, T-2861, T-3371 taken one at a time | 2026-12-12 |
+| D3 T-3371 | Option A: M1-M7 applied to .context/project/objectives.yaml (stale measures corrected; P-1 measure principle in the operator's words); headline and objective texts unchanged | 2026-12-12 |
+| D (T-2861) | checked, holds (fw doctor: supervised by claude-fw) — to Watchtower | 2026-12-12 |
 | D2 T-2709 | Option A: stuck = a claim expired within 15 min or held over 60 s, as built (live 2026-12-12: 1,619 topics, 28 with old expired claims, 1 flagged, current) | 2026-12-12 |
 | D1 T-2385 | Option B: wording approved; the no-heartbeat text (misleading while presence is unfed) added to the scope of T-4081 | 2026-12-12 |
 | E | pending | |
