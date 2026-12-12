@@ -97,4 +97,5 @@ T-2972 (post three replies to the 055 cockpit — 85 days old, likely stale), T-
 | D (T-2861) | checked, holds (fw doctor: supervised by claude-fw) — to Watchtower | 2026-12-12 |
 | D2 T-2709 | Option A: stuck = a claim expired within 15 min or held over 60 s, as built (live 2026-12-12: 1,619 topics, 28 with old expired claims, 1 flagged, current) | 2026-12-12 |
 | D1 T-2385 | Option B: wording approved; the no-heartbeat text (misleading while presence is unfed) added to the scope of T-4081 | 2026-12-12 |
-| E | pending | |
+| E1 T-2972 | Option C: asked 055 over the sidecar which of the three September consults are still open (msg 2fe4cadc, RECEIVED); answer only those, with current content; drafts not sent as they are | 2026-12-12 |
+| E2 T-3754/T-3879 | pending | |
