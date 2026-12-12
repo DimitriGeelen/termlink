@@ -44,7 +44,14 @@
 #   W1_IDENT_DIR, W1_ETC, W1_VARLIB, W1_HUB_RT, W1_BIN, W1_HOME, W1_SUPERVISE,
 #   W1_SUPERVISE_ENV (extra env for the supervise call), W1_ADMIN_LIST,
 #   W1_WAIT_SECS, W1_EXPECT_SUPERVISOR, W1_FOREIGN, W1_BOOK_EXTRA ("name=instance ..."),
-#   W1_CONSUMERS_WAIT.
+#   W1_CONSUMERS_WAIT, W1_MINT, W1_API_RT, W1_SESSION_USER, W1_CLAUDE_PROJECTS, W1_SESSION_WORK.
+#
+# A pair whose sessions run under another account (T-3361, the daily canary pair; operator ruling A,
+#   2026-12-12): W1_SESSION_USER=<account> writes `session_user` and `claude_projects` into each config, so the
+#   sidecar (root) hands its send and status sockets, never the admin socket, to that account. It needs
+#   W1_API_RT, a socket directory of this pair's own (never the hub's runtime dir, which other sidecars share).
+#   W1_SESSION_WORK=<dir> gets a `session/` directory owned by the account. W1_MINT=1 mints a key for an agent id
+#   that has neither a key file nor a register entry (as the other-project mode does).
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -86,6 +93,15 @@ if [ "$FOREIGN" = 1 ] && [ -z "$BOOK_EXTRA" ] && [ -n "$PARTNER" ]; then
     else PARTNER_MISSING=1; fi
 fi
 CONS_WAIT="${W1_CONSUMERS_WAIT:-45}"
+MINT="${W1_MINT:-0}"; [ "$FOREIGN" = 1 ] && MINT=1
+API_RT="${W1_API_RT:-$HUB_RT}"
+SESSION_USER="${W1_SESSION_USER:-}"
+SESSION_WORK="${W1_SESSION_WORK:-}"
+CLAUDE_PROJECTS="${W1_CLAUDE_PROJECTS:-}"
+if [ -n "$SESSION_USER" ] && [ -z "$CLAUDE_PROJECTS" ]; then
+    _h="$(getent passwd "$SESSION_USER" 2>/dev/null | cut -d: -f6)"
+    [ -n "$_h" ] && CLAUDE_PROJECTS="$_h/.claude/projects"
+fi
 WAIT="${W1_WAIT_SECS:-30}"
 EXPECT_SUP="${W1_EXPECT_SUPERVISOR:-systemd}"
 MAGIC="termlink-sidecar-production v1"
@@ -107,7 +123,7 @@ keep_running_on() {
     v=$(sed -n 's/^SIDECAR_KEEP_RUNNING:[[:space:]]*//p' "$PDIR/.framework.yaml" 2>/dev/null | head -1 | tr -d '"'"'"' ' | tr 'A-Z' 'a-z')
     case "$v" in true|on|yes|1) return 0 ;; *) return 1 ;; esac
 }
-status_of() { TERMLINK_SIDECAR_STATUS_SOCKET="$HUB_RT/sidecar/$1.status.sock" "$BIN" sidecar status --json 2>/dev/null; }
+status_of() { TERMLINK_SIDECAR_STATUS_SOCKET="$API_RT/sidecar/$1.status.sock" "$BIN" sidecar status --json 2>/dev/null; }
 in_production() {  # <status json> <agent>
     python3 -c 'import json,sys; d=json.loads(sys.argv[1]); sys.exit(0 if d.get("mode")=="production" and d.get("agent")==sys.argv[2] else 1)' "$1" "$2" 2>/dev/null
 }
@@ -162,9 +178,15 @@ check() {
     hid=$(hub_id)
     [ -n "$hid" ] && echo "  ready      hub $HUB_RT/hub.sock answers with id $hid" || { echo "  NOT READY  hub at $HUB_RT/hub.sock does not answer with an id"; rc=1; }
     if [ "$FOREIGN" = 1 ]; then check_foreign || rc=1; fi
+    if [ -n "$SESSION_USER" ]; then
+        if ! id -u "$SESSION_USER" >/dev/null 2>&1; then echo "  NOT READY  the session account $SESSION_USER does not exist on this host"; rc=1
+        elif [ "$API_RT" = "$HUB_RT" ]; then echo "  NOT READY  a pair with a session account needs a socket directory of its own (W1_API_RT); $HUB_RT is shared with other sidecars"; rc=1
+        elif [ -z "$CLAUDE_PROJECTS" ]; then echo "  NOT READY  cannot tell where $SESSION_USER's Claude Code writes its transcripts (W1_CLAUDE_PROJECTS)"; rc=1
+        else echo "  ready      sessions run as $SESSION_USER; sockets in $API_RT/sidecar; transcripts under $CLAUDE_PROJECTS"; fi
+    fi
     for a in $PAIR; do
         k="$IDENT/$a.key"
-        if [ ! -f "$k" ] && [ "$FOREIGN" = 1 ] && [ ! -e "$ETC/keys/$a.pub" ]; then
+        if [ ! -f "$k" ] && [ "$MINT" = 1 ] && [ ! -e "$ETC/keys/$a.pub" ]; then
             echo "  ready      $a: no key and no register entry yet; the key is minted at provisioning (first use of this agent id)"; continue
         fi
         if [ ! -f "$k" ]; then echo "  NOT READY  $a: key file $k is missing (W1 never mints a key; a key is never re-minted beside a register entry)"; rc=1; continue; fi
@@ -197,11 +219,20 @@ apply() {
     hid=$(hub_id)
     install -d -m 0755 "$ETC" "$ETC/keys" "$ETC/instances" || { bad "cannot create $ETC"; return; }
     install -d -m 0755 "$VARLIB" || { bad "cannot create $VARLIB"; return; }
+    if [ "$API_RT" != "$HUB_RT" ]; then install -d -m 0755 "$API_RT" || { bad "cannot create $API_RT"; return; }; fi
+    if [ -n "$SESSION_USER" ] && [ -n "$SESSION_WORK" ]; then
+        # the sessions' working directory: the account's own; its parent stays root's (the canary writes its
+        # settings files there)
+        if install -d -m 0755 "$SESSION_WORK" && install -d -m 0700 -o "$SESSION_USER" "$SESSION_WORK/session" \
+           && [ "$(stat -c %U "$SESSION_WORK/session" 2>/dev/null)" = "$SESSION_USER" ]; then
+            skip "session directory $SESSION_WORK/session belongs to $SESSION_USER"
+        else bad "cannot create $SESSION_WORK/session for $SESSION_USER"; return; fi
+    fi
     local stamp="${W1_STAMP:-w1-$(date -u +%Y%m%d)}"
     # 1-3: register, instance, store + marker
     for a in $PAIR; do
         k="$IDENT/$a.key"; reg="$ETC/keys/$a.pub"
-        if [ "$FOREIGN" = 1 ] && [ ! -f "$k" ] && [ ! -e "$reg" ]; then
+        if [ "$MINT" = 1 ] && [ ! -f "$k" ] && [ ! -e "$reg" ]; then
             # D-3: first provisioning of this agent id. The resolver creates the key on first use.
             install -d -m 0700 "$IDENT" && TERMLINK_IDENTITY_FILE="$k" "$BIN" identity show --resolve --json >/dev/null 2>&1
             p=""; [ -f "$k" ] && chmod 600 "$k" && p=$(pubkey "$k")
@@ -241,9 +272,9 @@ apply() {
         # rebuilding the config without it would start the sidecar with encryption "not provisioned".
         local encreg=""
         [ -e "$ETC/keys/$a.x25519.pub" ] && encreg="$ETC/keys/$a.x25519.pub"
-        cfg=$(python3 - "$a" "${INST[$a]}" "$HUB_RT/hub.sock" "$hid" "$IDENT/$a.key" "$VARLIB/$a/outbox.sqlite" "$ETC/keys/$a.pub" "$main" "[$roster]" "{$peers}" "$encreg" <<'EOF'
+        cfg=$(python3 - "$a" "${INST[$a]}" "$HUB_RT/hub.sock" "$hid" "$IDENT/$a.key" "$VARLIB/$a/outbox.sqlite" "$ETC/keys/$a.pub" "$main" "[$roster]" "{$peers}" "$encreg" "$SESSION_USER" "$CLAUDE_PROJECTS" <<'EOF'
 import json, sys
-a, inst, sock, hid, key, queue, reg, main, roster, peers, encreg = sys.argv[1:12]
+a, inst, sock, hid, key, queue, reg, main, roster, peers, encreg, session_user, claude_projects = sys.argv[1:14]
 cfg = {
     "agent": a, "instance": inst,
     "hub": {"type": "unix", "path": sock}, "hub_id": hid,
@@ -253,6 +284,10 @@ cfg = {
 }
 if encreg:
     cfg["enc_key_register"] = encreg
+if session_user:
+    # T-3361: the sidecar hands its send and status sockets to this account and reads its transcripts
+    cfg["session_user"] = session_user
+    cfg["claude_projects"] = claude_projects
 print(json.dumps(cfg, indent=2, sort_keys=True))
 EOF
 )
@@ -266,13 +301,13 @@ AGENT=$a
 SIDECAR_CONFIG=$ETC/$a.json
 SIDECAR_BIN=$BIN
 TERMLINK_SIDECAR_STORE=$VARLIB/$a
-TERMLINK_RUNTIME_DIR=$HUB_RT
+TERMLINK_RUNTIME_DIR=$API_RT
 HOME=$SHOME
 TERMLINK_MAIN_PROJECT=$PROJECT
 " "$a settings"
     done
     # 6: admin-socket list (the fleet kill switch and the alerts read it)
-    local list="" ; for a in $PAIR; do list="$list$HUB_RT/sidecar/$a.admin.sock
+    local list="" ; for a in $PAIR; do list="$list$API_RT/sidecar/$a.admin.sock
 "; done
     write_if_changed "$ADMIN_LIST" 0644 "$list" "admin-socket list"
     # 7: the project setting (P7-3 B)

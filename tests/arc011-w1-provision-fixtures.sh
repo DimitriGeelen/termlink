@@ -23,6 +23,9 @@ case "$*" in
     "identity show --resolve --no-create --json")
         [ -f "$TERMLINK_IDENTITY_FILE" ] || { echo '{"ok":false}'; exit 3; }
         echo "{\"public_key_hex\":\"$(sha256sum < "$TERMLINK_IDENTITY_FILE" | cut -c1-64)\"}" ;;
+    "identity show --resolve --json")
+        [ -f "$TERMLINK_IDENTITY_FILE" ] || echo "minted-$(basename "$TERMLINK_IDENTITY_FILE")" > "$TERMLINK_IDENTITY_FILE"
+        echo "{\"public_key_hex\":\"$(sha256sum < "$TERMLINK_IDENTITY_FILE" | cut -c1-64)\"}" ;;
     "sidecar") echo "usage: termlink sidecar hub-id --hub-socket <path>" >&2; exit 2 ;;
     "sidecar hub-id --hub-socket "*) [ -e "$FAKE_NO_HUB" ] && exit 2; echo feedfacefeedface ;;
     "sidecar status --json")
@@ -121,6 +124,34 @@ check "8a the pair's books gain the other projects' sidecars; the partner of the
 check "8b both sidecars are restarted to load the changed book" 'grep -qx "stop 010-termlink--claude-termlink" "$T/calls" && grep -qx "stop 010-termlink--claude-termlink-alt" "$T/calls"'
 : > "$T/calls"; out=$(W1_BOOK_EXTRA="claude-117=claude-117.w1-x other-a=other-a.i" bash "$SUT" --apply 2>&1); rc=$?
 check "8c a second apply with the same peers changes nothing and restarts nothing" '[ $rc = 0 ] && ! grep -q "written and verified" <<< "$out" && ! grep -q "^stop " "$T/calls"'
+
+# 9 T-3361 (operator ruling A, 2026-12-12): a pair whose sessions run under another account (the canary pair)
+ME="$(id -un)"
+mkdir -p "$T/cproj/.context/working"; echo "project_name: termlink-canary" > "$T/cproj/.framework.yaml"
+canary() { W1_PROJECT=termlink-canary W1_PROJECT_DIR="$T/cproj" W1_PAIR="fx-canary-a fx-canary-b" W1_MAIN=fx-canary-a W1_MINT=1 \
+    W1_API_RT="$T/crt" W1_SESSION_USER="$ME" W1_CLAUDE_PROJECTS="$T/home-su/.claude/projects" W1_SESSION_WORK="$T/cwork" "$@" bash "$SUT" "${MODE:---apply}" 2>&1; }
+out=$(MODE=--check canary); rc=$?
+check "9a ready: names the session account, the pair's own socket directory and the transcript root; keys are minted at provisioning" \
+    '[ $rc = 0 ] && grep -q "sessions run as $ME; sockets in $T/crt/sidecar; transcripts under $T/home-su/.claude/projects" <<< "$out" && [ "$(grep -c "the key is minted at provisioning" <<< "$out")" = 2 ]'
+out=$(MODE=--check canary env W1_API_RT="$T/rt"); rc=$?
+check "9b a session account on the shared runtime dir is NOT READY" '[ $rc = 1 ] && grep -q "needs a socket directory of its own" <<< "$out"'
+out=$(MODE=--check canary env W1_SESSION_USER=no-such-account-t3361); rc=$?
+check "9c a session account that does not exist is NOT READY" '[ $rc = 1 ] && grep -q "session account no-such-account-t3361 does not exist" <<< "$out"'
+out=$(MODE=--check W1_PROJECT=termlink-canary W1_PROJECT_DIR="$T/cproj" W1_PAIR="fx-canary-a fx-canary-b" bash "$SUT" --check 2>&1); rc=$?
+check "9d without W1_MINT a pair without keys stays NOT READY (the W1 rule is unchanged)" '[ $rc = 1 ] && grep -q "W1 never mints a key" <<< "$out"'
+: > "$T/calls"; out=$(canary); rc=$?
+check "9e apply succeeds: keys minted, both sidecars started and verified on the pair's own status sockets" \
+    '[ $rc = 0 ] && ! grep -q FAILED <<< "$out" && [ "$(grep -c "key minted" <<< "$out")" = 2 ] && [ "$(grep -c "running in production mode" <<< "$out")" = 2 ]'
+check "9f each config names the session account and its transcript root; the book and roster name only the other canary agent" \
+    'python3 -c "import json,sys; c=json.load(open(\"$T/etc/fx-canary-a.json\")); sys.exit(0 if c[\"session_user\"]==\"$ME\" and c[\"claude_projects\"]==\"$T/home-su/.claude/projects\" and list(c[\"book\"][\"peers\"])==[\"fx-canary-b\"] and len(c[\"roster\"])==1 and c[\"roster\"][0].startswith(\"fx-canary-b=\") else 1)"'
+check "9g the settings files point at the pair's own socket directory, and the admin list names its admin sockets" \
+    'grep -qx "TERMLINK_RUNTIME_DIR=$T/crt" "$T/etc/termlink-canary--fx-canary-b.env" && grep -qx "$T/crt/sidecar/fx-canary-a.admin.sock" "$T/cproj/.context/working/sidecar-admin-sockets.list"'
+check "9h the session directory exists, belongs to the session account, and only that account may enter it" \
+    '[ "$(stat -c "%U %a" "$T/cwork/session")" = "$ME 700" ] && [ "$(stat -c %a "$T/cwork")" = 755 ]'
+check "9i the W1 pair's own configs are untouched by the canary pair (no session account there)" \
+    'python3 -c "import json,sys; sys.exit(0 if \"session_user\" not in json.load(open(\"$T/etc/claude-termlink.json\")) else 1)" && grep -qx "TERMLINK_RUNTIME_DIR=$T/rt" "$T/etc/010-termlink--claude-termlink.env"'
+: > "$T/calls"; out=$(canary); rc=$?
+check "9j a second apply mints nothing, writes nothing and restarts nothing" '[ $rc = 0 ] && ! grep -q "key minted\|written and verified" <<< "$out" && ! grep -q "^stop " "$T/calls"'
 
 echo "---"
 echo "arc011-w1-provision fixtures: $PASS passed, $FAIL failed"

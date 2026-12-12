@@ -212,6 +212,24 @@ fn err(code: &str, msg: &str, hint: &str) -> Value {
 /// Peer uid of a connected unix socket: `SO_PEERCRED` on Linux, `LOCAL_PEERCRED` on
 /// macOS, through the session crate's one implementation (T-3763: the Linux-only
 /// `libc::ucred` here never compiled on macOS, unseen while the macOS job was dead).
+/// For a sidecar with a session user: is its socket directory already used by a sidecar that does not hand its
+/// sockets to the same group? Returns what was found (the socket's file name). A send socket whose group is the
+/// session user's belongs to a sidecar of the same kind; any other send socket does not.
+fn foreign_socket_dir_owner(dir: &Path, gid: u32) -> Option<String> {
+    use std::os::unix::fs::MetadataExt;
+    for e in fs::read_dir(dir).ok()?.flatten() {
+        let name = e.file_name().to_string_lossy().into_owned();
+        if !name.ends_with(".send.sock") {
+            continue;
+        }
+        match e.metadata() {
+            Ok(m) if m.gid() == gid => {}
+            _ => return Some(name),
+        }
+    }
+    None
+}
+
 /// Who may use a scope's socket: the owner every scope; the session user (T-3361) the send and status scopes only.
 pub fn peer_allowed(scope: Scope, peer: u32, owner_uid: u32, session_user: Option<(u32, u32)>) -> bool {
     peer == owner_uid || (scope != Scope::Admin && session_user.is_some_and(|(uid, _)| uid == peer))
@@ -250,6 +268,15 @@ impl Api {
         // write), so its sessions reach the two sockets handed to them; without one it stays the owner's alone.
         match cfg.session_user {
             Some((_, gid)) => {
+                // The directory is opened to the session user's group, so it must hold this account's sidecars
+                // only: a directory shared with a sidecar that has no session user (or another one) is refused,
+                // never opened (and that sidecar's next start would close it again).
+                if let Some(other) = foreign_socket_dir_owner(&dir, gid) {
+                    return Err(io::Error::new(
+                        io::ErrorKind::PermissionDenied,
+                        format!("session_user needs a socket directory of its own: {} is used by {other}; give this sidecar its own TERMLINK_RUNTIME_DIR", dir.display()),
+                    ));
+                }
                 std::os::unix::fs::chown(&dir, None, Some(gid))?;
                 fs::set_permissions(&dir, fs::Permissions::from_mode(0o750))?;
             }

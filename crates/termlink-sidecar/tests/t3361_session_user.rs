@@ -183,3 +183,30 @@ fn live_control_without_a_session_user_another_account_reaches_nothing() {
     assert_eq!(v["code"], "peer-refused", "{v}");
     drop(running);
 }
+
+#[test]
+fn live_a_socket_directory_shared_with_another_sidecar_is_refused_not_opened() {
+    if !is_root() {
+        println!("NOT RUN live_a_socket_directory_shared_with_another_sidecar_is_refused_not_opened: needs root (another account's group)");
+        return;
+    }
+    let _s = serial();
+    let e = Estate::create().unwrap();
+    // a sidecar without a session user runs here first
+    let first = daemon::start(&cfg(&e, None), &e.store_root(), &e.runtime_dir(), &e.home()).unwrap();
+    let dir = e.runtime_dir().join("sidecar");
+    // a second sidecar WITH a session user is pointed at the same directory
+    let mut c = cfg(&e, Some(OTHER));
+    c.agent = "fx-su2".into();
+    c.instance = "fx-su2.w1-test".into();
+    c.key_file = e.root().join("keys").join("su2.key");
+    c.queue_path = e.root().join("outbox2.sqlite");
+    let err = match daemon::start(&c, &e.store_root(), &e.runtime_dir(), &e.home()) {
+        Ok(_) => panic!("a shared socket directory was opened"),
+        Err(err) => err,
+    };
+    assert!(err.contains("socket directory of its own") && err.contains("fx-su.send.sock"), "{err}");
+    let md = fs::metadata(&dir).unwrap();
+    assert_eq!((md.gid(), md.permissions().mode() & 0o7777), (0, 0o700), "the shared directory was changed");
+    drop(first);
+}
