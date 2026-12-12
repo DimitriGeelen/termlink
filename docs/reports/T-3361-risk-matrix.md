@@ -84,8 +84,9 @@ process since action 28. It is listed so the picture is complete.
 | 3.4 | provider-host | none | 1 | 2 | 2 | 1 × 2 | 2 |
 | 3.5 | intruder | edits the canary log to look fresh | 1 | 3 | 3 | 1 × 3 | 3 |
 
-Row 3.3 is the known limit of any canary and is already recorded in the threat model (13.3.b) as accepted residual
-RR; it is not made worse by this change, and the canary's own scope line says it.
+Row 3.3 is the known limit of any canary, recorded in the threat model (13.3.b) as an accepted residual. The hazard
+(an outsider dropping mail selectively) exists whether or not a canary runs; the belief in a green canary is new
+with this change, so the row counts as INTRODUCED (reviewer finding, 2026-12-12). The canary's scope line says it.
 
 ### Risk 4 — the canary identities are used to send mail to real agents
 
@@ -105,13 +106,21 @@ the mitigations are part of what this task builds.
 
 **For the operator (risk acceptance only):** after mitigation, two rows stay at 6 or more.
 
-- Row 2.5 (score 8): exists in the baseline, not introduced.
-- Row 3.3 (score 6): the general limit of a canary, already in the threat model as a residual; not introduced by
-  this change, but a canary is what one might wrongly trust against it.
+- Row 3.3 (score 6): INTRODUCED. The canary is what one might wrongly trust against selective loss; it is the
+  accepted residual of any canary (threat model 13.3.b), not made worse in kind. It needs the operator's acceptance
+  as an introduced residual.
+- Row 2.5 (score 8): exists in the baseline (the token has been readable by any `testdev` process since action
+  28), not introduced.
 
-No INTRODUCED risk stays at 6 or more after mitigation, and no risk is at 15 or more.
+One INTRODUCED row (3.3, score 6) stays at 6 or more after mitigation; no risk is at 15 or more.
 
 ## Review
 
-Independent review of the scores and the actor split: see the task file (`fw reviewer judge` result, or "not run"
-with the reason).
+Independent review 2026-12-12 (`fw reviewer judge T-3938`, dispatch judge-t-3938-r3-27ef471dcca2, verdict
+V-20261212-212f64ed): **amber**. All scores checked and none off by a band; no missing risk in the three named areas.
+One finding: row 3.3 was called "not introduced" although its risk is marked NEW; applied above (row 3.3 is now
+INTRODUCED and listed for the operator's acceptance). Evidence:
+`.context/reviews/evidence/T-3938/AC1-judge-t-3938-r3-27ef471dcca2.md`.
+
+The matrix assumes sessions that run as `testdev`. If the estate the operator chooses runs the sessions as root,
+risk 1 is re-scored before anything is installed.
