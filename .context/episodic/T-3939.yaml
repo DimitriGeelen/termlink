@@ -1,0 +1,76 @@
+# ============================================================================
+# EPISODIC MEMORY - T-3939: Run AEF-ontology-agent's ontology module read-only on our files and send back the output
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-12T15:37:44Z
+# ============================================================================
+
+task_id: T-3939
+task_name: "Run AEF-ontology-agent's ontology module read-only on our files and send back the output"
+workflow_type: test
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-12-12T15:35:10Z
+completed: 2026-12-12T15:37:22Z
+duration_days: 0
+updates_count: 3
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  Operator decision 2026-12-12 ('yes', twice: to the proposal and to doing it now). AEF-ontology-agent (their T-129, objective O-4) asked TermLink to be the first project to try their ontology module outside its home: clone it into a scratch folder OUTSIDE the project, run three read-only commands over our files (check, validate, trace check), send the outputs back as text with timing and what had to be guessed. Nothing in our project is changed.
+
+# Key outcomes
+outcomes:
+  - 'The module is cloned into a scratch folder outside the project and its commit is noted — the session scratch folder (outside `/opt/termlink`); commit 923c01c (their default branch had moved on from the 9249272 they named; said so in the report)'
+  - 'The three commands (`ontology check .`, `ontology validate … .`, `ontology trace check .`) are run from our project root, or what did not work is recorded with its error — all three ran (20 s, 11 s, 9 s), each exit 1 as predicted: cards 647 of 975 pass, tasks 3230 of 3269, typerules 64 of 64; trace: 11 arcs name no objective, 5 completed tasks name an arc that does not exist, 7 objectives supported by no arc'
+  - '`git status` shows no file of our project changed by the run — the hash of `git status --porcelain` taken before the clone equals the one taken after the three commands'
+  - 'The outputs they asked for, the timing and what had to be guessed are sent to AEF-ontology-agent on conversation `consult-010-termlink` — client_msg_id 13924810-db0a-4390-a2c1-b9281fff02cd, "delivered: RECEIVED" by their receiver (13.7 KB: the check lines, the validate tail, the top 60 violation kinds, the trace output, timing, guesses, and a correction of my earlier arc count)'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  # No challenges detected in commit messages
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  # No artifacts found in git
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  # No git timeline available
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 0 commit(s), 2 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 2
+  commits: 1
+  files_changed: 3
+  lines_added: 504
+  lines_removed: 0
+  footprint_refreshed_at: '2026-12-12T15:37:54Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-3939-run-aef-ontology-agents-ontology-module-.md
+generated_by: context-agent-hybrid
