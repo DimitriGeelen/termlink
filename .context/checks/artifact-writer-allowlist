@@ -17,3 +17,9 @@ crates/termlink-cli/src/commands/artifact.rs::cmd_artifact_put::send-artifact   
 crates/termlink-cli/src/commands/artifact.rs::cmd_artifact_put::artifact-put-rpc      # the name in a timeout message, not a write
 crates/termlink-cli/src/commands/remote.rs::cmd_remote_send_file_inner::send-artifact # `termlink remote send-file` (found by this check, 2026-10-17)
 crates/termlink-mcp/src/tools.rs::termlink_file_send::send-artifact                   # MCP termlink_file_send
+
+# arc-011 P-22 (T-3614, 2026-12-11): put to ANOTHER hub. Both go through the attachment encryption wrapper
+# (TLBLOB v1, sealed to the recipient's register key); the command refuses a put without --encrypt-to
+# (DR-5 A, O-1 A: "cross-hub artifact put only encrypted"). The hub stores ciphertext only. Not plain writers.
+crates/termlink-session/src/artifact.rs::put_wrapped_object_via_client::artifact-put-rpc  # wrapped (encrypted) chunks only; takes a wrapper, never a plain file
+crates/termlink-cli/src/commands/artifact.rs::cmd_artifact_put_remote::artifact-put-rpc   # `termlink artifact put --hub … --encrypt-to …`; capability lookup and the wrapped put
