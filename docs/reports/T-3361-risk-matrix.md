@@ -2,7 +2,7 @@
 
 ## Header
 
-- **Change:** a daily cron job, run as the unprivileged account `testdev` on .107, sends one message between two new
+- **Change:** a daily cron job on .107 sends one message between two new
   production sidecars (`testdev-canary-a`, `testdev-canary-b`) on the real hub and starts real Claude Code sessions
   (headless, `claude -p`) under `testdev`'s stored login to receive and answer it (arc-011 plan unit P-29, B-19, E-78).
 - **Baseline:** the state today: `testdev` exists with its own Claude login and a stored long-lived token (operator
@@ -15,7 +15,11 @@
 
 ## The change as designed (what the scores below assume)
 
-1. The job runs once a day under `flock`, as `testdev`, never as root. A second start while one runs exits at once.
+1. The cron line runs once a day as root, like every canary on this host, under `flock`; a second start while
+   one runs exits at once. The script itself only sends, reads status and reads the receiver's transcript. The
+   sessions it starts run as `testdev` (through `su - testdev -c`), never as root. (Corrected 2026-12-12 after the
+   operator's ruling A on the estate: the first draft said the whole job runs as `testdev`. The sidecars run as
+   root and hand their send and status sockets, not the admin socket, to `testdev`.)
 2. It starts at most **two** sessions per run (the control and the probe), each with a hard time limit, a fixed
    prompt written in the script, `--setting-sources ""`, an empty working directory owned by `testdev`, and an
    allow-list of exactly two commands (`termlink sidecar reply …` and one harmless read).

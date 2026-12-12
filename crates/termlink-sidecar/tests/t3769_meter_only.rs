@@ -68,6 +68,7 @@ fn config(e: &Estate, who: &str, name: &str, inst: &str, hub_id: &str, main_proj
         enc_key_register: None,
         project_file: None,
         mail_hub: None,
+        session_user: None,
     }
 }
 

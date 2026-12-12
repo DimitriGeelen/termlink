@@ -55,6 +55,7 @@ fn start(e: &Estate, env: &[(&str, &str)]) -> (Proc, PathBuf) {
         enc_key_register: None,
         project_file: None,
         mail_hub: None,
+        session_user: None,
     };
     let path = e.root().join("sidecar-a.json");
     std::fs::write(&path, serde_json::to_string(&cfg).unwrap()).unwrap();

@@ -69,6 +69,12 @@ pub struct Config {
     /// The sidecar's copy of the project's `mail_hub` declaration; must equal the project file's at start.
     #[serde(default)]
     pub mail_hub: Option<crate::mailhub::MailHub>,
+    /// T-3361 (operator ruling A, 2026-12-12): the account whose sessions use this sidecar, when that is not the
+    /// account the sidecar runs as (the canary pair: sidecar as root, sessions as `testdev`). Its sessions may use
+    /// the send and status sockets; the admin socket stays the sidecar owner's. Unset: only the owner, as before.
+    /// An account that does not exist is a refused start.
+    #[serde(default)]
+    pub session_user: Option<String>,
 }
 
 fn default_poll_ms() -> u64 {
@@ -294,6 +300,9 @@ pub fn start(cfg: &Config, store_root: &Path, runtime: &Path, home: &Path) -> Re
     let mut api_cfg = ApiConfig::new(&cfg.agent, runtime);
     api_cfg.liveness = liveness_monitor.is_some().then(|| (liveness_shared.clone(), every_ms));
     api_cfg.hub_id = Some(cfg.hub_id.clone());
+    if let Some(u) = &cfg.session_user {
+        api_cfg.session_user = Some(crate::api::lookup_user(u).map_err(|e| format!("session_user: {e}"))?);
+    }
     api_cfg.sender = Some(sender.clone());
     api_cfg.deliverer = Some(deliverer.clone());
     api_cfg.meter = Some(meter.clone());

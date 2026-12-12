@@ -27,7 +27,7 @@ depends_on: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-10-06T10:15:30Z
-last_update: 2026-12-12T12:10:44Z
+last_update: 2026-12-12T12:46:29Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -255,6 +255,18 @@ bash tests/message-canary-fixtures.sh
 
 ## Decisions
 
+### 2026-12-12 — on which estate the canary runs (operator ruling)
+- **Asked:** the design's estate (sidecars owned by `testdev` on the real hub, 05 3.4.a) cannot be built today (see
+  Evolution). Options put to the operator: A root sidecars like every sidecar on this host, reaching the real hub,
+  with a small code change that lets a sidecar hand its send and status sockets (not the admin socket) to one named
+  user; the daily sessions run as `testdev` with its own token; differs from the design in that the store is
+  root-owned. B everything as root (sessions with the operator's login; worse risk matrix). C wait for phase 3
+  (authenticated network path for a sidecar); the 14 canary days cannot start. D a separate canary hub owned by
+  `testdev` (not the real hub; a second hub on the host).
+- **Operator's answer, verbatim:** "A"
+- **Chose:** A.
+- **Rejected:** B (unattended root sessions), C (no canary in phase 2), D (does not prove the real hub).
+
 ### 2026-12-12 — which canary gives up its slot (operator ruling, guard cap DP-3)
 - **Asked:** the cap is full (34 canary cron jobs); which canary gives up its slot for the daily two-agent canary?
   Options put to the operator: A merge the two charter canaries (charter-drift, charter-sentence-drift) into one cron
@@ -305,4 +317,10 @@ bash tests/message-canary-fixtures.sh
 - **Change:** status: started-work → captured
 
 ### 2026-12-12T11:59:54Z — status-update [task-update-agent]
+- **Change:** status: captured → started-work
+
+### 2026-12-12T12:11:34Z — status-update [task-update-agent]
+- **Change:** status: started-work → captured
+
+### 2026-12-12T12:27:34Z — status-update [task-update-agent]
 - **Change:** status: captured → started-work

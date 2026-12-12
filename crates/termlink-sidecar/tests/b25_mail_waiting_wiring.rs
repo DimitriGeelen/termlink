@@ -53,6 +53,7 @@ fn e28_wired_status_shows_mail_waiting_and_one_attention_entry_per_episode() {
         enc_key_register: None,
         project_file: None,
         mail_hub: None,
+        session_user: None,
     };
     let running = daemon::start(&cfg(Some("p-mw")), &e.store_root(), &e.runtime_dir(), &e.home()).unwrap();
     let mw = running.mail_waiting.clone().expect("a main project gives a waiting-mail runner");

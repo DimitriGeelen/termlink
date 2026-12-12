@@ -121,6 +121,10 @@ pub struct ApiConfig {
     pub runtime: PathBuf,
     /// Uid allowed to connect. Defaults to the effective uid of this process.
     pub owner_uid: u32,
+    /// T-3361 (operator ruling A, 2026-12-12): the account whose sessions use this sidecar when it is not the
+    /// sidecar's own, as `(uid, gid)`. That uid may connect to the send and status sockets, never to the admin
+    /// socket; the two socket files are handed to it and the socket directory is opened to its group.
+    pub session_user: Option<(u32, u32)>,
     /// Declared hub id (FX-2); `status` names it, or says none is configured.
     pub hub_id: Option<String>,
     /// The send path (B6). Without it `send` is refused as not configured.
@@ -159,6 +163,7 @@ impl ApiConfig {
             runtime: runtime.to_path_buf(),
             // SAFETY: geteuid has no preconditions.
             owner_uid: unsafe { libc::geteuid() },
+            session_user: None,
             hub_id: None,
             sender: None,
             deliverer: None,
@@ -207,6 +212,25 @@ fn err(code: &str, msg: &str, hint: &str) -> Value {
 /// Peer uid of a connected unix socket: `SO_PEERCRED` on Linux, `LOCAL_PEERCRED` on
 /// macOS, through the session crate's one implementation (T-3763: the Linux-only
 /// `libc::ucred` here never compiled on macOS, unseen while the macOS job was dead).
+/// Who may use a scope's socket: the owner every scope; the session user (T-3361) the send and status scopes only.
+pub fn peer_allowed(scope: Scope, peer: u32, owner_uid: u32, session_user: Option<(u32, u32)>) -> bool {
+    peer == owner_uid || (scope != Scope::Admin && session_user.is_some_and(|(uid, _)| uid == peer))
+}
+
+/// Resolve an account name to `(uid, gid)` (`getpwnam_r`). `Err` names the account.
+pub fn lookup_user(name: &str) -> Result<(u32, u32), String> {
+    let c = std::ffi::CString::new(name).map_err(|_| format!("account name {name:?} holds a NUL byte"))?;
+    let mut pwd: libc::passwd = unsafe { std::mem::zeroed() };
+    let mut buf = vec![0u8; 16 * 1024];
+    let mut out: *mut libc::passwd = std::ptr::null_mut();
+    // SAFETY: every pointer is valid for the call; `buf` outlives the use of `pwd`.
+    let rc = unsafe { libc::getpwnam_r(c.as_ptr(), &mut pwd, buf.as_mut_ptr().cast(), buf.len(), &mut out) };
+    if rc != 0 || out.is_null() {
+        return Err(format!("account {name:?} does not exist on this host"));
+    }
+    Ok((pwd.pw_uid, pwd.pw_gid))
+}
+
 pub fn peer_uid(s: &UnixStream) -> io::Result<u32> {
     termlink_session::auth::PeerCredentials::from_raw_fd(s.as_raw_fd()).map(|c| c.uid)
 }
@@ -222,7 +246,15 @@ impl Api {
         }
         let dir = cfg.runtime.join("sidecar");
         fs::DirBuilder::new().recursive(true).mode(0o700).create(&dir)?;
-        fs::set_permissions(&dir, fs::Permissions::from_mode(0o700))?;
+        // T-3361: with a session user the directory is opened to that account's group (search and list, no
+        // write), so its sessions reach the two sockets handed to them; without one it stays the owner's alone.
+        match cfg.session_user {
+            Some((_, gid)) => {
+                std::os::unix::fs::chown(&dir, None, Some(gid))?;
+                fs::set_permissions(&dir, fs::Permissions::from_mode(0o750))?;
+            }
+            None => fs::set_permissions(&dir, fs::Permissions::from_mode(0o700))?,
+        }
         let shared = Arc::new(Shared { cfg, store });
         let stop = Arc::new(AtomicBool::new(false));
         let mut threads = vec![];
@@ -233,6 +265,11 @@ impl Api {
             let _ = fs::remove_file(&path);
             let l = UnixListener::bind(&path)?;
             fs::set_permissions(&path, fs::Permissions::from_mode(0o600))?;
+            if scope != Scope::Admin
+                && let Some((uid, gid)) = shared.cfg.session_user
+            {
+                std::os::unix::fs::chown(&path, Some(uid), Some(gid))?;
+            }
             l.set_nonblocking(true)?;
             paths.insert(scope, path);
             let (sh, st) = (shared.clone(), stop.clone());
@@ -294,7 +331,7 @@ fn serve(s: UnixStream, scope: Scope, sh: &Shared) -> io::Result<()> {
     s.set_read_timeout(Some(Duration::from_secs(5)))?;
     let mut w = s.try_clone()?;
     match peer_uid(&s) {
-        Ok(uid) if uid == sh.cfg.owner_uid => {}
+        Ok(uid) if peer_allowed(scope, uid, sh.cfg.owner_uid, sh.cfg.session_user) => {}
         Ok(uid) => {
             let e = err(
                 "peer-refused",

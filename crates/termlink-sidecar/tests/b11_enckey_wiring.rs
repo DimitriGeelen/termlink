@@ -39,6 +39,7 @@ fn cfg(e: &Estate, reg: Option<PathBuf>) -> Config {
         enc_key_register: reg,
         project_file: None,
         mail_hub: None,
+        session_user: None,
     }
 }
 
@@ -118,6 +119,7 @@ fn e168_production_register_not_root_owned_refuses_start() {
         enc_key_register: Some(reg),
         project_file: None,
         mail_hub: None,
+        session_user: None,
     };
     let err = match daemon::start(&c, &root, &root, &root) {
         Ok(_) => panic!("a non-root register was accepted in production"),

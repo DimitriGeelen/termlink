@@ -63,6 +63,7 @@ fn cfg(e: &Estate, project_file: Option<PathBuf>, copy: Option<MailHub>) -> Conf
         enc_key_register: None,
         project_file,
         mail_hub: copy,
+        session_user: None,
     }
 }
 
