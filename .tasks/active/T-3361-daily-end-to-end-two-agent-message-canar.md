@@ -6,10 +6,10 @@ description: >
   transcript) and REPLIED against the stuck deadlines; failures become escalation
   entries in main's needs-attention list.
 
-status: captured
+status: started-work
 workflow_type: build
 owner: agent
-horizon: next
+horizon: now
 tags: [arc:arc-011]
 arc_id: arc-011
 components: []
@@ -27,7 +27,7 @@ depends_on: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-10-06T10:15:30Z
-last_update: '2026-12-10T12:03:41Z'
+last_update: 2026-12-12T11:19:34Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -106,6 +106,26 @@ bvp_scores_proposed:
       retrievable knowledge artefact; canary log is operational signal, not reusable
       memory.)'
     rubric_sha: cd2bc95ac9a3
+  - ts: '2026-12-12T11:19:31Z'
+    estimator: bvp-estimator-v1-heuristic
+    scores:
+      AS_DELIVERY_TRUTH: 3
+      AS_FAILURE_SURFACED: 5
+      AS_OPERATOR_SIMPLICITY: 5
+      D1: 0
+      D2: 3
+      D3: 0
+      D4: 0
+      F-TRUST: 0
+      F-SURFACE: 0
+      F-CONV-RECALL: 0
+    rationale: 'AS_DELIVERY_TRUTH=3 (L3:keyword=HANDED_OVER); AS_FAILURE_SURFACED=5
+      (L3:keyword=needs-attention,L5:keyword=escalat); AS_OPERATOR_SIMPLICITY=5 (L3:keyword=rollback,L5:keyword=runme
+      action); D1=0 (no-signal); D2=3 (body:component-silent-failure); D3=0 (no-signal);
+      D4=0 (no-signal); F-TRUST=0 (L0: no signal); F-SURFACE=0 (L0: no signal); F-CONV-RECALL=0
+      (L0: no signal)'
+    rubric_sha: e4a00f38e801
+    driver_set: product
 ---
 
 # T-3361: Daily end-to-end two-agent message canary with needs-attention landing (OD-14)
@@ -220,6 +240,17 @@ bash tests/message-canary-fixtures.sh
 
 ## Decisions
 
+### 2026-12-12 — which canary gives up its slot (operator ruling, guard cap DP-3)
+- **Asked:** the cap is full (34 canary cron jobs); which canary gives up its slot for the daily two-agent canary?
+  Options put to the operator: A merge the two charter canaries (charter-drift, charter-sentence-drift) into one cron
+  job, both checks keep running daily, nothing switched off; B retire frozen-husk; C retire charter-sentence-drift;
+  D raise the cap by one as a recorded exception. Stated caveat of A: the cap counts jobs, so A follows its letter
+  more than its spirit (the number of things that can alarm stays the same).
+- **Operator's answer, verbatim:** "A"
+- **Chose:** A. One crontab runs both charter checks (each keeps its own log, stderr file and heartbeat); the
+  crontab `charter-sentence-drift-canary` is removed in the same commit that adds this task's crontab.
+- **Rejected:** B, C (a daily watch would end), D (an exception to the cap).
+
 ### 2026-11-12 — plan G-0
 - **Chose:** confirm as proposed in plan 08 v0.3 section 7.1 (approved by the operator 2026-11-12, ruling A with PD-2, recorded in T-3357): this task is unit P-29 (B-19), held by the testdev token T-3685.
 - **Why:** scope matches B-19; starting early begins the 14-day clock of the PH-2 exit.
@@ -250,3 +281,7 @@ bash tests/message-canary-fixtures.sh
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-3361-daily-end-to-end-two-agent-message-canar.md
 - **Context:** Initial task creation
+
+### 2026-12-12T11:19:30Z — status-update [task-update-agent]
+- **Change:** status: captured → started-work
+- **Change:** horizon: next → now (auto-sync)
