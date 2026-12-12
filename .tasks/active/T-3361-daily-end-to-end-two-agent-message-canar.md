@@ -6,7 +6,7 @@ description: >
   transcript) and REPLIED against the stuck deadlines; failures become escalation
   entries in main's needs-attention list.
 
-status: captured
+status: started-work
 workflow_type: build
 owner: agent
 horizon: now
@@ -27,7 +27,7 @@ depends_on: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-10-06T10:15:30Z
-last_update: 2026-12-12T11:19:41Z
+last_update: 2026-12-12T12:05:36Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -288,3 +288,6 @@ bash tests/message-canary-fixtures.sh
 
 ### 2026-12-12T11:19:41Z — status-update [task-update-agent]
 - **Change:** status: started-work → captured
+
+### 2026-12-12T11:59:54Z — status-update [task-update-agent]
+- **Change:** status: captured → started-work

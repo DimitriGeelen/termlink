@@ -2717,3 +2717,84 @@ concerns:
   exists_anyway: false
   mitigation_task: T-3859
   created: 2026-11-24
+
+- id: R-003
+  type: risk
+  title: "A daily canary session under testdev does something other than answer the message (T-3361 risk 1)"
+  description: "The daily two-agent canary starts headless Claude Code sessions as testdev with nobody watching. A widened allow-list or prompt would let such a session act on the host as testdev. Matrix: docs/reports/T-3361-risk-matrix.md"
+  status: watching
+  likelihood: 2
+  impact: 3
+  score: 6
+  ranking: medium
+  actors:
+  - actor: human-unintentional
+    how: someone widens the allow-list while editing the canary script
+    likelihood: 2
+    impact: 3
+    mitigated_likelihood: 1
+    mitigated_impact: 3
+  introduced_by: T-3361
+  exists_anyway: false
+  mitigation_task: T-3361
+  created: 2026-12-12
+
+- id: R-004
+  type: risk
+  title: "testdev's stored Claude token leaks through the daily canary, or is spent without limit (T-3361 risk 2)"
+  description: "The token stored for testdev (operator action 28) is used daily by a cron job. A log that copies a session's output or environment would expose it. That any testdev process can read the token exists anyway and is not changed. Matrix: docs/reports/T-3361-risk-matrix.md"
+  status: watching
+  likelihood: 2
+  impact: 4
+  score: 8
+  ranking: medium
+  actors:
+  - actor: own-agent-unintentional
+    how: the script prints its environment or a session's output into the log
+    likelihood: 2
+    impact: 4
+    mitigated_likelihood: 1
+    mitigated_impact: 4
+  - actor: intruder
+    how: a process inside testdev reads the token (possible since action 28, not introduced)
+    likelihood: 2
+    impact: 4
+    mitigated_likelihood: 2
+    mitigated_impact: 4
+  introduced_by: T-3361
+  exists_anyway: true
+  mitigation_task: T-3361
+  created: 2026-12-12
+
+- id: R-005
+  type: risk
+  title: "A green daily canary is believed although mail does not work (T-3361 risk 3)"
+  description: "A canary whose assertion reads the sender's answer, whose control is not checked, or whose cron has stopped unnoticed, reports health that is not there. Mail that an attacker drops selectively is outside what any canary sees (threat model 13.3.b). Matrix: docs/reports/T-3361-risk-matrix.md"
+  status: watching
+  likelihood: 3
+  impact: 3
+  score: 9
+  ranking: medium
+  actors:
+  - actor: own-agent-unintentional
+    how: the assertion reads the sender's answer or a stage the receiver did not reach
+    likelihood: 3
+    impact: 3
+    mitigated_likelihood: 1
+    mitigated_impact: 3
+  - actor: human-unintentional
+    how: the cron stops and nobody notices
+    likelihood: 3
+    impact: 3
+    mitigated_likelihood: 1
+    mitigated_impact: 3
+  - actor: outsider-intentional
+    how: handles canary messages honestly and drops others
+    likelihood: 2
+    impact: 3
+    mitigated_likelihood: 2
+    mitigated_impact: 3
+  introduced_by: T-3361
+  exists_anyway: false
+  mitigation_task: T-3361
+  created: 2026-12-12
