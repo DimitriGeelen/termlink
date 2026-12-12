@@ -1,0 +1,26 @@
+# T-3361 — the daily two-agent message canary (arc-011 P-29, B-19, K-21; E-78, V-13)
+# Source of truth: /opt/termlink/.context/cron/message-canary.crontab (git-tracked)
+# Installed to:    /etc/cron.d/termlink-message-canary (USER field syntax — do NOT load into a user crontab)
+#                  by /opt/termlink/runme.sh action 43, and only once the canary pair answers status.
+#
+# WHY: nothing proved daily that two agents can still exchange a message on the installed build. Once a day
+# `scripts/message-canary.sh` sends one message between the canary pair (testdev-canary-a -> testdev-canary-b,
+# two production sidecars on the real hub), starts a real headless Claude Code session as the test user to
+# receive and answer it, and asserts on the RECEIVER's signed record and transcript. Each run begins with a
+# negative control (a session without hooks) that must stay un-handed-over.
+#
+# Empty log = healthy. A row for EVERY run (also a healthy one) goes to .context/project/message-canary.jsonl.
+# The cron line runs as root like every canary here; the two sessions it starts run as the test user (operator
+# ruling A, 2026-12-12; risk matrix docs/reports/T-3361-risk-matrix.md). At most two sessions a run.
+# Exit: 0 healthy, 1 FIRING, 2 TOOLING (could not look; never reported as healthy).
+#
+# Staleness (V-13): no COMPLETED run for 26 h is stale. The second line asks the canary meta-check every two
+# hours; a run that could not look (exit 2) writes no heartbeat, so it goes stale too.
+# Guard cap (DP-3): this file took the slot freed by merging the two charter crontabs (ruling A, same commit).
+SHELL=/bin/bash
+TERMLINK_WORKER_CLASS=background
+PATH=/usr/local/bin:/usr/bin:/bin
+
+23 5 * * * root cd /opt/termlink && bash scripts/message-canary.sh --quiet >> .context/working/.message-canary.log 2>> .context/working/.message-canary.log.stderr
+
+41 */2 * * * root cd /opt/termlink && HEARTBEAT_FILE=.context/working/.message-canary.heartbeat CANARY_NAME="message canary" CANARY_PROBE_CMD="" CANARY_CRON_PATH=/etc/cron.d/termlink-message-canary bash scripts/check-canary-aliveness.sh --quiet --max-age-hours 26 >> .context/working/.canary-aliveness.log 2>> .context/working/.canary-aliveness.log.stderr

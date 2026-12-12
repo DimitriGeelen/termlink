@@ -1022,6 +1022,13 @@ seam W1_SOCK_DIR RUNME_W1_SOCK_DIR "/var/lib/termlink/sidecar"
 # Rows, in the ruled order: <project id>|<project directory>|<agent ids>. Each is added on the project's own report.
 P36A_PROJECTS_DEFAULT="117-android-game-player|/opt/117-android-game-player|claude-117
 832-Workflow-designer|/opt/832-Workflow-designer|claude-832-designer"
+# The daily canary pair (action 43, T-3361; operator ruling A, 2026-12-12): two root sidecars on the real hub whose
+# sessions run as the test user. Its units are read by 35 (encryption key, key card) and 4b (installed binary)
+# through p36a_units, once action 43 has provisioned them (their settings files exist).
+CANARY_PROJECT="termlink-canary"
+CANARY_PAIR="testdev-canary-a testdev-canary-b"
+seam CANARY_ROOT RUNME_CANARY_ROOT "/var/lib/termlink-canary"
+seam CANARY_USER RUNME_CANARY_USER "testdev"
 # p36a_units: the systemd unit of every agent id in the table that action 17a has provisioned (its settings file
 # exists in $W1_CONF_DIR). Read by 35 (encryption key and key card: without a card the hub lists the sidecar's own
 # reads as "claimed: no key card" and its reader check fails, operator run 2026-12-11 15:01Z) and by 4b (installed
@@ -1036,7 +1043,17 @@ p36a_units() {
             [ -r "$W1_CONF_DIR/$proj--$a.env" ] && out="$out${out:+ }termlink-sidecar@$proj--$a.service"
         done
     done <<< "${RUNME_P36A_PROJECTS-$P36A_PROJECTS_DEFAULT}"
+    for a in $CANARY_PAIR; do
+        [ -r "$W1_CONF_DIR/$CANARY_PROJECT--$a.env" ] && out="$out${out:+ }termlink-sidecar@$CANARY_PROJECT--$a.service"
+    done
     printf '%s' "$out"
+}
+# The status socket of a unit's agent: in the socket directory its settings file names (the canary pair has its
+# own), else the shared one.
+unit_status_sock() {  # <settings file> <agent>
+    local rt; rt="$(sed -n 's/^TERMLINK_RUNTIME_DIR=//p' "$1" 2>/dev/null | tail -1)"
+    if [ -n "$rt" ] && [ "$rt" != "$HUB_RT" ] && [ -d "$rt/sidecar" ]; then echo "$rt/sidecar/$2.status.sock"
+    else echo "$W1_SOCK_DIR/$2.status.sock"; fi
 }
 seam W1_STATUS_TL RUNME_W1_STATUS_TL "$W1_BIN"
 seam W1_PIN_AUDIT RUNME_W1_PIN_AUDIT "$PROJECT_ROOT/.context/audits/w1-main-repins.jsonl"
@@ -1780,7 +1797,7 @@ t=p+".tmp"; open(t,"w").write(json.dumps(v,indent=2)); import os; os.replace(t,p
         # both new sidecars read "not match" here and "match" seconds later). After a restart, ask up to 10 times.
         tries=1; [ "$changed" = 1 ] && tries=10
         while :; do
-            out="$(TERMLINK_SIDECAR_STATUS_SOCKET="$W1_SOCK_DIR/$agent.status.sock" "$P31_TL" sidecar status --json 2>/dev/null)"
+            out="$(TERMLINK_SIDECAR_STATUS_SOCKET="$(unit_status_sock "$env" "$agent")" "$P31_TL" sidecar status --json 2>/dev/null)"
             [ "$(p31_json "$out" 'v["keys"]["encryption"]["register"]')" = "match" ] && break
             tries=$((tries-1)); [ "$tries" -le 0 ] && break
             [ "${RUNME_FIXTURE:-0}" = "1" ] || sleep 1
@@ -3723,6 +3740,75 @@ p36a_sidecars() {
 }
 head2 "17a. A TermLink sidecar for every other project on this host (T-3936, P-36a)"
 p36a_sidecars
+
+# ---------------------------------------------------------------------------
+# ACTION 43 — the daily two-agent canary: its pair, its cron, and the slot it takes (T-3361, arc-011 P-29)
+#
+# Operator rulings 2026-12-12 (T-3361 Decisions): "A" on the guard-cap slot (the two charter canaries become one
+# cron job; both checks keep running) and "A" on the estate (root sidecars on the real hub; the daily sessions
+# run as the test user, to whom each sidecar hands its send and status sockets, never the admin socket).
+#   (a) the merged charter crontab is installed; the old separate file for the sentence check is removed from
+#       /etc/cron.d ONLY when the installed merged file carries that check's line (so the check never stops);
+#   (b) the pair `testdev-canary-a` / `testdev-canary-b` is provisioned by scripts/arc011-w1-provision.sh: its own
+#       project directory and socket directory under $CANARY_ROOT, keys minted on first use, books and rosters
+#       naming only each other, switches never created; a session directory owned by the test user;
+#   (c) the pair's encryption keys and key cards (action 35 again), before any mail;
+#   (d) the canary's crontab is installed only when both sidecars answer status in production mode.
+# Skipped with a reason when the test user does not exist. Idempotent. The first canary run is the cron's.
+# Seams (fixtures only): RUNME_CANARY_ROOT, RUNME_CANARY_USER, RUNME_CANARY_PROVISION, RUNME_CANARY_HAS_USER.
+# ---------------------------------------------------------------------------
+seam CANARY_PROVISION RUNME_CANARY_PROVISION "env W1_BIN=$W1_BIN bash $PROJECT_ROOT/scripts/arc011-w1-provision.sh"
+seam CANARY_HAS_USER RUNME_CANARY_HAS_USER "id -u"
+canary_env() {  # the provisioning call's settings, one place
+    env -u W1_BOOK_EXTRA -u W1_FOREIGN W1_PROJECT="$CANARY_PROJECT" W1_PROJECT_DIR="$CANARY_ROOT/project" W1_PAIR="$CANARY_PAIR" \
+        W1_MAIN="${CANARY_PAIR%% *}" W1_MINT=1 W1_API_RT="$CANARY_ROOT" W1_SESSION_USER="$CANARY_USER" W1_SESSION_WORK="$CANARY_ROOT/work" "$@"
+}
+canary_pair() {
+    local sent_line="scripts/check-charter-sentence-drift.sh --quiet >>" old="$CRON_DIR/termlink-charter-sentence-drift-canary" merged="$CRON_DIR/termlink-charter-drift-canary"
+    local out rc units_before
+    # (a) the slot: one charter cron job, both checks
+    install_crontab charter-drift-canary.crontab "$merged"
+    if [ -e "$old" ]; then
+        if [ "$DRY_RUN" = "1" ]; then say "  [DRY]   would remove $old (its check now runs from $merged)"; DONE=$((DONE+1))
+        elif grep -qF -- "$sent_line" "$merged" 2>/dev/null; then
+            if rm -f "$old" && [ ! -e "$old" ]; then say "  OK      removed $old; the sentence check runs from $merged (ruling A: nothing switched off)"; DONE=$((DONE+1))
+            else say "  FAILED  could not remove $old"; FAILED=$((FAILED+1)); fi
+        else
+            say "  FAILED  $merged does not carry the sentence check's line; $old is kept so the check keeps running"; FAILED=$((FAILED+1))
+        fi
+    else say "  skip    no separate cron file for the charter sentence check ($old)"; SKIPPED=$((SKIPPED+1)); fi
+    # (b) the pair
+    if ! $CANARY_HAS_USER "$CANARY_USER" >/dev/null 2>&1; then
+        say "  skip    the test user $CANARY_USER does not exist on this host: no canary pair here"; SKIPPED=$((SKIPPED+1)); return
+    fi
+    if [ "$DRY_RUN" = "1" ]; then
+        say "  [DRY]   would provision the canary pair ($CANARY_PAIR) under $CANARY_ROOT with sessions as $CANARY_USER, publish its key cards, install its crontab"; DONE=$((DONE+1)); return
+    fi
+    if ! { mkdir -p "$CANARY_ROOT/project/.context/working" && chmod 755 "$CANARY_ROOT" "$CANARY_ROOT/project" \
+           && { [ -e "$CANARY_ROOT/project/.framework.yaml" ] || printf '# The daily canary pair of 010-termlink (T-3361). Written by /opt/termlink/runme.sh action 43.\nproject_name: %s\n' "$CANARY_PROJECT" > "$CANARY_ROOT/project/.framework.yaml"; }; }; then
+        say "  FAILED  cannot create the canary's project directory under $CANARY_ROOT"; FAILED=$((FAILED+1)); return
+    fi
+    units_before="$(p36a_units)"
+    out=$(canary_env $CANARY_PROVISION --apply 2>&1); rc=$?
+    printf '%s\n' "$out"
+    if [ "$rc" != 0 ]; then say "  FAILED  canary pair: provisioning (lines above name each failed step)"; FAILED=$((FAILED+1)); return
+    elif grep -qE "written and verified|key minted" <<< "$out"; then say "  OK      canary pair provisioned and running ($CANARY_PAIR; sessions as $CANARY_USER; switches off)"; DONE=$((DONE+1))
+    else say "  skip    canary pair already provisioned and running"; SKIPPED=$((SKIPPED+1)); fi
+    # (c) key cards before any mail (the lesson of 2026-12-11: a card published after the first read leaves a
+    # "claimed: no key card" line in the hub's reader list for 24 h)
+    if [ "$(p36a_units)" != "$units_before" ]; then
+        say "  note    the canary pair is new in this run: its encryption keys and key cards now (action 35 again)"
+        p31_credentials
+    fi
+    # (d) the cron, only for a pair that answers
+    if canary_env $CANARY_PROVISION --has-sidecar >/dev/null 2>&1; then
+        install_crontab message-canary.crontab "$CRON_DIR/termlink-message-canary"
+    else
+        say "  FAILED  the canary pair does not answer status in production mode; its crontab is not installed"; FAILED=$((FAILED+1))
+    fi
+}
+head2 "43. The daily two-agent canary: its pair, its cron and its guard-cap slot (T-3361, arc-011 P-29; rulings A and A)"
+canary_pair
 
 # ---------------------------------------------------------------------------
 # ACTION 18 — cap leftover forever project inboxes at the newest 1000 (T-3443, decision 6 B)

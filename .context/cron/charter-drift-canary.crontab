@@ -38,3 +38,14 @@ TERMLINK_BIN=/root/.cargo/bin/termlink
 # Meta-canary (T-1723): a second daily run 30m later verifies THIS canary is still
 # firing at all — the aliveness log grows when the heartbeat is stale (canary broke).
 47 8 * * * root cd /opt/termlink && HEARTBEAT_FILE=.context/working/.charter-drift-canary.heartbeat CANARY_NAME="charter-drift canary" CANARY_PROBE_CMD="bash scripts/check-charter-drift-freshness.sh --quiet --no-heartbeat" CANARY_CRON_PATH=/etc/cron.d/termlink-charter-drift-canary bash scripts/check-canary-aliveness.sh --quiet >> .context/working/.canary-aliveness.log 2>> .context/working/.canary-aliveness.log.stderr
+
+# --- The charter canonical-sentence check (T-2484), run from this file since 2026-12-12 -------------------
+# Operator ruling A (T-3361 Decisions, 2026-12-12): the two charter canaries share ONE cron job file, so the
+# daily two-agent message canary can take a guard-cap slot (DP-3) without any watch being switched off. The
+# check, its log, its stderr file and its heartbeat are unchanged; only the file it is scheduled from moved
+# (was .context/cron/charter-sentence-drift-canary.crontab, /etc/cron.d/termlink-charter-sentence-drift-canary).
+# WHY the check exists: the canonical purpose sentence lives as three copies (docs/CHARTER.md, README.md,
+# docs/ARCHITECTURE.md) and markdown has no transclusion; this fires when they diverge (G-019).
+7 9 * * * root cd /opt/termlink && bash scripts/check-charter-sentence-drift.sh --quiet >> .context/working/.charter-sentence-drift-canary.log 2>> .context/working/.charter-sentence-drift-canary.log.stderr
+
+37 9 * * * root cd /opt/termlink && HEARTBEAT_FILE=.context/working/.charter-sentence-drift-canary.heartbeat CANARY_NAME="charter-sentence-drift canary" CANARY_PROBE_CMD="bash scripts/check-charter-sentence-drift.sh --quiet --no-heartbeat" CANARY_CRON_PATH=/etc/cron.d/termlink-charter-drift-canary bash scripts/check-canary-aliveness.sh --quiet >> .context/working/.canary-aliveness.log 2>> .context/working/.canary-aliveness.log.stderr

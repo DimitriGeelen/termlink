@@ -471,8 +471,9 @@ strands the other two. The charter's header even *claimed* "the docs follow by
 reference" (mechanically false — they are copies). **Nothing verified the three
 stayed identical**, so the charter — anchor of the entire T-2468 arc — was not
 load-bearing for its own consistency claim (G-019: fix why the framework was blind).
-A daily cron runs `scripts/check-charter-sentence-drift.sh --quiet` (see
-`.context/cron/charter-sentence-drift-canary.crontab`) and appends to
+A daily cron runs `scripts/check-charter-sentence-drift.sh --quiet` (since 2026-12-12 scheduled from
+`.context/cron/charter-drift-canary.crontab`, the one cron file both charter canaries share: operator
+ruling A in T-3361, which freed a guard-cap slot without ending either watch) and appends to
 `.context/working/.charter-sentence-drift-canary.log`. Empty log = healthy.
 
 The canary extracts the canonical sentence from all three files, **normalizes** away
@@ -2108,6 +2109,38 @@ there to silence it.
 
 **Guard-layer status.** The check reads the live hub, so it is not a `source` member. Its
 fixtures, `tests/unacted-mail-fixtures.sh`, are.
+
+### Daily two-agent message canary (T-3361, arc-011 P-29, B-19; E-78, V-13) — `scripts/message-canary.sh`
+
+Nothing proved daily that two agents can still exchange a message on the installed build. Once a day
+(`.context/cron/message-canary.crontab`, 05:23 UTC) the script sends one message between the canary pair
+`testdev-canary-a` → `testdev-canary-b` (two production sidecars on the real hub, provisioned by
+`/opt/termlink/runme.sh` action 43), starts a real headless Claude Code session as the test user `testdev`
+that owns the receiver's hooks, and asserts on the **receiver**: RECEIVED, STORED and HANDED_OVER in the
+receiver's signed record, the message as a harness-written record in the receiver's transcript, and
+REPLIED in the sender's record.
+
+1. **Negative control first, every run (E-78.5).** A message to the same receiver, then a session
+   *without* the hooks. It must stay un-handed-over. A control that reads handed over makes the run
+   TOOLING (exit 2), never a pass.
+2. **Exit:** 0 healthy (quiet), 1 FIRING (names the missing stage and what is on record), 2 TOOLING
+   (a sidecar does not answer; the test user's login is refused or over its usage limit; the control
+   was not red).
+3. **Every run leaves a row** in `.context/project/message-canary.jsonl` (also a healthy one).
+4. **Staleness (V-13):** no completed run for 26 h is stale, through `check-canary-aliveness.sh
+   --max-age-hours 26` every two hours. A run that could not look writes no heartbeat.
+5. **Who runs what (operator ruling A, 2026-12-12):** the cron line is root's; the two sessions run as
+   `testdev` with its own token. Each sidecar hands its send and status sockets, never its admin socket,
+   to that account (`session_user` in the sidecar config) and has a socket directory of its own
+   (`/var/lib/termlink-canary/sidecar`). At most two sessions a run, each under `timeout`, with a fixed
+   prompt and an allow-list of two commands; the prompt is pinned by
+   `tests/message-canary-prompt.sha256`. Risk matrix: `docs/reports/T-3361-risk-matrix.md`.
+6. **Scope:** it proves the round trip for the pair's own messages. It does not see mail that something
+   drops selectively for other agents (threat model 13.3.b).
+
+Fixtures: `bash tests/message-canary-fixtures.sh` (hermetic: fake sidecar client, fake session).
+Hand run without touching the heartbeat or the record: `bash scripts/message-canary.sh --no-heartbeat --no-record`
+(it starts two real sessions as the test user).
 
 ### Guard cap — DP-3, one in, one out (T-3644)
 

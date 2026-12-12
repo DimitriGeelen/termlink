@@ -39,6 +39,8 @@
 #   MESSAGE_CANARY_WORK, MESSAGE_CANARY_PROJECTS, MESSAGE_CANARY_RECORD, MESSAGE_CANARY_HEARTBEAT,
 #   MESSAGE_CANARY_LOCK, MESSAGE_CANARY_SENDER, MESSAGE_CANARY_RECEIVER, MESSAGE_CANARY_MODEL,
 #   MESSAGE_CANARY_STORE_WAIT_S, MESSAGE_CANARY_STAGE_WAIT_S, MESSAGE_CANARY_SESSION_LIMIT_S, MESSAGE_CANARY_NONCE.
+# Drill: MESSAGE_CANARY_DRILL_NO_HOOKS=1 runs the probe session without the hooks too ("the injector stopped"):
+#   the run must end FIRING. Use it with --no-heartbeat on a hand run; never set it in the crontab.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -250,7 +252,10 @@ if ! wait_stage "$RECEIVER" "$P_ID" STORED "$STORE_WAIT"; then
     firing "the probe $P_ID was not STORED at $RECEIVER within ${STORE_WAIT}s"
 fi
 P_SESSION="$(new_uuid)"
-run_session "$HOOKS_SETTINGS" "$P_SESSION" || tooling "$SESSION_CLASS"
+# Field negative control of the whole canary (T-3361 criterion "stop the injector"): with
+# MESSAGE_CANARY_DRILL_NO_HOOKS=1 the probe session too runs without the hooks, so a working canary MUST fire.
+PROBE_SETTINGS="$HOOKS_SETTINGS"; [ "${MESSAGE_CANARY_DRILL_NO_HOOKS:-0}" = 1 ] && PROBE_SETTINGS="$NOHOOKS_SETTINGS"
+run_session "$PROBE_SETTINGS" "$P_SESSION" || tooling "$SESSION_CLASS"
 [ "$SESSION_CLASS" = limit ] && tooling "the session user's Claude login is over its usage limit (the probe session did not run)"
 [ "$SESSION_CLASS" = login ] && tooling "the session user's Claude login was refused (the probe session did not run)"
 

@@ -825,6 +825,29 @@ exit 9
 EOS
 chmod +x "$SCU/p36a"
 export RUNME_P36A_PROJECTS= RUNME_P36A_PROVISION="bash $SCU/p36a" FAKE_P36A_CALLS="$SCU/p36a-calls"
+# T-3361 action 43: the canary pair. Default in this suite: the test user does not exist (the action then only
+# settles the charter crontab). A fake provisioner; with FAKE_CANARY_FILES it writes the pair's settings files.
+cat > "$SCU/canary" <<'EOS'
+#!/usr/bin/env bash
+echo "$1 project=${W1_PROJECT:-} dir=${W1_PROJECT_DIR:-} agents=${W1_PAIR:-} mint=${W1_MINT:-} rt=${W1_API_RT:-} user=${W1_SESSION_USER:-} work=${W1_SESSION_WORK:-} foreign=${W1_FOREIGN-unset} extra=${W1_BOOK_EXTRA-unset}" >> "$FAKE_CANARY_CALLS"
+case "$1" in
+    --has-sidecar) [ "${FAKE_CANARY_NOSIDECAR:-0}" = 1 ] && exit 1; exit 0 ;;
+    --apply) [ "${FAKE_CANARY_APPLY_RC:-0}" = 0 ] || { echo "  FAILED  fake canary step"; exit 1; }
+             if [ -n "${FAKE_CANARY_FILES:-}" ]; then
+                 for a in $W1_PAIR; do
+                     [ -e "$FAKE_CANARY_FILES/conf/$W1_PROJECT--$a.env" ] && continue
+                     printf '%s\n' "$(printf '34%.0s' $(seq 32))" > "$FAKE_CANARY_FILES/keys/$a.pub"
+                     echo "{\"agent\":\"$a\"}" > "$FAKE_CANARY_FILES/$a.json"
+                     printf 'AGENT=%s\nSIDECAR_CONFIG=%s\nSIDECAR_BIN=%s\nTERMLINK_SIDECAR_STORE=%s\nTERMLINK_RUNTIME_DIR=%s\nTERMLINK_MAIN_PROJECT=%s\n' "$a" "$FAKE_CANARY_FILES/$a.json" "$FAKE_CANARY_BIN" "$FAKE_CANARY_FILES/store" "$W1_API_RT" "$W1_PROJECT" > "$FAKE_CANARY_FILES/conf/$W1_PROJECT--$a.env"
+                     cp "$FAKE_CANARY_FILES/conf/$W1_PROJECT--$a.env" "$FAKE_CANARY_FILES/conf/termlink-sidecar@$W1_PROJECT--$a.service.env"
+                 done
+             fi
+             if [ "${FAKE_CANARY_DONE:-0}" = 1 ]; then echo "  skip    fake unchanged"; else echo "  OK      fake config written and verified: /x"; fi; exit 0 ;;
+esac
+exit 9
+EOS
+chmod +x "$SCU/canary"
+export RUNME_CANARY_ROOT="$SCU/canary-root" RUNME_CANARY_USER=fx-user RUNME_CANARY_PROVISION="bash $SCU/canary" RUNME_CANARY_HAS_USER=false FAKE_CANARY_CALLS="$SCU/canary-calls"
 chmod +x "$SCU/w1" "$SCU/tl"
 printf '/x/sidecar/claude-termlink.admin.sock\n' > "$SCU/admin.list"
 export RUNME_W1_GO= RUNME_W1_PROVISION="bash $SCU/w1" FAKE_W1_CALLS="$SCU/w1-calls" \
@@ -1307,7 +1330,7 @@ kill "$OTHER" 2>/dev/null; wait "$OTHER" 2>/dev/null
 REAL_RUN=1
 # The summary's already-done count is derived from runme.sh itself, never a literal:
 # a literal went stale when T-3068 added a third crontab and failed on every host.
-EXPECT_N=$(( $(grep -c '^install_crontab ' "$RUNME") + $(printf '%s\n' "$RUNME_TEST_CLOSES" | grep -c '|') + $(printf '%s\n' "$RUNME_TEST_APPROVED_DECISIONS" | grep -c '|')  + 67 ))   # +1 no project declared for P-36a (T-3936 action 17a); +1 no key decision recorded (T-3669 action 4g); +2 main session socket: config key already set + no live main session (T-3882 action 42); +2 Homebrew tap repo + secret already in place (T-3879 action 41); +1 W1 prompt origin waits for 11a (T-3852 action 40); +1 origin reporting off, no go (T-3850 action 39); +1 no W1 units for P-24 (T-3708 action 38); +1 no W1 units for P-12 (T-3700 action 37); +2 no W1 units for P-31 (T-3713 actions 35, 36); +1 no stray key-card store (T-3822 action 34); +1 no revocation ruled on (T-3703 action 33); +1 restatement accepted (T-3814 action 32); +1 per-project tmux switch (T-3806 action 31); +1 T-3800 widening (T-3812 action 30); +1 podman install (T-3811 action 29); +1 aef-meter restart request (T-3789 action 22f); +1 hub link (T-3781 action 22e); +1 vendored framework at be.49 (T-3778 action 11a); +1 stale user termlink moved aside (T-3758 action 22d); +1 local design user token (T-3756 action 22c); +1 release list-only (T-3698 action 4e); +1 testdev long-lived token (T-3685 action 28); +1 docker tcp 2375 closed (T-3664 action 27); +1 drop T-3656 waiting (T-3657 action 26); +1 ntfy cron lines (T-3618 action 25); +3 T-3615 (action 1b background-class resync, action 23 fleet rollup, action 22b fleet token); +2 operator tick records (T-3611: T-3006, T-3200); +1 hub flap ack (T-3587 action 5b); +1 watchtower onto current (T-3568 action 11c); +1 audit crontab sync (T-3554 action 11b); +1 ring20 pack (T-3477 action 22); +1 .122 retention sweeper (T-3311 action 21); +6 driver specs (T-3440 5c: arc-substrate-fitness 3, arc-011 3); +1 W1 drill (T-3426); +1 inbox cap (T-3443); +1 W1 readiness/wait (T-3438); +2 sidecar supervision: settings dir + unit template (T-3435); +1 claude-fw router (T-3421); +1 testdev claude (T-3416); +5 operator tick records (T-3351, T-3393: T-3349, T-3351, T-3388; T-3460: T-3291, T-3302); +1 sidecar sweep cron (T-3370); +1 stray-hub stop (T-3343); +1 reindex schedule (T-3336); +1 termlink install (T-3287); +1 hub unit (T-3299); +1 hub restart (T-3290); +1 fleet hub (T-3290 action 6); +1 zombie reap (T-3297); +1 identity env (T-3303); +1 fedprobe bound (T-2988); +1 sidecar restart (T-3325)
+EXPECT_N=$(( $(grep -c '^install_crontab ' "$RUNME") + $(printf '%s\n' "$RUNME_TEST_CLOSES" | grep -c '|') + $(printf '%s\n' "$RUNME_TEST_APPROVED_DECISIONS" | grep -c '|')  + 70 ))   # +3 canary action 43 without the test user: merged charter crontab identical, no separate sentence cron file, test user absent (T-3361); +1 no project declared for P-36a (T-3936 action 17a); +1 no key decision recorded (T-3669 action 4g); +2 main session socket: config key already set + no live main session (T-3882 action 42); +2 Homebrew tap repo + secret already in place (T-3879 action 41); +1 W1 prompt origin waits for 11a (T-3852 action 40); +1 origin reporting off, no go (T-3850 action 39); +1 no W1 units for P-24 (T-3708 action 38); +1 no W1 units for P-12 (T-3700 action 37); +2 no W1 units for P-31 (T-3713 actions 35, 36); +1 no stray key-card store (T-3822 action 34); +1 no revocation ruled on (T-3703 action 33); +1 restatement accepted (T-3814 action 32); +1 per-project tmux switch (T-3806 action 31); +1 T-3800 widening (T-3812 action 30); +1 podman install (T-3811 action 29); +1 aef-meter restart request (T-3789 action 22f); +1 hub link (T-3781 action 22e); +1 vendored framework at be.49 (T-3778 action 11a); +1 stale user termlink moved aside (T-3758 action 22d); +1 local design user token (T-3756 action 22c); +1 release list-only (T-3698 action 4e); +1 testdev long-lived token (T-3685 action 28); +1 docker tcp 2375 closed (T-3664 action 27); +1 drop T-3656 waiting (T-3657 action 26); +1 ntfy cron lines (T-3618 action 25); +3 T-3615 (action 1b background-class resync, action 23 fleet rollup, action 22b fleet token); +2 operator tick records (T-3611: T-3006, T-3200); +1 hub flap ack (T-3587 action 5b); +1 watchtower onto current (T-3568 action 11c); +1 audit crontab sync (T-3554 action 11b); +1 ring20 pack (T-3477 action 22); +1 .122 retention sweeper (T-3311 action 21); +6 driver specs (T-3440 5c: arc-substrate-fitness 3, arc-011 3); +1 W1 drill (T-3426); +1 inbox cap (T-3443); +1 W1 readiness/wait (T-3438); +2 sidecar supervision: settings dir + unit template (T-3435); +1 claude-fw router (T-3421); +1 testdev claude (T-3416); +5 operator tick records (T-3351, T-3393: T-3349, T-3351, T-3388; T-3460: T-3291, T-3302); +1 sidecar sweep cron (T-3370); +1 stray-hub stop (T-3343); +1 reindex schedule (T-3336); +1 termlink install (T-3287); +1 hub unit (T-3299); +1 hub restart (T-3290); +1 fleet hub (T-3290 action 6); +1 zombie reap (T-3297); +1 identity env (T-3303); +1 fedprobe bound (T-2988); +1 sidecar restart (T-3325)
 
 if [ "$REAL_RUN" = "1" ]; then
 # ---------------------------------------------------------------------------
@@ -4383,6 +4406,53 @@ if echo "$x" | grep_all 'skip    no W1 units configured' && echo "$z" | grep_all
     ok "17a: a sidecar provisioned in this run gets its encryption key and key card in the same run"
 else bad "17a credentials for a new sidecar" "rc=$rc: $x / $z"; fi
 rm -f "$W1R/conf/Fx-Proj--fx-p.env" "$W1R/conf/$P36U.env" "$W1R/conf/instances/fx-p"
+
+# T-3361 action 43 — the canary pair, its cron and the guard-cap slot (operator rulings A and A, 2026-12-12).
+C43F="$TMP/c43f"; mkdir -p "$C43F"; ln -sfn "$W1R/conf" "$C43F/conf"; ln -sfn "$P3/keys" "$C43F/keys"; ln -sfn "$P3/store" "$C43F/store"
+s43() { echo "$1" | sed -n '/^.*43\. The daily two-agent canary/,/^.*18\. Cap leftover/p'; }
+CRON="$TMP/cron"; MERGED="$CRON/termlink-charter-drift-canary"; OLDSENT="$CRON/termlink-charter-sentence-drift-canary"; CANCRON="$CRON/termlink-message-canary"
+c43_reset() { rm -rf "$MERGED" "$OLDSENT" "$CANCRON" "$SCU/canary-root" "$SCU/canary-calls" "$W1R/conf/termlink-canary--"* "$W1R/conf/termlink-sidecar@termlink-canary--"* "$C43F"/testdev-canary-*.json* "$P3/keys"/testdev-canary-* "$P3"/card.testdev-canary-*; : > "$SCU/canary-calls"; }
+c43_reset; out=$(run); rc=$?; x=$(s43 "$out")
+if echo "$x" | grep_all "installed and verified: $MERGED" && grep -q 'check-charter-sentence-drift.sh --quiet >>' "$MERGED" && grep -q 'check-charter-drift-freshness.sh --quiet >>' "$MERGED" \
+   && echo "$x" | grep_all 'skip    no separate cron file for the charter sentence check' && echo "$x" | grep_all 'skip    the test user fx-user does not exist' \
+   && [ ! -s "$SCU/canary-calls" ] && [ ! -e "$CANCRON" ]; then
+    ok "43: without the test user only the merged charter crontab is installed (both checks in it); nothing is provisioned"
+else bad "43 no user" "rc=$rc: $x"; fi
+c43_reset; echo "old sentence cron" > "$OLDSENT"; out=$(run); rc=$?; x=$(s43 "$out")
+if echo "$x" | grep_all "OK      removed $OLDSENT; the sentence check runs from $MERGED" && [ ! -e "$OLDSENT" ] && grep -q 'check-charter-sentence-drift.sh' "$MERGED"; then
+    ok "43: the old separate cron file is removed only after the merged file carries the sentence check"
+else bad "43 remove old" "rc=$rc: $x"; fi
+c43_reset; echo "old sentence cron" > "$OLDSENT"; mkdir -p "$MERGED"; out=$(run); rc=$?; x=$(s43 "$out"); rmdir "$MERGED" 2>/dev/null; rm -rf "$MERGED"
+if [ "$rc" != 0 ] && echo "$x" | grep_all "FAILED  $MERGED does not carry the sentence check's line; $OLDSENT is kept" && [ -e "$OLDSENT" ]; then
+    ok "43: when the merged file cannot be installed the old cron file is KEPT (the check never stops) and the run FAILS"
+else bad "43 keep old" "rc=$rc: $x"; fi
+c43_reset; echo "old sentence cron" > "$OLDSENT"; out=$(RUNME_CANARY_HAS_USER=true run --dry-run); x=$(s43 "$out")
+if echo "$x" | grep_all "\[DRY\]   would remove $OLDSENT" && echo "$x" | grep_all '\[DRY\]   would provision the canary pair (testdev-canary-a testdev-canary-b)' \
+   && [ -e "$OLDSENT" ] && [ ! -e "$SCU/canary-root" ] && [ ! -s "$SCU/canary-calls" ] && [ ! -e "$CANCRON" ]; then
+    ok "43: --dry-run names every step and changes nothing"
+else bad "43 dry" "$x"; fi
+c43_reset; w1_unit "termlink-sidecar@termlink-canary--testdev-canary-a.service" 7081 termlink-new; w1_unit "termlink-sidecar@termlink-canary--testdev-canary-b.service" 7082 termlink-new
+out=$(RUNME_CANARY_HAS_USER=true FAKE_CANARY_FILES="$C43F" FAKE_CANARY_BIN="$W1R/termlink-new" run); rc=$?; x=$(s43 "$out")
+if echo "$x" | grep_all 'OK      canary pair provisioned and running (testdev-canary-a testdev-canary-b; sessions as fx-user; switches off)' \
+   && echo "$x" | grep_all 'note    the canary pair is new in this run' && echo "$x" | grep_all 'OK      testdev-canary-a: key card published (project termlink-canary' \
+   && echo "$x" | grep_all 'OK      testdev-canary-b: key card published (project termlink-canary' && echo "$x" | grep_all "installed and verified: $CANCRON" \
+   && grep_all -- "--apply project=termlink-canary dir=$SCU/canary-root/project agents=testdev-canary-a testdev-canary-b mint=1 rt=$SCU/canary-root user=fx-user work=$SCU/canary-root/work foreign=unset extra=unset" "$SCU/canary-calls" \
+   && [ -d "$SCU/canary-root/project/.context/working" ] && grep -q 'project_name: termlink-canary' "$SCU/canary-root/project/.framework.yaml" \
+   && grep -q 'scripts/message-canary.sh --quiet >>' "$CANCRON" && grep -q -- '--max-age-hours 26' "$CANCRON"; then
+    ok "43: with the test user the pair is provisioned (own directories, keys minted on request, session user), gets its key cards in the same run, and the canary crontab is installed"
+else bad "43 provision" "rc=$rc: $x / $(cat "$SCU/canary-calls")"; fi
+: > "$SCU/canary-calls"; out=$(RUNME_CANARY_HAS_USER=true FAKE_CANARY_FILES="$C43F" FAKE_CANARY_BIN="$W1R/termlink-new" FAKE_CANARY_DONE=1 run); rc=$?; x=$(s43 "$out"); y=$(s35 "$out")
+if echo "$x" | grep_all 'skip    canary pair already provisioned and running' && ! echo "$x" | grep_all 'the canary pair is new' && echo "$x" | grep_all "skip    already installed and identical: $CANCRON" \
+   && echo "$y" | grep_all 'skip    testdev-canary-a: key pair, register in config, status match and card already in place'; then
+    ok "43: a second run changes nothing; action 35 covers the pair from then on"
+else bad "43 idem" "rc=$rc: $x / $y"; fi
+c43_reset; out=$(RUNME_CANARY_HAS_USER=true FAKE_CANARY_APPLY_RC=1 run); rc=$?; x=$(s43 "$out")
+if [ "$rc" != 0 ] && echo "$x" | grep_all 'FAILED  canary pair: provisioning' && [ ! -e "$CANCRON" ]; then ok "43: a failed provisioning is FAILED and no canary crontab is installed"; else bad "43 apply fail" "rc=$rc: $x"; fi
+c43_reset; out=$(RUNME_CANARY_HAS_USER=true FAKE_CANARY_NOSIDECAR=1 run); rc=$?; x=$(s43 "$out")
+if [ "$rc" != 0 ] && echo "$x" | grep_all 'FAILED  the canary pair does not answer status in production mode; its crontab is not installed' && [ ! -e "$CANCRON" ]; then
+    ok "43: a pair that does not answer status gets no crontab (a canary that can only say 'could not look' is not installed)"
+else bad "43 no sidecar" "rc=$rc: $x"; fi
+c43_reset
 
 # T-3700 action 37 — P-12 live check (verification only).
 s37() { echo "$1" | sed -n '/^.*37\. P-12 live/,/^.*5b\. Acknowledge/p'; }

@@ -123,7 +123,7 @@ canary .context/cron/arc-claim-drift-canary.crontab
 canary .context/cron/canary-aliveness-sweep.crontab
 canary .context/cron/canary-escalation.crontab
 canary .context/cron/charter-drift-canary.crontab
-canary .context/cron/charter-sentence-drift-canary.crontab
+canary .context/cron/message-canary.crontab
 canary .context/cron/dead-letter-canary.crontab
 canary .context/cron/env-leak-canary.crontab
 canary .context/cron/file-shaped-posts-canary.crontab

@@ -189,6 +189,13 @@ if [ "$RC" = 1 ] && echo "$OUT" | grep_all 'control message .* was not handed ov
 run FAKE_SEND_REFUSED=1 -- --quiet
 if [ "$RC" = 1 ] && echo "$OUT" | grep_all 'did not take the control message' && [ "$(sessions)" = 0 ]; then ok "the sender's sidecar refuses the send: exit 1"; else bad "send refused" "rc=$RC $OUT"; fi
 
+# 7b. the drill: with the injector stopped (the probe session has no hooks either) the canary must fire
+run MESSAGE_CANARY_DRILL_NO_HOOKS=1 -- --quiet
+if [ "$RC" = 1 ] && echo "$OUT" | grep_all "has no HANDED_OVER in testdev-canary-b's record" && grep_all 'settings-no-hooks.json' "$T/claude-call.2"; then
+    ok "drill: with the hooks removed from the probe session too, the canary FIRES (it is not vacuous)"
+else bad "drill" "rc=$RC $OUT"; fi
+if ! grep_all 'DRILL' "$ROOT/.context/cron/message-canary.crontab"; then ok "the crontab never sets the drill switch"; else bad "drill in crontab"; fi
+
 # 8. never more than two sessions, whatever happens
 max=0
 for v in "" FAKE_NO_HANDOVER=1 FAKE_NO_REPLY=1 FAKE_CONTROL_LEAK=1 FAKE_ECHO_ONLY=1 FAKE_CONTROL_LEFT=1; do
@@ -223,7 +230,7 @@ spec() {  # <id> <what> <case name fragment> ...
     if [ -z "$bad_" ]; then echo "PASS  $id  $what"; else echo "FAIL  $id  $what — failed:$bad_"; fi
 }
 spec E-78 "a run shows the four stages on the receiver's and the sender's record and in the receiver's transcript, with a control that must be red; each missing stage fires" \
-    healthy order "control leak" "not stored" "no hand-over" "echo only" "no reply" "control left"
+    healthy order "control leak" "not stored" "no hand-over" "echo only" "no reply" "control left" drill
 spec V-13 "no completed run for 26 h is stale through the canary meta-check; a run that could not look does not count as completed" staleness "tooling heartbeat" "sidecar down"
 spec B-19 "exit 0/1/2 contract, quiet on healthy, a row per run, landing in needs-attention; at most two sessions; no session output or token in the log" \
     healthy "healthy line" "--json" limit login lock leak "session count" landing "allow-list" "prompt pin"
