@@ -244,6 +244,12 @@ cp .context/cron/message-canary.crontab "$T/ctx/cron/" 2>/dev/null
 CANARY_STATUS_CRON_DIR="$T/ctx/cron" bash scripts/canary-status.sh --working-dir "$T/ctx/working" > "$T/status.out" 2>&1
 if grep_all -E 'FIRING +.*message-canary' "$T/status.out"; then ok "needs-attention: the canary's FIRING entry is listed by canary-status (read by session-start alerts)"; else bad "landing" "$(cat "$T/status.out" | head -8)"; fi
 
+# 11. to the operator: the escalation step files a task for a FIRING message canary (dry run, scratch dirs)
+mkdir -p "$T/esc/active" "$T/esc/completed"
+CANARY_STATUS_CRON_DIR="$T/ctx/cron" CANARY_ESC_STATUS_CMD="bash scripts/canary-status.sh --working-dir $T/ctx/working --json" \
+    bash scripts/canary-escalation-file.sh --tasks-dir "$T/esc" --dry-run > "$T/esc.out" 2>&1
+if grep_all -E 'FIRING.*message-canary' "$T/esc.out"; then ok "to the operator: the canary escalation would file a task for the FIRING message canary"; else bad "escalation" "$(head -6 "$T/esc.out")"; fi
+
 echo "---"
 spec() {  # <id> <what> <case name fragment> ...
     local id="$1" what="$2" f bad_=""; shift 2
@@ -254,6 +260,6 @@ spec E-78 "a run shows the four stages on the receiver's and the sender's record
     healthy order "control leak" "control stage only" "control transcript only" "control not stored" "not stored" "no hand-over" "echo only" "no reply" "control left" drill
 spec V-13 "no completed run for 26 h is stale through the canary meta-check; a run that could not look does not count as completed" staleness "tooling heartbeat" "sidecar down"
 spec B-19 "exit 0/1/2 contract, quiet on healthy, a row per run, landing in needs-attention; at most two sessions; no session output or token in the log" \
-    healthy "healthy line" "--json" limit login lock leak "leak last line" "session count" landing "allow-list" "prompt pin"
+    healthy "healthy line" "--json" limit login lock leak "leak last line" "session count" landing "allow-list" "prompt pin" escalation
 echo "message-canary fixtures: $PASS passed, $FAIL failed"
 [ "$FAIL" = 0 ]

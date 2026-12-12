@@ -70,10 +70,10 @@ date_finished: null
 
 ### Agent
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
-- [ ] R-003: the canary session's allow-list (two commands) and its prompt are pinned by a fixture; a wider allow-list fails the suite
-- [ ] R-004: a fixture run's log and printed output carry no token-shaped string and none of the sessions' output; the token is in neither the crontab nor the script
-- [ ] R-005: a control that does not read red makes the run a tooling failure (exit 2), never a pass; the staleness alarm (26 h) is red when the log stops; the assertions read the receiver's transcript and the signed stage record
-- [ ] The canary runs at most two sessions per run, under `flock`, each with a time limit (fixture)
+- [x] R-003: the canary session's allow-list (two commands) and its prompt are pinned by a fixture; a wider allow-list fails the suite — `tests/message-canary-fixtures.sh` cases "allow-list" and "prompt pin" (`tests/message-canary-prompt.sha256`); mutants K12 (a third allowed command) and K20 (settings sources) killed
+- [x] R-004: a fixture run's log and printed output carry no token-shaped string and none of the sessions' output; the token is in neither the crontab nor the script — cases "leak", "leak last line", "token in script"; mutant K13b (a session's last line printed) killed; field: the canary log of the first recorded run (2026-12-12 15:29Z) is empty and its record row carries no session text
+- [x] R-005: a control that does not read red makes the run a tooling failure (exit 2), never a pass; the staleness alarm (26 h) is red when the log stops; the assertions read the receiver's transcript and the signed stage record — cases "control leak", "control stage only", "control transcript only", "staleness", "tooling heartbeat", "echo only"; mutants K1, K2, K2b, K3, K4, K5, K8 killed; field drill 2026-12-12 15:24Z fired as required
+- [x] The canary runs at most two sessions per run, under `flock`, each with a time limit (fixture) — cases "session count", "lock", "session line"; mutants K16 (no lock) and K21 (no timeout) killed
 
 ### Human
 - [ ] [REVIEW] The risk matrix `docs/reports/T-3361-risk-matrix.md` scores each risk and actor soundly, and its "introduced" column is right

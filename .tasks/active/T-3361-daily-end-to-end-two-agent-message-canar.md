@@ -27,7 +27,7 @@ depends_on: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-10-06T10:15:30Z
-last_update: 2026-12-12T14:51:23Z
+last_update: 2026-12-12T15:31:23Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -158,12 +158,12 @@ Unblocks: P-33 (T-3714), P-36 (T-3715, live), P-40 (T-3719, field: 14 days, H-14
 ## Acceptance Criteria
 
 ### Agent
-- [ ] Canary script with exit 0/1/2 contract, crontab under .context/cron/, stderr split (T-2685), completion heartbeat (T-2843)
-- [ ] A failure lands in the main agent's session-start needs-attention list, and to the operator when main is unassigned or failing
-- [ ] Negative control: stop the injector, the entry appears by the next session
+- [x] Canary script with exit 0/1/2 contract, crontab under .context/cron/, stderr split (T-2685), completion heartbeat (T-2843) — `scripts/message-canary.sh`, `.context/cron/message-canary.crontab`; `tests/message-canary-fixtures.sh` 33 cases (exit 0, 1 and 2 each asserted; heartbeat only on a completed look); `check-canary-log-hygiene.sh` clean; installed by operator run runme-20261212T150259Z action 43
+- [x] A failure lands in the main agent's session-start needs-attention list, and to the operator when main is unassigned or failing — fixtures "needs-attention" (a FIRING entry of this canary is listed by `canary-status.sh`, which `session-start-alerts.sh` reads) and "to the operator" (the daily `canary-escalation-file.sh` would file a task for it; a filed task reaches the operator through Watchtower and the handover whatever the main session's state). Not built separately: a direct out-of-band notice to the operator; the escalation files a task, it does not page
+- [x] Negative control: stop the injector, the entry appears by the next session — field drill 2026-12-12 15:24Z (`MESSAGE_CANARY_DRILL_NO_HOOKS=1`, run-20261212T152431Z): FIRING, "no HANDED_OVER in testdev-canary-b's record (on record: RECEIVED,STORED)", rc 1; the fixture "needs-attention" shows such an entry listed FIRING by `canary-status.sh`, which the session-start alerts read; every ordinary run also carries its own control (red on all three field runs)
 - [ ] The B-19 spec passes; the canary runs daily on the testdev pair against the installed artifact
 - [ ] The canary log shows a daily run with its control; the staleness alarm fixture (26 h, V-13) is red when the log stops
-- [ ] The new cron fits the guard cap (DP-3: one in, one out in the same commit)
+- [x] The new cron fits the guard cap (DP-3: one in, one out in the same commit) — commit 2a6b1484a: `charter-sentence-drift-canary.crontab` out (its check now runs from `charter-drift-canary.crontab`, operator ruling A), `message-canary.crontab` in; `check-guard-severity-markers.sh`: 34/34 canary cron jobs
 
 ## Verification
 
@@ -223,6 +223,23 @@ bash tests/message-canary-fixtures.sh
   task T-3938 in the standing risk arc; the guard-cap ruling A (Decisions).
 - **Plan impact:** P-29 waits for that choice; P-33 waits for P-29.
 - **Triggered:** the question to the operator; nothing built on the host.
+
+### 2026-12-12 (afternoon) — built under ruling A, and the first runs in the field
+- **What changed:** (1) Built: `session_user` in the sidecar (send and status sockets handed to one account, never
+  admin; a shared socket directory is refused), the provisioning options for such a pair, `scripts/message-canary.sh`
+  with its control, action 43 in the operator's script, the merged charter crontab and the canary's crontab.
+  (2) Operator run runme-20261212T150259Z: action 43 all OK (pair provisioned under `/var/lib/termlink-canary`,
+  key cards published before any mail, merged charter cron installed and the old file removed, canary cron installed).
+  (3) A hand run started from the agent's own session FIRED, and rightly: the session hook refuses to join a sidecar
+  when its session was started from inside another Claude session ("nested", T-3463), so no hand-over happened. A
+  canary run must be started outside a Claude session, as cron does. Hand runs since then go through `systemd-run`.
+  (4) Field, started as cron starts it: run-20261212T152408Z OK (RECEIVED, STORED, HANDED_OVER, REPLIED; control
+  red); the drill run-20261212T152431Z with the hooks removed FIRED as required; the first recorded run
+  run-20261212T152852Z OK in 17 s on build 0.12.13+686 (row in `.context/project/message-canary.jsonl`, log empty).
+  (5) The direct-mail assumption holds in the field: mail from the pair's pinned main (a) to the other agent (b) is
+  handed to b's session with the project's main lease vacant.
+- **Plan impact:** none. Two criteria wait for the first run started by cron itself (2026-12-13 05:23 UTC).
+- **Triggered:** nothing new. Open follow-up, not built: the record file grows by one uncommitted line a day.
 
 ## Recommendation
 
