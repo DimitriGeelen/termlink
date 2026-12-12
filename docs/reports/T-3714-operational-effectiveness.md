@@ -155,3 +155,32 @@ CHANGES.**
 34. **Change requests for the operator, not done by the agent:** (a) the daily digest R-36 earlier, together with
     the hub copy R-35 it reads; (b) the observation that real-traffic operational evidence for arc-011 waits on real
     traffic moving onto the route (the roll-out units), which argues for their order.
+
+## 8 Step 1, the four questions answered (read from the code and the live sidecars, 2026-12-12)
+
+35. **(d) Is there a hub copy of the journey (R-35)?** Partly. Each stage a receiver reaches (RECEIVED, STORED,
+    HANDED_OVER, REPLIED) goes back to the sender as a signed receipt posted on the sender's inbox topic on the hub,
+    and the sender's status assembles a message's record from them (the `record` with `by` per stage). So the hub
+    holds the stages, signed, but scattered over inbox topics and readable only by whoever may read those topics.
+    There is no per-message journey "pullable from any agent", and no skew estimate on the events. R-35 as written is
+    not built; the reader's local source is a recorded deviation.
+36. **(b) Is each tick's verdict kept?** No. Each sidecar computes its verdict (`clear`: hub, revocation,
+    consumers, supervision, last surface) when status is asked and keeps only the time each part was last seen
+    (`fields.rs`: `touch` / `last`). No history of verdicts exists, so an each-tick property cannot be judged over a
+    day from what is stored today. This is the measurement point step 2 adds.
+37. **(c) Where is the hand-over evidence?** HANDED_OVER is written only by the finalizer after it finds the
+    message's nonce in a harness-written record of the session's own transcript; the chain line carries
+    `attempt=<n>` and the nonce, the claim file the session. So E-148 ("no HANDED_OVER without evidence") is enforced
+    at the moment of writing, and can be re-verified later by finding the nonce again in that transcript while the
+    transcript exists. The line does not record which transcript record held it (tool-use id, record type): a
+    second measurement point, small.
+38. **(a) Inputs present now:** as in the triage (17 fully, 2 partly, E-125 this host only), with the volume caveat
+    of 30: real mail on this route is about 30 messages in total.
+
+## 9 Next
+
+39. **Step 2, first build:** (i) the sidecar keeps a bounded history of its own per-tick verdict (one compact row
+    per change of verdict, with the time it began and ended), readable through status, so the reader can say "held
+    for the whole window" or "broken from t1 to t2"; (ii) the HANDED_OVER line names the transcript record that held
+    the evidence. Each with tests and mutants, like any change.
+40. Then step 3 when step 2 is in the field, and the placement question to the operator at that point.
