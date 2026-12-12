@@ -30,6 +30,22 @@ Post-deploy checks for fixes from v0.10-era builds; the fleet has run v0.11 and 
 
 T-1417, T-1419, T-1435, T-1673, T-1695, T-1795, T-2297, T-2644, T-2836, T-3337
 
+### Group B live check (operator choice A, 2026-12-12 ~21:00-21:15Z)
+
+| task | check | result |
+|---|---|---|
+| T-1417 | `fw metrics api-usage --cut-ready --json` | cut_ready true, 0 legacy callers in 7 days — holds |
+| T-1419 | `last_seen_iso` in api-usage | field still in `agents/metrics/api-usage.sh`; no legacy callers left to show it on — no longer checkable |
+| T-1435 | `termlink fleet doctor --legacy-usage --legacy-window-days 1` | every hub CLEAN (1d); .143 no longer with traffic — holds |
+| T-1673 | `gh release view v0.10.0` (read-only) | published 2026-05-18 with 6 assets — holds; **exception:** the brew step fails, Homebrew is at 0.9.1 (T-3754, group E) |
+| T-1695 AC1 | GitHub main vs OneDev main | both `dd9323052` — auto-mirror works, holds |
+| T-1695 AC2 | revoke the diagnostic PAT | an action in the world on GitHub — operator only, not checkable by the agent |
+| T-1795 | `agent on-thread T-1438` vs `agent timeline --thread T-1438` | same 29 posts — holds |
+| T-2297 | `channel subscribe agent-chat-arc / agent-presence --json` | hub-stamped `observed_addr` present on posts from .122 and .132 — holds |
+| T-2644 | attach in a tmux pane, then kill -9 the session | one clean "Connection lost. Detached.", no garbling; **exception:** the attach process does not exit until the next Enter (blocked stdin read) and then exits rc 0 although the connection was lost; the criterion's exact path (inject failing while connected) was not reproduced |
+| T-2836 | Watchtower `/tasks/T-121` | **exception:** HTTP 500, `'list object' has no attribute 'items'` at task_detail.html:633 — 24 episodics (T-099..T-164 and more) store `related_tasks` as a list; T-1224 fallback file is readable (task, summary, body) |
+| T-3337 | Watchtower `/search/ask?q=daily message canary` | an answer with 10 sources — holds; note: 171 s, first try still retrieving at 120 s |
+
 ## Group C — upstream framework filings (6)
 
 The open criterion asks whether a prompt or filing to AEF is right. Several AEF re-vendors have happened since (now 1.8.x); the question is whether each was filed and acted on upstream.
