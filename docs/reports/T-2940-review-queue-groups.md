@@ -67,6 +67,20 @@ T-2014, T-2015, T-2016, T-2711, T-2723, T-3139
 
 T-2210 (evidence batch for rubber-stamp ACs), T-2211 (arc-001 demo convincing?), T-2385 (warning wording), T-2402 (go/no-go on woken-but-silent), T-2409 (who does the ring20 host-side work), T-2709 (recency window semantics), T-2839 ("every configured hub" ruling), T-2861 (launch under claude-fw), T-3371 (termlink objectives in your words)
 
+### Group D overtaken check (operator choice B, 2026-12-12 ~21:45Z)
+
+| task | finding | kind |
+|---|---|---|
+| T-2210 | of the 35 READY tasks in its June report, 18 still have an open Human AC (plus T-2210 itself) — exactly group A, re-checked live today | overtaken |
+| T-2402 | a build already shipped (`**Recommendation:** GO — shipped`, promoted inception→build 2026-07-11); the open criterion is the inception go/no-go template; arc-011 added unacted-mail sweep and daily message canary since | overtaken |
+| T-2409 | `termlink fleet doctor`: ring20-management (.122:9100) and ring20-dashboard (.121:9100) PASS on 0.12.13+686 — the host-side upgrade has been done | overtaken |
+| T-2211 | `substrate-drain-demo.sh --workers 4 --units 12 --topic substrate-drain-demo-t2940`: PASS, 12 units each won by exactly one of 4 workers, 0 double-claims; **exception:** the default re-run exits 2 (topic exists with another retention) — bug task T-4084 | checked, holds |
+| T-2839 | `chat-arc-broadcast.sh --dry-run`: the 7 profiles in hubs.toml resolve to 5 distinct hubs after fingerprint dedup (.107 x3 aliases, .121, .122:9100, .122:19100, .132); none missing | checked, holds |
+| T-2385 | not overtaken: `agent contact` is in active use (10 scripts and skills) and was changed on 2026-12-05 (T-3908); the no-waker warning needs a registered peer without a waker to show | still yours |
+| T-2709 | the stuck-claim rule in channel.rs is live code; a semantic choice | still yours |
+| T-2861 | this session runs as `termlink → sh → claude --resume`, not under `claude-fw` — the criterion is not met today | still yours |
+| T-3371 | the objectives file needs the operator's words | still yours |
+
 ## Group E — actions in the world only you can take (3)
 
 T-2972 (post three replies to the 055 cockpit — 85 days old, likely stale), T-3754 and T-3879 (Homebrew tap repo and token; the release-publication canary is FIRING today)
