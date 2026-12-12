@@ -1,23 +1,23 @@
 ---
-id: T-4079
-name: "lag (doctor FAIL): lag: vector index lags the corpus: 136 task(s), 0 learning(s)
-  not in the index; 380 source "
+id: T-4077
+name: "vector-index-—-lag (audit FAIL): Vector index — lag: vector index lags the
+  corpus: 136 task(s), 0 learning(s) "
 description: >
-  arc-008 cycle 2026-12-12, finding F-C2-110 (source fw doctor, severity FAIL as reported).
-  Verbatim: "lag: vector index lags the corpus: 136 task(s), 0 learning(s) not in
-  the index; 380 source file(s) new or changed since indexed (limit 50)". Defect:
-  the invariant checked by 'lag' does not hold for the implicated artifact. Implicated:
-  -. Acceptance (falsifiable): (1) on the next cycle's full re-run of fw doctor, check
-  'lag' no longer reports this finding for -; (2) the cause is fixed at the source,
-  or explicitly acknowledged with a cited reason where the check supports acknowledgement,
-  so it cannot return silently. Verification is the re-run, not the fixer's word.
-  Findings table: .context/audits/arc-008-2026-12-12-findings.json.
+  arc-008 cycle 2026-12-12, finding F-C2-023 (source fw audit, severity FAIL as reported).
+  Verbatim: "Vector index — lag: vector index lags the corpus: 136 task(s), 0 learning(s)
+  not in the index; 380 source file(s) new or changed since indexed (limit 50)". Defect:
+  the invariant checked by 'vector-index-—-lag' does not hold for the implicated artifact.
+  Implicated: -. Acceptance (falsifiable): (1) on the next cycle's full re-run of
+  fw audit, check 'vector-index-—-lag' no longer reports this finding for -; (2) the
+  cause is fixed at the source, or explicitly acknowledged with a cited reason where
+  the check supports acknowledgement, so it cannot return silently. Verification is
+  the re-run, not the fixer's word. Findings table: .context/audits/arc-008-2026-12-12-findings.json.
 
-status: captured
+status: work-completed
 workflow_type: build
 owner: agent
-horizon: later
-tags: [arc:arc-008, finding:lag]
+horizon: null
+tags: [arc:arc-008, finding:vector-index-—-lag]
 components: []
 related_tasks: []
 origin: {kind: "agent", source: "arc-008-audit"}
@@ -48,9 +48,9 @@ arc_id: arc-008
 #                                 # FW_I_AM_DEMO_ORCHESTRATOR=1 (env) is passed. Prevents the parent
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
-created: 2026-12-12T19:15:45Z
-last_update: '2026-12-12T19:15:55Z'
-date_finished:
+created: 2026-12-12T19:15:43Z
+last_update: 2026-12-12T19:51:03Z
+date_finished: 2026-12-12T19:51:03Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -62,31 +62,31 @@ date_finished:
 # cost_estimate:                  # F8 composite: 0.6×blast_radius + 0.3×tier + 0.1×effort.
 #                                 # Q2 fallback: T-shirt S/M/L/XL mapped to 2/4/6/8 when blast_radius is not yet computable.
 bvp_scores_proposed:
-  - ts: '2026-12-12T19:15:55Z'
+  - ts: '2026-12-12T19:15:54Z'
     estimator: bvp-estimator-v1-heuristic
     scores:
-      D1: 0
-      D2: 0
+      D1: 4
+      D2: 4
       D3: 0
       D4: 0
       F-RECALL: 0
-    rationale: D1=0 (no-signal); D2=0 (no-signal); D3=0 (no-signal); D4=0 
-      (no-signal); F-RECALL=0 (no-signal)
+    rationale: D1=4 (body:structural-gate); D2=4 (body:fw-audit-or-doctor); D3=0
+      (no-signal); D4=0 (no-signal); F-RECALL=0 (no-signal)
     rubric_sha: e4a00f38e801
 ---
 
-# T-4079: lag (doctor FAIL): lag: vector index lags the corpus: 136 task(s), 0 learning(s) not in the index; 380 source 
+# T-4077: vector-index-—-lag (audit FAIL): Vector index — lag: vector index lags the corpus: 136 task(s), 0 learning(s) 
 
 ## Context
 
-arc-008 finding F-C2-110 (cycle 2, fw doctor FAIL): the vector index lagged the corpus by 136 tasks and 380 source files. Same cause as its audit twin T-4077: cycle 1 created 136 tasks inside one window of the hourly reindex cron. Fixed with `fw index reindex` (cycle 3, rc 0).
+arc-008 finding F-C2-023 (cycle 2, fw audit FAIL): the vector index lagged the corpus by 136 tasks and 380 source files. Cause: cycle 1 of the same mandate created 136 tasks (T-3940..T-4075) faster than the hourly reindex cron (`index-reindex-hourly`, reported scheduled by fw doctor) picks them up; the audit ran in that window. Fixed with the housekeeping verb the finding names, `fw index reindex` (cycle 3, rc 0). Twin finding on the doctor side: T-4079.
 
 ## Acceptance Criteria
 
 ### Agent
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
-- [x] The next cycle's re-run of `fw doctor` no longer reports the lag FAIL — cycle 3 doctor: `OK  lag: 0 task(s), 0 learning(s) not in the index; 0 source file(s) new or changed since indexed`, 0 failures
-- [x] The cause cannot return silently: the hourly reindex cron is scheduled (doctor `cron: index-reindex-hourly scheduled`) and the lag check stays in fw doctor
+- [x] The next cycle's full re-run of `fw audit` no longer reports the vector-index lag FAIL — cycle 3 audit (rc 2, 484 PASS, 2 FAIL: CTL-030 and D2 only) has no `Vector index — lag` FAIL line; delta in .context/audits/arc-008-2026-12-12-c3-tasks.json
+- [x] The cause cannot return silently: the hourly reindex cron is scheduled (fw doctor `cron: index-reindex-hourly scheduled`) and the lag check itself stays in both fw audit and fw doctor, so a recurrence is a fresh finding, not a silent one
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -138,7 +138,7 @@ arc-008 finding F-C2-110 (cycle 2, fw doctor FAIL): the vector index lagged the 
 
 ## Verification
 
-.agentic-framework/bin/fw doctor > .context/working/.t4079.out 2>&1; grep -qE "OK +lag:" .context/working/.t4079.out
+.agentic-framework/bin/fw doctor > .context/working/.t4077.out 2>&1; grep -qE "OK +lag:" .context/working/.t4077.out
 
 # Shell commands that MUST pass before work-completed. One per line.
 # Lines starting with # are comments (skipped). Empty lines ignored.
@@ -309,6 +309,11 @@ arc-008 finding F-C2-110 (cycle 2, fw doctor FAIL): the vector index lagged the 
      bug-class AND this section is empty/template-only. Use --skip-rca to bypass (logged).
 -->
 
+**Symptom:** cycle-2 `fw audit` FAIL "vector index lags the corpus: 136 task(s) … 380 source file(s) new or changed since indexed".
+**Root cause:** cycle 1 of the arc-008 mandate created 136 tasks (T-3940..T-4075) in a few minutes; the index is refreshed by an hourly cron (`index-reindex-hourly`), and the cycle-2 audit ran inside that window.
+**Why structurally allowed:** the reindex is time-driven, not event-driven, so a bulk creation is visible to the next audit as lag until the cron catches up. That is the check working as designed; it surfaced the lag rather than hiding it.
+**Prevention:** the hourly cron (scheduled, per fw doctor) bounds the lag to one hour without action; the lag check in both fw audit and fw doctor reports any longer lag. Fix applied: `fw index reindex` (rc 0), verified by the cycle-3 re-run.
+
 ## Evolution
 
 <!-- REQUIRED for arc-tagged build tasks (tags include arc:*). Captures how
@@ -334,8 +339,8 @@ arc-008 finding F-C2-110 (cycle 2, fw doctor FAIL): the vector index lagged the 
 -->
 
 ### 2026-12-12 — the finding was caused by the mandate itself
-- **What changed:** the lag was a side effect of creating 136 finding tasks at once, not an index fault.
-- **Plan impact:** none for this task; reported in the arc-008 handback.
+- **What changed:** the lag was not a fault of the index; one-task-per-finding created 136 tasks in minutes, inside one hourly reindex window.
+- **Plan impact:** none for this task; the bulk-creation side effect is reported in the arc-008 handback as a Sovereign question.
 - **Triggered:** nothing new.
 
 ## Recommendation
@@ -390,7 +395,29 @@ arc-008 finding F-C2-110 (cycle 2, fw doctor FAIL): the vector index lagged the 
 
 ## Updates
 
-### 2026-12-12T19:15:45Z — task-created [task-create-agent]
+### 2026-12-12T19:15:43Z — task-created [task-create-agent]
 - **Action:** Created task via task-create agent
-- **Output:** /opt/termlink/.tasks/active/T-4079-lag-doctor-fail-lag-vector-index-lags-th.md
+- **Output:** /opt/termlink/.tasks/active/T-4077-vector-index--lag-audit-fail-vector-inde.md
 - **Context:** Initial task creation
+
+### 2026-12-12T19:48:57Z — status-update [task-update-agent]
+- **Change:** status: captured → started-work
+- **Change:** horizon: later → now (auto-sync)
+
+### 2026-12-12T19:51:03Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-a8938df1
+- **Timestamp:** 2026-12-12T19:51:49Z
+- **Catalogue:** v1.3-seed
+- **Overall:** CONCERN
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** 1
+
+**Per-AC findings:**
+
+- **AC#1 (Agent)** — The next cycle's full re-run of `fw audit` no longer reports the vector-index lag FAIL — cycle 3 audit (rc 2, 484 PASS, 2 FAIL: CTL-030 and D2 only) has no `Vector index — lag` FAIL line; delta in .co
+  - **AC-verify-mismatch** (narrow, heuristic) — `path=context/audits/arc-008-2026-12-12-c3-tasks.json in: The next cycle's full re-run of `fw audit` no longer reports the vector-index lag FAIL — cycle 3 audit (rc 2, 484 PASS, 2 FAIL: CTL-030 and D2 only) h`

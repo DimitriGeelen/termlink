@@ -1,0 +1,74 @@
+# ============================================================================
+# EPISODIC MEMORY - T-4079: lag (doctor FAIL): lag: vector index lags the corpus: 136 task(s), 0 learning(s) not in the index; 380 source 
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-12T19:52:49Z
+# ============================================================================
+
+task_id: T-4079
+task_name: "lag (doctor FAIL): lag: vector index lags the corpus: 136 task(s), 0 learning(s) not in the index; 380 source "
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-12-12T19:15:45Z
+completed: 2026-12-12T19:51:58Z
+duration_days: 0
+updates_count: 3
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  arc-008 cycle 2026-12-12, finding F-C2-110 (source fw doctor, severity FAIL as reported). Verbatim: "lag: vector index lags the corpus: 136 task(s), 0 learning(s) not in the index; 380 source file(s) new or changed since indexed (limit 50)". Defect: the invariant checked by 'lag' does not hold for the implicated artifact. Implicated: -. Acceptance (falsifiable): (1) on the next cycle's full re-run of fw doctor, check 'lag' no longer reports this finding for -; (2) the cause is fixed at the source, or explicitly acknowledged with a cited reason where the check supports acknowledgement, so it cannot return silently. Verification is the re-run, not the fixer's word. Findings table: .context/audits/arc-008-2026-12-12-findings.json.
+
+# Key outcomes
+outcomes:
+  - 'The next cycle''s re-run of `fw doctor` no longer reports the lag FAIL — cycle 3 doctor: `OK  lag: 0 task(s), 0 learning(s) not in the index; 0 source file(s) new or changed since indexed`, 0 failures'
+  - 'The cause cannot return silently: the hourly reindex cron is scheduled (doctor `cron: index-reindex-hourly scheduled`) and the lag check stays in fw doctor'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  # No challenges detected in commit messages
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  # No artifacts found in git
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  # No git timeline available
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 1 commit(s), 36 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: [arc:arc-008, finding:lag]
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 36
+  commits: 2
+  files_changed: 12
+  lines_added: 2967
+  lines_removed: 9
+  footprint_refreshed_at: '2026-12-12T19:52:59Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-4079-lag-doctor-fail-lag-vector-index-lags-th.md
+generated_by: context-agent-hybrid

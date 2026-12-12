@@ -1,0 +1,80 @@
+# ============================================================================
+# EPISODIC MEMORY - T-4077: vector-index-—-lag (audit FAIL): Vector index — lag: vector index lags the corpus: 136 task(s), 0 learning(s) 
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-12T19:51:57Z
+# ============================================================================
+
+task_id: T-4077
+task_name: "vector-index-—-lag (audit FAIL): Vector index — lag: vector index lags the corpus: 136 task(s), 0 learning(s) "
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-12-12T19:15:43Z
+completed: 2026-12-12T19:51:03Z
+duration_days: 0
+updates_count: 3
+first_commit: 2026-12-12T20:48:46+01:00
+last_commit: 2026-12-12T20:48:46+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  arc-008 cycle 3 — fw index reindex then full re-run: audit 2 FAIL/105 WARN, doctor 0 FAIL/32 WARN; the lag FAIL is gone on both sides (T-4077, T-4079 evidence filled); BVP-ranking magnitude change and CTL-003 recurrence linked to existing tasks, no new findings
+
+# Key outcomes
+outcomes:
+  - 'The next cycle''s full re-run of `fw audit` no longer reports the vector-index lag FAIL — cycle 3 audit (rc 2, 484 PASS, 2 FAIL: CTL-030 and D2 only) has no `Vector index — lag` FAIL line; delta in .context/audits/arc-008-2026-12-12-c3-tasks.json'
+  - 'The cause cannot return silently: the hourly reindex cron is scheduled (fw doctor `cron: index-reindex-hourly scheduled`) and the lag check itself stays in both fw audit and fw doctor, so a recurrence is a fresh finding, not a silent one'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  # No challenges detected in commit messages
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.context/audits/arc-008-2026-12-12-c3-findings.json'
+  - '.context/audits/arc-008-2026-12-12-c3-tasks.json'
+  - '.tasks/active/T-4077-vector-index--lag-audit-fail-vector-inde.md'
+  - '.tasks/active/T-4079-lag-doctor-fail-lag-vector-index-lags-th.md'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-12-12T20:48:46'
+    action: 'T-4077: arc-008 cycle 3 — fw index reindex then full re-run: audit 2 FAIL/105 WARN, doctor 0 FAIL/32 WARN; the lag FAIL is gone on both sides (T-4077, T-4079 evidence filled); BVP-ranking magnitude change and CTL-003 recurrence linked to existing tasks, no new findings'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 1 commit(s), 35 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: [arc:arc-008, finding:vector-index-—-lag]
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 35
+  commits: 2
+  files_changed: 9
+  lines_added: 1404
+  lines_removed: 15
+  footprint_refreshed_at: '2026-12-12T19:52:59Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-4077-vector-index--lag-audit-fail-vector-inde.md
+generated_by: context-agent-hybrid

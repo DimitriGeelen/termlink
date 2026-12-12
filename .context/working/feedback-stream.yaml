@@ -26701,3 +26701,39 @@ scan_id: R-2b209d13
 task_id: T-3939
 payload:
   task_file: .tasks/active/T-3939-run-aef-ontology-agents-ontology-module-.md
+---
+kind: scan_emitted
+timestamp: '2026-12-12T19:51:49Z'
+scan_id: R-a8938df1
+task_id: T-4077
+payload:
+  overall: CONCERN
+  finding_count: 1
+  suppressed_count: 0
+  auto_ticked_count: 0
+  catalogue_version: v1.3-seed
+---
+kind: verdict_recorded
+timestamp: '2026-12-12T19:51:49Z'
+scan_id: R-a8938df1
+task_id: T-4077
+payload:
+  task_file: .tasks/active/T-4077-vector-index--lag-audit-fail-vector-inde.md
+---
+kind: scan_emitted
+timestamp: '2026-12-12T19:52:41Z'
+scan_id: R-145088c8
+task_id: T-4079
+payload:
+  overall: PASS
+  finding_count: 0
+  suppressed_count: 0
+  auto_ticked_count: 0
+  catalogue_version: v1.3-seed
+---
+kind: verdict_recorded
+timestamp: '2026-12-12T19:52:41Z'
+scan_id: R-145088c8
+task_id: T-4079
+payload:
+  task_file: .tasks/active/T-4079-lag-doctor-fail-lag-vector-index-lags-th.md
