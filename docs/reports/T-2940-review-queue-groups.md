@@ -98,4 +98,4 @@ T-2972 (post three replies to the 055 cockpit — 85 days old, likely stale), T-
 | D2 T-2709 | Option A: stuck = a claim expired within 15 min or held over 60 s, as built (live 2026-12-12: 1,619 topics, 28 with old expired claims, 1 flagged, current) | 2026-12-12 |
 | D1 T-2385 | Option B: wording approved; the no-heartbeat text (misleading while presence is unfed) added to the scope of T-4081 | 2026-12-12 |
 | E1 T-2972 | Option C: asked 055 over the sidecar which of the three September consults are still open (msg 2fe4cadc, RECEIVED); answer only those, with current content; drafts not sent as they are | 2026-12-12 |
-| E2 T-3754/T-3879 | pending | |
+| E2 T-3754/T-3879 | Option A: wait for the next regular release; tap repo and secret already done 2026-11-28, tap still empty (no tag since v0.12.13); post-release read-only check written into T-3754, no new guard (DP-3 cap) | 2026-12-12 |

@@ -440,6 +440,10 @@ shows as a red release job, not silence. The renderer fails closed (missing or m
 
 ## Updates
 
+### 2026-12-12 — waiting for the next release (operator ruling, T-2940 E2 option A)
+- Checked read-only: `DimitriGeelen/homebrew-termlink` exists and is public, `HOMEBREW_TAP_TOKEN` is set (both 2026-11-28, runme action 41 skips both); the tap repo is still EMPTY because no tag has been pushed since v0.12.13 (2026-11-14).
+- After the next release, the agent checks: `gh api repos/DimitriGeelen/homebrew-termlink/contents/Formula/termlink.rb --jq .content | base64 -d` shows the new tag, and the release run's `Homebrew tap` job is green; then hands both this task and T-3879 to the operator for the brew-install tick. No new guard is added (DP-3 cap).
+
 ### 2026-11-12T19:14:20Z — task-created [task-create-agent]
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-3754-homebrew-formula-stuck-at-091-releases-d.md
