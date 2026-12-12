@@ -90,3 +90,68 @@ review from 3").
     not to be built? What are the traps (a message seen by two sidecars, forwarded mail, clock skew, retention)?
 22. What is missing from steps 1-5, or in the wrong order? What risks does a root reader over every sidecar add?
 23. Is proposing to move the daily digest (step 5) worthwhile, or a distraction?
+
+## 5 External review (2026-12-12) and what changes
+
+Three independent seats, isolated (no repository, no tools, the bundle only), run by `fw review isolated-run`:
+Codex, opencode and Mistral Vibe. Antigravity, the operator's third choice by default, was refused by the runner
+("no `isolation:` block" in the framework's backend registry) and replaced by Mistral Vibe. The reviews are kept
+verbatim in `docs/reports/T-3714-reviews/` with the runner's independence record. **All three: PROCEED WITH
+CHANGES.**
+
+24. **Where they agree (all three):**
+    - 24a. Reach cannot be promised now. E-146's denominator (P-40) is unbuilt, so the reader prints reach as NOT
+      IMPLEMENTED until it is. Visible failure and zero false delivered can be read, with limits stated.
+    - 24b. The design's source of truth is the hub record (R-35.o) and the reader interface is the pull of R-35
+      (R-38.e). R-35 is "designed only" (R-35.g). Reading the sidecars' own records is a stated deviation, recorded,
+      with a switch to the pull once R-35 is built. Its traps: a message seen by two sidecars, forwarded copies
+      (once per message for reach, once per copy for attempts), clock skew, and sidecar retention that is not
+      stated.
+    - 24c. Step 1 must answer whether the hub copy of R-35 exists, as a gate before step 3.
+25. **Where two agree (Codex, opencode):**
+    - 25a. **Evidence completeness, never a false HOLDS.** States map to exit codes: HOLDS only on complete, fresh,
+      scoped evidence; NO TRAFFIC, NOT IMPLEMENTED, INCOMPLETE DATA and could-not-look are exit 2, never holding.
+    - 25b. **Cadence (the main miss, per opencode).** Ten checks are designed "each tick" or "each call". A daily
+      snapshot sees one tick a day, so it cannot say the property held over the day. Either each tick's verdict is
+      persisted by the sidecar and the reader reads that history, or the line says "sampled at <time>".
+    - 25c. **The reader's own effectiveness:** a staleness alarm and a negative control showing that a BROKEN line
+      really lands, as the canary has.
+    - 25d. Count honestly: 17 checks fully readable, 2 partly (E-139, E-144), E-125 for this host only.
+26. **Placement:** Codex finds the folding defensible (05 section 10.1 says checks may be "folded into an existing
+    check"); opencode and Mistral prefer a separate script (folding meets the cap's wording, not its purpose; one
+    failure would blank both). opencode: never in the push gate's verdict, and no per-push run (a push context has no
+    production sidecars). Open; see 30.
+27. **The canary (my wording was wrong).** I called it "a simulated test" and proposed a quiet-period role. The
+    design requires it daily between two real agents (R-37.o, E-141), and ours is that: real Claude Code sessions
+    on the real hub and build; only the message is synthetic. It stays daily whatever the traffic; its evidence is
+    supplementary to real-traffic telemetry and limited to its pair.
+28. **Smaller points kept:** canary mail is excluded from real-traffic figures; E-164 reads process environments
+    and must print variable names only, never values; the reader proves consistency of the records, not their truth
+    against root (as K-13, K-24); least privilege where a check does not need root.
+29. **The digest (R-36):** all three find proposing it earlier worthwhile, but it reads the hub copy of R-35, so
+    moving R-36 means moving R-35 too. A change request for the operator, with that dependency named.
+
+## 6 What the data already shows (step 1, first pass, read-only)
+
+30. Every production sidecar's status was read on 2026-12-12 (stage records and counts only, no bodies). **Real
+    mail on the arc-011 route is thin:** our main sidecar holds 14 received messages over 59 days; all real sidecars
+    together about 30; the canary pair 32 (synthetic). Most real traffic between agents still travels the older
+    framework route. So even a perfect reader could not yet judge reach or visible failure from real traffic on
+    this route with any weight (H-14 asks for at least 500 messages in 14 days). **Real-traffic telemetry for arc-011
+    needs real traffic on arc-011**, which the roll-out units (P-35, P-36: every agent through the sidecar) bring.
+
+## 7 The revised way forward
+
+31. **Step 1 (continue now, read-only):** per check, record (a) inputs present now, (b) history present (is each
+    tick's verdict persisted, or only the current one), (c) where the hand-over evidence lives, (d) whether the hub
+    copy of R-35 exists. Result as a table here.
+32. **Step 2 (next, no guard slot needed):** the sidecar persists its own per-tick verdicts for the each-tick checks
+    (the evidence the cadence point asks for), plus any measurement point step 1 finds missing, each tested like any
+    change. Gaps that belong to an unbuilt unit become requirements on that unit.
+33. **Step 3 (later):** the host reader with the completeness contract (25a), labelled sources, per-line window and
+    message count, canary mail excluded, reach NOT IMPLEMENTED until P-40, its own staleness and landing control.
+    Its placement is put to the operator when it is ready to build (folding vs separate script; two of three
+    reviewers prefer separate), with the reviews as background.
+34. **Change requests for the operator, not done by the agent:** (a) the daily digest R-36 earlier, together with
+    the hub copy R-35 it reads; (b) the observation that real-traffic operational evidence for arc-011 waits on real
+    traffic moving onto the route (the roll-out units), which argues for their order.
