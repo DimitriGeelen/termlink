@@ -24,7 +24,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-09-09T17:56:23Z
-last_update: '2026-12-12T18:51:14Z'
+last_update: 2026-12-12T20:38:20Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -77,7 +77,12 @@ cost_estimate_proposed:
 
 ## Context
 
-`fw audit` FAILs on D2: **57 tasks have waited more than 30 days** in the human review queue, the oldest 132 days (T-1417). The full list is in `.context/audits/arc-008-cycle1-census.md`.
+**Background / trigger:** the arc-008 audit cycles keep reporting D2 as a FAIL; on 2026-12-12 cycle 3 counted 45 tasks waiting more than 30 days (the oldest 226 days). The operator chose option B on 2026-12-12: sort the queue into groups and rule per group.
+**Problem / hypothesis:** most of the queue is not waiting on a real decision. It holds taste checks on long-shipped verbs, confirmations overtaken by later releases, and upstream filings, so the few real decisions are buried.
+**Goal:** a queue in which every remaining item is a decision the operator genuinely still needs to make.
+**Expected outcome:** the operator rules on five groups instead of 47 tasks; D2 clears or shrinks materially. Groups and rulings: `docs/reports/T-2940-review-queue-groups.md`.
+
+History: `fw audit` FAILs on D2: **57 tasks have waited more than 30 days** in the human review queue, the oldest 132 days (T-1417). The full list is in `.context/audits/arc-008-cycle1-census.md`.
 
 This is a sovereignty-boundary finding, not a code defect. Every one of these tasks is blocked on a human decision the agent is structurally forbidden to make (CLAUDE.md: completing human-owned tasks is not delegated by autonomous mode). The agent cannot clear this queue; only triage can.
 
