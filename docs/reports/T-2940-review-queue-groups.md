@@ -52,6 +52,17 @@ The open criterion asks whether a prompt or filing to AEF is right. Several AEF 
 
 T-2014, T-2015, T-2016, T-2711, T-2723, T-3139
 
+### Group C check against the vendored framework v1.8.15+3786 (operator choice A, 2026-12-12 ~21:30Z)
+
+| task | fault | today |
+|---|---|---|
+| T-2014 | `fw upgrade` auto-clone recursion (fork bomb) | fixed upstream: `lib/upgrade.sh` scopes FRAMEWORK_ROOT/PROJECT_ROOT for the cloned fw (T-2099) plus FW_AUTOCLONE_SOURCE (T-3886) |
+| T-2015 | upgrade silently clobbers CLAUDE.md governance lines | fixed upstream, differently: upgrade now REFUSES when governance lines would be deleted and points to `project-owned` regions (T-4232, T-3150, T-4894) |
+| T-2016 | bare-from-consumer replay drops flags | fixed upstream: replay args built from the caller's flags (`_upgrade_build_replay`, T-4424) |
+| T-3139 | Tier 0 block never registers a pending approval | fixed upstream: `fw tier0 status` shows "Pending block: A command is waiting for approval" after today's blocks |
+| T-2723 | handover commit collides with the focus-drift gate (U-008) | resolved in practice: handover.sh commits under the session-handover-maintenance task itself (T-3564 today), and the bypass log has 0 focus-drift entries since November; handover.sh is a locally modified vendored file, so whether upstream carries it is not proven here |
+| T-2711 | revisit-due-scan.sh resolves the wrong root and exits 0 (U-001) | **still present:** without PROJECT_ROOT it stops at `.agentic-framework/` (FRAMEWORK.md marker), prints "tasks dir not found at /opt/termlink/.agentic-framework/.tasks/active" and exits 0; the cron line sets PROJECT_ROOT, so the daily run is unaffected |
+
 ## Group D — decisions that are genuinely still yours (9)
 
 T-2210 (evidence batch for rubber-stamp ACs), T-2211 (arc-001 demo convincing?), T-2385 (warning wording), T-2402 (go/no-go on woken-but-silent), T-2409 (who does the ring20 host-side work), T-2709 (recency window semantics), T-2839 ("every configured hub" ruling), T-2861 (launch under claude-fw), T-3371 (termlink objectives in your words)
