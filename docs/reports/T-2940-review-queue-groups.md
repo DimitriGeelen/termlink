@@ -48,7 +48,7 @@ T-2972 (post three replies to the 055 cockpit — 85 days old, likely stale), T-
 
 | group | ruling | date |
 |---|---|---|
-| A | pending | |
+| A | Option A: approve the 12 clean tasks (T-1502, T-1529..T-1537, T-1570, T-2209) via their Watchtower review pages; the 7 exception tasks (T-1486, T-1487, T-1489, T-1498, T-1557, T-1558, T-1559) stay open behind bug tasks T-4080 (full-screen redraw) and T-4081 (presence not fed) | 2026-12-12 |
 | B | pending | |
 | C | pending | |
 | D | pending | |
