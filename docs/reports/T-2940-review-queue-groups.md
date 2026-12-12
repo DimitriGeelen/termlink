@@ -77,6 +77,6 @@ T-2972 (post three replies to the 055 cockpit — 85 days old, likely stale), T-
 |---|---|---|
 | A | Option A: approve the 12 clean tasks (T-1502, T-1529..T-1537, T-1570, T-2209) via their Watchtower review pages; the 7 exception tasks (T-1486, T-1487, T-1489, T-1498, T-1557, T-1558, T-1559) stay open behind bug tasks T-4080 (full-screen redraw) and T-4081 (presence not fed) | 2026-12-12 |
 | B | Option A: approve the 6 that hold (T-1417, T-1435, T-1695 AC1, T-1795, T-2297, T-3337) via Watchtower; T-1695 AC2 (revoke the PAT) is the operator's; T-1419 recorded as no longer checkable, superseded (operator, 2026-12-12); bug tasks T-4082 (episodic page 500, blocks T-2836) and T-4083 (attach lingers, relates to T-2644); T-1673 waits on group E (brew) | 2026-12-12 |
-| C | pending | |
+| C | Option B: approve T-2014, T-2015, T-2016, T-3139 as superseded, fixed upstream; T-2711 (still present) and T-2723 (confirm upstream handover.sh) sent to AEF over the sidecar, both stay open until AEF answers | 2026-12-12 |
 | D | pending | |
 | E | pending | |
