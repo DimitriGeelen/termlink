@@ -76,6 +76,14 @@ date_finished: null
 - [ ] The canary runs at most two sessions per run, under `flock`, each with a time limit (fixture)
 
 ### Human
+- [ ] [REVIEW] The risk matrix `docs/reports/T-3361-risk-matrix.md` scores each risk and actor soundly, and its "introduced" column is right
+  **Steps:**
+  1. Read `docs/reports/T-3361-risk-matrix.md` (header, "The change as designed", summary table, the four actor tables, "Rule")
+  2. For each risk check: is the unmitigated likelihood and impact per actor defensible on the 1-5 scales; does the named mitigation justify the mitigated score; is "exists anyway" / "introduced" right against the baseline in the header
+  3. Check whether a risk of this change is missing (a daily cron as `testdev` starting headless Claude sessions; daily use of the stored token; two new sidecars on the real hub)
+  **Expected:** No score is off by a band (low / medium / high); no introduced risk at 6 or more after mitigation is hidden; no obvious risk is missing
+  **If not:** Name the row, the score you would give and why; or name the missing risk
+
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
      Remove this section if all criteria are agent-verifiable.
      Each criterion MUST include Steps/Expected/If-not so the human can act without guessing.
