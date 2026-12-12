@@ -78,7 +78,7 @@ T-2210 (evidence batch for rubber-stamp ACs), T-2211 (arc-001 demo convincing?),
 | T-2839 | `chat-arc-broadcast.sh --dry-run`: the 7 profiles in hubs.toml resolve to 5 distinct hubs after fingerprint dedup (.107 x3 aliases, .121, .122:9100, .122:19100, .132); none missing | checked, holds |
 | T-2385 | not overtaken: `agent contact` is in active use (10 scripts and skills) and was changed on 2026-12-05 (T-3908); the no-waker warning needs a registered peer without a waker to show | still yours |
 | T-2709 | the stuck-claim rule in channel.rs is live code; a semantic choice | still yours |
-| T-2861 | this session runs as `termlink → sh → claude --resume`, not under `claude-fw` — the criterion is not met today | still yours |
+| T-2861 | CORRECTED 2026-12-12: first read from the process tree (`termlink → sh → claude --resume`) as "not under claude-fw" — wrong, claude-fw execs claude. The criterion's own check passes: `fw doctor` prints `OK  Session supervised by claude-fw — budget auto-restart armed`, and the session's environment has `FW_CLAUDE_FW_SUPERVISED=1` | checked, holds |
 | T-3371 | the objectives file needs the operator's words | still yours |
 
 ## Group E — actions in the world only you can take (3)
