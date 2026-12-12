@@ -2769,7 +2769,7 @@ concerns:
 - id: R-005
   type: risk
   title: "A green daily canary is believed although mail does not work (T-3361 risk 3)"
-  description: "A canary whose assertion reads the sender's answer, whose control is not checked, or whose cron has stopped unnoticed, reports health that is not there. Mail that an attacker drops selectively is outside what any canary sees (threat model 13.3.b). Matrix: docs/reports/T-3361-risk-matrix.md"
+  description: "A canary whose assertion reads the sender's answer, whose control is not checked, or whose cron has stopped unnoticed, reports health that is not there. Mail that an attacker drops selectively is outside what any canary sees (threat model 13.3.b); that residual (score 6, introduced) was ACCEPTED by the operator on 2026-12-12 (T-3361 Decisions). Matrix: docs/reports/T-3361-risk-matrix.md"
   status: watching
   likelihood: 3
   impact: 3

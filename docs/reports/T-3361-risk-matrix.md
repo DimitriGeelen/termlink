@@ -118,6 +118,9 @@ the mitigations are part of what this task builds.
 
 One INTRODUCED row (3.3, score 6) stays at 6 or more after mitigation; no risk is at 15 or more.
 
+**Accepted by the operator, 2026-12-12 ("A", recorded in T-3361 Decisions):** row 3.3 as an introduced residual,
+with the canary's scope line as its stated limit.
+
 ## Review
 
 Independent review 2026-12-12 (`fw reviewer judge T-3938`, dispatch judge-t-3938-r3-27ef471dcca2, verdict

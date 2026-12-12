@@ -27,7 +27,7 @@ depends_on: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-10-06T10:15:30Z
-last_update: 2026-12-12T12:51:28Z
+last_update: 2026-12-12T13:24:37Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -254,6 +254,18 @@ bash tests/message-canary-fixtures.sh
 -->
 
 ## Decisions
+
+### 2026-12-12 — risk acceptance: what a green canary cannot see (operator ruling)
+- **Asked:** risk matrix row 3.3 (`docs/reports/T-3361-risk-matrix.md`): a green canary is believed although mail
+  does not work, because something handles the canary's own messages honestly and drops or fakes mail for other
+  agents; likelihood 2, impact 3, score 6 after mitigation, counted as INTRODUCED by the independent reviewer
+  (V-20261212-212f64ed). Options put to the operator: A accept, with the scope line as the canary's stated limit;
+  B accept and record a later rotation through real pairs; C no canary until the invariant checks (P-33) exist;
+  D drop the daily canary.
+- **Operator's answer, verbatim:** "A"
+- **Chose:** A. The canary is installed with its scope line; the residual is the one already in the threat model
+  (13.3.b).
+- **Rejected:** B (the rotation is already in the design and waits on the doorbell), C, D.
 
 ### 2026-12-12 — on which estate the canary runs (operator ruling)
 - **Asked:** the design's estate (sidecars owned by `testdev` on the real hub, 05 3.4.a) cannot be built today (see
