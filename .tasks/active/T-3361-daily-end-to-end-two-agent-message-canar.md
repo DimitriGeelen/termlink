@@ -27,7 +27,7 @@ depends_on: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-10-06T10:15:30Z
-last_update: 2026-12-12T12:07:52Z
+last_update: 2026-12-12T12:09:18Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -208,6 +208,21 @@ bash tests/message-canary-fixtures.sh
      section exists but is empty/template-only. Use --skip-evolution to bypass
      (logged Tier-2). Non-arc tasks may leave this empty.
 -->
+
+### 2026-12-12 — the test estate the design names cannot reach the real hub today
+- **What changed:** the evidence document (05, 3.4.a and 3.5.b) puts the canary pair on "production-mode sidecars
+  under a testdev-owned root, the real hub on .107". Checked on the host and in the code:
+  (1) a sidecar's API sockets accept only the sidecar's own uid (`api.rs`, SO_PEERCRED against `owner_uid`, default
+  the process's euid; sockets 0600 in a 0700 directory), so a session of `testdev` needs a sidecar it may talk to;
+  (2) the real hub's local socket is in `/var/lib/termlink` (root, 0700), so a sidecar running as `testdev` cannot
+  reach it; (3) the sidecar has no authenticated TCP path to a hub (that is PH-3 work); (4) `testdev` has no
+  sidecar, store or unit today. So the pair as written cannot be built without one of: opening the hub socket to
+  `testdev`, a root sidecar whose send and status sockets are handed to `testdev`, sessions as root, or waiting for
+  PH-3. Which one is the operator's choice (asked 2026-12-12).
+- **Also done:** the risk matrix (`docs/reports/T-3361-risk-matrix.md`), register entries R-003..R-005, mitigation
+  task T-3938 in the standing risk arc; the guard-cap ruling A (Decisions).
+- **Plan impact:** P-29 waits for that choice; P-33 waits for P-29.
+- **Triggered:** the question to the operator; nothing built on the host.
 
 ## Recommendation
 
