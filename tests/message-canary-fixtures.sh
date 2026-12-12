@@ -42,6 +42,7 @@ case "\$1 \${2:-}" in
     printf '%s' "\$body" > "\$F/body.\$id"
     st="RECEIVED,STORED"
     case "\$body" in *PROBE*) [ "\${FAKE_PROBE_NOT_STORED:-}" = 1 ] && st="RECEIVED" ;; esac
+    case "\$body" in *CONTROL*) [ "\${FAKE_CONTROL_NOT_STORED:-}" = 1 ] && st="RECEIVED" ;; esac
     echo "\$st" > "\$F/stages.\$to.\$id"; echo "SENT,\$st" > "\$F/stages.\$from.\$id"
     echo "log line before the answer"; printf '{"msg_id":"%s","stage":"SENT"}\n' "\$id" ;;
   *) echo "fake termlink: unexpected: \$*" >&2; exit 9 ;;
@@ -68,6 +69,14 @@ echo '{"type":"assistant","message":{"content":"working"}}' > "\$tr"
 hooks=0; grep -q '"hooks"' "\$settings" 2>/dev/null && hooks=1
 [ "\${FAKE_CONTROL_LEAK:-}" = 1 ] && hooks=1
 recv=\$(basename "\$TERMLINK_SIDECAR_SOCKET" .send.sock)
+if [ "\$hooks" = 0 ]; then
+  # a session without hooks that still shows a hand-over, in ONE of the two places the canary reads
+  for f in "\$F"/stages."\$recv".*; do
+    [ -f "\$f" ] || continue
+    [ "\${FAKE_CONTROL_STAGE_ONLY:-}" = 1 ] && sed -i 's/\$/,HANDED_OVER/' "\$f"
+    [ "\${FAKE_CONTROL_TRANSCRIPT_ONLY:-}" = 1 ] && printf '{"type":"attachment","attachment":{"type":"hook_additional_context","content":"ARC011-PEER-MAIL %s"}}\n' "\$(cat "\$F/body.\${f##*.}")" >> "\$tr"
+  done
+fi
 if [ "\$hooks" = 1 ] && [ "\${FAKE_NO_HANDOVER:-}" != 1 ]; then
   for f in "\$F"/stages."\$recv".*; do
     [ -f "\$f" ] || continue
@@ -87,7 +96,7 @@ if [ "\$hooks" = 1 ] && [ "\${FAKE_NO_HANDOVER:-}" != 1 ]; then
     done
   done
 fi
-echo "done"
+echo "\${FAKE_LAST_LINE_AFTER:-done}"
 EOF
 chmod +x "$T/bin/termlink" "$T/bin/runas" "$T/bin/claude"
 
@@ -148,6 +157,11 @@ all="$OUT$(cat "$T/record.jsonl")"
 run FAKE_NO_HANDOVER=1 --
 all="$all$OUT$(cat "$T/record.jsonl")"
 if ! echo "$all" | grep_all -E 'sk-ant-|FIXTURESECRET|session text'; then ok "R-004: no session output and no token-shaped string in the output or the record (healthy and firing)"; else bad "leak" "$all"; fi
+run "FAKE_LAST_LINE=error near token $(printf 'sk-%s-oat01-%s' ant LASTLINESECRETLASTLINESECRET)" --
+all="$OUT$(cat "$T/record.jsonl")"
+run FAKE_NO_HANDOVER=1 "FAKE_LAST_LINE_AFTER=$(printf 'sk-%s-oat01-%s' ant LASTLINESECRETLASTLINESECRET)" --
+all="$all$OUT$(cat "$T/record.jsonl")"
+if ! echo "$all" | grep_all -E 'sk-ant-|LASTLINESECRET'; then ok "R-004: a session whose LAST line carries a token-shaped string leaves none in the output or the record"; else bad "leak last line" "$all"; fi
 if ! grep_all -E 'OAUTH_TOKEN|sk-ant-|oauth-token' "$C"; then ok "R-004: the script names no token and no token file"; else bad "token in script"; fi
 
 # 5. tooling: cannot look
@@ -174,6 +188,13 @@ if [ "$RC" = 2 ] && echo "$OUT" | grep_all 'negative control was handed over in 
    && [ "$(row 'r["control"]["verdict"]')" = "NOT RED" ] && [ ! -e "$T/hb" ]; then
     ok "control handed over without hooks: exit 2, the probe is never sent, no heartbeat"
 else bad "control leak" "rc=$RC $OUT"; fi
+
+run FAKE_CONTROL_STAGE_ONLY=1 -- --quiet
+if [ "$RC" = 2 ] && echo "$OUT" | grep_all 'negative control was handed over' && ! grep_all 'CANARY-PROBE' "$T/tl-calls"; then ok "control: HANDED_OVER on the receiver's record alone (nothing in the transcript) is already not red: exit 2"; else bad "control stage only" "rc=$RC $OUT"; fi
+run FAKE_CONTROL_TRANSCRIPT_ONLY=1 -- --quiet
+if [ "$RC" = 2 ] && echo "$OUT" | grep_all 'negative control was handed over' && ! grep_all 'CANARY-PROBE' "$T/tl-calls"; then ok "control: the message in the transcript alone (no stage on record) is already not red: exit 2"; else bad "control transcript only" "rc=$RC $OUT"; fi
+run FAKE_CONTROL_NOT_STORED=1 -- --quiet
+if [ "$RC" = 1 ] && echo "$OUT" | grep_all 'control message .* was not STORED at testdev-canary-b' && [ "$(sessions)" = 0 ]; then ok "control not stored: exit 1 before any session starts (a control that never arrived proves nothing)"; else bad "control not stored" "rc=$RC $OUT"; fi
 
 # 7. firing: each stage that can be missing
 run FAKE_PROBE_NOT_STORED=1 -- --quiet
@@ -230,9 +251,9 @@ spec() {  # <id> <what> <case name fragment> ...
     if [ -z "$bad_" ]; then echo "PASS  $id  $what"; else echo "FAIL  $id  $what — failed:$bad_"; fi
 }
 spec E-78 "a run shows the four stages on the receiver's and the sender's record and in the receiver's transcript, with a control that must be red; each missing stage fires" \
-    healthy order "control leak" "not stored" "no hand-over" "echo only" "no reply" "control left" drill
+    healthy order "control leak" "control stage only" "control transcript only" "control not stored" "not stored" "no hand-over" "echo only" "no reply" "control left" drill
 spec V-13 "no completed run for 26 h is stale through the canary meta-check; a run that could not look does not count as completed" staleness "tooling heartbeat" "sidecar down"
 spec B-19 "exit 0/1/2 contract, quiet on healthy, a row per run, landing in needs-attention; at most two sessions; no session output or token in the log" \
-    healthy "healthy line" "--json" limit login lock leak "session count" landing "allow-list" "prompt pin"
+    healthy "healthy line" "--json" limit login lock leak "leak last line" "session count" landing "allow-list" "prompt pin"
 echo "message-canary fixtures: $PASS passed, $FAIL failed"
 [ "$FAIL" = 0 ]
