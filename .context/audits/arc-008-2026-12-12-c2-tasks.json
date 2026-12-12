@@ -1,0 +1,31 @@
+{
+ "cycle": 2,
+ "findings_in": 140,
+ "new": 4,
+ "resolved": 4,
+ "tasks_out": [
+  {
+   "finding": "F-C2-018",
+   "task": "T-4076"
+  },
+  {
+   "finding": "F-C2-023",
+   "task": "T-4077"
+  },
+  {
+   "finding": "F-C2-108",
+   "task": "T-4078"
+  },
+  {
+   "finding": "F-C2-110",
+   "task": "T-4079"
+  }
+ ],
+ "resolved_findings": [
+  "F-C1-002 arc-009 no commits (cost-sweep commit touched arc-009 tasks: artefact, not a fix)",
+  "F-C1-079 CTL-003 budget file stale (transient)",
+  "F-C1-101 D8b handover TODOs (handover filled mid-audit)",
+  "F-C1-106 arc-008 closure ratio (diluted 73->209 by the mandate tasks: artefact, not a fix)"
+ ],
+ "root_cause": "T-4076..T-4079 are regressions caused by cycle 1 itself: 136 tasks created without write_set (BVP ranking PASS->WARN) and not yet in the vector index (lag FAIL)"
+}
