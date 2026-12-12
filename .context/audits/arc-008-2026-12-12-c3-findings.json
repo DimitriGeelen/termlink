@@ -1,0 +1,1114 @@
+[
+ {
+  "id": "F-C3-001",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "all-onboarding-seed-corpus-ref",
+  "artifact": "-",
+  "text": "All onboarding-seed corpus references resolve to existing maps \u2014 NOT EVALUATED: candidate set empty (0 onboarding-seed corpus reference(s))"
+ },
+ {
+  "id": "F-C3-002",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "no-project_root",
+  "artifact": "T-2648",
+  "text": "No PROJECT_ROOT resolution of framework-owned assets (T-2648, OBS-097) \u2014 NOT EVALUATED: candidate set empty (0 Python file(s) under web/ + lib/)"
+ },
+ {
+  "id": "F-C3-003",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "no-stale-slice",
+  "artifact": "web/templates",
+  "text": "No stale-slice-references (L-417) \u2014 NOT EVALUATED: candidate set empty (0 file(s) under web/templates web/blueprints lib)"
+ },
+ {
+  "id": "F-C3-004",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "85-go'd-inception(s)-have-no-d",
+  "artifact": "T-3562",
+  "text": "85 GO'd inception(s) have NO declared build link \u2014 whether they were built is UNKNOWN (2 not even mentioned by a later task; 28 mentioned by an open task; 55 mentioned only by closed tasks; of 197 GO-recorded completed inception(s) examined). A mention is not a build (T-3562)."
+ },
+ {
+  "id": "F-C3-005",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "fabric",
+  "artifact": "-",
+  "text": "Fabric: 1 orphaned card(s) (file deleted but card remains)"
+ },
+ {
+  "id": "F-C3-006",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "fabric",
+  "artifact": "-",
+  "text": "Fabric: 85/758 cards have no edges"
+ },
+ {
+  "id": "F-C3-007",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "fabric-drift",
+  "artifact": "-",
+  "text": "Fabric drift: 10 source file(s) have no fabric card"
+ },
+ {
+  "id": "F-C3-008",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "fabric",
+  "artifact": "-",
+  "text": "Fabric: 1 card(s) point at files no watch pattern covers"
+ },
+ {
+  "id": "F-C3-009",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "reviewer-closed",
+  "artifact": "T-3685",
+  "text": "Reviewer-closed act-in-the-world criterion under an operator widening: T-3685 AC#1 V-20261117-465699a6: widened by SD-ab145e8e (ruling T-3800): \"[RUBBER-STAMP] Create testdev's token at the terminal\""
+ },
+ {
+  "id": "F-C3-010",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "reviewer-closed",
+  "artifact": "T-1632",
+  "text": "Reviewer-closed act-in-the-world criterion under an operator widening: T-1632 AC#1 V-20261117-946a879a: widened by SD-ab145e8e (ruling T-3800): \"[REVIEW] On next .122 deploy (after T-1166 bake clears), `hub.capabilities` returns `control_plane_version: 3` alongside\""
+ },
+ {
+  "id": "F-C3-011",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "reviewer-closed",
+  "artifact": "T-2258",
+  "text": "Reviewer-closed act-in-the-world criterion under an operator widening: T-2258 AC#1 V-20261117-1f015452: widened by SD-ab145e8e (ruling T-3800): \"[REVIEW] Fixed binary deployed to the `.107` hub and the live repro no longer hangs: `timeout -s KILL 12 termlink channe\""
+ },
+ {
+  "id": "F-C3-012",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "cron-exec-bit",
+  "artifact": "-",
+  "text": "Cron exec-bit: every script cron execs directly is executable \u2014 NOT EVALUATED: candidate set empty (0 directly-invoked script(s) in the deployed crontab)"
+ },
+ {
+  "id": "F-C3-013",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "unit-suite",
+  "artifact": "T-3302",
+  "text": "Unit suite NOT CHECKED \u2014 no report at .context/audits/unit-suite/LATEST.yaml (T-3302)"
+ },
+ {
+  "id": "F-C3-014",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "integration-suite",
+  "artifact": "T-3302",
+  "text": "Integration suite NOT CHECKED \u2014 no report at .context/audits/integration-suite/LATEST.yaml (T-3302)"
+ },
+ {
+  "id": "F-C3-015",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "silent-zero",
+  "artifact": "-",
+  "text": "Silent-zero store greps: 16 grep(s) can read a reshaped store as empty"
+ },
+ {
+  "id": "F-C3-016",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "sidecar",
+  "artifact": "-",
+  "text": "Sidecar: 2 consult(s) dead-lettered \u2014 the retry ladder is exhausted (reason ladder-exhausted)"
+ },
+ {
+  "id": "F-C3-017",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "24-orphan-inbox(es)-on-this-hu",
+  "artifact": "-",
+  "text": "24 orphan inbox(es) on this hub: unread posts no known agent reads"
+ },
+ {
+  "id": "F-C3-018",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "bvp-ranking",
+  "artifact": "-",
+  "text": "BVP ranking: 164 of 285 ranked tasks have no cost (2 never-scored, 162 blast-radius-unmeasured), so they have no quadrant position"
+ },
+ {
+  "id": "F-C3-019",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "fabric",
+  "artifact": "-",
+  "text": "Fabric: 292 under-populated card(s)"
+ },
+ {
+  "id": "F-C3-020",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "fabric",
+  "artifact": "-",
+  "text": "Fabric: 76 malformed edge(s) (not {target, type})"
+ },
+ {
+  "id": "F-C3-021",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "6-active-task(s)-have-every-ag",
+  "artifact": "-",
+  "text": "6 active task(s) have every Agent AC ticked and no Human AC outstanding, but are still started-work/issues"
+ },
+ {
+  "id": "F-C3-022",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "uncommitted-changes",
+  "artifact": "-",
+  "text": "Uncommitted changes present"
+ },
+ {
+  "id": "F-C3-023",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "preserve-entry-files",
+  "artifact": "agents/context/check-active-task.sh",
+  "text": "Preserve entry files: agents/context/check-active-task.sh has no operator decision in .framework-extensions.yaml"
+ },
+ {
+  "id": "F-C3-024",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "preserve-entry-files",
+  "artifact": "agents/context/lib/safe-commands.sh",
+  "text": "Preserve entry files: agents/context/lib/safe-commands.sh has no operator decision in .framework-extensions.yaml"
+ },
+ {
+  "id": "F-C3-025",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "preserve-entry-files",
+  "artifact": "agents/handover/handover.sh",
+  "text": "Preserve entry files: agents/handover/handover.sh has no operator decision in .framework-extensions.yaml"
+ },
+ {
+  "id": "F-C3-026",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "preserve-entry-files",
+  "artifact": "agents/termlink/bvp-estimator/estimator.py",
+  "text": "Preserve entry files: agents/termlink/bvp-estimator/estimator.py has no operator decision in .framework-extensions.yaml"
+ },
+ {
+  "id": "F-C3-027",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "preserve-entry-files",
+  "artifact": "lib/bvp.sh",
+  "text": "Preserve entry files: lib/bvp.sh has no operator decision in .framework-extensions.yaml"
+ },
+ {
+  "id": "F-C3-028",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "preserve-entry-files",
+  "artifact": "web/blueprints/discovery.py",
+  "text": "Preserve entry files: web/blueprints/discovery.py has no operator decision in .framework-extensions.yaml"
+ },
+ {
+  "id": "F-C3-029",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "preserve-entry-files",
+  "artifact": "lib/sidecar/inject.py",
+  "text": "Preserve entry files: lib/sidecar/inject.py has no operator decision in .framework-extensions.yaml"
+ },
+ {
+  "id": "F-C3-030",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "preserve-entry-files",
+  "artifact": "lib/sidecar_cli.py",
+  "text": "Preserve entry files: lib/sidecar_cli.py has no operator decision in .framework-extensions.yaml"
+ },
+ {
+  "id": "F-C3-031",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "preserve-entry-files",
+  "artifact": "web/blueprints/triage.py",
+  "text": "Preserve entry files: web/blueprints/triage.py has no operator decision in .framework-extensions.yaml"
+ },
+ {
+  "id": "F-C3-032",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "preserve-entry-files",
+  "artifact": "web/templates/triage.html",
+  "text": "Preserve entry files: web/templates/triage.html has no operator decision in .framework-extensions.yaml"
+ },
+ {
+  "id": "F-C3-033",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "preserve-entry-files",
+  "artifact": "web/test_triage.py",
+  "text": "Preserve entry files: web/test_triage.py has no operator decision in .framework-extensions.yaml"
+ },
+ {
+  "id": "F-C3-034",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "preserve-entry-files",
+  "artifact": "web/blueprints/__init__.py",
+  "text": "Preserve entry files: web/blueprints/__init__.py has no operator decision in .framework-extensions.yaml"
+ },
+ {
+  "id": "F-C3-035",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "vendored-file",
+  "artifact": ".agentic-framework/agents/context/check-active-task.sh",
+  "text": "Vendored file .agentic-framework/agents/context/check-active-task.sh is locally modified with no operator decision (kept by a hand-written preserve entry)"
+ },
+ {
+  "id": "F-C3-036",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "vendored-file",
+  "artifact": ".agentic-framework/agents/context/lib/safe-commands.sh",
+  "text": "Vendored file .agentic-framework/agents/context/lib/safe-commands.sh is locally modified with no operator decision (kept by a hand-written preserve entry)"
+ },
+ {
+  "id": "F-C3-037",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "vendored-file",
+  "artifact": ".agentic-framework/agents/handover/handover.sh",
+  "text": "Vendored file .agentic-framework/agents/handover/handover.sh is locally modified with no operator decision (kept by a hand-written preserve entry)"
+ },
+ {
+  "id": "F-C3-038",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "vendored-file",
+  "artifact": ".agentic-framework/agents/termlink/bvp-estimator/estimator.py",
+  "text": "Vendored file .agentic-framework/agents/termlink/bvp-estimator/estimator.py is locally modified with no operator decision (kept by a hand-written preserve entry)"
+ },
+ {
+  "id": "F-C3-039",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "vendored-file",
+  "artifact": ".agentic-framework/lib/bvp.sh",
+  "text": "Vendored file .agentic-framework/lib/bvp.sh is locally modified with no operator decision (kept by a hand-written preserve entry)"
+ },
+ {
+  "id": "F-C3-040",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "vendored-file",
+  "artifact": ".agentic-framework/lib/sidecar/inject.py",
+  "text": "Vendored file .agentic-framework/lib/sidecar/inject.py is locally modified with no operator decision (kept by a hand-written preserve entry)"
+ },
+ {
+  "id": "F-C3-041",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "vendored-file",
+  "artifact": ".agentic-framework/lib/sidecar_cli.py",
+  "text": "Vendored file .agentic-framework/lib/sidecar_cli.py is locally modified with no operator decision (kept by a hand-written preserve entry)"
+ },
+ {
+  "id": "F-C3-042",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "vendored-file",
+  "artifact": ".agentic-framework/web/blueprints/__init__.py",
+  "text": "Vendored file .agentic-framework/web/blueprints/__init__.py is locally modified with no operator decision (kept by a hand-written preserve entry)"
+ },
+ {
+  "id": "F-C3-043",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "vendored-file",
+  "artifact": ".agentic-framework/web/blueprints/discovery.py",
+  "text": "Vendored file .agentic-framework/web/blueprints/discovery.py is locally modified with no operator decision (kept by a hand-written preserve entry)"
+ },
+ {
+  "id": "F-C3-044",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "28-observation(s)-pending-for",
+  "artifact": "-",
+  "text": "28 observation(s) pending for >7 days"
+ },
+ {
+  "id": "F-C3-045",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "learnings-ready",
+  "artifact": "-",
+  "text": "Learnings ready for promotion \u2014 review graduation candidates"
+ },
+ {
+  "id": "F-C3-046",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "inception-task",
+  "artifact": "T-3320",
+  "text": "Inception task T-3320 has no research artifact in docs/reports/"
+ },
+ {
+  "id": "F-C3-047",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "inception-task",
+  "artifact": "T-3372",
+  "text": "Inception task T-3372 has no research artifact in docs/reports/"
+ },
+ {
+  "id": "F-C3-048",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "C-001",
+  "artifact": "T-2423",
+  "text": "C-001: Inception T-2423 (recommendation) has no research artifact in docs/reports/"
+ },
+ {
+  "id": "F-C3-049",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "C-001",
+  "artifact": "T-2918",
+  "text": "C-001: Inception T-2918 (recommendation) has no research artifact in docs/reports/"
+ },
+ {
+  "id": "F-C3-050",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "C-001",
+  "artifact": "T-2992",
+  "text": "C-001: Inception T-2992 (recommendation) has no research artifact in docs/reports/"
+ },
+ {
+  "id": "F-C3-051",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "C-001",
+  "artifact": "T-3321",
+  "text": "C-001: Inception T-3321 (recommendation) has no research artifact in docs/reports/"
+ },
+ {
+  "id": "F-C3-052",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "C-001",
+  "artifact": "T-3333",
+  "text": "C-001: Inception T-3333 (recommendation) has no research artifact in docs/reports/"
+ },
+ {
+  "id": "F-C3-053",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "C-001",
+  "artifact": "T-3335",
+  "text": "C-001: Inception T-3335 (started-work) has artifact but task doesn't reference it"
+ },
+ {
+  "id": "F-C3-054",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "C-001",
+  "artifact": "T-3423",
+  "text": "C-001: Inception T-3423 (recommendation) has no research artifact in docs/reports/"
+ },
+ {
+  "id": "F-C3-055",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "C-001",
+  "artifact": "T-3439",
+  "text": "C-001: Inception T-3439 (recommendation) has no research artifact in docs/reports/"
+ },
+ {
+  "id": "F-C3-056",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "C-001",
+  "artifact": "T-3534",
+  "text": "C-001: Inception T-3534 (recommendation) has no research artifact in docs/reports/"
+ },
+ {
+  "id": "F-C3-057",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "C-001",
+  "artifact": "T-3548",
+  "text": "C-001: Inception T-3548 (recommendation) has no research artifact in docs/reports/"
+ },
+ {
+  "id": "F-C3-058",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "C-001",
+  "artifact": "T-3553",
+  "text": "C-001: Inception T-3553 (recommendation) has no research artifact in docs/reports/"
+ },
+ {
+  "id": "F-C3-059",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "C-001",
+  "artifact": "T-3596",
+  "text": "C-001: Inception T-3596 (recommendation) has no research artifact in docs/reports/"
+ },
+ {
+  "id": "F-C3-060",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "C-001",
+  "artifact": "T-3928",
+  "text": "C-001: Inception T-3928 (recommendation) has no research artifact in docs/reports/"
+ },
+ {
+  "id": "F-C3-061",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "C-006",
+  "artifact": "T-2862",
+  "text": "C-006: Inception T-2862 has template-only Recommendation block"
+ },
+ {
+  "id": "F-C3-062",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "C-006",
+  "artifact": "T-2864",
+  "text": "C-006: Inception T-2864 has template-only Recommendation block"
+ },
+ {
+  "id": "F-C3-063",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "C-006",
+  "artifact": "T-2867",
+  "text": "C-006: Inception T-2867 has template-only Recommendation block"
+ },
+ {
+  "id": "F-C3-064",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "C-006",
+  "artifact": "T-2898",
+  "text": "C-006: Inception T-2898 has template-only Recommendation block"
+ },
+ {
+  "id": "F-C3-065",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "C-006",
+  "artifact": "T-2907",
+  "text": "C-006: Inception T-2907 has template-only Recommendation block"
+ },
+ {
+  "id": "F-C3-066",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "C-006",
+  "artifact": "T-2908",
+  "text": "C-006: Inception T-2908 has template-only Recommendation block"
+ },
+ {
+  "id": "F-C3-067",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "C-006",
+  "artifact": "T-2909",
+  "text": "C-006: Inception T-2909 has template-only Recommendation block"
+ },
+ {
+  "id": "F-C3-068",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "C-006",
+  "artifact": "T-2920",
+  "text": "C-006: Inception T-2920 has template-only Recommendation block"
+ },
+ {
+  "id": "F-C3-069",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "C-006",
+  "artifact": "T-2930",
+  "text": "C-006: Inception T-2930 has template-only Recommendation block"
+ },
+ {
+  "id": "F-C3-070",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "C-006",
+  "artifact": "T-2925",
+  "text": "C-006: Inception T-2925 has template-only Recommendation block"
+ },
+ {
+  "id": "F-C3-071",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "C-006",
+  "artifact": "T-2931",
+  "text": "C-006: Inception T-2931 has template-only Recommendation block"
+ },
+ {
+  "id": "F-C3-072",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "C-006",
+  "artifact": "T-2932",
+  "text": "C-006: Inception T-2932 has template-only Recommendation block"
+ },
+ {
+  "id": "F-C3-073",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "C-006",
+  "artifact": "T-2934",
+  "text": "C-006: Inception T-2934 has template-only Recommendation block"
+ },
+ {
+  "id": "F-C3-074",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "C-006",
+  "artifact": "T-2936",
+  "text": "C-006: Inception T-2936 has template-only Recommendation block"
+ },
+ {
+  "id": "F-C3-075",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "C-006",
+  "artifact": "T-2937",
+  "text": "C-006: Inception T-2937 has template-only Recommendation block"
+ },
+ {
+  "id": "F-C3-076",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "C-006",
+  "artifact": "T-2944",
+  "text": "C-006: Inception T-2944 has template-only Recommendation block"
+ },
+ {
+  "id": "F-C3-077",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "C-006",
+  "artifact": "T-2945",
+  "text": "C-006: Inception T-2945 has template-only Recommendation block"
+ },
+ {
+  "id": "F-C3-078",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "C-006c",
+  "artifact": "-",
+  "text": "C-006c: 17 overdue inception(s) waiting on the agent"
+ },
+ {
+  "id": "F-C3-079",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "CTL-003",
+  "artifact": "-",
+  "text": "CTL-003: Budget status file stale (10min old)"
+ },
+ {
+  "id": "F-C3-080",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "CTL-013b",
+  "artifact": "-",
+  "text": "CTL-013b: review-queue verification re-run: 3 of 3 task(s) red"
+ },
+ {
+  "id": "F-C3-081",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "CTL-025",
+  "artifact": "T-1442",
+  "text": "CTL-025: T-1442 is work-completed in active/ but owner is 'agent' (expected: human)"
+ },
+ {
+  "id": "F-C3-082",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "CTL-025",
+  "artifact": "T-1722",
+  "text": "CTL-025: T-1722 is work-completed in active/ but owner is 'agent' (expected: human)"
+ },
+ {
+  "id": "F-C3-083",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "CTL-031",
+  "artifact": ".agentic-framework/bin/fw",
+  "text": "CTL-031: 3 stuck partial-complete task(s) \u2014 all ACs ticked, in active/ \u2014 run: .agentic-framework/bin/fw task archive-eligible"
+ },
+ {
+  "id": "F-C3-084",
+  "source": "audit",
+  "severity": "FAIL",
+  "check": "CTL-030",
+  "artifact": "T-3060",
+  "text": "CTL-030: T-3060 is in .tasks/completed/ but stored horizon='now' (expected: null/absent \u2014 render derives 'past' from _location, T-2160)"
+ },
+ {
+  "id": "F-C3-085",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "CTL-029",
+  "artifact": "T-2026",
+  "text": "CTL-029: T-2026 has all Agent ACs ticked but status='started-work' \u2014 completable, not closed"
+ },
+ {
+  "id": "F-C3-086",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "CTL-029",
+  "artifact": "T-212",
+  "text": "CTL-029: T-212 has all Agent ACs ticked but status='started-work' \u2014 completable, not closed"
+ },
+ {
+  "id": "F-C3-087",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "CTL-029",
+  "artifact": "T-3010",
+  "text": "CTL-029: T-3010 has all Agent ACs ticked but status='started-work' \u2014 completable, not closed"
+ },
+ {
+  "id": "F-C3-088",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "CTL-029",
+  "artifact": "T-3189",
+  "text": "CTL-029: T-3189 has all Agent ACs ticked but status='started-work' \u2014 completable, not closed"
+ },
+ {
+  "id": "F-C3-089",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "CTL-029",
+  "artifact": "T-3687",
+  "text": "CTL-029: T-3687 has all Agent ACs ticked but status='started-work' \u2014 completable, not closed"
+ },
+ {
+  "id": "F-C3-090",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "CTL-029",
+  "artifact": "T-3704",
+  "text": "CTL-029: T-3704 has all Agent ACs ticked but status='started-work' \u2014 completable, not closed"
+ },
+ {
+  "id": "F-C3-091",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "CTL-029",
+  "artifact": "T-3781",
+  "text": "CTL-029: T-3781 has all Agent ACs ticked but status='started-work' \u2014 completable, not closed"
+ },
+ {
+  "id": "F-C3-092",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "CTL-012",
+  "artifact": "T-1450",
+  "text": "CTL-012: Completed task T-1450 has unchecked AC"
+ },
+ {
+  "id": "F-C3-093",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "CTL-012",
+  "artifact": "T-1497",
+  "text": "CTL-012: Completed task T-1497 has unchecked AC"
+ },
+ {
+  "id": "F-C3-094",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "CTL-012",
+  "artifact": "T-2263",
+  "text": "CTL-012: Completed task T-2263 has unchecked AC"
+ },
+ {
+  "id": "F-C3-095",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "CTL-012",
+  "artifact": "T-2264",
+  "text": "CTL-012: Completed task T-2264 has unchecked AC"
+ },
+ {
+  "id": "F-C3-096",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "CTL-012",
+  "artifact": "T-2881",
+  "text": "CTL-012: Completed task T-2881 has unchecked AC"
+ },
+ {
+  "id": "F-C3-097",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "CTL-012",
+  "artifact": "T-3128",
+  "text": "CTL-012: Completed task T-3128 has unchecked AC"
+ },
+ {
+  "id": "F-C3-098",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "CTL-012",
+  "artifact": "T-3132",
+  "text": "CTL-012: Completed task T-3132 has unchecked AC"
+ },
+ {
+  "id": "F-C3-099",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "CTL-012",
+  "artifact": "T-3130",
+  "text": "CTL-012: Completed task T-3130 has unchecked AC"
+ },
+ {
+  "id": "F-C3-100",
+  "source": "audit",
+  "severity": "FAIL",
+  "check": "D2",
+  "artifact": "T-1417",
+  "text": "D2: Human review queue \u2014 45 task(s) waiting >30d: T-1417(226d) T-1419(226d) T-1435(225d) T-1486(222d) T-1487(222d) T-1489(222d) T-1498(221d) T-1502(221d) T-1529(221d) T-1530(221d) T-1531(221d) T-1532(221d) T-1533(221d) T-1534(221d) T-1535(221d) T-1536(221d) T-1537(221d) T-1557(221d) T-1558(221d) T-1559(221d) T-1570(221d) T-1673(208d) T-1695(182d) T-1795(204d) T-2014(182d) T-2015(49d) T-2016(49d) T-2209(182d) T-2210(182d) T-2211(182d) T-2297(163d) T-2385(156d) T-2402(154d) T-2409(110d) T-2644(74d) T-2709(107d) T-2711(107d) T-2723(119d) T-2836(110d) T-2839(108d) T-2861(104d) T-2972(85d) T-3139(74d) T-3337(69d) T-3371(52d) T-3754(29d) T-3879(14d)"
+ },
+ {
+  "id": "F-C3-101",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "D5",
+  "artifact": "T-2486",
+  "text": "D5: Task lifecycle \u2014 68 anomaly(s): T-2486(132d-active) T-2725(119d-active) T-1137(237d-active) T-2383(156d-active) T-2620(122d-active) T-2875(102d-active) T-2984(83d-active) T-1727(206d-active) T-1907(194d-active) T-1908(194d-active) (+58 more)"
+ },
+ {
+  "id": "F-C3-102",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "D13",
+  "artifact": "T-2026",
+  "text": "D13: Inception limbo \u2014 1 task(s): A=0/B=1 T-2026(B)"
+ },
+ {
+  "id": "F-C3-103",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "D14",
+  "artifact": "T-2862",
+  "text": "D14: Empty inception Recommendation \u2014 17_empty: T-2862 T-2864 T-2867 T-2898 T-2907 (+12 more)"
+ },
+ {
+  "id": "F-C3-104",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "D14b",
+  "artifact": "T-2862",
+  "text": "D14b: 23 pending inception(s) not decision-ready: T-2862(1) T-2864(1) T-2867(1) T-2898(1) T-2907(1) T-2908(1) T-2909(1) T-2920(1) T-2925(1) T-2930(1) T-2931(1) T-2932(1) T-2934(1) T-2936(1) T-2937(1) T-2944(1) T-2945(1) T-3330(3) T-3335(1) T-3385(4) T-3476(5) T-3477(10) T-3928(1)"
+ },
+ {
+  "id": "F-C3-105",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "arc-",
+  "artifact": "arc-009",
+  "text": "Arc 'arc-009': 52/65 tasks completed (0.8000) but arc still in-progress"
+ },
+ {
+  "id": "F-C3-106",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "arc-",
+  "artifact": "arc-001",
+  "text": "Arc 'arc-001': 46/48 tasks completed (0.9583) but arc still in-progress"
+ },
+ {
+  "id": "F-C3-107",
+  "source": "audit",
+  "severity": "WARN",
+  "check": "arc-",
+  "artifact": "arc-002",
+  "text": "Arc 'arc-002': 14/14 tasks completed (1.0000) but arc still in-progress"
+ },
+ {
+  "id": "F-C3-108",
+  "source": "doctor",
+  "severity": "WARN",
+  "check": "bvp-ranking",
+  "artifact": "-",
+  "text": "BVP ranking: 164 of 285 ranked tasks have no cost (2 never-scored, 162 blast-radius-unmeasured), so they have no quadrant position"
+ },
+ {
+  "id": "F-C3-109",
+  "source": "doctor",
+  "severity": "WARN",
+  "check": "fabric",
+  "artifact": "-",
+  "text": "Fabric: 292 under-populated card(s)"
+ },
+ {
+  "id": "F-C3-110",
+  "source": "doctor",
+  "severity": "WARN",
+  "check": "watchtower",
+  "artifact": "-",
+  "text": "Watchtower was down: 2 outage(s) in the last 7 day(s), restarted by the ensure keep-alive"
+ },
+ {
+  "id": "F-C3-111",
+  "source": "doctor",
+  "severity": "WARN",
+  "check": "host",
+  "artifact": "-",
+  "text": "[host] 3 framework-labelled UFW rule(s) open a port nothing listens on"
+ },
+ {
+  "id": "F-C3-112",
+  "source": "doctor",
+  "severity": "WARN",
+  "check": "watchtower",
+  "artifact": "-",
+  "text": "Watchtower smoke: 2/55 endpoints failed"
+ },
+ {
+  "id": "F-C3-113",
+  "source": "doctor",
+  "severity": "WARN",
+  "check": "orphan-inbox",
+  "artifact": "inbox:cacc73ea32b121dd/t3684b-3rz8hx",
+  "text": "Orphan inbox inbox:cacc73ea32b121dd/t3684b-3rz8hx holds 2 unread post(s) that no known agent reads"
+ },
+ {
+  "id": "F-C3-114",
+  "source": "doctor",
+  "severity": "WARN",
+  "check": "orphan-inbox",
+  "artifact": "inbox:cacc73ea32b121dd/t3684b-59mzq5",
+  "text": "Orphan inbox inbox:cacc73ea32b121dd/t3684b-59mzq5 holds 1 unread post(s) that no known agent reads"
+ },
+ {
+  "id": "F-C3-115",
+  "source": "doctor",
+  "severity": "WARN",
+  "check": "orphan-inbox",
+  "artifact": "inbox:cacc73ea32b121dd/t3684b-7ee9d8",
+  "text": "Orphan inbox inbox:cacc73ea32b121dd/t3684b-7ee9d8 holds 2 unread post(s) that no known agent reads"
+ },
+ {
+  "id": "F-C3-116",
+  "source": "doctor",
+  "severity": "WARN",
+  "check": "orphan-inbox",
+  "artifact": "inbox:cacc73ea32b121dd/t3684b-f2br5m",
+  "text": "Orphan inbox inbox:cacc73ea32b121dd/t3684b-f2br5m holds 3 unread post(s) that no known agent reads"
+ },
+ {
+  "id": "F-C3-117",
+  "source": "doctor",
+  "severity": "WARN",
+  "check": "orphan-inbox",
+  "artifact": "inbox:cacc73ea32b121dd/t3684b-gknzud",
+  "text": "Orphan inbox inbox:cacc73ea32b121dd/t3684b-gknzud holds 3 unread post(s) that no known agent reads"
+ },
+ {
+  "id": "F-C3-118",
+  "source": "doctor",
+  "severity": "WARN",
+  "check": "orphan-inbox",
+  "artifact": "inbox:cacc73ea32b121dd/t3684b-ixes8n",
+  "text": "Orphan inbox inbox:cacc73ea32b121dd/t3684b-ixes8n holds 4 unread post(s) that no known agent reads"
+ },
+ {
+  "id": "F-C3-119",
+  "source": "doctor",
+  "severity": "WARN",
+  "check": "orphan-inbox",
+  "artifact": "inbox:cacc73ea32b121dd/t3684b-ntogn4",
+  "text": "Orphan inbox inbox:cacc73ea32b121dd/t3684b-ntogn4 holds 3 unread post(s) that no known agent reads"
+ },
+ {
+  "id": "F-C3-120",
+  "source": "doctor",
+  "severity": "WARN",
+  "check": "orphan-inbox",
+  "artifact": "inbox:cacc73ea32b121dd/t3684b-r0wr99",
+  "text": "Orphan inbox inbox:cacc73ea32b121dd/t3684b-r0wr99 holds 3 unread post(s) that no known agent reads"
+ },
+ {
+  "id": "F-C3-121",
+  "source": "doctor",
+  "severity": "WARN",
+  "check": "orphan-inbox",
+  "artifact": "inbox:cacc73ea32b121dd/t3684b-yisudn",
+  "text": "Orphan inbox inbox:cacc73ea32b121dd/t3684b-yisudn holds 1 unread post(s) that no known agent reads"
+ },
+ {
+  "id": "F-C3-122",
+  "source": "doctor",
+  "severity": "WARN",
+  "check": "orphan-inbox",
+  "artifact": "inbox:cacc73ea32b121dd/t3684b-yixxa5",
+  "text": "Orphan inbox inbox:cacc73ea32b121dd/t3684b-yixxa5 holds 4 unread post(s) that no known agent reads"
+ },
+ {
+  "id": "F-C3-123",
+  "source": "doctor",
+  "severity": "WARN",
+  "check": "orphan-inbox",
+  "artifact": "inbox:cacc73ea32b121dd/t3684d-3rz8hx",
+  "text": "Orphan inbox inbox:cacc73ea32b121dd/t3684d-3rz8hx holds 1 unread post(s) that no known agent reads"
+ },
+ {
+  "id": "F-C3-124",
+  "source": "doctor",
+  "severity": "WARN",
+  "check": "orphan-inbox",
+  "artifact": "inbox:cacc73ea32b121dd/t3684d-59mzq5",
+  "text": "Orphan inbox inbox:cacc73ea32b121dd/t3684d-59mzq5 holds 1 unread post(s) that no known agent reads"
+ },
+ {
+  "id": "F-C3-125",
+  "source": "doctor",
+  "severity": "WARN",
+  "check": "orphan-inbox",
+  "artifact": "inbox:cacc73ea32b121dd/t3684d-7ee9d8",
+  "text": "Orphan inbox inbox:cacc73ea32b121dd/t3684d-7ee9d8 holds 1 unread post(s) that no known agent reads"
+ },
+ {
+  "id": "F-C3-126",
+  "source": "doctor",
+  "severity": "WARN",
+  "check": "orphan-inbox",
+  "artifact": "inbox:cacc73ea32b121dd/t3684d-au0ih4",
+  "text": "Orphan inbox inbox:cacc73ea32b121dd/t3684d-au0ih4 holds 1 unread post(s) that no known agent reads"
+ },
+ {
+  "id": "F-C3-127",
+  "source": "doctor",
+  "severity": "WARN",
+  "check": "orphan-inbox",
+  "artifact": "inbox:cacc73ea32b121dd/t3684d-bpj20z",
+  "text": "Orphan inbox inbox:cacc73ea32b121dd/t3684d-bpj20z holds 1 unread post(s) that no known agent reads"
+ },
+ {
+  "id": "F-C3-128",
+  "source": "doctor",
+  "severity": "WARN",
+  "check": "orphan-inbox",
+  "artifact": "inbox:cacc73ea32b121dd/t3684d-f2br5m",
+  "text": "Orphan inbox inbox:cacc73ea32b121dd/t3684d-f2br5m holds 1 unread post(s) that no known agent reads"
+ },
+ {
+  "id": "F-C3-129",
+  "source": "doctor",
+  "severity": "WARN",
+  "check": "orphan-inbox",
+  "artifact": "inbox:cacc73ea32b121dd/t3684d-gknzud",
+  "text": "Orphan inbox inbox:cacc73ea32b121dd/t3684d-gknzud holds 1 unread post(s) that no known agent reads"
+ },
+ {
+  "id": "F-C3-130",
+  "source": "doctor",
+  "severity": "WARN",
+  "check": "orphan-inbox",
+  "artifact": "inbox:cacc73ea32b121dd/t3684d-ixes8n",
+  "text": "Orphan inbox inbox:cacc73ea32b121dd/t3684d-ixes8n holds 1 unread post(s) that no known agent reads"
+ },
+ {
+  "id": "F-C3-131",
+  "source": "doctor",
+  "severity": "WARN",
+  "check": "orphan-inbox",
+  "artifact": "inbox:cacc73ea32b121dd/t3684d-ntogn4",
+  "text": "Orphan inbox inbox:cacc73ea32b121dd/t3684d-ntogn4 holds 1 unread post(s) that no known agent reads"
+ },
+ {
+  "id": "F-C3-132",
+  "source": "doctor",
+  "severity": "WARN",
+  "check": "orphan-inbox",
+  "artifact": "inbox:cacc73ea32b121dd/t3684d-r0wr99",
+  "text": "Orphan inbox inbox:cacc73ea32b121dd/t3684d-r0wr99 holds 1 unread post(s) that no known agent reads"
+ },
+ {
+  "id": "F-C3-133",
+  "source": "doctor",
+  "severity": "WARN",
+  "check": "orphan-inbox",
+  "artifact": "inbox:cacc73ea32b121dd/t3684d-yisudn",
+  "text": "Orphan inbox inbox:cacc73ea32b121dd/t3684d-yisudn holds 1 unread post(s) that no known agent reads"
+ },
+ {
+  "id": "F-C3-134",
+  "source": "doctor",
+  "severity": "WARN",
+  "check": "orphan-inbox",
+  "artifact": "inbox:cacc73ea32b121dd/t3684d-yixxa5",
+  "text": "Orphan inbox inbox:cacc73ea32b121dd/t3684d-yixxa5 holds 1 unread post(s) that no known agent reads"
+ },
+ {
+  "id": "F-C3-135",
+  "source": "doctor",
+  "severity": "WARN",
+  "check": "orphan-inbox",
+  "artifact": "inbox:cacc73ea32b121dd/tmp3wldo6av",
+  "text": "Orphan inbox inbox:cacc73ea32b121dd/tmp3wldo6av holds 1 unread post(s) that no known agent reads"
+ },
+ {
+  "id": "F-C3-136",
+  "source": "doctor",
+  "severity": "WARN",
+  "check": "orphan-inbox",
+  "artifact": "inbox:cacc73ea32b121dd/wait-a",
+  "text": "Orphan inbox inbox:cacc73ea32b121dd/wait-a holds 1 unread post(s) that no known agent reads"
+ },
+ {
+  "id": "F-C3-137",
+  "source": "doctor",
+  "severity": "WARN",
+  "check": "task-debt",
+  "artifact": "-",
+  "text": "Task debt: 123 active tasks with last_update older than 7 days or unreadable"
+ },
+ {
+  "id": "F-C3-138",
+  "source": "doctor",
+  "severity": "WARN",
+  "check": "orphaned-cron",
+  "artifact": "-",
+  "text": "Orphaned cron entries: 1 deployed job file(s) declare a PROJECT_ROOT that no longer exists"
+ },
+ {
+  "id": "F-C3-139",
+  "source": "doctor",
+  "severity": "WARN",
+  "check": "mirror-divergence",
+  "artifact": "T-1591",
+  "text": "Mirror divergence: 15 ref(s) differ between origin and github (T-1591/T-1592)"
+ }
+]

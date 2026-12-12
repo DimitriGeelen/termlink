@@ -49,7 +49,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T19:15:43Z
-last_update: '2026-12-12T19:15:54Z'
+last_update: 2026-12-12T19:48:46Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -79,14 +79,14 @@ bvp_scores_proposed:
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+arc-008 finding F-C2-023 (cycle 2, fw audit FAIL): the vector index lagged the corpus by 136 tasks and 380 source files. Cause: cycle 1 of the same mandate created 136 tasks (T-3940..T-4075) faster than the hourly reindex cron (`index-reindex-hourly`, reported scheduled by fw doctor) picks them up; the audit ran in that window. Fixed with the housekeeping verb the finding names, `fw index reindex` (cycle 3, rc 0). Twin finding on the doctor side: T-4079.
 
 ## Acceptance Criteria
 
 ### Agent
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
-- [ ] [First criterion]
-- [ ] [Second criterion]
+- [x] The next cycle's full re-run of `fw audit` no longer reports the vector-index lag FAIL — cycle 3 audit (rc 2, 484 PASS, 2 FAIL: CTL-030 and D2 only) has no `Vector index — lag` FAIL line; delta in .context/audits/arc-008-2026-12-12-c3-tasks.json
+- [x] The cause cannot return silently: the hourly reindex cron is scheduled (fw doctor `cron: index-reindex-hourly scheduled`) and the lag check itself stays in both fw audit and fw doctor, so a recurrence is a fresh finding, not a silent one
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -137,6 +137,8 @@ bvp_scores_proposed:
 -->
 
 ## Verification
+
+.agentic-framework/bin/fw doctor > .context/working/.t4077.out 2>&1; grep -qE "OK +lag:" .context/working/.t4077.out
 
 # Shell commands that MUST pass before work-completed. One per line.
 # Lines starting with # are comments (skipped). Empty lines ignored.
@@ -330,6 +332,11 @@ bvp_scores_proposed:
      section exists but is empty/template-only. Use --skip-evolution to bypass
      (logged Tier-2). Non-arc tasks may leave this empty.
 -->
+
+### 2026-12-12 — the finding was caused by the mandate itself
+- **What changed:** the lag was not a fault of the index; one-task-per-finding created 136 tasks in minutes, inside one hourly reindex window.
+- **Plan impact:** none for this task; the bulk-creation side effect is reported in the arc-008 handback as a Sovereign question.
+- **Triggered:** nothing new.
 
 ## Recommendation
 

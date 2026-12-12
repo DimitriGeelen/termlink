@@ -1,0 +1,11 @@
+{
+ "cycle": 3,
+ "housekeeping": "fw index reindex (rc 0) before the re-run",
+ "audit": "rc 2, 484 PASS, 105 WARN, 2 FAIL (CTL-030 T-3060, D2 45 tasks); first attempt exit 75 (lock held by another audit, no verdict) and retried",
+ "doctor": "rc 0, 32 WARN, 0 FAIL",
+ "findings_in": 139,
+ "resolved_by_fix": ["F-C2-023 -> T-4077 (audit lag FAIL)", "F-C2-110 -> T-4079 (doctor lag FAIL)"],
+ "changed_magnitude_linked": ["F-C3-018 -> T-4076 (BVP ranking 162/283 -> 164/285, 2 never-scored)", "F-C3-108 -> T-4078 (same, doctor)"],
+ "recurred_linked": ["F-C3-079 -> T-4017 (CTL-003 budget-status stale, cycle-1 task; transient, absent in cycle 2)"],
+ "new_tasks": []
+}

@@ -79,14 +79,14 @@ bvp_scores_proposed:
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+arc-008 finding F-C2-110 (cycle 2, fw doctor FAIL): the vector index lagged the corpus by 136 tasks and 380 source files. Same cause as its audit twin T-4077: cycle 1 created 136 tasks inside one window of the hourly reindex cron. Fixed with `fw index reindex` (cycle 3, rc 0).
 
 ## Acceptance Criteria
 
 ### Agent
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
-- [ ] [First criterion]
-- [ ] [Second criterion]
+- [x] The next cycle's re-run of `fw doctor` no longer reports the lag FAIL — cycle 3 doctor: `OK  lag: 0 task(s), 0 learning(s) not in the index; 0 source file(s) new or changed since indexed`, 0 failures
+- [x] The cause cannot return silently: the hourly reindex cron is scheduled (doctor `cron: index-reindex-hourly scheduled`) and the lag check stays in fw doctor
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -137,6 +137,8 @@ bvp_scores_proposed:
 -->
 
 ## Verification
+
+.agentic-framework/bin/fw doctor > .context/working/.t4079.out 2>&1; grep -qE "OK +lag:" .context/working/.t4079.out
 
 # Shell commands that MUST pass before work-completed. One per line.
 # Lines starting with # are comments (skipped). Empty lines ignored.
@@ -330,6 +332,11 @@ bvp_scores_proposed:
      section exists but is empty/template-only. Use --skip-evolution to bypass
      (logged Tier-2). Non-arc tasks may leave this empty.
 -->
+
+### 2026-12-12 — the finding was caused by the mandate itself
+- **What changed:** the lag was a side effect of creating 136 finding tasks at once, not an index fault.
+- **Plan impact:** none for this task; reported in the arc-008 handback.
+- **Triggered:** nothing new.
 
 ## Recommendation
 
