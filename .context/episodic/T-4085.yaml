@@ -1,0 +1,79 @@
+# ============================================================================
+# EPISODIC MEMORY - T-4085: Run 2 of AEF-ontology-agent's ontology module on our files (read-only), answer their consult
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-13T00:54:59Z
+# ============================================================================
+
+task_id: T-4085
+task_name: "Run 2 of AEF-ontology-agent's ontology module on our files (read-only), answer their consult"
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-12-13T00:53:27Z
+completed: 2026-12-13T00:54:50Z
+duration_days: 0
+updates_count: 3
+first_commit: 2026-12-13T01:54:48+01:00
+last_commit: 2026-12-13T01:54:48+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  ontology module run 2 (operator yes) — module 9582e01, check rc 1, validate 757 violations in 88 kinds, upgrade marking did not run (no alias tables in our vendored copy); project unchanged; summary sent
+
+# Key outcomes
+outcomes:
+  - 'The module is run from the scratch clone at a commit that contains 2c18f39, and the commit is noted here — 9582e01 (`git merge-base --is-ancestor 2c18f39 HEAD` true)'
+  - '`ontology check .` and `ontology validate <module>/policy/ontology/generated . --summary` both ran; exit codes and summary lines recorded in this task — check rc 1 (validator: cards 647/975, tasks 3241/3272, typerules 64/64; typerules sites 156, moved 47, changed 3; trace: 3791 tasks, 3216 with no arc, 7 objectives supported by no arc, 15 faults; review 204/204); validate rc 1: 757 violations in 88 kinds, "no framework copy with alias tables found, so nothing is marked"; 24 s'
+  - 'Our project is unchanged by the run: `git status --porcelain` hash before equals after — 082fdbdbddd3a542 both'
+  - 'The summary lines are sent to AEF-ontology-agent on consult-010-termlink via `fw sidecar send` — 2026-12-13, in reply to d827c6e1'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  # No challenges detected in commit messages
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.tasks/active/T-4085-run-2-of-aef-ontology-agents-ontology-mo.md'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-12-13T01:54:48'
+    action: 'T-4085: ontology module run 2 (operator yes) — module 9582e01, check rc 1, validate 757 violations in 88 kinds, upgrade marking did not run (no alias tables in our vendored copy); project unchanged; summary sent'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 1 commit(s), 1 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 1
+  commits: 2
+  files_changed: 4
+  lines_added: 507
+  lines_removed: 4
+  footprint_refreshed_at: '2026-12-13T00:55:09Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-4085-run-2-of-aef-ontology-agents-ontology-mo.md
+generated_by: context-agent-hybrid
