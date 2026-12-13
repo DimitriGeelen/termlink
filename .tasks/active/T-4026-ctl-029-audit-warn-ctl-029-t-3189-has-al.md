@@ -36,6 +36,7 @@ origin: {kind: "agent", source: "arc-008-audit"}
 #                                 # An EMPTY list is a real declaration ("writes nothing"),
 #                                 # which is not the same as omitting the field. Omitted
 #                                 # means unknown, and unknown must never score as cheap.
+write_set: [".tasks/active/T-3189-*.md"]  # agent-declared 2026-12-13 (7a): status to work-completed (partial-complete, owner human)
 arc_id: arc-008
 # arc_id:                         # T-1849: optional — slug (e.g. "arc-grooming") OR arc-NNN (e.g. "arc-005")
 #                                 # When set, must resolve to .context/arcs/<id>.yaml; PreToolUse hook
@@ -48,7 +49,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:47:15Z
-last_update: '2026-12-12T18:52:53Z'
+last_update: '2026-12-13T14:22:23Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -72,6 +73,22 @@ bvp_scores_proposed:
     rationale: D1=0 (no-signal); D2=4 (body:fw-audit-or-doctor); D3=0 
       (no-signal); D4=0 (no-signal); F-RECALL=0 (no-signal)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T14:22:23Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 1
+      D3: 0
+      D4: 0
+      F-RECALL: 0
+    rationale: D1=1 (Fixes one instance (T-3189 status); AC (2) gestures at 
+      source fix but text names no class-level gate or test.); D2=1 (Corrects 
+      one task's status so audit stops warning; no silent-failure mode removed 
+      structurally.); D3=0 (No human- or agent-facing surface changes; status 
+      bookkeeping for one task.); D4=0 (No effect on environment, path or 
+      provider assumptions.); F-RECALL=0 (No durable retrievable knowledge 
+      produced; agent ACs are unfilled placeholders.)
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:53Z'
     estimator: bvp-estimator-v1-heuristic
@@ -83,13 +100,22 @@ cost_estimate_proposed:
       (no-components-no-fabric-paths-no-derived-UNMEASURED-not-zero); tier=2 
       (workflow:build); effort=8 (lines=313,acs=4)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T14:22:23Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 1
+      tier: 2
+      effort: 8
+    rationale: blast_radius=1 (1-write-set-paths); tier=2 (workflow:build); 
+      effort=8 (lines=313,acs=4)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-4026: CTL-029 (audit WARN): CTL-029: T-3189 has all Agent ACs ticked but status='started-work' — completable, not cl
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): T-3189 (the estimator derives blast_radius from readable task evidence) has every Agent criterion ticked and one Human criterion open: "[REVIEW] the repopulated cost axis produces a sane ranking". So it should be work-completed with owner human (partial-complete), not started-work. Its change is one of the local framework fixes (estimator.py, preserve list; AEF evaluating as T-4477). The Human review would now be answered by the 7a estimation run of 2026-12-13, which uses exactly this cost axis.
 
 ## Acceptance Criteria
 

@@ -35,6 +35,7 @@ origin: {kind: "agent", source: "arc-008-audit"}
 #                                 # An EMPTY list is a real declaration ("writes nothing"),
 #                                 # which is not the same as omitting the field. Omitted
 #                                 # means unknown, and unknown must never score as cheap.
+write_set: []  # agent-declared 2026-12-13 (7a): never tick; an acknowledgement or an upstream report on CTL-012
 arc_id: arc-008
 # arc_id:                         # T-1849: optional — slug (e.g. "arc-grooming") OR arc-NNN (e.g. "arc-005")
 #                                 # When set, must resolve to .context/arcs/<id>.yaml; PreToolUse hook
@@ -47,7 +48,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:47:27Z
-last_update: '2026-12-12T18:52:53Z'
+last_update: '2026-12-13T14:23:16Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -71,6 +72,24 @@ bvp_scores_proposed:
     rationale: D1=0 (no-signal); D2=4 (body:fw-audit-or-doctor); D3=0 
       (no-signal); D4=0 (no-signal); F-RECALL=0 (no-signal)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T14:23:15Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 2
+      D3: 0
+      D4: 0
+      F-RECALL: 1
+    rationale: D1=1 (Description allows a source fix so the finding cannot 
+      return silently, but the acceptance criteria are template placeholders, so
+      no class-level protection is specified.); D2=2 (Clears one false-positive 
+      audit WARN for T-3132 so CTL-012 output reflects real drift; one site, 
+      scope limited by placeholder ACs.); D3=0 (No change to any human- or 
+      agent-facing surface is described.); D4=0 (No environment, path or 
+      provider assumption changes.); F-RECALL=1 (At most records a cited 
+      acknowledgement of an honest negative result on T-3132; no retrieval or 
+      synthesis improvement.)
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:53Z'
     estimator: bvp-estimator-v1-heuristic
@@ -82,13 +101,22 @@ cost_estimate_proposed:
       (no-components-no-fabric-paths-no-derived-UNMEASURED-not-zero); tier=2 
       (workflow:build); effort=8 (lines=313,acs=4)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T14:23:16Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 0
+      tier: 2
+      effort: 8
+    rationale: blast_radius=0 (empty-write-set-DECLARED-not-unmeasured); tier=2 
+      (workflow:build); effort=8 (lines=313,acs=4)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-4036: CTL-012 (audit WARN): CTL-012: Completed task T-3132 has unchecked AC
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): completed task T-3132 (the CTL-029 bundle: 26 tasks completable-not-closed) has a criterion left unticked on purpose: "FAILED — not achievable, and for T-3010 not desirable", with the analysis in the task (T-3010 must stay open to keep its reminder readable). An honest negative result that CTL-012 counts as a defect; ticking it would be false. Same finding shape as T-4035/T-4037: the check cannot tell a recorded failure from a forgotten box.
 
 ## Acceptance Criteria
 
