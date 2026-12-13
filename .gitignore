@@ -190,3 +190,7 @@ __pycache__/
 # T-3890 (operator ruling A, 2026-12-03): fw upgrade installs AEF's Workflow Designer build at the project root
 # (AEF T-4736); this project does not use it, and superseded builds piled up untracked (0.41-0.54).
 /vendor/designer/
+
+# T-3961: private keys and tokens. .context/secrets/review-dispatch.key sat untracked AND unignored,
+# one broad `git add` away from being committed. Nothing under this directory is ever committed.
+.context/secrets/

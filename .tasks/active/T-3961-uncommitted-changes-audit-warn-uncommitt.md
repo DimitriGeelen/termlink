@@ -11,10 +11,10 @@ description: >
   cannot return silently. Verification is the re-run, not the fixer's word. Findings
   table: .context/audits/arc-008-2026-12-12-findings.json.
 
-status: captured
+status: started-work
 workflow_type: build
 owner: agent
-horizon: later
+horizon: now
 tags: [arc:arc-008, finding:uncommitted-changes]
 components: []
 related_tasks: []
@@ -48,7 +48,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:45:54Z
-last_update: '2026-12-13T13:21:57Z'
+last_update: '2026-12-13T16:11:30Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -91,6 +91,17 @@ bvp_scores_proposed:
       metrics that would be lost on re-clone become durable when committed; this
       is preservation, not better retrieval.)
     rubric_sha: cd2bc95ac9a3
+  - ts: '2026-12-13T16:11:30Z'
+    estimator: bvp-estimator-v1-heuristic
+    scores:
+      D1: 0
+      D2: 4
+      D3: 0
+      D4: 0
+      F-RECALL: 2
+    rationale: D1=0 (no-signal); D2=4 (body:fw-audit-or-doctor); D3=0 
+      (no-signal); D4=0 (no-signal); F-RECALL=2 (body:lightly-promoted)
+    rubric_sha: e4a00f38e801
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:51Z'
     estimator: bvp-estimator-v1-heuristic
@@ -119,12 +130,19 @@ cost_estimate_proposed:
 
 Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): 137 real files are modified or untracked in the working tree (462 session-state files ignored), mostly unattended writes under `.context/` (daily audit yamls since 2026-09-30, episodics, metrics) that no writer commits. Still present in cycle 3. Uncommitted state is lost on a re-clone and makes every `git status` noisy; the fix is deciding per path whether it is committed (via commit-pending, T-3270) or gitignored.
 
+**Background / trigger:** arc-008 audit finding F-C1-022 "Uncommitted changes present"; still present in cycle 3. Measured 2026-12-13 with the audit's own filter (`audit.sh` ~6213): 142 real dirty paths (632 in all).
+**Problem / hypothesis:** three different causes, not one: (a) unattended writers produce durable records nobody commits (episodics, decisions.yaml, id ledger, handover discard manifests, consult outputs); (b) runtime files that should be ignored are not (incl. a private key under `.context/secrets/`, a 1 GB cargo dir `target-t3505/`, `.context/runme/` which CLAUDE.md says to keep ignored); (c) 531 files are tracked although `.gitignore` already ignores them (398 `.context/locks/*.lock`, 109 under `.context/working/`), so the ignore rule has no effect and they show as modified forever.
+**Goal:** every one of the 142 paths gets a recorded disposition (commit / ignore / untrack / ask), the safe ones applied, the rest put to the operator.
+**Expected outcome:** the real-dirty count from the audit's filter drops to the paths that are genuinely work in progress; the private key can no longer be committed by accident; the per-path table lives in `docs/reports/T-3961-uncommitted-triage.md`.
+
 ## Acceptance Criteria
 
 ### Agent
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
-- [ ] [First criterion]
-- [ ] [Second criterion]
+- [ ] `.context/secrets/` is ignored (`git check-ignore` confirms) and nothing under it is tracked
+- [ ] `docs/reports/T-3961-uncommitted-triage.md` gives every one of the 142 paths a disposition with its reason
+- [ ] The dispositions the operator approves are applied; durable records committed through the framework's commit path, untracking done with `git rm --cached` only (files stay on disk)
+- [ ] Verification is the next arc-008 cycle's audit re-run: the real-dirty count is reported and any remainder is named
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -425,3 +443,7 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-3961-uncommitted-changes-audit-warn-uncommitt.md
 - **Context:** Initial task creation
+
+### 2026-12-13T16:11:28Z — status-update [task-update-agent]
+- **Change:** status: captured → started-work
+- **Change:** horizon: later → now (auto-sync)
