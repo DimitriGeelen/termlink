@@ -138,8 +138,8 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 
 ### Agent
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
-- [ ] `fw fabric enrich --no-describe` run; the edges it detects are committed
-- [ ] Every remaining zero-edge card has either a hand-added real edge or `standalone: true`; count of zero-edge cards without `standalone` is 0
+- [x] `fw fabric enrich --no-describe` run; the edges it detects are committed
+- [x] Every remaining zero-edge card has either a hand-added real edge or `standalone: true`; count of zero-edge cards without `standalone` is 0
 - [ ] The scanner inconsistency (under-populated scan ignores `standalone: true`, which the audit's edge check honours) is reported to AEF with file:line, and the AEF id recorded here
 - [ ] Verification is the next arc-008 cycle's audit re-run (after the upstream fix is vendored): the under-populated WARN is gone
 
@@ -446,3 +446,9 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 ### 2026-12-13T15:45:44Z — status-update [task-update-agent]
 - **Change:** status: captured → started-work
 - **Change:** horizon: later → now (auto-sync)
+
+### 2026-12-13T16:10Z — source fixed; scanner defect to AEF [agent]
+- Measured with the vendored scanner: 293 under-populated, all "no edges" only; 207 already `standalone: true` (T-3440 ruling 5a B), 86 unacknowledged.
+- Commit 4eae45627 (154 cards): `fw fabric enrich --no-describe` (38 edges, then 82 and 29 reverse edges on later passes); 45 edges proposed from each file's own text and reviewed (crontab -> the script it runs, fixtures -> the script they test, `mod` declarations; comment-only mentions such as runme.sh and a script naming its own fixture excluded; `.rs`/`.txt` targets typed `reads`); hand edges for `#[path]` test modules (-> parent), binary-driven tests (-> termlink-cli main.rs), b27 (-> meter.rs), arc011-plan-status.py (<- session-start-alerts.sh); cards registered for `crates/version-derive.rs` (purpose and subsystem filled by hand, so it adds no TODO row) and the t3708 mutant runner; `standalone: true` on 9 cards whose only links are vendored framework files (rail-post.sh, two fixtures that test framework code, decision-brief.md, 5 BPMN step cards like their siblings). Duplicate reverse edges removed from 19 cards.
+- Result: zero-edge cards without `standalone` 86 -> 0; scan reports 213, every one `standalone: true`. The 74 malformed edges `fw fabric drift` shows are pre-existing (cycle 3 finding, 76) and none is on a card this commit changed.
+- Scanner defect reported to AEF with file:line (audit.sh:3038/3049 honours standalone, underpopulated.py / describe.py:421 does not), client_msg_id ac3bd952. AEF id to be recorded on reply. Remaining: criterion 3 (the id) and 4 (the cycle re-run after the fix is vendored).
