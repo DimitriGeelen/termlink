@@ -131,7 +131,12 @@ cost_estimate_proposed:
 
 From T-3549 ruling A (part 4, later). Today's kill was an ordinary root-slice teardown on an ssh logout; everything runs as root, so sockets only prevent accidents. Shape: supervised units with resource limits, user/account separation, migration cost.
 
+Updated 2026-12-13 from the research artifact (T-3996): the two halves are now in different states. **Supervised lifetimes is built**: all 38 per-project tmux servers run as transient systemd units in `system.slice` (T-3620), the hub and sidecars are systemd units, and no agent process sits in a logout-killable session scope, so the SEV-1 mechanism is closed. Its leftovers (tmux `Restart=`, resource limits) wait for evidence: no process was OOM-killed in 60 days. **Real isolation is not started**: every agent runs as root and can read every project's files and the hub secret; one Unix user per project touches file ownership, hub tokens, sidecar users, Claude credentials, tmux units, cron/canaries, git credentials and AEF's single-user assumptions. DEFER stands for the isolation half, revisit when (1) another person or host shares the machine, (2) an incident shows an agent crossing into another project's files, or (3) AEF's mixed-user defects (T-5814 and kin) are fixed. If evidence is wanted first, a single-project pilot (the canary project already runs as `testdev`) is the cheapest measurement.
+
 **Evidence:**
+- Research artifact: `docs/reports/T-3553-supervised-lifetimes-and-isolation.md` (measured table, isolation cost items 1-8, options A-D)
+- T-3620 commit bd83438c8 (tmux servers as transient units); T-3806 (per-project servers on)
+- `docs/reports/T-3549-incident/synthesis-six.md` items 5-6
 
 <!-- Add evidence bullets as exploration progresses (file paths,
      commit hashes, test results). The filing-time recommendation

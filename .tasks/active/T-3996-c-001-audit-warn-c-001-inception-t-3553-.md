@@ -13,10 +13,10 @@ description: >
   silently. Verification is the re-run, not the fixer's word. Same check, earlier
   bundled record: T-3110. Findings table: .context/audits/arc-008-2026-12-12-findings.json.
 
-status: captured
+status: started-work
 workflow_type: build
 owner: agent
-horizon: later
+horizon: now
 tags: [arc:arc-008, finding:C-001]
 components: []
 related_tasks: [T-3110]
@@ -50,7 +50,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:46:39Z
-last_update: '2026-12-13T13:12:56Z'
+last_update: 2026-12-13T18:51:23Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -109,6 +109,17 @@ bvp_scores_proposed:
       (Produces a durable research artifact in docs/reports/ framing isolation 
       step and migration cost that future sessions can retrieve.)
     rubric_sha: cd2bc95ac9a3
+  - ts: '2026-12-13T18:51:19Z'
+    estimator: bvp-estimator-v1-heuristic
+    scores:
+      D1: 0
+      D2: 4
+      D3: 0
+      D4: 0
+      F-RECALL: 2
+    rationale: D1=0 (no-signal); D2=4 (body:fw-audit-or-doctor); D3=0 
+      (no-signal); D4=0 (no-signal); F-RECALL=2 (body:lightly-promoted)
+    rubric_sha: e4a00f38e801
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:52Z'
     estimator: bvp-estimator-v1-heuristic
@@ -137,12 +148,18 @@ cost_estimate_proposed:
 
 Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): inception T-3553, SEV-1 fix 4 (T-3549 ruling A, part 4 "later"): supervised lifetimes and real isolation — tmux servers and the hub as supervised units with resource limits, separate Unix users per project. Captured, DEFER, empty rationale. Everything still runs as root (P-5 "not yet: one OS account per agent"); the SEV-1 was a root-slice teardown on an ssh logout. An artifact here frames the largest remaining isolation step and its migration cost; a large decision, not urgent this week.
 
+**Background / trigger:** arc-008 audit finding F-C1-058, C-001 "Inception T-3553 (recommendation) has no research artifact in docs/reports/".
+**Problem / hypothesis:** T-3553's DEFER has a one-line rationale and no evidence, and it bundles two halves in different states. Measured 2026-12-13: the supervision half is built (T-3620 transient systemd units for all 38 tmux servers in system.slice; hub and sidecars are systemd units), so the SEV-1 mechanism is closed; real isolation (one Unix user per project) has not started, everything runs as root.
+**Goal:** a durable research artifact that measures both halves and their cost, so the operator can decide T-3553 from the record.
+**Expected outcome:** `docs/reports/T-3553-supervised-lifetimes-and-isolation.md` exists and is cited from T-3553; C-001 clears on the next re-run.
+
 ## Acceptance Criteria
 
 ### Agent
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
-- [ ] [First criterion]
-- [ ] [Second criterion]
+- [ ] `docs/reports/T-3553-supervised-lifetimes-and-isolation.md` exists with live measurements (users, supervision, limits, cgroups), the cost of isolation itemised, options A-D and a recommendation
+- [ ] T-3553's Recommendation cites the artifact; its verdict stays the operator's to decide
+- [ ] Verification is the next arc-008 cycle's audit re-run: C-001 no longer reports T-3553
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -443,3 +460,7 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-3996-c-001-audit-warn-c-001-inception-t-3553-.md
 - **Context:** Initial task creation
+
+### 2026-12-13T18:51:18Z — status-update [task-update-agent]
+- **Change:** status: captured → started-work
+- **Change:** horizon: later → now (auto-sync)
