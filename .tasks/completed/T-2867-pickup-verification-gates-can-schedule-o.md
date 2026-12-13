@@ -5,16 +5,16 @@ name: "Pickup: Verification gates can schedule operator-facing harnesses: propos
 description: >
   Auto-created from pickup envelope. Source: termlink. Type: feature-proposal.
 
-status: captured
+status: work-completed
 workflow_type: inception
 owner: agent
-horizon: next
+horizon: null
 tags: [pickup, feature-proposal]
 components: []
 related_tasks: []
 created: 2026-08-31T13:21:02Z
-last_update: '2026-09-08T21:30:40Z'
-date_finished:
+last_update: 2026-12-13T15:41:04Z
+date_finished: 2026-12-13T15:41:04Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── Inception scoring exception (T-2186 Slice 2 / T-2188). See 050-Inceptions.md §Scoring Exception. ──
@@ -35,6 +35,17 @@ bvp_scores_proposed:
       F-ORCH: 2
     rationale: D1=2 (no-signal); D2=2 (no-signal); D3=2 (no-signal); D4=2 
       (no-signal); F-RECALL=2 (no-signal); F-ORCH=2 (no-signal)
+    rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T15:41:01Z'
+    estimator: bvp-estimator-v1-heuristic
+    scores:
+      D1: 2
+      D2: 2
+      D3: 2
+      D4: 2
+      F-RECALL: 2
+    rationale: D1=2 (no-signal); D2=2 (no-signal); D3=2 (no-signal); D4=2 
+      (no-signal); F-RECALL=2 (no-signal)
     rubric_sha: e4a00f38e801
 cost_estimate_proposed:
   - ts: '2026-09-08T21:30:40Z'
@@ -110,15 +121,15 @@ The envelope is addressed "To: aef / framework-agent-systemd". It landed in Term
 
 ### Agent
 <!-- @auto-tick-on-decide -->
-- [ ] Problem statement validated
+- [x] Problem statement validated
 <!-- @auto-tick-on-decide -->
-- [ ] Assumptions tested
+- [x] Assumptions tested
 <!-- @auto-tick-on-decide -->
-- [ ] Recommendation written with rationale
+- [x] Recommendation written with rationale
 
 ### Human
 <!-- @auto-tick-on-decide -->
-- [ ] [REVIEW] Review exploration findings and approve go/no-go decision
+- [x] [REVIEW] Review exploration findings and approve go/no-go decision
   **Steps:**
   1. Run: `fw task review T-XXX` (opens Watchtower with recommendation, assumptions, research artifacts)
   2. Review the Agent Recommendation section and go/no-go criteria evaluation
@@ -180,9 +191,51 @@ The envelope is addressed "To: aef / framework-agent-systemd". It landed in Term
 
 ## Decision
 
-<!-- Filled at completion via: fw inception decide T-XXX go|no-go --rationale "..." -->
+**Decision**: NO-GO
+
+**Rationale**: The proposal was addressed to AEF and all three asks change AEF-owned parts: the P-011 verification gate, fw doctor/audit, the handbook (IW-1). TermLink received it only because the message travelled through `termlink exec`. Building it here would mean editing vendored code that the next re-vendor erases (G-062). TermLink already has its own rules of this class (IW-2), so nothing local is missing meanwhile. The right outcome is that AEF holds the proposal and decides it.
+
+**Date**: 2026-12-13T15:40:58Z
 
 ## Updates
 
 <!-- Auto-populated by git mining at task completion.
      Manual entries optional during execution. -->
+
+### 2026-12-13T15:40:58Z — inception-decision [inception-workflow]
+- **Action:** Recorded inception decision
+- **Decision:** NO-GO
+- **Rationale:** The proposal was addressed to AEF and all three asks change AEF-owned parts: the P-011 verification gate, fw doctor/audit, the handbook (IW-1). TermLink received it only because the message travelled through `termlink exec`. Building it here would mean editing vendored code that the next re-vendor erases (G-062). TermLink already has its own rules of this class (IW-2), so nothing local is missing meanwhile. The right outcome is that AEF holds the proposal and decides it.
+
+### 2026-12-13T15:40:59Z — status-update [task-update-agent]
+- **Change:** status: captured → started-work
+- **Change:** horizon: next → now (auto-sync)
+- **Reason:** Inception decision in progress
+
+### 2026-12-13T15:41:04Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+- **Reason:** Inception decision: NO-GO
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-8b6f9c16
+- **Timestamp:** 2026-12-13T15:41:06Z
+- **Catalogue:** v1.3-seed
+- **Overall:** PASS
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** none
+
+## Recommendation Verdict (v1.0)
+
+- **Scan ID:** RC-40c556b3
+- **Timestamp:** 2026-12-13T15:41:06Z
+- **Overall:** CONTRADICTED
+- **Claims:** 4
+
+| Claim | Type | Status |
+|-------|------|--------|
+| `.context/pickup/processed/P-054-feature-proposal.yaml` | file | ✓ pass |
+| `T-974` | task | ✓ pass |
+| `T-2870` | task | ✓ pass |
+| `T-2868` | task | ✗ fail — no task file in .tasks/{active,completed}/ |
