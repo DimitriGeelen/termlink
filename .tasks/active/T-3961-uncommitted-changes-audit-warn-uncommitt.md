@@ -141,7 +141,7 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
 - [x] `.context/secrets/` is ignored (`git check-ignore` confirms) and nothing under it is tracked
 - [x] `docs/reports/T-3961-uncommitted-triage.md` gives every one of the 142 paths a disposition with its reason
-- [ ] The dispositions the operator approves are applied; durable records committed through the framework's commit path, untracking done with `git rm --cached` only (files stay on disk)
+- [x] The dispositions the operator approves are applied; durable records committed through the framework's commit path, untracking done with `git rm --cached` only (files stay on disk)
 - [ ] Verification is the next arc-008 cycle's audit re-run: the real-dirty count is reported and any remainder is named
 
 ### Human
@@ -454,3 +454,12 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 - Untrack: 529 files `git rm --cached` (all still on disk), committed naming the owning tasks as the foreign-delete guard asks (no bypass). Kept tracked: `.context/working/.gitignore` (written by fw upgrade; its update committed) and `.claude/settings.local.json` (an open question).
 - Commit + ignore: 112 paths committed (cc50c1d0f); ignore rules for runme, target-t3505, dispatch-results, costs, sidecar ledgers, the invocation log, the pickup lock, each checked with `git check-ignore`.
 - Result with the audit's own filter: 142 -> 7 real dirty paths: VERSION, .claude/settings.local.json, .termlink-task, .context/inbox.yaml, CLAUDE.md.prevendor, codex.md, scripts/rail-post.sh, all on the operator question list. Still to do: report the sidecar ledgers missing from AEF's `.context/sidecar/.gitignore`.
+
+### 2026-12-13T17:05Z — the single files, one ruling each [agent]
+- Q1 `VERSION` — ruling A: restored to the committed 0.12.175 (`git restore`); 0.12.256 was the stale stamp of the pre-T-3821 pre-push hook, last written 2026-11-20; builds use git describe.
+- Q2 `.claude/settings.local.json` — ruling A: kept tracked (carries the T-3425 hook wiring); local edit committed without `Bash(sed *)` (bd2763050).
+- Q3 `CLAUDE.md.prevendor` (byte-identical to CLAUDE.md at 6f6773935) and `codex.md` (empty) — ruling "yes"/A: deleted.
+- Q4 `scripts/rail-post.sh` — ruling A: committed like its 12 sibling fw-upgrade script templates (identical to `lib/templates/scripts/rail-post.sh`).
+- Q5 `.context/inbox.yaml` — ruling A: committed (40 pending observations) (2c3be08b7).
+- Q6 `.termlink-task` — ruling A ("Â"): untracked and ignored; focus.sh rewrites it on every focus change (58aaac5a3, naming T-3192 for the foreign-delete guard).
+- Result with the audit's own filter: **0 real dirty paths**. Remaining: criterion 4, the next cycle's re-run.
