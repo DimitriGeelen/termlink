@@ -39,6 +39,7 @@ origin: {kind: "agent", source: "arc-008-audit"}
 #                                 # An EMPTY list is a real declaration ("writes nothing"),
 #                                 # which is not the same as omitting the field. Omitted
 #                                 # means unknown, and unknown must never score as cheap.
+write_set: []  # agent-declared 2026-12-13 (7a): an operator confirmation; the delegation ledger is the framework's
 arc_id: arc-008
 # arc_id:                         # T-1849: optional — slug (e.g. "arc-grooming") OR arc-NNN (e.g. "arc-005")
 #                                 # When set, must resolve to .context/arcs/<id>.yaml; PreToolUse hook
@@ -51,7 +52,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:45:42Z
-last_update: '2026-12-12T18:52:51Z'
+last_update: '2026-12-13T14:28:22Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -75,6 +76,23 @@ bvp_scores_proposed:
     rationale: D1=0 (no-signal); D2=4 (body:fw-audit-or-doctor); D3=0 
       (no-signal); D4=0 (no-signal); F-RECALL=0 (no-signal)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T14:28:21Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 2
+      D3: 0
+      D4: 0
+      F-RECALL: 1
+    rationale: D1=1 (Resolves one audit finding instance for T-2258; 
+      acknowledgement may stop silent return but adds no class-level 
+      protection.); D2=2 (Re-confirms or acknowledges one reviewer-closed live 
+      criterion, restoring audit cleanliness and verified state for one task.); 
+      D3=0 (No human- or agent-facing surface changes; acceptance criteria are 
+      unfilled placeholders.); D4=0 (No environment, path or provider assumption
+      changes.); F-RECALL=1 (A cited acknowledgement or re-confirmation records 
+      one fact about T-2258's fix status; no reusable retrieval artefact.)
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:51Z'
     estimator: bvp-estimator-v1-heuristic
@@ -86,13 +104,22 @@ cost_estimate_proposed:
       (no-components-no-fabric-paths-no-derived-UNMEASURED-not-zero); tier=2 
       (workflow:build); effort=8 (lines=313,acs=4)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T14:28:22Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 0
+      tier: 2
+      effort: 8
+    rationale: blast_radius=0 (empty-write-set-DECLARED-not-unmeasured); tier=2 
+      (workflow:build); effort=8 (lines=313,acs=4)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3951: reviewer-closed (audit WARN): Reviewer-closed act-in-the-world criterion under an operator widening: T-2258 AC
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): T-2258 (fix a hub read-path stall: channel.state/subscribe deadlock under concurrent load) had its act-in-the-world criterion closed by a reviewer under the operator widening SD-ab145e8e (ruling T-3800). The audit asks for re-confirmation while the widening holds. Hub write stalls are still an open item elsewhere (T-3488: create/post up to 69 s on .107, a named "not yet" of objective P-1), so whether this read-path fix still holds under load is not settled by later evidence.
 
 ## Acceptance Criteria
 

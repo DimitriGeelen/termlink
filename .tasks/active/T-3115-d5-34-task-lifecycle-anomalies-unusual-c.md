@@ -15,6 +15,7 @@ horizon: now
 tags: [arc:arc-008]
 components: []
 related_tasks: []
+write_set: [".tasks/active/*.md"]  # agent-declared 2026-12-13 (arc-008 7a): per-task lifecycle fixes (68 anomalies in cycle 1)
 # arc_id:                         # T-1849: optional — slug (e.g. "arc-grooming") OR arc-NNN (e.g. "arc-005")
 #                                 # When set, must resolve to .context/arcs/<id>.yaml; PreToolUse hook
 #                                 # (check-arc-id) blocks save under agent control if it doesn't resolve.
@@ -26,7 +27,7 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-09-24T23:58:24Z
-last_update: '2026-12-13T13:23:29Z'
+last_update: '2026-12-13T14:29:46Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -80,6 +81,23 @@ bvp_scores_proposed:
       review findings for a sample of tasks; a one-off note, not a reusable or 
       retrievable artefact.)
     rubric_sha: cd2bc95ac9a3
+  - ts: '2026-12-13T14:29:46Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 1
+      D3: 0
+      D4: 0
+      F-RECALL: 1
+    rationale: D1=1 (Reviews flagged stale tasks for process issues; no gate, 
+      test or mechanism prevents the cycle-time anomaly class recurring.); D2=1 
+      (Sample review of anomalous tasks may surface stuck work, but changes no 
+      execution path or silent-failure mode.); D3=0 (No human- or agent-facing 
+      surface, default or command changes.); D4=0 (No environment, path or 
+      provider assumption touched.); F-RECALL=1 (Recorded findings from a 
+      one-off review are a minor artefact; no retrieval or synthesis 
+      improvement.)
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-09-25T00:07:08Z'
     estimator: bvp-estimator-v1-heuristic
@@ -89,6 +107,15 @@ cost_estimate_proposed:
       effort: 7
     rationale: blast_radius=? (no-components-UNMEASURED-not-zero); tier=2 
       (workflow:build); effort=7 (lines=205,acs=3)
+    rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T14:29:46Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 9
+      tier: 2
+      effort: 7
+    rationale: blast_radius=9 (518-write-set-paths-cross-cutting); tier=2 
+      (workflow:build); effort=7 (lines=209,acs=3)
     rubric_sha: e4a00f38e801
 ---
 

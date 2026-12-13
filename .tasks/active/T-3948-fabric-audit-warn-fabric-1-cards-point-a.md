@@ -35,6 +35,7 @@ origin: {kind: "agent", source: "arc-008-audit"}
 #                                 # An EMPTY list is a real declaration ("writes nothing"),
 #                                 # which is not the same as omitting the field. Omitted
 #                                 # means unknown, and unknown must never score as cheap.
+write_set: [".fabric/watch-patterns.yaml"]  # agent-declared 2026-12-13 (7a): one pattern or one card
 arc_id: arc-008
 # arc_id:                         # T-1849: optional — slug (e.g. "arc-grooming") OR arc-NNN (e.g. "arc-005")
 #                                 # When set, must resolve to .context/arcs/<id>.yaml; PreToolUse hook
@@ -47,7 +48,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:45:38Z
-last_update: '2026-12-12T18:52:51Z'
+last_update: '2026-12-13T14:28:04Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -71,6 +72,23 @@ bvp_scores_proposed:
     rationale: D1=0 (no-signal); D2=4 (body:fw-audit-or-doctor); D3=0 
       (no-signal); D4=0 (no-signal); F-RECALL=0 (no-signal)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T14:28:03Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 2
+      D3: 0
+      D4: 0
+      F-RECALL: 0
+    rationale: D1=1 (Fixes one instance of an uncovered card; acceptance 
+      requires no silent return but adds no new class-level check or gate.); 
+      D2=2 (One card becomes visible to drift checks, so fabric coverage is 
+      measured over the full set instead of silently over a subset.); D3=0 (No 
+      human- or agent-facing surface changes; a one-line watch-pattern or card 
+      edit.); D4=0 (No environment, path or provider assumption changes.); 
+      F-RECALL=0 (No effect on durable or retrievable knowledge; fabric hygiene 
+      only.)
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:51Z'
     estimator: bvp-estimator-v1-heuristic
@@ -82,13 +100,22 @@ cost_estimate_proposed:
       (no-components-no-fabric-paths-no-derived-UNMEASURED-not-zero); tier=2 
       (workflow:build); effort=8 (lines=313,acs=4)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T14:28:04Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 1
+      tier: 2
+      effort: 8
+    rationale: blast_radius=1 (1-write-set-paths); tier=2 (workflow:build); 
+      effort=8 (lines=313,acs=4)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3948: fabric (audit WARN): Fabric: 1 card(s) point at files no watch pattern covers
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): one fabric card points at a file that no pattern in `.fabric/watch-patterns.yaml` covers, so drift checks cannot see it and coverage is measured over a subset. Still present in cycle 3. The fix is widening the watch patterns or removing the card if it is not a component; one line either way.
 
 ## Acceptance Criteria
 

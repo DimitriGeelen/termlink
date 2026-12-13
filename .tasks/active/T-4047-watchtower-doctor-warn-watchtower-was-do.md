@@ -36,6 +36,7 @@ origin: {kind: "agent", source: "arc-008-audit"}
 #                                 # An EMPTY list is a real declaration ("writes nothing"),
 #                                 # which is not the same as omitting the field. Omitted
 #                                 # means unknown, and unknown must never score as cheap.
+write_set: []  # agent-declared 2026-12-13 (7a): diagnosis first (journal, logs); the keep-alive is the framework's
 arc_id: arc-008
 # arc_id:                         # T-1849: optional — slug (e.g. "arc-grooming") OR arc-NNN (e.g. "arc-005")
 #                                 # When set, must resolve to .context/arcs/<id>.yaml; PreToolUse hook
@@ -48,7 +49,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:47:41Z
-last_update: '2026-12-12T18:52:53Z'
+last_update: '2026-12-13T14:29:29Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -72,6 +73,23 @@ bvp_scores_proposed:
     rationale: D1=0 (no-signal); D2=0 (no-signal); D3=0 (no-signal); D4=0 
       (no-signal); F-RECALL=0 (no-signal)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T14:29:29Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 2
+      D3: 2
+      D4: 0
+      F-RECALL: 0
+    rationale: D1=1 (Fixes or acknowledges one outage cause; no stated test, 
+      gate or check that catches the outage class next time.); D2=2 (Removing 
+      the cause of Watchtower's hour-long unnoticed outages improves 
+      availability of one service; root cause is still unknown.); D3=2 (Operator
+      review pages stay reachable, so reviews are not silently blocked; local 
+      benefit to one surface.); D4=0 (No environment, path or provider 
+      assumption changes.); F-RECALL=0 (No durable knowledge artefact or 
+      retrieval improvement; acceptance criteria are placeholders.)
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:53Z'
     estimator: bvp-estimator-v1-heuristic
@@ -83,13 +101,22 @@ cost_estimate_proposed:
       (no-components-no-fabric-paths-no-derived-UNMEASURED-not-zero); tier=2 
       (workflow:build); effort=8 (lines=313,acs=4)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T14:29:29Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 0
+      tier: 2
+      effort: 8
+    rationale: blast_radius=0 (empty-write-set-DECLARED-not-unmeasured); tier=2 
+      (workflow:build); effort=8 (lines=313,acs=4)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-4047: watchtower (doctor WARN): Watchtower was down: 2 outage(s) in the last 7 day(s), restarted by the ensure keep-
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): Watchtower was down twice in 7 days and restarted by the keep-alive: down 2026-12-05 20:54 UTC (detected 22:05, about 70 min) and 2026-12-10 09:59 UTC (detected 11:11, about 72 min), both restarted by a session start, per `.context/working/watchtower-outages.jsonl`. The log records that it was down, not what killed it. The operator's review pages live on Watchtower, so an hour-long outage blocks reviews without anyone being told.
 
 ## Acceptance Criteria
 

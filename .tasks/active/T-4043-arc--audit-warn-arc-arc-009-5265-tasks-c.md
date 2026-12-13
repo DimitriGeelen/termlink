@@ -36,6 +36,7 @@ origin: {kind: "agent", source: "arc-008-audit"}
 #                                 # An EMPTY list is a real declaration ("writes nothing"),
 #                                 # which is not the same as omitting the field. Omitted
 #                                 # means unknown, and unknown must never score as cheap.
+write_set: [".context/arcs/arc-009.yaml"]  # agent-declared 2026-12-13 (7a): an arc status decision
 arc_id: arc-008
 # arc_id:                         # T-1849: optional — slug (e.g. "arc-grooming") OR arc-NNN (e.g. "arc-005")
 #                                 # When set, must resolve to .context/arcs/<id>.yaml; PreToolUse hook
@@ -48,7 +49,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:47:36Z
-last_update: '2026-12-12T18:52:53Z'
+last_update: '2026-12-13T14:29:06Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -72,6 +73,23 @@ bvp_scores_proposed:
     rationale: D1=0 (no-signal); D2=4 (body:fw-audit-or-doctor); D3=0 
       (no-signal); D4=0 (no-signal); F-RECALL=0 (no-signal)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T14:29:06Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 2
+      D3: 0
+      D4: 0
+      F-RECALL: 1
+    rationale: D1=1 (Resolves one arc-state finding for arc-009; optional 
+      acknowledgement prevents silent return for this instance only, no 
+      class-level protection.); D2=2 (Brings one arc's recorded state in line 
+      with its task activity, so one audit WARN reflects real state again.); 
+      D3=0 (No human- or agent-facing surface changes; arc close or 
+      acknowledgement is a bookkeeping action.); D4=0 (No effect on environment,
+      path or provider assumptions.); F-RECALL=1 (Closing the arc with demo and 
+      decision records its outcome once; no retrieval or synthesis improvement.)
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:53Z'
     estimator: bvp-estimator-v1-heuristic
@@ -83,13 +101,22 @@ cost_estimate_proposed:
       (no-components-no-fabric-paths-no-derived-UNMEASURED-not-zero); tier=2 
       (workflow:build); effort=8 (lines=313,acs=4)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T14:29:06Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 1
+      tier: 2
+      effort: 8
+    rationale: blast_radius=1 (1-write-set-paths); tier=2 (workflow:build); 
+      effort=8 (lines=313,acs=4)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-4043: arc- (audit WARN): Arc 'arc-009': 52/65 tasks completed (0.8000) but arc still in-progress
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): arc-009 ("Value-review execution: five-run findings remediation") is 52/65 complete (0.80) and still in progress; still present in cycle 3. Same arc as T-3941 (no commits for 30 days). Closing needs wire evidence of its headline mechanic and an operator decision (`fw arc close --demo … --decision …`); the 13 open tasks decide whether it is close-ready.
 
 ## Acceptance Criteria
 

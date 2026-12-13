@@ -35,6 +35,7 @@ origin: {kind: "agent", source: "arc-008-audit"}
 #                                 # An EMPTY list is a real declaration ("writes nothing"),
 #                                 # which is not the same as omitting the field. Omitted
 #                                 # means unknown, and unknown must never score as cheap.
+write_set: [".fabric/components/*.yaml"]  # agent-declared 2026-12-13 (7a): up to 292 cards
 arc_id: arc-008
 # arc_id:                         # T-1849: optional — slug (e.g. "arc-grooming") OR arc-NNN (e.g. "arc-005")
 #                                 # When set, must resolve to .context/arcs/<id>.yaml; PreToolUse hook
@@ -47,7 +48,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:45:50Z
-last_update: '2026-12-12T18:52:51Z'
+last_update: '2026-12-13T14:28:27Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -71,6 +72,24 @@ bvp_scores_proposed:
     rationale: D1=0 (no-signal); D2=4 (body:fw-audit-or-doctor); D3=0 
       (no-signal); D4=0 (no-signal); F-RECALL=0 (no-signal)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T14:28:27Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 1
+      D3: 2
+      D4: 0
+      F-RECALL: 3
+    rationale: D1=1 (Fixes the instance (populate 292 cards); acceptance only 
+      requires the audit finding to clear, no new class-level gate is 
+      specified.); D2=1 (Clears a standing audit WARN so the fabric check 
+      becomes signal again; no silent-failure mode removed structurally.); D3=2 
+      (Cards gain purpose lines, so fw fabric search finds them and readers get 
+      useful descriptions; one consumer surface improved.); D4=0 (No effect on 
+      environment, path or provider assumptions.); F-RECALL=3 (292 card purposes
+      become retrievable via fabric search, a reusable artefact future sessions 
+      can find instead of rereading files.)
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:51Z'
     estimator: bvp-estimator-v1-heuristic
@@ -82,13 +101,22 @@ cost_estimate_proposed:
       (no-components-no-fabric-paths-no-derived-UNMEASURED-not-zero); tier=2 
       (workflow:build); effort=8 (lines=313,acs=4)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T14:28:27Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 9
+      tier: 2
+      effort: 8
+    rationale: blast_radius=9 (976-write-set-paths-cross-cutting); tier=2 
+      (workflow:build); effort=8 (lines=313,acs=4)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3958: fabric (audit WARN): Fabric: 292 under-populated card(s)
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): 292 fabric cards are under-populated (missing purpose, interfaces or similar fields; the doctor reports the same as T-4046). Still present in cycle 3. A card without a purpose cannot be found by `fw fabric search` and gives a reader nothing. `fw fabric enrich` exists for the mechanical part; the purpose lines need reading each file.
 
 ## Acceptance Criteria
 

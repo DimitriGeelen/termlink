@@ -13,6 +13,7 @@ horizon: now
 tags: [arc:arc-008]
 components: []
 related_tasks: []
+write_set: [".context/project/learnings.yaml", ".context/project/practices.yaml"]  # agent-declared 2026-12-13 (arc-008 7a): promotion of learnings to practices
 # arc_id:                         # T-1849: optional — slug (e.g. "arc-grooming") OR arc-NNN (e.g. "arc-005")
 #                                 # When set, must resolve to .context/arcs/<id>.yaml; PreToolUse hook
 #                                 # (check-arc-id) blocks save under agent control if it doesn't resolve.
@@ -24,7 +25,7 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-09-24T23:56:46Z
-last_update: '2026-12-13T13:23:22Z'
+last_update: '2026-12-13T14:29:41Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -79,6 +80,23 @@ bvp_scores_proposed:
       durable practices that future sessions can find and reuse; one batch of 
       curation, not a retrieval-layer improvement.)
     rubric_sha: cd2bc95ac9a3
+  - ts: '2026-12-13T14:29:40Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 0
+      D3: 0
+      D4: 0
+      F-RECALL: 2
+    rationale: D1=1 (Promoting learnings may codify lessons from past failures, 
+      but the task adds no test, gate or check for any failure class.); D2=0 (No
+      effect on reliability; clears an audit WARN by doing the review, not by 
+      changing execution or visibility.); D3=0 (No change to any human- or 
+      agent-facing surface or workflow.); D4=0 (No effect on environment, path 
+      or provider assumptions.); F-RECALL=2 (Human review promotes selected 
+      learnings to graduated practices, a one-off curation of project knowledge;
+      no retrieval layer improvement.)
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-09-25T00:07:08Z'
     estimator: bvp-estimator-v1-heuristic
@@ -88,6 +106,15 @@ cost_estimate_proposed:
       effort: 7
     rationale: blast_radius=? (no-components-UNMEASURED-not-zero); tier=2 
       (workflow:build); effort=7 (lines=205,acs=3)
+    rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T14:29:41Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 3
+      tier: 2
+      effort: 7
+    rationale: blast_radius=3 (2-write-set-paths); tier=2 (workflow:build); 
+      effort=7 (lines=209,acs=3)
     rubric_sha: e4a00f38e801
 ---
 
