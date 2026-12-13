@@ -27,7 +27,7 @@ depends_on: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-10-06T10:15:30Z
-last_update: '2026-12-12T18:52:47Z'
+last_update: 2026-12-13T14:36:03Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -170,8 +170,8 @@ Unblocks: P-33 (T-3714), P-36 (T-3715, live), P-40 (T-3719, field: 14 days, H-14
 - [x] Canary script with exit 0/1/2 contract, crontab under .context/cron/, stderr split (T-2685), completion heartbeat (T-2843) — `scripts/message-canary.sh`, `.context/cron/message-canary.crontab`; `tests/message-canary-fixtures.sh` 33 cases (exit 0, 1 and 2 each asserted; heartbeat only on a completed look); `check-canary-log-hygiene.sh` clean; installed by operator run runme-20261212T150259Z action 43
 - [x] A failure lands in the main agent's session-start needs-attention list, and to the operator when main is unassigned or failing — fixtures "needs-attention" (a FIRING entry of this canary is listed by `canary-status.sh`, which `session-start-alerts.sh` reads) and "to the operator" (the daily `canary-escalation-file.sh` would file a task for it; a filed task reaches the operator through Watchtower and the handover whatever the main session's state). Not built separately: a direct out-of-band notice to the operator; the escalation files a task, it does not page
 - [x] Negative control: stop the injector, the entry appears by the next session — field drill 2026-12-12 15:24Z (`MESSAGE_CANARY_DRILL_NO_HOOKS=1`, run-20261212T152431Z): FIRING, "no HANDED_OVER in testdev-canary-b's record (on record: RECEIVED,STORED)", rc 1; the fixture "needs-attention" shows such an entry listed FIRING by `canary-status.sh`, which the session-start alerts read; every ordinary run also carries its own control (red on all three field runs)
-- [ ] The B-19 spec passes; the canary runs daily on the testdev pair against the installed artifact
-- [ ] The canary log shows a daily run with its control; the staleness alarm fixture (26 h, V-13) is red when the log stops
+- [x] The B-19 spec passes; the canary runs daily on the testdev pair against the installed artifact — `tests/message-canary-fixtures.sh` 34 passed / 0 failed (B-19 PASS, 2026-12-13); the first CRON-started run: `/etc/cron.d/termlink-message-canary` `23 5 * * *` CET fired run-20261213T042301Z-2030830 at 2026-12-13T04:23:15Z, testdev-canary-a → testdev-canary-b, 2 sessions, binary termlink 0.12.13+686.g4d04c4019 (the installed artifact)
+- [x] The canary log shows a daily run with its control; the staleness alarm fixture (26 h, V-13) is red when the log stops — `.context/project/message-canary.jsonl` row of that run: verdict OK, probe stages RECEIVED/STORED/HANDED_OVER/REPLIED, control verdict red (drained by the probe session), 14 s; heartbeat `.context/working/.message-canary.heartbeat` written 05:23 CET; aliveness cron `41 */2 * * *` running; fixtures V-13 PASS (27 h old is STALE exit 1, 25 h alive; a tooling run leaves no fresh heartbeat)
 - [x] The new cron fits the guard cap (DP-3: one in, one out in the same commit) — commit 2a6b1484a: `charter-sentence-drift-canary.crontab` out (its check now runs from `charter-drift-canary.crontab`, operator ruling A), `message-canary.crontab` in; `check-guard-severity-markers.sh`: 34/34 canary cron jobs
 
 ## Verification
