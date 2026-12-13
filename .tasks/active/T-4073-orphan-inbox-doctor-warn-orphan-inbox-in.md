@@ -38,6 +38,7 @@ origin: {kind: "agent", source: "arc-008-audit"}
 #                                 # An EMPTY list is a real declaration ("writes nothing"),
 #                                 # which is not the same as omitting the field. Omitted
 #                                 # means unknown, and unknown must never score as cheap.
+write_set: []  # agent-declared 2026-12-13 (7a): a hub topic and an upstream question, no repo file
 arc_id: arc-008
 # arc_id:                         # T-1849: optional — slug (e.g. "arc-grooming") OR arc-NNN (e.g. "arc-005")
 #                                 # When set, must resolve to .context/arcs/<id>.yaml; PreToolUse hook
@@ -50,7 +51,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:48:14Z
-last_update: '2026-12-12T18:52:54Z'
+last_update: '2026-12-13T13:34:34Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -74,6 +75,22 @@ bvp_scores_proposed:
     rationale: D1=0 (no-signal); D2=0 (no-signal); D3=0 (no-signal); D4=0 
       (no-signal); F-RECALL=0 (no-signal)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T13:34:33Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 2
+      D3: 0
+      D4: 0
+      F-RECALL: 0
+    rationale: D1=1 (Fixes one orphan inbox instance; 'fixed at source or 
+      acknowledged' may prevent recurrence but no class-level gate is 
+      specified.); D2=2 (Clears one silent unread receipt so a sender's status 
+      is no longer incomplete; local to one inbox.); D3=0 (No human- or 
+      agent-facing surface changes described.); D4=0 (No environment, path or 
+      provider assumption changes.); F-RECALL=0 (No durable retrievable 
+      knowledge produced; acceptance criteria are unfilled placeholders.)
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:54Z'
     estimator: bvp-estimator-v1-heuristic
@@ -85,13 +102,22 @@ cost_estimate_proposed:
       (no-components-no-fabric-paths-no-derived-UNMEASURED-not-zero); tier=2 
       (workflow:build); effort=8 (lines=313,acs=4)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T13:34:34Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 0
+      tier: 2
+      effort: 8
+    rationale: blast_radius=0 (empty-write-set-DECLARED-not-unmeasured); tier=2 
+      (workflow:build); effort=8 (lines=313,acs=4)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-4073: orphan-inbox (doctor WARN): Orphan inbox inbox:cacc73ea32b121dd/wait-a holds 1 unread post(s) that no known ag
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): inbox `wait-a` holds 1 unread post written 2026-12-04 11:17 UTC by `d1993c2c` (this host's shared hub identity). It is the only one of the 24 that is a `sidecar.receipt` (a stage report sent back to a sender), not a consult: some sidecar reported a stage to a sender named `wait-a`, an id with the shape of a test fixture (a "wait" scenario, agent a). A receipt nobody reads means a sender's view of its own message never got that stage; if `wait-a` was a real sender, its status is incomplete. Daytime, not the nightly suite.
 
 ## Acceptance Criteria
 

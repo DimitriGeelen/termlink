@@ -38,6 +38,7 @@ origin: {kind: "agent", source: "arc-008-audit"}
 #                                 # An EMPTY list is a real declaration ("writes nothing"),
 #                                 # which is not the same as omitting the field. Omitted
 #                                 # means unknown, and unknown must never score as cheap.
+write_set: []  # agent-declared 2026-12-13 (7a): a hub topic and an upstream report, no repo file
 arc_id: arc-008
 # arc_id:                         # T-1849: optional — slug (e.g. "arc-grooming") OR arc-NNN (e.g. "arc-005")
 #                                 # When set, must resolve to .context/arcs/<id>.yaml; PreToolUse hook
@@ -50,7 +51,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:48:04Z
-last_update: '2026-12-12T18:52:53Z'
+last_update: '2026-12-13T13:33:49Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -74,6 +75,23 @@ bvp_scores_proposed:
     rationale: D1=0 (no-signal); D2=0 (no-signal); D3=0 (no-signal); D4=0 
       (no-signal); F-RECALL=0 (no-signal)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T13:33:48Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 1
+      D3: 0
+      D4: 0
+      F-RECALL: 0
+    rationale: D1=1 (Fixes one orphan inbox instance; mentions source fix or 
+      acknowledgement but AC are template placeholders, no class-level guard 
+      specified.); D2=1 (Clears one doctor WARN for a single orphan inbox; no 
+      silent-failure class removed or mechanism described.); D3=0 (No human- or 
+      agent-facing surface changes; removes one warning line from doctor output 
+      only.); D4=0 (No environment, path or provider assumption changes.); 
+      F-RECALL=0 (No reusable knowledge artefact or retrieval improvement; 
+      upstream report is incidental.)
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:53Z'
     estimator: bvp-estimator-v1-heuristic
@@ -85,13 +103,22 @@ cost_estimate_proposed:
       (no-components-no-fabric-paths-no-derived-UNMEASURED-not-zero); tier=2 
       (workflow:build); effort=8 (lines=313,acs=4)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T13:33:49Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 0
+      tier: 2
+      effort: 8
+    rationale: blast_radius=0 (empty-write-set-DECLARED-not-unmeasured); tier=2 
+      (workflow:build); effort=8 (lines=313,acs=4)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-4065: orphan-inbox (doctor WARN): Orphan inbox inbox:cacc73ea32b121dd/t3684d-f2br5m holds 1 unread post(s) that no k
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): inbox `t3684d-f2br5m` holds 1 unread `sidecar.consult` post written 2026-12-09 00:40 UTC by `d1993c2c` (this host's shared hub identity); same night as `t3684b-f2br5m` (T-4053). Source: the framework project's nightly integration suite (cron `33 1 * * *` CET in /opt/999-Agentic-Engineering-Framework), which leaves its throwaway agents' inboxes on the shared production hub. Nobody will read it; the cause is AEF's, so the routes are an upstream report and a sweep.
 
 ## Acceptance Criteria
 
