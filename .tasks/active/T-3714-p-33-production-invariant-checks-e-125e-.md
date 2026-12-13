@@ -465,3 +465,8 @@ Unblocks: P-40 (T-3719, checks wired).
 ### 2026-12-12T17:50:16Z — status-update [task-update-agent]
 - **Change:** status: captured → started-work
 - **Change:** horizon: next → now (auto-sync)
+
+### 2026-12-13T15:25Z — step 2 live in the field [agent]
+- **Deployed by** the operator's runme run runme-20261213T150619Z-2277881 (rc=0, 14 done, 163 already done, 3 held, 0 failed): binaries rebuilt from HEAD 529324fa3 (contains a1de959c9), section 4b restarted all six sidecars onto the installed binary.
+- **Checked on the running process:** status of claude-termlink, claude-termlink-alt, claude-117, claude-832-designer, testdev-canary-a and testdev-canary-b each carries `verdict_history` (record ok, current CLEAR, unreadable_lines 0). claude-termlink's `verdict-current.json` showed CLEAR held 753 s with its last update 3 s old, so the per-tick self-status is feeding it.
+- **Not yet seen in the field:** a closed period (closed_total 0 everywhere) and a HANDED_OVER reason carrying evidence_line; both appear with the next verdict change and the next delivered message.
