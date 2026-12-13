@@ -15,7 +15,7 @@ const PRE_P24_KEYS: &[&str] = &[
     "delivery", "mode", "receiving", "strength", "missing_strength", "notes", "outbox", "supervision", "activity_veto",
     "binary", "main", "keys", "vendor_log", "vendor_log_detail",
 ];
-const P24_KEYS: &[&str] = &["fields", "clear", "strength_host", "latency_log", "fields_other_agents"];
+const P24_KEYS: &[&str] = &["fields", "clear", "strength_host", "latency_log", "fields_other_agents", "verdict_history"];
 /// Old keys whose values must be the same with the switch on and off (r2 MINOR 10).
 const SAME_ON_OFF: &[&str] = &["hub_id", "hub", "hub_signing_key", "revocation", "consumers", "strength", "missing_strength", "mode", "delivery", "receiving", "stages", "rows", "messages", "chains"];
 const FIELD_NAMES: &[&str] =

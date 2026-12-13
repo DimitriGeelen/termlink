@@ -584,6 +584,11 @@ fn dispatch_inner(req: &Value, scope: Scope, store: &Store, agent: &str, hub_id:
                     p24_fields(&mut v, crate::fields::global(), Some(store), ready, &all_rows, crate::store::now_ms());
                     // E-55 / E-134 (design 3.9): one latency line per call, bounded; a failing log is shown
                     v["latency_log"] = json!(latency_log(store.dir(), started.elapsed().as_millis() as u64, &v));
+                    // T-3714 step 2: the verdict as data from the running process, one row per period
+                    let now = crate::store::now_ms();
+                    let recorded = crate::verdict::record(store.dir(), now, &v["clear"]);
+                    v["verdict_history"] = crate::verdict::view(store.dir(), now);
+                    v["verdict_history"]["record"] = json!(recorded);
                 }
             }
             v

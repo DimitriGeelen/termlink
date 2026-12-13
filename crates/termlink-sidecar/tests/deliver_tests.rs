@@ -346,13 +346,18 @@ fn write_transcript(dir: &Path, name: &str, recs: &[Value]) -> PathBuf {
     p
 }
 
+/// The record of the real B1 fixture that holds the evidence (line 4 is the
+/// `hook_success` echo of the same nonce, which proves nothing).
+const FIXTURE_EVIDENCE_LINE: usize = 5;
+const FIXTURE_EVIDENCE_UUID: Option<&str> = Some("1891727d-d986-4b40-b9d8-1350540cd362");
+
 #[test]
 fn deliver_evidence_reader_matches_the_real_b1_fixture() {
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/transcript-posttooluse.jsonl");
     let tool = "toolu_01Mk9EGVS6r1RZhgW14fuymN";
     assert_eq!(
         claude::find(&fixture, "ARC011-HEADER nonce=SPIKE-NONCE-1", Some(tool)),
-        Evidence::Found { tool_use_id: Some(tool.into()) }
+        Evidence::Found { tool_use_id: Some(tool.into()), line: FIXTURE_EVIDENCE_LINE, uuid: FIXTURE_EVIDENCE_UUID.map(str::to_owned) }
     );
     // Another nonce is absent, and the fixture reaches the completeness point.
     assert_eq!(claude::find(&fixture, "ARC011-HEADER nonce=OTHER", Some(tool)), Evidence::Absent { complete: true });
@@ -398,7 +403,10 @@ fn deliver_handed_over_only_on_a_harness_record_never_on_echoes() {
     assert_eq!(r.d.finalize(&f2.nonce, false).unwrap(), Verdict::HandedOver);
     let ls = lines(&r.store, "h", "m1");
     assert_eq!(names(&ls), ["RECEIVED", "STORED", "CLAIMED", "ABSENT", "CLAIMED", "HANDED_OVER"]);
-    assert_eq!(ls[5].reason.as_deref(), Some(format!("attempt=2 nonce={}", f2.nonce).as_str()));
+    // T-3714 step 2: the line names the transcript record that held the evidence (the
+    // third record, the hook_additional_context one; these test records carry no uuid).
+    assert_eq!(ls[5].reason.as_deref(), Some(format!("attempt=2 nonce={} transcript=good.jsonl evidence_line=3", f2.nonce).as_str()));
+    assert_eq!(claude::evidence_at(&good, 3, None, &format!("ARC011-PEER-MAIL nonce={} ", f2.nonce)), Ok(true), "the recorded reference re-checks");
     assert_eq!(r.store.claims_for("m1").unwrap(), [1, 2]);
     // Handed over: never offered again, and finalizing again changes nothing.
     assert_eq!(nothing(&r.d), "none-pending");

@@ -168,6 +168,11 @@ CHANGES.**
     consumers, supervision, last surface) when status is asked and keeps only the time each part was last seen
     (`fields.rs`: `touch` / `last`). No history of verdicts exists, so an each-tick property cannot be judged over a
     day from what is stored today. This is the measurement point step 2 adds.
+    **Correction (2026-12-13, found while building step 2):** a per-CALL history does exist: every status call
+    appends `{ts_ms, ms, clear, unknown, bad}` to `status-latency.jsonl` (E-55/E-134, 1 MiB + one rotated file).
+    It is not per TICK: status is computed only when someone asks. Measured on the live `claude-termlink` sidecar:
+    879 rows over 22 days, median gap 5 s while sessions run, one gap of 77 hours. Over such a gap nothing can be
+    said, so the conclusion stands; step 2 adds the each-tick self-status and the per-period history.
 37. **(c) Where is the hand-over evidence?** HANDED_OVER is written only by the finalizer after it finds the
     message's nonce in a harness-written record of the session's own transcript; the chain line carries
     `attempt=<n>` and the nonce, the claim file the session. So E-148 ("no HANDED_OVER without evidence") is enforced

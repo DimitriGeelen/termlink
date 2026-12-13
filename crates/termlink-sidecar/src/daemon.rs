@@ -386,6 +386,12 @@ pub fn start(cfg: &Config, store_root: &Path, runtime: &Path, home: &Path) -> Re
         // The same seam freezes the waiting-mail tick, so a test can drive it with its own clock.
         let mw_frozen = matches!(store.mode(), crate::estate::Mode::Estate(_))
             && std::env::var("TERMLINK_SIDECAR_TEST_FREEZE").is_ok_and(|v| v.split(',').any(|c| c == "mail_waiting"));
+        // T-3714 step 2: ask our own status once per tick, so CLEAR is recorded as a
+        // verdict history even while nobody asks (`verdict::record`). A test estate may
+        // freeze it like the meter: the history must then show a gap, not a verdict.
+        let self_status = crate::api::socket_path(runtime, &cfg.agent, crate::api::Scope::Status);
+        let verdict_frozen = matches!(store.mode(), crate::estate::Mode::Estate(_))
+            && std::env::var("TERMLINK_SIDECAR_TEST_FREEZE").is_ok_and(|v| v.split(',').any(|c| c == "verdict"));
         std::thread::spawn(move || {
             let mut waited = Duration::ZERO;
             let mut since_tick = Duration::ZERO;
@@ -418,6 +424,11 @@ pub fn start(cfg: &Config, store_root: &Path, runtime: &Path, home: &Path) -> Re
                     // K-34: the waiting-mail signal, once per tick.
                     if let Some(mw) = mw.as_ref().filter(|_| !mw_frozen) {
                         mail_waiting_tick(mw, &d, &lv, &st, crate::store::now_ms());
+                    }
+                    // T-3714 step 2: the each-tick verdict. A failed call records nothing,
+                    // which the history shows as a gap; never a verdict made up here.
+                    if !verdict_frozen {
+                        let _ = crate::hook::call(&self_status, &serde_json::json!({"op": "status"}), Duration::from_secs(10));
                     }
                 }
             }

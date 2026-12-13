@@ -1,0 +1,21 @@
+id: crates/termlink-sidecar/src/verdict.rs
+name: verdict
+type: script
+subsystem: sidecar
+location: crates/termlink-sidecar/src/verdict.rs
+tags: []
+
+purpose: "Records the sidecar's own CLEAR verdict as a bounded history of periods (one row per change or gap, never per tick), fed by every status computation and a once-per-tick self-status, so an each-tick property can be judged over a window from data of the running process (T-3714 step 2, arc-011 P-33)"
+purpose_source: manual
+
+depends_on:
+  # Format: - target: <relative-path>
+  #          type: calls|reads|writes|triggers|renders
+  []
+
+depended_by:
+  # Same format as depends_on — filled by enrich.py or manually
+  []
+
+last_verified: 2026-12-13
+created_by: unknown

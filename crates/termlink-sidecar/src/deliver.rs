@@ -208,6 +208,32 @@ fn attempt_reason(attempt: u32, nonce: &str) -> String {
     format!("attempt={attempt} nonce={nonce}")
 }
 
+/// The HANDED_OVER reason: the attempt words plus a reference to the transcript
+/// record that held the evidence (T-3714 step 2, E-148), so the hand-over can be
+/// re-checked later with `claude::evidence_at` while the transcript exists.
+/// Words, never spaces inside a value: `transcript=` is the file name only
+/// (session ids carry no spaces), `evidence_line=` 1-based, `evidence_uuid=` when
+/// the record had one.
+pub fn handed_over_reason(attempt: u32, nonce: &str, transcript: Option<&std::path::Path>, line: usize, uuid: Option<&str>) -> String {
+    let mut r = attempt_reason(attempt, nonce);
+    if let Some(name) = transcript.and_then(|p| p.file_name()).and_then(|n| n.to_str()) {
+        r.push_str(&format!(" transcript={name}"));
+    }
+    r.push_str(&format!(" evidence_line={line}"));
+    if let Some(u) = uuid {
+        r.push_str(&format!(" evidence_uuid={u}"));
+    }
+    r
+}
+
+/// Read the evidence reference back from a HANDED_OVER reason:
+/// (transcript file name, line, uuid). None when the line predates step 2.
+pub fn evidence_ref(reason: &str) -> Option<(Option<String>, usize, Option<String>)> {
+    let word = |k: &str| reason.split_whitespace().find_map(|w| w.strip_prefix(k)).map(str::to_owned);
+    let line = word("evidence_line=")?.parse().ok()?;
+    Some((word("transcript="), line, word("evidence_uuid=")))
+}
+
 fn attempt_of(l: &ChainLine) -> Option<u32> {
     l.reason
         .as_deref()?
@@ -862,15 +888,17 @@ impl Deliverer {
     /// point then becomes UNCERTAIN.
     pub fn finalize(&self, nonce: &str, final_check: bool) -> Result<Verdict, String> {
         let rec = self.attempt(nonce).ok_or("unknown nonce")?;
-        let ev = match self.transcript_of(&rec.session) {
-            Some(p) => claude::find(&p, &frame::header_prefix(nonce), rec.tool_use_id.as_deref()),
+        let transcript = self.transcript_of(&rec.session);
+        let ev = match &transcript {
+            Some(p) => claude::find(p, &frame::header_prefix(nonce), rec.tool_use_id.as_deref()),
             None => Evidence::Unreadable(format!("no transcript registered for session {}", rec.session)),
         };
         match ev {
-            Evidence::Found { .. } => {
+            Evidence::Found { line, uuid, .. } => {
                 kp(KillPoint::BeforeHandedOver)?;
                 for it in &rec.items {
-                    self.line_once(it, HANDED_OVER, &attempt_reason(it.attempt, nonce))?;
+                    let reason = handed_over_reason(it.attempt, nonce, transcript.as_deref(), line, uuid.as_deref());
+                    self.line_once(it, HANDED_OVER, &reason)?;
                     self.report_handed_over(it);
                     if let Some(m) = &self.meter {
                         m.on_handed_over(&rec.session, &it.conv);

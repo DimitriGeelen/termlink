@@ -30,7 +30,9 @@ pub const MAX_TRANSCRIPT: u64 = 256 * 1024 * 1024;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Evidence {
     /// The header was found in a harness-written `hook_additional_context` record.
-    Found { tool_use_id: Option<String> },
+    /// `line` (1-based) and `uuid` (the record's own `uuid`, when it has one) name
+    /// that record, so the hand-over can be re-checked later (T-3714 step 2, E-148).
+    Found { tool_use_id: Option<String>, line: usize, uuid: Option<String> },
     /// Not found. `complete` is true when the completeness point for the given
     /// tool call was reached, i.e. absence is proven.
     Absent { complete: bool },
@@ -101,7 +103,8 @@ pub fn find(transcript: &Path, header_prefix: &str, tool_use_id: Option<&str>) -
         if let Some((texts, tool)) = attachment_texts(&rec)
             && texts.iter().any(|t| t.starts_with(header_prefix))
         {
-            return Evidence::Found { tool_use_id: tool };
+            let uuid = rec.get("uuid").and_then(Value::as_str).map(str::to_owned);
+            return Evidence::Found { tool_use_id: tool, line: n + 1, uuid };
         }
         if let Some(id) = tool_use_id {
             if is_tool_result_for(&rec, id) {
@@ -114,4 +117,33 @@ pub fn find(transcript: &Path, header_prefix: &str, tool_use_id: Option<&str>) -
         }
     }
     Evidence::Absent { complete }
+}
+
+/// Re-check a recorded hand-over reference (T-3714 step 2): is record `line`
+/// (1-based) of `transcript` still a harness-written `hook_additional_context`
+/// record carrying `header_prefix`, with `uuid` when one was recorded?
+/// `Ok(true)` holds, `Ok(false)` the reference no longer holds (record changed,
+/// file shorter), `Err` the transcript cannot be read: never "holds".
+pub fn evidence_at(transcript: &Path, line: usize, uuid: Option<&str>, header_prefix: &str) -> Result<bool, String> {
+    if line == 0 {
+        return Ok(false);
+    }
+    let mut f = std::fs::File::open(transcript).map_err(|e| format!("cannot open the transcript: {e}"))?;
+    let mut buf = Vec::new();
+    (&mut f)
+        .take(MAX_TRANSCRIPT + 1)
+        .read_to_end(&mut buf)
+        .map_err(|e| format!("cannot read the transcript: {e}"))?;
+    if buf.len() as u64 > MAX_TRANSCRIPT {
+        return Err(format!("transcript larger than {MAX_TRANSCRIPT} bytes"));
+    }
+    let text = std::str::from_utf8(&buf).map_err(|_| "transcript is not UTF-8".to_owned())?;
+    let Some(raw) = text.split('\n').nth(line - 1) else { return Ok(false) };
+    let Ok(rec @ Value::Object(_)) = serde_json::from_str::<Value>(raw) else { return Ok(false) };
+    if let Some(want) = uuid
+        && rec.get("uuid").and_then(Value::as_str) != Some(want)
+    {
+        return Ok(false);
+    }
+    Ok(attachment_texts(&rec).is_some_and(|(texts, _)| texts.iter().any(|t| t.starts_with(header_prefix))))
 }
