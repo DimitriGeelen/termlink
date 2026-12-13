@@ -1,0 +1,285 @@
+# Observation Inbox - Unprocessed observations
+# Capture: fw note "text"
+# Review:  fw note list
+# Triage:  fw note triage
+observations:
+- id: OBS-001
+  text: "sidecar consult to cacc73ea32b121dd/010-termlink/aef-greenfield-test unanswered after 11 attempt(s) on the retry ladder (rung 5, conversation tl-132-hub-recovery, client_msg_id 05a1e020-5ba2-4942-9e61-8d632d6252d8). Re-posts and inbox nudges have not produced a reply."
+  captured: 2026-10-15T06:38:02Z
+  context_task: T-3443
+  tags: [sidecar]
+  status: pending
+  promoted_to: null
+- id: OBS-002
+  text: "sidecar consult to cacc73ea32b121dd/aef-greenfield-test unanswered after 11 attempt(s) on the retry ladder (rung 5, conversation tl-132-hub-recovery, client_msg_id a59546c7-bb6d-4517-99f7-7bd86a26a2c5). Re-posts and inbox nudges have not produced a reply."
+  captured: 2026-10-15T06:38:03Z
+  context_task: T-3443
+  tags: [sidecar]
+  status: pending
+  promoted_to: null
+- id: OBS-003
+  text: "sidecar consult to cacc73ea32b121dd/010-termlink/aef-greenfield-test unanswered after 12 attempt(s) on the retry ladder (rung 5, conversation tl-132-hub-recovery, client_msg_id 05a1e020-5ba2-4942-9e61-8d632d6252d8). Re-posts and inbox nudges have not produced a reply."
+  captured: 2026-10-16T06:38:02Z
+  context_task: T-3426
+  tags: [sidecar]
+  status: pending
+  promoted_to: null
+- id: OBS-004
+  text: "sidecar consult to cacc73ea32b121dd/aef-greenfield-test unanswered after 12 attempt(s) on the retry ladder (rung 5, conversation tl-132-hub-recovery, client_msg_id a59546c7-bb6d-4517-99f7-7bd86a26a2c5). Re-posts and inbox nudges have not produced a reply."
+  captured: 2026-10-16T06:38:03Z
+  context_task: T-3426
+  tags: [sidecar]
+  status: pending
+  promoted_to: null
+- id: OBS-005
+  text: "sidecar consult to cacc73ea32b121dd/0909-aef-greenfield-v22 unanswered after 11 attempt(s) on the retry ladder (rung 5, conversation termlink-container-isolation, client_msg_id b906e055-db50-4e05-972c-b89159af298a). Re-posts and inbox nudges have not produced a reply."
+  captured: 2026-10-21T02:13:02Z
+  context_task: T-3500
+  tags: [sidecar]
+  status: pending
+  promoted_to: null
+- id: OBS-006
+  text: "sidecar consult to cacc73ea32b121dd/0909-aef-greenfield-v22 unanswered after 12 attempt(s) on the retry ladder (rung 5, conversation termlink-container-isolation, client_msg_id b906e055-db50-4e05-972c-b89159af298a). Re-posts and inbox nudges have not produced a reply."
+  captured: 2026-10-22T02:18:02Z
+  context_task: null
+  tags: [sidecar]
+  status: pending
+  promoted_to: null
+- id: OBS-007
+  text: "sidecar consult to cacc73ea32b121dd/0909-boot-into-timeshift-snapshots unanswered after 11 attempt(s) on the retry ladder (rung 5, conversation btrfs-worker-clones, client_msg_id edb6b4f8-bad5-4b34-a7f9-fe9bf216a470). Re-posts and inbox nudges have not produced a reply."
+  captured: 2026-10-22T09:03:05Z
+  context_task: T-3542
+  tags: [sidecar]
+  status: pending
+  promoted_to: null
+- id: OBS-008
+  text: "sidecar consult to cacc73ea32b121dd/010-termlink/aef-greenfield-test unanswered after 13 attempt(s) on the retry ladder (rung 6, conversation tl-132-hub-recovery, client_msg_id 05a1e020-5ba2-4942-9e61-8d632d6252d8). Re-posts and inbox nudges have not produced a reply."
+  captured: 2026-10-23T06:38:02Z
+  context_task: T-3552
+  tags: [sidecar]
+  status: pending
+  promoted_to: null
+- id: OBS-009
+  text: "sidecar consult to cacc73ea32b121dd/aef-greenfield-test unanswered after 13 attempt(s) on the retry ladder (rung 6, conversation tl-132-hub-recovery, client_msg_id a59546c7-bb6d-4517-99f7-7bd86a26a2c5). Re-posts and inbox nudges have not produced a reply."
+  captured: 2026-10-23T06:38:03Z
+  context_task: T-3552
+  tags: [sidecar]
+  status: pending
+  promoted_to: null
+- id: OBS-010
+  text: "sidecar consult to cacc73ea32b121dd/0909-boot-into-timeshift-snapshots unanswered after 12 attempt(s) on the retry ladder (rung 5, conversation btrfs-worker-clones, client_msg_id edb6b4f8-bad5-4b34-a7f9-fe9bf216a470). Re-posts and inbox nudges have not produced a reply."
+  captured: 2026-10-23T09:08:02Z
+  context_task: T-3552
+  tags: [sidecar]
+  status: pending
+  promoted_to: null
+- id: OBS-011
+  text: "sidecar consult to cacc73ea32b121dd/0909-aef-greenfield-v22 unanswered after 13 attempt(s) on the retry ladder (rung 6, conversation termlink-container-isolation, client_msg_id b906e055-db50-4e05-972c-b89159af298a). Re-posts and inbox nudges have not produced a reply."
+  captured: 2026-10-29T02:18:03Z
+  context_task: WM-002
+  tags: [sidecar]
+  status: pending
+  promoted_to: null
+- id: OBS-012
+  text: "sidecar consult to cacc73ea32b121dd/010-termlink/aef-greenfield-test unanswered after 14 attempt(s) on the retry ladder (rung 6, conversation tl-132-hub-recovery, client_msg_id 05a1e020-5ba2-4942-9e61-8d632d6252d8). Re-posts and inbox nudges have not produced a reply."
+  captured: 2026-10-30T06:43:01Z
+  context_task: WM-002
+  tags: [sidecar]
+  status: pending
+  promoted_to: null
+- id: OBS-013
+  text: "sidecar consult to cacc73ea32b121dd/aef-greenfield-test unanswered after 14 attempt(s) on the retry ladder (rung 6, conversation tl-132-hub-recovery, client_msg_id a59546c7-bb6d-4517-99f7-7bd86a26a2c5). Re-posts and inbox nudges have not produced a reply."
+  captured: 2026-10-30T06:43:01Z
+  context_task: WM-002
+  tags: [sidecar]
+  status: pending
+  promoted_to: null
+- id: OBS-014
+  text: "sidecar consult to cacc73ea32b121dd/0909-boot-into-timeshift-snapshots unanswered after 13 attempt(s) on the retry ladder (rung 6, conversation btrfs-worker-clones, client_msg_id edb6b4f8-bad5-4b34-a7f9-fe9bf216a470). Re-posts and inbox nudges have not produced a reply."
+  captured: 2026-10-30T09:13:02Z
+  context_task: WM-002
+  tags: [sidecar]
+  status: pending
+  promoted_to: null
+- id: OBS-015
+  text: "sidecar consult to cacc73ea32b121dd/1409-sprind/design unanswered after 11 attempt(s) on the retry ladder (rung 5, conversation consult-cacc73ea32b121dd/1409-sprind/design, client_msg_id a567e343-c0f0-471a-9f64-061a4d8c8f1c). Re-posts and inbox nudges have not produced a reply."
+  captured: 2026-11-16T02:08:04Z
+  context_task: T-3807
+  tags: [sidecar]
+  status: pending
+  promoted_to: null
+- id: OBS-016
+  text: "sidecar consult to cacc73ea32b121dd/1409-sprind/design unanswered after 11 attempt(s) on the retry ladder (rung 5, conversation consult-cacc73ea32b121dd/1409-sprind/design, client_msg_id 6bd8eb29-f6ec-476f-8db2-638766c54c66). Re-posts and inbox nudges have not produced a reply."
+  captured: 2026-11-16T05:58:03Z
+  context_task: T-3366
+  tags: [sidecar]
+  status: pending
+  promoted_to: null
+- id: OBS-017
+  text: "sidecar consult to cacc73ea32b121dd/1409-sprind/design unanswered after 12 attempt(s) on the retry ladder (rung 5, conversation consult-cacc73ea32b121dd/1409-sprind/design, client_msg_id a567e343-c0f0-471a-9f64-061a4d8c8f1c). Re-posts and inbox nudges have not produced a reply."
+  captured: 2026-11-17T02:13:03Z
+  context_task: T-3812
+  tags: [sidecar]
+  status: pending
+  promoted_to: null
+- id: OBS-018
+  text: "sidecar consult to cacc73ea32b121dd/1409-sprind/design unanswered after 12 attempt(s) on the retry ladder (rung 5, conversation consult-cacc73ea32b121dd/1409-sprind/design, client_msg_id 6bd8eb29-f6ec-476f-8db2-638766c54c66). Re-posts and inbox nudges have not produced a reply."
+  captured: 2026-11-17T05:58:02Z
+  context_task: T-3812
+  tags: [sidecar]
+  status: pending
+  promoted_to: null
+- id: OBS-019
+  text: "sidecar consult to cacc73ea32b121dd/termlink unanswered after 11 attempt(s) on the retry ladder (rung 5, conversation consult-termlink, client_msg_id 013af31e-eb7e-4383-a862-87eaa0017d40). Re-posts and inbox nudges have not produced a reply."
+  captured: 2026-11-17T09:48:04Z
+  context_task: T-3685
+  tags: [sidecar]
+  status: pending
+  promoted_to: null
+- id: OBS-020
+  text: "sidecar consult to cacc73ea32b121dd/termlink unanswered after 12 attempt(s) on the retry ladder (rung 5, conversation consult-termlink, client_msg_id 013af31e-eb7e-4383-a862-87eaa0017d40). Re-posts and inbox nudges have not produced a reply."
+  captured: 2026-11-18T09:48:05Z
+  context_task: T-3564
+  tags: [sidecar]
+  status: pending
+  promoted_to: null
+- id: OBS-021
+  text: "sidecar consult to cacc73ea32b121dd/1409-sprind/design unanswered after 13 attempt(s) on the retry ladder (rung 6, conversation consult-cacc73ea32b121dd/1409-sprind/design, client_msg_id a567e343-c0f0-471a-9f64-061a4d8c8f1c). Re-posts and inbox nudges have not produced a reply."
+  captured: 2026-11-24T02:18:03Z
+  context_task: T-3854
+  tags: [sidecar]
+  status: pending
+  promoted_to: null
+- id: OBS-022
+  text: "sidecar consult to cacc73ea32b121dd/1409-sprind/design unanswered after 13 attempt(s) on the retry ladder (rung 6, conversation consult-cacc73ea32b121dd/1409-sprind/design, client_msg_id 6bd8eb29-f6ec-476f-8db2-638766c54c66). Re-posts and inbox nudges have not produced a reply."
+  captured: 2026-11-24T06:03:02Z
+  context_task: T-3854
+  tags: [sidecar]
+  status: pending
+  promoted_to: null
+- id: OBS-023
+  text: "sidecar consult to cacc73ea32b121dd/150-skills-manager unanswered after 11 attempt(s) on the retry ladder (rung 5, conversation consult-150-skills-manager, client_msg_id 827efdb7-649d-4f9c-aff1-e5c841b0ee69). Re-posts and inbox nudges have not produced a reply."
+  captured: 2026-11-27T08:08:02Z
+  context_task: T-3874
+  tags: [sidecar]
+  status: pending
+  promoted_to: null
+- id: OBS-024
+  text: "sidecar consult to cacc73ea32b121dd/150-skills-manager unanswered after 11 attempt(s) on the retry ladder (rung 5, conversation consult-150-skills-manager, client_msg_id e10a5843-08c7-4be1-aa72-1252ef62ca46). Re-posts and inbox nudges have not produced a reply."
+  captured: 2026-11-27T08:08:02Z
+  context_task: T-3874
+  tags: [sidecar]
+  status: pending
+  promoted_to: null
+- id: OBS-025
+  text: "sidecar consult to cacc73ea32b121dd/150-skills-manager unanswered after 12 attempt(s) on the retry ladder (rung 5, conversation consult-150-skills-manager, client_msg_id 827efdb7-649d-4f9c-aff1-e5c841b0ee69). Re-posts and inbox nudges have not produced a reply."
+  captured: 2026-11-28T08:13:02Z
+  context_task: T-3874
+  tags: [sidecar]
+  status: pending
+  promoted_to: null
+- id: OBS-026
+  text: "sidecar consult to cacc73ea32b121dd/150-skills-manager unanswered after 12 attempt(s) on the retry ladder (rung 5, conversation consult-150-skills-manager, client_msg_id e10a5843-08c7-4be1-aa72-1252ef62ca46). Re-posts and inbox nudges have not produced a reply."
+  captured: 2026-11-28T08:13:02Z
+  context_task: T-3874
+  tags: [sidecar]
+  status: pending
+  promoted_to: null
+- id: OBS-027
+  text: "sidecar consult to cacc73ea32b121dd/1409-sprind/design unanswered after 14 attempt(s) on the retry ladder (rung 6, conversation consult-cacc73ea32b121dd/1409-sprind/design, client_msg_id a567e343-c0f0-471a-9f64-061a4d8c8f1c). Re-posts and inbox nudges have not produced a reply."
+  captured: 2026-12-01T02:23:02Z
+  context_task: T-3886
+  tags: [sidecar]
+  status: pending
+  promoted_to: null
+- id: OBS-028
+  text: "sidecar consult to cacc73ea32b121dd/1409-sprind/design unanswered after 14 attempt(s) on the retry ladder (rung 6, conversation consult-cacc73ea32b121dd/1409-sprind/design, client_msg_id 6bd8eb29-f6ec-476f-8db2-638766c54c66). Re-posts and inbox nudges have not produced a reply."
+  captured: 2026-12-01T06:03:02Z
+  context_task: T-3886
+  tags: [sidecar]
+  status: pending
+  promoted_to: null
+- id: OBS-029
+  text: "sidecar consult to cacc73ea32b121dd/150-skills-manager unanswered after 11 attempt(s) on the retry ladder (rung 5, conversation consult-150-skills-manager, client_msg_id 20a21f48-75bd-46c4-8760-dde391c76f19). Re-posts and inbox nudges have not produced a reply."
+  captured: 2026-12-05T21:13:03Z
+  context_task: T-3916
+  tags: [sidecar]
+  status: pending
+  promoted_to: null
+- id: OBS-030
+  text: "sidecar consult to cacc73ea32b121dd/150-skills-manager unanswered after 11 attempt(s) on the retry ladder (rung 5, conversation consult-150-skills-manager, client_msg_id 777deb86-e43b-49bf-98df-511606680ce1). Re-posts and inbox nudges have not produced a reply."
+  captured: 2026-12-05T22:08:02Z
+  context_task: T-3916
+  tags: [sidecar]
+  status: pending
+  promoted_to: null
+- id: OBS-031
+  text: "sidecar consult to cacc73ea32b121dd/150-skills-manager unanswered after 11 attempt(s) on the retry ladder (rung 5, conversation consult-150-skills-manager, client_msg_id 7d6272e4-273c-4d75-b7d5-d59065098a99). Re-posts and inbox nudges have not produced a reply."
+  captured: 2026-12-06T08:13:02Z
+  context_task: T-3917
+  tags: [sidecar]
+  status: pending
+  promoted_to: null
+- id: OBS-032
+  text: "sidecar consult to cacc73ea32b121dd/150-skills-manager unanswered after 12 attempt(s) on the retry ladder (rung 5, conversation consult-150-skills-manager, client_msg_id 20a21f48-75bd-46c4-8760-dde391c76f19). Re-posts and inbox nudges have not produced a reply."
+  captured: 2026-12-06T21:18:02Z
+  context_task: T-3917
+  tags: [sidecar]
+  status: pending
+  promoted_to: null
+- id: OBS-033
+  text: "sidecar consult to cacc73ea32b121dd/150-skills-manager unanswered after 12 attempt(s) on the retry ladder (rung 5, conversation consult-150-skills-manager, client_msg_id 777deb86-e43b-49bf-98df-511606680ce1). Re-posts and inbox nudges have not produced a reply."
+  captured: 2026-12-06T22:13:02Z
+  context_task: T-3916
+  tags: [sidecar]
+  status: pending
+  promoted_to: null
+- id: OBS-034
+  text: "sidecar consult to cacc73ea32b121dd/150-skills-manager unanswered after 12 attempt(s) on the retry ladder (rung 5, conversation consult-150-skills-manager, client_msg_id 7d6272e4-273c-4d75-b7d5-d59065098a99). Re-posts and inbox nudges have not produced a reply."
+  captured: 2026-12-07T08:18:02Z
+  context_task: T-3916
+  tags: [sidecar]
+  status: pending
+  promoted_to: null
+- id: OBS-035
+  text: "PROPOSAL from 150-skills-manager (conv t449-reader-stale, 2026-12-12): the termlink MCP's script tools run scripts from TERMLINK_SCRIPTS_DIR or /opt/termlink/scripts on the MCP's own host, but the fleet deploy ships the binary only, so a fleet host's scripts are whatever was copied by hand (on .122 the chat-arc reader predates the seek/drain fix: 0 posts read of 5). Also: agent-chat-arc-recent.sh reports top-level ok:true when hubs failed. Options: ship the scripts with the binary, or have each script tool report the script's hash/version; make a result with failed hubs not carry a bare ok:true. Operator decision; not started."
+  captured: 2026-12-12T12:59:28Z
+  context_task: T-3361
+  tags: []
+  status: pending
+  promoted_to: null
+- id: OBS-036
+  text: "FINDING from AEF-ontology-agent (conv termlink-p36a-sidecar-AEF-ontology-agent, 2026-12-12): one consult sent over the framework route to 13 projects: all 13 'delivered: RECEIVED', 2 handed over and answered, 5 WAITING_NO_RECIPIENT, 6 ESCALATED at the deadline with no reason (ours among them: this session was in one long turn; the route hands over only at a prompt). The sender cannot tell no session / busy session / hand-over fault apart. Evidence for bringing the arc-011 reachability card to every project (planned work); the framework route itself is AEF's to change. Answered; nothing changed."
+  captured: 2026-12-12T12:59:28Z
+  context_task: T-3361
+  tags: []
+  status: pending
+  promoted_to: null
+- id: OBS-037
+  text: "FINDING P-36a (2026-12-12, from 832's reply 46551582 and the sidecars' status): hand-over at another project's sidecar needs the session that HOLDS that project's main lease to run with the sidecar socket. 832: lease held by session 2174f230 on host dimitrimintdev (no socket); its socket session is non-main and was rightly given nothing; probe f40be396 answered by peek (RECEIVED, STORED, REPLIED, no HANDED_OVER). 117: lease VACANT, election off, 2 messages waiting. Mail to a project's pinned main agent is role mail; with forwarding and election off and no lease holder on the socket, it waits. For the tracker and the task file of the every-project sidecar unit; the 'done' rule (probe handed over each way) cannot be met for these projects until their operator moves the lease holder onto the socket or switches forwarding/election on."
+  captured: 2026-12-12T13:46:10Z
+  context_task: T-3361
+  tags: []
+  status: pending
+  promoted_to: null
+- id: OBS-038
+  text: "PROPOSAL from AEF-ontology-agent (conv consult-010-termlink, msg 23fa3cd0, 2026-12-12; their T-129, objective O-4): run their ontology module read-only on our files and send back the output as text. Steps: clone github.com/DimitriGeelen/AEF-ontology-agent (private, ~89 MB, commit 9249272 today) into a scratch folder OUTSIDE the project; from our root run module/bin/ontology check . ; ontology validate <policy dir> . > validate.txt and count violations by kind; ontology trace check . ; send back the outputs, timing, what had to be guessed. Needs python3 with pyyaml and jsonschema. NOT RUN: outside code on this host and side work under the focus anchor are the operator's decision. Answered that it waits for his word."
+  captured: 2026-12-12T13:59:43Z
+  context_task: T-3361
+  tags: []
+  status: pending
+  promoted_to: null
+- id: OBS-039
+  text: "OPERATOR DECISION 2026-12-12 on the ontology-module proposal (note of the same day, conv consult-010-termlink msg 23fa3cd0). Asked: 'Do you want me to run the ontology module on our files as they describe, after the canary is live?' Answer, verbatim: 'yes'. Scope as described by AEF-ontology-agent: clone into a scratch folder outside the project, three read-only commands, output sent back as text; nothing in our project changed. Timing: after the daily canary (arc-011 P-29) is live. Needs its own task when started."
+  captured: 2026-12-12T14:01:33Z
+  context_task: T-3361
+  tags: []
+  status: pending
+  promoted_to: null
+- id: OBS-040
+  text: "FOLLOW-UP from the ontology module run (2026-12-12; AEF-ontology-agent's sorting, msg 4df37923, which I read as right). Ours to fix, none started: (1) 39 fabric edges with no type; (2) task fields depends_on, plan_unit, renumbered_from are used by us and declared in no model; (3) 5 completed tasks name arcs that do not exist (peer-consult x3, queue-health, t-1830); (4) none of our 11 arcs names an objective and none of our 7 objectives is supported by an arc; (5) our objectives are numbered P-1..P-7, and P- is the framework's prefix for a practice. Goes away with a framework upgrade from be.101 (their statement, not verified here): about 260 card violations from the old enrichment (forward link kinds on the depended_by side, malformed _by names, 'uses', node type 'module'). Candidates they pass to the framework project as our fabric's use: node types workflow-step, slash-command, cron-declaration, agent-script; link kinds exports-via, declares."
+  captured: 2026-12-12T15:40:22Z
+  context_task: T-3361
+  tags: []
+  status: pending
+  promoted_to: null
