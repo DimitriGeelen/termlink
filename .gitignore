@@ -210,3 +210,5 @@ __pycache__/
 .context/sidecar/*.jsonl
 .context/sidecar/orphan-acks.json
 .context/sidecar/outbox/
+# the current focus task, rewritten by every `fw context focus` (focus.sh, T-1063); session state like focus.yaml.
+/.termlink-task
