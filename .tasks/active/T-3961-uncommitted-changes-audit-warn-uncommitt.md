@@ -139,8 +139,8 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 
 ### Agent
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
-- [ ] `.context/secrets/` is ignored (`git check-ignore` confirms) and nothing under it is tracked
-- [ ] `docs/reports/T-3961-uncommitted-triage.md` gives every one of the 142 paths a disposition with its reason
+- [x] `.context/secrets/` is ignored (`git check-ignore` confirms) and nothing under it is tracked
+- [x] `docs/reports/T-3961-uncommitted-triage.md` gives every one of the 142 paths a disposition with its reason
 - [ ] The dispositions the operator approves are applied; durable records committed through the framework's commit path, untracking done with `git rm --cached` only (files stay on disk)
 - [ ] Verification is the next arc-008 cycle's audit re-run: the real-dirty count is reported and any remainder is named
 
@@ -447,3 +447,10 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 ### 2026-12-13T16:11:28Z — status-update [task-update-agent]
 - **Change:** status: captured → started-work
 - **Change:** horizon: later → now (auto-sync)
+
+### 2026-12-13T16:40Z — groups applied on operator ruling A [agent]
+- Ruling (operator, in session, 2026-12-13): "A" = apply the commit, ignore and untrack groups of the triage report.
+- 0c42480c8: `.context/secrets/` ignored (private key). 816f6322b: triage report.
+- Untrack: 529 files `git rm --cached` (all still on disk), committed naming the owning tasks as the foreign-delete guard asks (no bypass). Kept tracked: `.context/working/.gitignore` (written by fw upgrade; its update committed) and `.claude/settings.local.json` (an open question).
+- Commit + ignore: 112 paths committed (cc50c1d0f); ignore rules for runme, target-t3505, dispatch-results, costs, sidecar ledgers, the invocation log, the pickup lock, each checked with `git check-ignore`.
+- Result with the audit's own filter: 142 -> 7 real dirty paths: VERSION, .claude/settings.local.json, .termlink-task, .context/inbox.yaml, CLAUDE.md.prevendor, codex.md, scripts/rail-post.sh, all on the operator question list. Still to do: report the sidecar ledgers missing from AEF's `.context/sidecar/.gitignore`.
