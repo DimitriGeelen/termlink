@@ -92,12 +92,12 @@ metrics:
   #             counters are null (absent measurement), NOT zero (T-3129).
   git_mining: ok
   wall_clock_minutes: 689
-  commits: 3
-  files_changed: 35
-  lines_added: 12402
-  lines_removed: 132
-  footprint_refreshed_at: '2026-12-04T10:48:46Z'
-  footprint_refreshed_by_commit: pre-commit
+  commits: 2
+  files_changed: 24
+  lines_added: 11644
+  lines_removed: 93
+  footprint_refreshed_at: '2026-12-04T10:48:49Z'
+  footprint_refreshed_by_commit: bbe7a5739
 
 # Metadata
 source_file: /opt/termlink/.tasks/completed/T-3894-re-vendor-the-framework-to-aef-v1816-be9.md

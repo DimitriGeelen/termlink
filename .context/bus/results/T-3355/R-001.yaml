@@ -1,0 +1,9 @@
+id: R-001
+task_id: T-3355
+agent_type: pseudo-coder
+timestamp: '2026-11-11T17:27:58Z'
+type: artifact
+summary: 'step 6 pseudo-code v0.1: 53 algorithms, 190 FCWs (44 to step 5 as ZR-1),
+  answers (a)-(i), ZR-1..ZR-10, 21 drawings render'
+size_bytes: 8165
+payload_ref: docs/design/interactive-agent-communication/role-handback-step-06.json

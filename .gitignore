@@ -194,3 +194,19 @@ __pycache__/
 # T-3961: private keys and tokens. .context/secrets/review-dispatch.key sat untracked AND unignored,
 # one broad `git add` away from being committed. Nothing under this directory is ever committed.
 .context/secrets/
+
+# T-3961 (operator ruling A, 2026-12-13): runtime state that was neither committed nor ignored.
+# fw runme scripts and logs (CLAUDE.md: "Keep .context/runme/ gitignored").
+.context/runme/
+# cargo target dir from T-3505, same class as /target/.
+/target-t3505/
+.context/pickup/.id-allocation.lock
+# worker dispatch output and cost samples, regenerated.
+.context/dispatch-results/
+.context/costs/
+# per-invocation log written at the project root.
+/invocation-audit.jsonl
+# sidecar runtime ledgers the directory's own (AEF-managed) .gitignore does not list.
+.context/sidecar/*.jsonl
+.context/sidecar/orphan-acks.json
+.context/sidecar/outbox/

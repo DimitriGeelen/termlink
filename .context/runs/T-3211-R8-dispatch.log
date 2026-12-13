@@ -1,0 +1,14 @@
+{
+  "crashed_workers": [
+    "procasfit-r8-1"
+  ],
+  "dispatch_id": "D-3922235-1790711515660",
+  "elapsed_secs": 2604.9,
+  "events_collected": 0,
+  "ok": false,
+  "results": [],
+  "timed_out": false,
+  "topic": "task.completed",
+  "workers_registered": 1,
+  "workers_spawned": 1
+}

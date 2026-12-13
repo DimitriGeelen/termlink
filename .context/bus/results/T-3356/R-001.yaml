@@ -1,0 +1,8 @@
+id: R-001
+task_id: T-3356
+agent_type: review-panel
+timestamp: '2026-11-12T04:41:41Z'
+type: artifact
+summary: 'step 7 hand-back: 51 items, 42A/6R/3D, 1 critical 9 high'
+size_bytes: 7008
+payload_ref: docs/design/interactive-agent-communication/role-handback-step-07.json

@@ -1,0 +1,17 @@
+{"ts": "2026-11-02T00:02:00Z", "batch": "010-termlink-T-3648-2026-11-02", "task": "T-1124", "choice": "more"}
+{"ts": "2026-11-02T00:02:04Z", "batch": "010-termlink-T-3648-2026-11-02", "task": "T-1124", "choice": "more"}
+{"ts": "2026-11-02T00:02:12Z", "batch": "010-termlink-T-3648-2026-11-02", "task": "T-1137", "choice": "keep"}
+{"ts": "2026-11-02T00:02:17Z", "batch": "010-termlink-T-3648-2026-11-02", "task": "T-1261", "choice": "keep"}
+{"ts": "2026-11-02T00:02:26Z", "batch": "010-termlink-T-3648-2026-11-02", "task": "T-1415", "choice": "keep"}
+{"ts": "2026-11-02T00:02:35Z", "batch": "010-termlink-T-3648-2026-11-02", "task": "T-1417", "choice": "keep"}
+{"ts": "2026-11-02T00:02:39Z", "batch": "010-termlink-T-3648-2026-11-02", "task": "T-1419", "choice": "keep"}
+{"ts": "2026-11-02T00:02:45Z", "batch": "010-termlink-T-3648-2026-11-02", "task": "T-1420", "choice": "close"}
+{"ts": "2026-11-02T00:02:47Z", "batch": "010-termlink-T-3648-2026-11-02", "task": "T-1426", "choice": "close"}
+{"ts": "2026-11-02T00:02:58Z", "batch": "010-termlink-T-3648-2026-11-02", "task": "T-1429", "choice": "keep"}
+{"ts": "2026-11-02T00:03:03Z", "batch": "010-termlink-T-3648-2026-11-02", "task": "T-1429", "choice": "more"}
+{"ts": "2026-11-02T00:03:08Z", "batch": "010-termlink-T-3648-2026-11-02", "task": "T-1435", "choice": "close"}
+{"ts": "2026-11-02T19:02:51Z", "batch": "010-termlink-T-3648-2026-11-02", "task": "T-1898", "choice": "more"}
+{"ts": "2026-11-02T19:02:52Z", "batch": "010-termlink-T-3648-2026-11-02", "task": "T-1898", "choice": "more"}
+{"ts": "2026-11-02T19:02:53Z", "batch": "010-termlink-T-3648-2026-11-02", "task": "T-1898", "choice": "more"}
+{"ts": "2026-11-21T11:55:37Z", "batch": "010-termlink-T-3648-2026-11-02", "task": "T-1695", "choice": "prioritize"}
+{"ts": "2026-11-22T21:36:04Z", "batch": "010-termlink-T-3648-2026-11-02", "task": "T-2197", "choice": "more"}

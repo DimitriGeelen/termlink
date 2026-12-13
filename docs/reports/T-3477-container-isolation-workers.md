@@ -381,3 +381,30 @@ cross-host placement; IW-6..IW-10 added; run models (a)/(b)/(c) named by the ope
 runtime questions on conversation `cross-host-workers` and answered the same day (msg d86eb1c3, §6.1 item 2):
 spare CPU on proxmox1/2, an LXC template they would own, and a preference for standing pull-workers. The
 operator said "go" on 2026-10-21 to this read-only groundwork, ending in a decision brief.
+
+After the brief, the operator parked the inception: "Let's park this now as a high value inception that we want
+to do later ... use our whole workflow to run through inception, deep inception we got from Ring20 Manager with
+different roles and external consults. I think this is a really deep one." Recorded as DEFER, revisit 2026-11-04.
+
+## 7. How the deep run will go: ring20's role chain (arc-008), as described by ring20 (msg 18345bdc, 2026-10-21)
+
+Source of truth is ring20's repo: `docs/designs/agent-authorization-broker-roles-plan.md` §5 (chain v2), the chain
+definition `docs/designs/agent-authorization-broker/role-chain.yaml`, runner `scripts/role-chain.py`
+(`status | brief N | dispatch N | collect N | next`). Files requested 2026-10-21; summary until they arrive:
+
+1. **Roles, one task and one TermLink session each, in order:** (1) requirements collector, interactive with the
+   operator, numbered questions one at a time; (2) threat modeler; (3) security floor + phasing (Must/Should/Could);
+   (4) architect (flows, placement, identity; baseline + transition diagrams); (5) evidence specialist (an evidence spec
+   per requirement incl. adversarial cases; iterates with 6); (6) pseudo-coder (security-critical algorithms);
+   (7) review panel + disposition; (8) planner (build tasks only after sign-off).
+2. **Artefacts:** one document per step (`-01-requirements` … `-08-build-plan`), committed after each unit, reviewable in
+   Watchtower.
+3. **Inputs per role session:** the estate's agent rules, a common role card (including the `role-handback/1` record), the
+   portable role card, an adapter for the framework, and an estate profile.
+4. **Hand-over:** the role returns a `role-handback/1` record (output sha256, completion per card); the orchestrator checks it;
+   then a 3-vendor internal panel (claude-code, codex, opencode) reviews that exact output hash. All green → next step;
+   any not green → findings back to the role. Review rounds capped at 2–3 per step, then disposition or escalate.
+5. **External consults:** the internal panel runs by the risk ladder without asking; paid external reviewers need the
+   operator's go each time; briefs carry no estate data or secrets.
+6. **Go/no-go:** the operator decides at the deciding steps (requirements, threat model, floor, architecture, panel
+   disposition, plan); steps that decide nothing pass on a green panel.

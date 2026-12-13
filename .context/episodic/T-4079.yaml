@@ -62,12 +62,12 @@ metrics:
   #             counters are null (absent measurement), NOT zero (T-3129).
   git_mining: ok
   wall_clock_minutes: 36
-  commits: 2
-  files_changed: 12
-  lines_added: 2967
-  lines_removed: 9
-  footprint_refreshed_at: '2026-12-12T19:52:59Z'
-  footprint_refreshed_by_commit: pre-commit
+  commits: 1
+  files_changed: 7
+  lines_added: 2709
+  lines_removed: 1
+  footprint_refreshed_at: '2026-12-12T19:53:01Z'
+  footprint_refreshed_by_commit: 67911a634
 
 # Metadata
 source_file: /opt/termlink/.tasks/completed/T-4079-lag-doctor-fail-lag-vector-index-lags-th.md

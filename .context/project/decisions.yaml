@@ -2716,3 +2716,374 @@ decisions:
     date: 2026-11-15
     task: T-3800
     rationale: "Operator: ticking already-documented evidence is rubber stamping; keep the operator for what only the operator can do"
+
+  - id: PD-382
+    decision: "A. greenfield (.132) is up (ping OK, ssh open) but its hub port 9100 has been closed since about 2026-11-04; restart the hub there. The 03:40 re-mint cron then renews its token by itself, and both canaries clear."
+    scope: project
+    date: 2026-11-15
+    task: T-3674
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-383
+    decision: "testdev gets its own long-lived token (`claude setup-token`), not a copy of the operator's login."
+    scope: project
+    date: 2026-11-15
+    task: T-3685
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-384
+    decision: "B, Infisical (ring20's estate secret store). Folder /010-termlink in prod, key TESTDEV_CLAUDE_TOKEN; one"
+    scope: project
+    date: 2026-11-15
+    task: T-3685
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-385
+    decision: "A. New spawns go to per-project servers only when `/etc/termlink/tmux-per-project` exists or"
+    scope: project
+    date: 2026-11-15
+    task: T-3552
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-386
+    decision: "re-scope as proposed in plan 08 v0.3 section 7.1 (approved by the operator 2026-11-12, ruling A with PD-2, recorded in T-3357): this task is unit P-10 (minting, B-1); ending the `sidecar:` alias moves to the T4 decommission P-53 (T-3726), which needs the operator's own approval (NID, G-8)."
+    scope: project
+    date: 2026-11-16
+    task: T-3366
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-387
+    decision: "A, \"A, start T-3366 after the hand-over\" (operator, 2026-11-16): build in this session, right after the T-3807 runme hand-over."
+    scope: project
+    date: 2026-11-16
+    task: T-3366
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-388
+    decision: "B, \"as recommended please\" (operator, 2026-11-16): the strict AL-17 step 1 reading. A certificate counts as prior state; a certificate-only directory refuses to start (FCW-79) until `hub adopt-id` gives it the certificate-derived id E-36 expects."
+    scope: project
+    date: 2026-11-16
+    task: T-3366
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-389
+    decision: "A, \"A, as recommended\" (operator, 2026-11-16): close T-3366 now on the operator's authority. Confirmation round (ruling A below): opencode PASS; claude-code FAIL whose only BLOCKING point was evidence wording in disposition 2a (\"I found no blocking code defect\"), corrected; its MINOR `read_key` finding fixed and tested after the round (27/27; deploys with the next runme). Dispositions: docs/reports/T-3366-reviews/r4-dispositions.md."
+    scope: project
+    date: 2026-11-16
+    task: T-3366
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-390
+    decision: "A, \"A, as recommended\" (operator, 2026-11-16): one confirmation round on the final commit with BOTH seats once opencode's usage limit resets; close only on two PASS; a FAIL from either goes to the operator with the dispositions, not to another round."
+    scope: project
+    date: 2026-11-16
+    task: T-3366
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-391
+    decision: "C, \"C, split it into its own task\" (operator, 2026-11-16). The criterion \"Mail to sidecar: topics forwarded with a sender warning until the alias end release\" moves verbatim in intent to **T-3809** (build, arc-011, horizon next), where it is built as a hub forward envelope carrying the original signed message."
+    scope: project
+    date: 2026-11-16
+    task: T-3366
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-392
+    decision: "A, \"a\" (operator, 2026-11-16): install podman + passt on .107 through one runme step and measure there."
+    scope: project
+    date: 2026-11-16
+    task: T-3811
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-393
+    decision: "A — expires 2027-02-15; scope `--tasks T-1632,T-2258,T-3685` only; `--text` the T-3800 ruling verbatim; pattern matching exactly the three open criterion titles. Runme action 30, run by the operator from their own terminal after action 11a vendors be.54."
+    scope: project
+    date: 2026-11-17
+    task: T-3812
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-394
+    decision: "A — remove /etc/termlink/tmux-per-project now via runme action 31 (declared state off); back on with the same action (state on) after 055's cockpit slice 2 is live."
+    scope: project
+    date: 2026-11-17
+    task: T-3816
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-395
+    decision: "A — accept reviewer verdict V-20261117-f742f766's restatement. The proposal was 432 characters, over the framework's 400 limit, so the same meaning is written shortened (364 characters, `--text`; the dry-run preview showed before/after). Accepting is an operator act (`--i-am-human`), so it runs as runme action 32 from the operator's terminal."
+    scope: project
+    date: 2026-11-17
+    task: T-3814
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-396
+    decision: "A, park the profile (remove it from hubs.toml, keep the record here, leave the TOFU pin and secret file untouched)."
+    scope: project
+    date: 2026-11-18
+    task: T-3821
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-397
+    decision: "A, the same stated limit as the 2026-11-18 card-write ruling: `hub.revoke` is unix-socket-only, Execute scope, an intent admin row before and a committed row after, a `key-revoked` needs-attention entry from every sidecar; the operator's route is a runme action. Any same-uid (root) process can call it; that is the AR-4 limit, visible and logged, not a barrier."
+    scope: project
+    date: 2026-11-18
+    task: T-3703
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-398
+    decision: "reuse T-5225 instead of building our own deny (one mechanism, delivered fleet-wide by upgrade, which also settles the scope question for every AEF project). This unit becomes: vendor that tag via runme 11a, then prove it here (a refused SendMessage in this project, the prover's `verify-record` still passing)."
+    scope: project
+    date: 2026-11-19
+    task: T-3712
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-399
+    decision: "A — AEF's T-5225 PreToolUse hook (vendored with be.59, T-3824) is the B-18 deny for this project; this task's criteria are restated to the delivered mechanism and the task closes."
+    scope: project
+    date: 2026-11-19
+    task: T-3712
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-400
+    decision: "A — extend the existing weekly trim (T-3799, Sun 04:30) to remove cargo build dirs under `.context/working/` untouched for 3+ days; never during a build; verified on disk."
+    scope: project
+    date: 2026-11-19
+    task: T-3820
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-401
+    decision: "E (A+B). Every inbox read and claim carries the reader's agent name; a reader with a key card also signs"
+    scope: project
+    date: 2026-11-20
+    task: T-3700
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-402
+    decision: "D. A sidecar `peek` verb reads the inbox with the sidecar's own signed reader and does not advance it."
+    scope: project
+    date: 2026-11-20
+    task: T-3700
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-403
+    decision: "A, two slices. (a) honest status (design 3.1-3.5, 3.7, 3.9, 3.10; E-19, E-55..E-59, E-134) under"
+    scope: project
+    date: 2026-11-20
+    task: T-3708
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-404
+    decision: "A. `quota` reads a fresh value `absent: receiver quotas not built (P-17)`; it is neither bad nor"
+    scope: project
+    date: 2026-11-20
+    task: T-3708
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-405
+    decision: "A — TermLink adopts item 3 as drafted by AEF (T-5311, commit 90202e700 on AEF bleeding-edge): T3w ="
+    scope: project
+    date: 2026-11-20
+    task: T-3837
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-406
+    decision: "A — adopt. Rule 1 (hand-back missing/malformed -> handback-malformed) applies only to a worker that ran;"
+    scope: project
+    date: 2026-11-20
+    task: T-3837
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-407
+    decision: "B — adopt only with TermLink's amendments, as our condition: (1) close is one fenced transaction with CAS"
+    scope: project
+    date: 2026-11-20
+    task: T-3837
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-408
+    decision: "B. Build T-3842 (closure: never conformance, CC-35) first, then switch withdraw on in the same change,"
+    scope: project
+    date: 2026-11-21
+    task: T-3840
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-409
+    decision: "a fault proxy on the throwaway hub's unix socket. The estate hub listens only on a unix socket, so the cut is made at the transport. The hub stays up throughout, so its in-memory `client_msg_id` dedupe is what gets tested."
+    scope: project
+    date: 2026-11-21
+    task: T-3832
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-410
+    decision: "B: the focus anchor outranks the estimator score for the arc-011 one-main critical path (T-3694, then"
+    scope: project
+    date: 2026-11-23
+    task: T-3853
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-411
+    decision: "a fifth counter `client_pointer` for writes made only of mouse reports. `S1Reply::presence()` (later of"
+    scope: project
+    date: 2026-11-24
+    task: T-3854
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-412
+    decision: "A: agree, with the amendment \"(a sha256 digest of the value, or of a request that contains it, is"
+    scope: project
+    date: 2026-11-24
+    task: T-3860
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-413
+    decision: "A: a `.build-info` file at the archive root (the `git describe` line and the commit), written by the"
+    scope: project
+    date: 2026-11-24
+    task: T-3861
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-414
+    decision: "keep the pool jobs under root's TermLink identity and rely on pinning: the entry point refuses unless"
+    scope: project
+    date: 2026-11-25
+    task: T-3859
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-415
+    decision: "A, widened by the operator mid-turn: \"why only node one, why not use the whole build pool, anything"
+    scope: project
+    date: 2026-11-25
+    task: T-3858
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-416
+    decision: "H. The hub flags file-shaped posts on `inbox:*` topics at post time with a durable finding (admin row)."
+    scope: project
+    date: 2026-11-25
+    task: T-3843
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-417
+    decision: "B. Operator: \"what's B, if that's what needs to be done, then do it.\" One synthetic file-shaped post to a"
+    scope: project
+    date: 2026-11-25
+    task: T-3843
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-418
+    decision: "A — file TermLink's four pieces as parked (horizon later) build tasks and link them to T-3372; nothing is built now."
+    scope: project
+    date: 2026-11-26
+    task: T-3682
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-419
+    decision: "A — run measure_split_r3.py once in full, read-only, return only the summary counts/rates and exclusions by reason."
+    scope: project
+    date: 2026-11-29
+    task: T-3883
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-420
+    decision: "A — AEF T-5459's receiver delivers to a live, idle last holder while main is vacant (checked via the holder's W1 sidecar: ended=false, s1=known, idle), AND the main lease claim records the holder's harness pid + start time so liveness can later be checked from the lease alone."
+    scope: project
+    date: 2026-12-03
+    task: T-3888
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-421
+    decision: "A. **Why:** the project does not use the Workflow Designer; nothing lost. **Rejected:** B commit the builds (1.2 MB per bump, not ours), C leave untracked (noise, accidental-commit risk)."
+    scope: project
+    date: 2026-12-03
+    task: T-3890
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-422
+    decision: "fill last_human_at_ms / last_human_rx_ms / holder_human_age_s unconditionally. `last_human` / `last_human_rx` already return None when the fold has no holding (never held), so `holder.is_some() || f.current.is_some()` would be equivalent to no gate."
+    scope: project
+    date: 2026-12-04
+    task: T-3900
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-423
+    decision: "A — fix the two real defects: the chat-arc read keeps the real subscribe error (auth / tls-pin / network); doctor's secret_cache checks only caches that belong to this host's hub. Built as separate build tasks."
+    scope: project
+    date: 2026-12-04
+    task: T-3896
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-424
+    decision: "A. Target v1.8.16-be.99 (AEF msg 129fb321). Items 7, 12, 13, 14 and the three declined ones (5, 8, 9) are kept local and re-applied; 1, 3, 6, 10, 11 dropped; 2 and 4 compared before dropping."
+    scope: project
+    date: 2026-12-05
+    task: T-3911
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-425
+    decision: "D now, T-3914 after it."
+    scope: project
+    date: 2026-12-07
+    task: T-3924
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-426
+    decision: "the forwarder posts again with the same idempotency id until the hub answers; a stored answer means the forward is at the target. Past 60 s without one the copy is UNCERTAIN: recorded once, raised for attention, shown in status, never offered at the forwarder, never counted as forwarded; it settles when the hub answers."
+    scope: project
+    date: 2026-12-10
+    task: T-3669
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-427
+    decision: "extend as proposed in plan 08 v0.3 section 7.2 (approved by the operator 2026-11-12, ruling A, recorded in T-3357): this task is unit P-30, all of B-20 (VIA, FORWARD-STALE, re-admit, UNCERTAIN, H-24), needed live before W3."
+    scope: project
+    date: 2026-12-10
+    task: T-3669
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-428
+    decision: "mark superseded as proposed in plan 08 v0.3 section 7.1 (approved by the operator 2026-11-12, ruling A with PD-2, recorded in T-3357). The lease was built by T-3654 (generation, quiet, cooldown, pin, vacancy, visible holder, audited takeover); what remains is B-25 (plan unit P-4, task T-3694) and the PH-4 eligibility from signed profiles (plan unit P-57, task T-3730). This task is not a plan unit and no work is planned under it; horizon stays `later`."
+    scope: project
+    date: 2026-12-10
+    task: T-3359
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-429
+    decision: "C. Keep the ruled phasing (step 3 OP-10 A: PH-2 pinned main, built in crates/termlink-sidecar/src/book.rs"
+    scope: project
+    date: 2026-12-10
+    task: T-3359
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-430
+    decision: "confirm as proposed in plan 08 v0.3 section 7.1 (approved by the operator 2026-11-12, ruling A with PD-2, recorded in T-3357): this task is unit P-18 (B-8), scope unchanged, with the B-8 specs added to its criteria."
+    scope: project
+    date: 2026-12-11
+    task: T-3362
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-431
+    decision: "split as proposed in plan 08 v0.3 section 7.1 (approved by the operator 2026-11-12, ruling A with PD-2, recorded in T-3357): this task keeps the PH-2 reader and refusal by the sidecar (unit P-11); every client verifying the hub id and cross-hub mail moved to the new task T-3724 (unit P-50, PH-3)."
+    scope: project
+    date: 2026-12-12
+    task: T-3363
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-432
+    decision: "A. The canary is installed with its scope line; the residual is the one already in the threat model"
+    scope: project
+    date: 2026-12-13
+    task: T-3361
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-433
+    decision: "A. One crontab runs both charter checks (each keeps its own log, stderr file and heartbeat); the"
+    scope: project
+    date: 2026-12-13
+    task: T-3361
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-434
+    decision: "confirm as proposed in plan 08 v0.3 section 7.1 (approved by the operator 2026-11-12, ruling A with PD-2, recorded in T-3357): this task is unit P-29 (B-19), held by the testdev token T-3685."
+    scope: project
+    date: 2026-12-13
+    task: T-3361
+    rationale: "Auto-captured from task file on completion"

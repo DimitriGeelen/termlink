@@ -78,3 +78,15 @@ estate-ingest-audit.jsonl
 estate-push-refused.jsonl
 judge-evidence/
 vendor-backup/
+watchtower-outages.jsonl
+.checkpoint.handover.stderr.1
+.checkpoint.handover.capture
+owner-handover
+owner-handover.jsonl
+tier0-read-refusals.jsonl
+vendor-missing-markers.json
+watchtower.pid.identity
+agent-notices.jsonl
+watchtower-extensions.json
+watchtower.host
+.bvp-sweep-last.json

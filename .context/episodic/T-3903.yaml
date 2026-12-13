@@ -78,12 +78,12 @@ metrics:
   #             counters are null (absent measurement), NOT zero (T-3129).
   git_mining: ok
   wall_clock_minutes: 172
-  commits: 6
-  files_changed: 8
-  lines_added: 1124
-  lines_removed: 33
-  footprint_refreshed_at: '2026-12-05T00:11:13Z'
-  footprint_refreshed_by_commit: pre-commit
+  commits: 5
+  files_changed: 4
+  lines_added: 594
+  lines_removed: 29
+  footprint_refreshed_at: '2026-12-05T00:11:15Z'
+  footprint_refreshed_by_commit: 2f755844b
 
 # Metadata
 source_file: /opt/termlink/.tasks/completed/T-3903-mail-posted-to-a-107-local-dm-topic-addr.md

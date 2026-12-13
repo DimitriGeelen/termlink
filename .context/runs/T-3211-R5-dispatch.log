@@ -1,0 +1,11 @@
+{
+  "dispatch_id": "D-3081659-1790678677456",
+  "elapsed_secs": 1005.0,
+  "events_collected": 0,
+  "ok": false,
+  "results": [],
+  "timed_out": false,
+  "topic": "task.completed",
+  "workers_registered": 1,
+  "workers_spawned": 1
+}
