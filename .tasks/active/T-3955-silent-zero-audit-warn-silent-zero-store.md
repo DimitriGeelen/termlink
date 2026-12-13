@@ -12,10 +12,10 @@ description: >
   where the check supports acknowledgement, so it cannot return silently. Verification
   is the re-run, not the fixer's word. Findings table: .context/audits/arc-008-2026-12-12-findings.json.
 
-status: captured
+status: started-work
 workflow_type: build
 owner: agent
-horizon: later
+horizon: now
 tags: [arc:arc-008, finding:silent-zero]
 components: []
 related_tasks: []
@@ -49,7 +49,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:45:46Z
-last_update: '2026-12-13T13:21:30Z'
+last_update: 2026-12-13T14:44:32Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -91,6 +91,17 @@ bvp_scores_proposed:
       or provider lock-in removed.); F-RECALL=0 (No durable knowledge artefact 
       or retrieval improvement; an upstream report is not recall leverage.)
     rubric_sha: cd2bc95ac9a3
+  - ts: '2026-12-13T14:40:57Z'
+    estimator: bvp-estimator-v1-heuristic
+    scores:
+      D1: 2
+      D2: 4
+      D3: 0
+      D4: 0
+      F-RECALL: 0
+    rationale: D1=2 (body:concern-ref); D2=4 (body:fw-audit-or-doctor); D3=0 
+      (no-signal); D4=0 (no-signal); F-RECALL=0 (no-signal)
+    rubric_sha: e4a00f38e801
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:51Z'
     estimator: bvp-estimator-v1-heuristic
@@ -119,12 +130,17 @@ cost_estimate_proposed:
 
 Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): 16 greps can read a reshaped store as empty (fixed-indent patterns such as `^  description:` in `lib/harvest.sh:335,344`), so a YAML reformat would make them report zero instead of failing. Still present in cycle 3. The files are in the vendored framework, so a local fix would be deleted by the next re-vendor (G-062); the route is an upstream report with the scanner's list (`lib/silent_zero_scan.py`). The defect class is silent wrong data, the class objective P-1 forbids.
 
+**Background / trigger:** arc-008 audit finding F-C1-015 (all three cycles of 2026-12-12); placed in Q1 by the per-task estimation of 2026-12-13 (value 42, cost 1.4).
+**Problem / hypothesis:** 16 greps in the vendored framework match a fixed indent, so a reshaped YAML store reads as empty and reports zero instead of failing.
+**Goal:** get the greps fixed where they live (AEF), without a local edit a re-vendor would delete.
+**Expected outcome:** AEF has the file:line list and answers with a tracking id or a decline; a later audit re-run shows the WARN gone or tracked.
+
 ## Acceptance Criteria
 
 ### Agent
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
-- [ ] [First criterion]
-- [ ] [Second criterion]
+- [ ] The silent-zero greps are reported upstream to AEF over the sidecar (consult-010-termlink), with the scanner's file:line list from this project's vendored copy, and AEF's answer (task id or decline) is recorded here
+- [ ] The next full `fw audit` re-run no longer reports "Silent-zero store greps", or the remaining count is recorded with AEF's tracking id (the verification is the re-run, not this task's word)
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -425,3 +441,7 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-3955-silent-zero-audit-warn-silent-zero-store.md
 - **Context:** Initial task creation
+
+### 2026-12-13T14:40:54Z — status-update [task-update-agent]
+- **Change:** status: captured → started-work
+- **Change:** horizon: later → now (auto-sync)
