@@ -447,3 +447,8 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 ### 2026-12-13T18:33:49Z — status-update [task-update-agent]
 - **Change:** status: captured → started-work
 - **Change:** horizon: later → now (auto-sync)
+
+### 2026-12-13T19:10Z — recommendations written; AEF answered [agent]
+- Commit 6d6fdb61d: all 16 inceptions carry a Recommendation from their own envelope (13 NO-GO as TermLink work, 3 NO-GO as duplicates: T-2932, T-2937, T-2945). Watchtower pages checked (200, NO-GO shown, not EXPLORING).
+- Asked AEF (msg af0a467a). AEF answered (msg 8fc8baea): **all 13 MISSING** as filings, none has a task there. Partial overlaps to confirm against full text: P-072 vs AEF T-5268 (unattended verify-queue / CTL-013 skip unsafe lines, from 0506's P25) and T-5802/T-5807; P-064 vs AEF T-3772 (OpenCode harness parity). AEF asks for the full text of all 13 on our operator's ruling; it will file the framework-relevant ones (likely P-058, P-064, P-067, P-070, P-072) and answer the rest as project-internal or obsolete.
+- Open: the operator's ruling on how to decide the 16, and on forwarding the 13.
