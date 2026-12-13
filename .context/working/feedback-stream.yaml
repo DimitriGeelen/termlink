@@ -26791,3 +26791,29 @@ scan_id: R-e2229e4a
 task_id: T-3361
 payload:
   task_file: .tasks/active/T-3361-daily-end-to-end-two-agent-message-canar.md
+---
+kind: scan_emitted
+timestamp: '2026-12-13T15:41:06Z'
+scan_id: R-8b6f9c16
+task_id: T-2867
+payload:
+  overall: PASS
+  finding_count: 0
+  suppressed_count: 0
+  auto_ticked_count: 0
+  catalogue_version: v1.3-seed
+---
+kind: verdict_recorded
+timestamp: '2026-12-13T15:41:06Z'
+scan_id: R-8b6f9c16
+task_id: T-2867
+payload:
+  task_file: .tasks/active/T-2867-pickup-verification-gates-can-schedule-o.md
+---
+kind: recommendation_claims_verdict
+timestamp: '2026-12-13T15:41:06Z'
+scan_id: RC-40c556b3
+task_id: T-2867
+payload:
+  overall: CONTRADICTED
+  claim_count: 4
