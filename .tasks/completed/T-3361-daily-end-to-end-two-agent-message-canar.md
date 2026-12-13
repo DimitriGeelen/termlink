@@ -6,13 +6,13 @@ description: >
   transcript) and REPLIED against the stuck deadlines; failures become escalation
   entries in main's needs-attention list.
 
-status: started-work
+status: work-completed
 workflow_type: build
 owner: agent
-horizon: now
+horizon: null
 tags: [arc:arc-011]
 arc_id: arc-011
-components: []
+components: [crates/termlink-sidecar/src/api.rs, crates/termlink-sidecar/src/daemon.rs, crates/termlink-sidecar/tests/acceptance.rs, crates/termlink-sidecar/tests/b11_enckey_wiring.rs, crates/termlink-sidecar/tests/b25_mail_waiting_wiring.rs, crates/termlink-sidecar/tests/fc_matrix.rs, crates/termlink-sidecar/tests/hooks_live.rs, crates/termlink-sidecar/tests/hooks_tests.rs, crates/termlink-sidecar/tests/p7_wiring_tests.rs, crates/termlink-sidecar/tests/supervision_tests.rs, crates/termlink-sidecar/tests/t3769_meter_only.rs, runme.sh, scripts/arc011-w1-provision.sh, tests/arc011-w1-provision-fixtures.sh, tests/runme-fixtures.sh]
 related_tasks: [T-3344, T-3357, T-3685]
 plan_unit: P-29
 depends_on: []
@@ -27,8 +27,8 @@ depends_on: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-10-06T10:15:30Z
-last_update: 2026-12-13T14:36:03Z
-date_finished:
+last_update: 2026-12-13T14:36:11Z
+date_finished: 2026-12-13T14:36:11Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -362,3 +362,25 @@ bash tests/message-canary-fixtures.sh
 
 ### 2026-12-12T12:27:34Z — status-update [task-update-agent]
 - **Change:** status: captured → started-work
+
+### 2026-12-13T14:36:11Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-e2229e4a
+- **Timestamp:** 2026-12-13T14:37:23Z
+- **Catalogue:** v1.3-seed
+- **Overall:** CONCERN
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** 3
+
+**Per-AC findings:**
+
+- **AC#1 (Agent)** — Canary script with exit 0/1/2 contract, crontab under .context/cron/, stderr split (T-2685), completion heartbeat (T-2843) — `scripts/message-canary.sh`, `.context/cron/message-canary.crontab`; `tests
+  - **AC-verify-mismatch** (narrow, heuristic) — `path=scripts/message-canary.sh in: Canary script with exit 0/1/2 contract, crontab under .context/cron/, stderr split (T-2685), completion heartbeat (T-2843) — `scripts/message-canary.s`
+- **AC#4 (Agent)** — The B-19 spec passes; the canary runs daily on the testdev pair against the installed artifact — `tests/message-canary-fixtures.sh` 34 passed / 0 failed (B-19 PASS, 2026-12-13); the first CRON-started
+  - **AC-verify-mismatch** (narrow, heuristic) — `path=etc/cron.d in: The B-19 spec passes; the canary runs daily on the testdev pair against the installed artifact — `tests/message-canary-fixtures.sh` 34 passed / 0 fail`
+- **AC#5 (Agent)** — The canary log shows a daily run with its control; the staleness alarm fixture (26 h, V-13) is red when the log stops — `.context/project/message-canary.jsonl` row of that run: verdict OK, probe stage
+  - **AC-verify-mismatch** (narrow, heuristic) — `path=context/project/message-canary.jsonl in: The canary log shows a daily run with its control; the staleness alarm fixture (26 h, V-13) is red when the log stops — `.context/project/message-cana`

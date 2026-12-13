@@ -1,0 +1,160 @@
+# ============================================================================
+# EPISODIC MEMORY - T-3361: Daily end-to-end two-agent message canary with needs-attention landing (OD-14)
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-13T14:37:56Z
+# ============================================================================
+
+task_id: T-3361
+task_name: "Daily end-to-end two-agent message canary with needs-attention landing (OD-14)"
+workflow_type: build
+enrichment_status: complete  # AC checked + decisions recorded
+
+# Timeline
+created: 2026-10-06T10:15:30Z
+completed: 2026-12-13T14:36:11Z
+duration_days: 68
+updates_count: 7
+first_commit: 2026-12-12T12:19:34+01:00
+last_commit: 2026-12-13T15:36:03+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  operator ruling A (2026-12-12) on the guard-cap slot — the two charter canaries become one cron job, both checks keep running. risk matrix for the daily canary under the test user (new unattended automation, daily use of the stored token, two new hub identities) and its three register entries; no introduced risk stays at 6 or more after mitigation. the canary's three risks point at a mitigation task in the standing risk arc (T-3938), whose criteria name the test for each mitigation. a reviewer-judged criterion on T-3938 for the independent check of the canary's risk matrix. finding — the test estate the design names (sidecars under the test user on the real hub) cannot reach the hub today (hub and sidecar sockets accept their own uid only; no authenticated TCP path for a sidecar); the choice of estate is put to the operator. risk matrix — independent review amber (V-20261212-212f64ed): row 3.3 reclassified as introduced and listed for the operator's acceptance; no score off by a band. operator ruling A on the estate recorded; a sidecar can hand its send and status sockets (never admin) to a named account (session_user); the canary script with its negative control and the hermetic fixture suite (27 cases, 3 spec lines PASS). provisioning for a pair whose sessions run under another account (own socket directory, session_user and transcript root in the config, session work directory, key minting on request); the sidecar refuses to open a socket directory it shares with another sidecar. Provisioning suite 37 cases, session-user tests 6. operator's risk acceptance A (2026-12-12) for the canary's introduced residual (row 3.3: a canary cannot see selectively dropped mail), recorded in the task, the matrix and the register. operator-script action 43 (canary pair, its key cards, its cron) and the guard-cap swap — the two charter canaries share one cron file (operator ruling A; the separate file last committed by T-3615 is removed on purpose, its check now runs from charter-drift-canary.crontab), the canary's crontab takes the slot (34 of 34); a drill switch on the canary; documentation. Operator-script suite 581 passed, 0 failed; canary fixtures 29. canary fixtures for three surviving mutants — a control handed over on the record alone or in the transcript alone, a control that was never stored, a token-shaped last line of a session (33 cases). the canary in the field — pair provisioned by operator run 150259Z, first runs started as cron starts them: OK (four stages, control red), the drill without hooks FIRING as required, first recorded row; four criteria ticked with evidence, two wait for the first cron-started run; risk mitigations (T-3938) evidenced; fixture for the escalation to a filed task (34 cases). last two criteria ticked with the first cron-started run (run-20261213T042301Z, 04:23:15Z, OK, control red, 0.12.13+686) and fixtures 34/0 incl. V-13
+
+# Key outcomes
+outcomes:
+  - 'Canary script with exit 0/1/2 contract, crontab under .context/cron/, stderr split (T-2685), completion heartbeat (T-2843) — `scripts/message-canary.sh`, `.context/cron/message-canary.crontab`; `tests/message-canary-fixtures.sh` 33 cases (exit 0, 1 and 2 each asserted; heartbeat only on a completed look); `check-canary-log-hygiene.sh` clean; installed by operator run runme-20261212T150259Z action 43'
+  - 'A failure lands in the main agent''s session-start needs-attention list, and to the operator when main is unassigned or failing — fixtures "needs-attention" (a FIRING entry of this canary is listed by `canary-status.sh`, which `session-start-alerts.sh` reads) and "to the operator" (the daily `canary-escalation-file.sh` would file a task for it; a filed task reaches the operator through Watchtower and the handover whatever the main session''s state). Not built separately: a direct out-of-band notice to the operator; the escalation files a task, it does not page'
+  - 'Negative control: stop the injector, the entry appears by the next session — field drill 2026-12-12 15:24Z (`MESSAGE_CANARY_DRILL_NO_HOOKS=1`, run-20261212T152431Z): FIRING, "no HANDED_OVER in testdev-canary-b''s record (on record: RECEIVED,STORED)", rc 1; the fixture "needs-attention" shows such an entry listed FIRING by `canary-status.sh`, which the session-start alerts read; every ordinary run also carries its own control (red on all three field runs)'
+  - 'The B-19 spec passes; the canary runs daily on the testdev pair against the installed artifact — `tests/message-canary-fixtures.sh` 34 passed / 0 failed (B-19 PASS, 2026-12-13); the first CRON-started run: `/etc/cron.d/termlink-message-canary` `23 5 * * *` CET fired run-20261213T042301Z-2030830 at 2026-12-13T04:23:15Z, testdev-canary-a → testdev-canary-b, 2 sessions, binary termlink 0.12.13+686.g4d04c4019 (the installed artifact)'
+  - 'The canary log shows a daily run with its control; the staleness alarm fixture (26 h, V-13) is red when the log stops — `.context/project/message-canary.jsonl` row of that run: verdict OK, probe stages RECEIVED/STORED/HANDED_OVER/REPLIED, control verdict red (drained by the probe session), 14 s; heartbeat `.context/working/.message-canary.heartbeat` written 05:23 CET; aliveness cron `41 */2 * * *` running; fixtures V-13 PASS (27 h old is STALE exit 1, 25 h alive; a tooling run leaves no fresh heartbeat)'
+  - 'The new cron fits the guard cap (DP-3: one in, one out in the same commit) — commit 2a6b1484a: `charter-sentence-drift-canary.crontab` out (its check now runs from `charter-drift-canary.crontab`, operator ruling A), `message-canary.crontab` in; `check-guard-severity-markers.sh`: 34/34 canary cron jobs'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  - description: 'last two criteria ticked with the first cron-started run (run-20261213T042301Z, 04:23:15Z, OK, control red, 0.12.13+686) and fixtures 34/0 incl. V-13'
+    source: git-mined
+  - description: 'the canary in the field — pair provisioned by operator run 150259Z, first runs started as cron starts them: OK (four stages, control red), the drill without hooks FIRING as required, first recorded row; four criteria ticked with evidence, two wait for the first cron-started run; risk mitigations (T-3938) evidenced; fixture for the escalation to a filed task (34 cases)'
+    source: git-mined
+  - description: 'canary fixtures for three surviving mutants — a control handed over on the record alone or in the transcript alone, a control that was never stored, a token-shaped last line of a session (33 cases)'
+    source: git-mined
+  - description: 'operator-script action 43 (canary pair, its key cards, its cron) and the guard-cap swap — the two charter canaries share one cron file (operator ruling A; the separate file last committed by T-3615 is removed on purpose, its check now runs from charter-drift-canary.crontab), the canary''s crontab takes the slot (34 of 34); a drill switch on the canary; documentation. Operator-script suite 581 passed, 0 failed; canary fixtures 29'
+    source: git-mined
+  - description: 'operator ruling A on the estate recorded; a sidecar can hand its send and status sockets (never admin) to a named account (session_user); the canary script with its negative control and the hermetic fixture suite (27 cases, 3 spec lines PASS)'
+    source: git-mined
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  - decision: '2026-12-12 — risk acceptance: what a green canary cannot see (operator ruling)'
+    chose: 'A. The canary is installed with its scope line; the residual is the one already in the threat model (13.3.b).'
+    alternatives_rejected: ['B (the rotation is already in the design and waits on the doorbell), C, D.']
+  - decision: '2026-12-12 — on which estate the canary runs (operator ruling)'
+    chose: 'A.'
+    alternatives_rejected: ['B (unattended root sessions), C (no canary in phase 2), D (does not prove the real hub).']
+  - decision: '2026-12-12 — which canary gives up its slot (operator ruling, guard cap DP-3)'
+    chose: 'A. One crontab runs both charter checks (each keeps its own log, stderr file and heartbeat); the crontab `charter-sentence-drift-canary` is removed in the same commit that adds this task''s crontab.'
+    alternatives_rejected: ['B, C (a daily watch would end), D (an exception to the cap).']
+  - decision: '2026-11-12 — plan G-0'
+    chose: 'confirm as proposed in plan 08 v0.3 section 7.1 (approved by the operator 2026-11-12, ruling A with PD-2, recorded in T-3357): this task is unit P-29 (B-19), held by the testdev token T-3685.'
+    rationale: 'scope matches B-19; starting early begins the 14-day clock of the PH-2 exit.'
+    alternatives_rejected: ['none.']
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.context/checks/guard-cap-baseline'
+  - '.context/cron/charter-drift-canary.crontab'
+  - '.context/cron/charter-sentence-drift-canary.crontab'
+  - '.context/cron/message-canary.crontab'
+  - '.context/project/concerns.yaml'
+  - '.context/project/message-canary.jsonl'
+  - '.context/reviews/evidence/T-3685/AC1-judge-t-3685-r1-72365d5585da.md'
+  - '.context/reviews/restatements.jsonl'
+  - '.context/reviews/review-completions.jsonl'
+  - '.context/reviews/standing-delegations.jsonl'
+  - '.tasks/active/T-3361-daily-end-to-end-two-agent-message-canar.md'
+  - '.tasks/active/T-3938-risk-mitigations-of-the-daily-canary-hol.md'
+  - 'CLAUDE.md'
+  - 'crates/termlink-sidecar/src/api.rs'
+  - 'crates/termlink-sidecar/src/daemon.rs'
+  - 'crates/termlink-sidecar/tests/acceptance.rs'
+  - 'crates/termlink-sidecar/tests/b11_enckey_wiring.rs'
+  - 'crates/termlink-sidecar/tests/b25_mail_waiting_wiring.rs'
+  - 'crates/termlink-sidecar/tests/fc_matrix.rs'
+  - 'crates/termlink-sidecar/tests/hooks_live.rs'
+  - 'crates/termlink-sidecar/tests/hooks_tests.rs'
+  - 'crates/termlink-sidecar/tests/p7_wiring_tests.rs'
+  - 'crates/termlink-sidecar/tests/supervision_tests.rs'
+  - 'crates/termlink-sidecar/tests/t3361_session_user.rs'
+  - 'crates/termlink-sidecar/tests/t3363_mail_hub.rs'
+  - 'crates/termlink-sidecar/tests/t3769_meter_only.rs'
+  - 'docs/operations/guard-layer-and-canaries.md'
+  - 'docs/reports/T-3361-risk-matrix.md'
+  - 'runme.sh'
+  - 'scripts/arc011-w1-provision.sh'
+  - 'scripts/message-canary.sh'
+  - 'tests/arc011-w1-provision-fixtures.sh'
+  - 'tests/message-canary-fixtures.sh'
+  - 'tests/message-canary-prompt.sha256'
+  - 'tests/runme-fixtures.sh'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-12-12T12:19:34'
+    action: 'T-3361: operator ruling A (2026-12-12) on the guard-cap slot — the two charter canaries become one cron job, both checks keep running'
+  - time: '2026-12-12T13:05:37'
+    action: 'T-3361: risk matrix for the daily canary under the test user (new unattended automation, daily use of the stored token, two new hub identities) and its three register entries; no introduced risk stays at 6 or more after mitigation'
+  - time: '2026-12-12T13:06:11'
+    action: 'T-3361: the canary''s three risks point at a mitigation task in the standing risk arc (T-3938), whose criteria name the test for each mitigation'
+  - time: '2026-12-12T13:07:52'
+    action: 'T-3361: a reviewer-judged criterion on T-3938 for the independent check of the canary''s risk matrix'
+  - time: '2026-12-12T13:09:18'
+    action: 'T-3361: finding — the test estate the design names (sidecars under the test user on the real hub) cannot reach the hub today (hub and sidecar sockets accept their own uid only; no authenticated TCP path for a sidecar); the choice of estate is put to the operator'
+  - time: '2026-12-12T13:10:44'
+    action: 'T-3361: risk matrix — independent review amber (V-20261212-212f64ed): row 3.3 reclassified as introduced and listed for the operator''s acceptance; no score off by a band'
+  - time: '2026-12-12T13:46:30'
+    action: 'T-3361: operator ruling A on the estate recorded; a sidecar can hand its send and status sockets (never admin) to a named account (session_user); the canary script with its negative control and the hermetic fixture suite (27 cases, 3 spec lines PASS)'
+  - time: '2026-12-12T13:51:29'
+    action: 'T-3361: provisioning for a pair whose sessions run under another account (own socket directory, session_user and transcript root in the config, session work directory, key minting on request); the sidecar refuses to open a socket directory it shares with another sidecar. Provisioning suite 37 cases, session-user tests 6'
+  - time: '2026-12-12T14:24:37'
+    action: 'T-3361: operator''s risk acceptance A (2026-12-12) for the canary''s introduced residual (row 3.3: a canary cannot see selectively dropped mail), recorded in the task, the matrix and the register'
+  - time: '2026-12-12T15:29:27'
+    action: 'T-3361: operator-script action 43 (canary pair, its key cards, its cron) and the guard-cap swap — the two charter canaries share one cron file (operator ruling A; the separate file last committed by T-3615 is removed on purpose, its check now runs from charter-drift-canary.crontab), the canary''s crontab takes the slot (34 of 34); a drill switch on the canary; documentation. Operator-script suite 581 passed, 0 failed; canary fixtures 29'
+  - time: '2026-12-12T15:51:23'
+    action: 'T-3361: canary fixtures for three surviving mutants — a control handed over on the record alone or in the transcript alone, a control that was never stored, a token-shaped last line of a session (33 cases)'
+  - time: '2026-12-12T16:31:23'
+    action: 'T-3361: the canary in the field — pair provisioned by operator run 150259Z, first runs started as cron starts them: OK (four stages, control red), the drill without hooks FIRING as required, first recorded row; four criteria ticked with evidence, two wait for the first cron-started run; risk mitigations (T-3938) evidenced; fixture for the escalation to a filed task (34 cases)'
+  - time: '2026-12-13T15:36:03'
+    action: 'T-3361: last two criteria ticked with the first cron-started run (run-20261213T042301Z, 04:23:15Z, OK, control red, 0.12.13+686) and fixtures 34/0 incl. V-13'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 13 commit(s), 98180 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: [arc:arc-011]
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 98180
+  commits: 14
+  files_changed: 38
+  lines_added: 2137
+  lines_removed: 95
+  footprint_refreshed_at: '2026-12-13T14:38:09Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-3361-daily-end-to-end-two-agent-message-canar.md
+generated_by: context-agent-hybrid
