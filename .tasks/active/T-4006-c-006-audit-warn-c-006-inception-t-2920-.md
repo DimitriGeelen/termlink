@@ -37,6 +37,7 @@ origin: {kind: "agent", source: "arc-008-audit"}
 #                                 # An EMPTY list is a real declaration ("writes nothing"),
 #                                 # which is not the same as omitting the field. Omitted
 #                                 # means unknown, and unknown must never score as cheap.
+write_set: [".tasks/active/T-2920-*.md"]  # agent-declared 2026-12-13 (7a): a recommendation in the inception
 arc_id: arc-008
 # arc_id:                         # T-1849: optional — slug (e.g. "arc-grooming") OR arc-NNN (e.g. "arc-005")
 #                                 # When set, must resolve to .context/arcs/<id>.yaml; PreToolUse hook
@@ -49,7 +50,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:46:51Z
-last_update: '2026-12-12T18:52:52Z'
+last_update: '2026-12-13T13:58:02Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -73,6 +74,24 @@ bvp_scores_proposed:
     rationale: D1=0 (no-signal); D2=4 (body:fw-audit-or-doctor); D3=0 
       (no-signal); D4=0 (no-signal); F-RECALL=0 (no-signal)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T13:58:02Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 1
+      D3: 0
+      D4: 0
+      F-RECALL: 1
+    rationale: D1=1 (Clears one audit finding for one inception; source-fix 
+      clause is generic, no class-level gate or test is added.); D2=1 (Removes 
+      one audit WARN instance so the audit output is cleaner; no silent-failure 
+      mode removed.); D3=0 (No human- or agent-facing surface changes; 
+      acceptance criteria are template placeholders.); D4=0 (No environment 
+      assumption changes; the opencode MCP topic is only the inception's 
+      subject, not fixed here.); F-RECALL=1 (Filling or acknowledging T-2920's 
+      Recommendation makes one opencode/MCP learning decidable from its record; 
+      incidental reusable knowledge.)
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:52Z'
     estimator: bvp-estimator-v1-heuristic
@@ -84,13 +103,22 @@ cost_estimate_proposed:
       (no-components-no-fabric-paths-no-derived-UNMEASURED-not-zero); tier=2 
       (workflow:build); effort=8 (lines=313,acs=4)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T13:58:02Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 1
+      tier: 2
+      effort: 8
+    rationale: blast_radius=1 (1-write-set-paths); tier=2 (workflow:build); 
+      effort=8 (lines=313,acs=4)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-4006: C-006 (audit WARN): C-006: Inception T-2920 has template-only Recommendation block
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): inception T-2920, auto-created 2026-09-08 from a pickup envelope of type learning: "opencode ignores .mcp.json — fw MCP tools require opencode-native mcp …". A framework/tooling learning about the opencode agent; it matters to TermLink only if this project runs opencode with fw MCP tools (the T-3714 external reviews ran opencode through `fw review isolated-run`). Captured 3+ months, no IW questions, template-only Recommendation.
 
 ## Acceptance Criteria
 
