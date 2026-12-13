@@ -157,8 +157,8 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 
 ### Agent
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
-- [ ] `docs/reports/T-3553-supervised-lifetimes-and-isolation.md` exists with live measurements (users, supervision, limits, cgroups), the cost of isolation itemised, options A-D and a recommendation
-- [ ] T-3553's Recommendation cites the artifact; its verdict stays the operator's to decide
+- [x] `docs/reports/T-3553-supervised-lifetimes-and-isolation.md` exists with live measurements (users, supervision, limits, cgroups), the cost of isolation itemised, options A-D and a recommendation
+- [x] T-3553's Recommendation cites the artifact; its verdict stays the operator's to decide
 - [ ] Verification is the next arc-008 cycle's audit re-run: C-001 no longer reports T-3553
 
 ### Human
