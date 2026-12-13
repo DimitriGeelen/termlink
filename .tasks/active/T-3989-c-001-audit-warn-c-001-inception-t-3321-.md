@@ -37,6 +37,7 @@ origin: {kind: "agent", source: "arc-008-audit"}
 #                                 # An EMPTY list is a real declaration ("writes nothing"),
 #                                 # which is not the same as omitting the field. Omitted
 #                                 # means unknown, and unknown must never score as cheap.
+write_set: ["docs/reports/T-3321-*.md", ".tasks/active/T-3321-*.md"]  # agent-declared 2026-12-13 (operator 7a: A), from the finding: a research artifact plus its reference in the inception
 arc_id: arc-008
 # arc_id:                         # T-1849: optional — slug (e.g. "arc-grooming") OR arc-NNN (e.g. "arc-005")
 #                                 # When set, must resolve to .context/arcs/<id>.yaml; PreToolUse hook
@@ -49,7 +50,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:46:30Z
-last_update: '2026-12-12T18:52:52Z'
+last_update: '2026-12-13T12:55:34Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -73,6 +74,23 @@ bvp_scores_proposed:
     rationale: D1=0 (no-signal); D2=4 (body:fw-audit-or-doctor); D3=0 
       (no-signal); D4=0 (no-signal); F-RECALL=2 (body:lightly-promoted)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T12:55:33Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 1
+      D3: 0
+      D4: 0
+      F-RECALL: 2
+    rationale: D1=1 (Fixes one instance of a C-001 audit finding; 'fix at source
+      or acknowledge' is per-instance, no class-level gate added.); D2=1 (Clears
+      one audit WARN so audit output is less noisy; no silent-failure mode 
+      removed.); D3=0 (No human- or agent-facing surface changes; acceptance 
+      criteria are template placeholders.); D4=0 (No effect on environment, path
+      or provider assumptions.); F-RECALL=2 (Produces a durable research 
+      artifact for one inception (T-3321) in docs/reports/, findable by future 
+      sessions.)
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:52Z'
     estimator: bvp-estimator-v1-heuristic
@@ -83,6 +101,15 @@ cost_estimate_proposed:
     rationale: blast_radius=? 
       (no-components-no-fabric-paths-no-derived-UNMEASURED-not-zero); tier=2 
       (workflow:build); effort=8 (lines=313,acs=4)
+    rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T12:55:34Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 3
+      tier: 2
+      effort: 8
+    rationale: blast_radius=3 (2-write-set-paths); tier=2 (workflow:build); 
+      effort=8 (lines=313,acs=4)
     rubric_sha: e4a00f38e801
 ---
 
