@@ -50,7 +50,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:46:44Z
-last_update: 2026-12-13T15:28:58Z
+last_update: 2026-12-13T15:41:45Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -449,5 +449,5 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 
 ### 2026-12-13T15:45Z — T-2867 decided, proposal forwarded [agent]
 - Recommendation written into T-2867 from envelope P-054 (commit b249f84ec). Operator ruling A in session; the operator recorded NO-GO via Watchtower (commit 5c85c7389, 2026-12-13T15:40:58Z); T-2867 is now in completed/.
-- Asked AEF whether it holds the proposal (client_msg_id 1a9d9645); no reply yet, so the full P-054 text was forwarded on the ruling (client_msg_id a6c3e0f0, RECEIVED). AEF's task id to be added here when it answers.
+- Asked AEF whether it holds the proposal (client_msg_id 1a9d9645); no reply yet, so the full P-054 text was forwarded on the ruling (client_msg_id a6c3e0f0, RECEIVED). AEF's task id to be added here when it answers. **AEF answered (msg 884e5581): filed as inception T-5802** (operator-safety class for verification harnesses; its three questions as open questions; awaits AEF's operator).
 - Remaining: criterion 3 is the next arc-008 cycle's audit re-run (producer, not judge).
