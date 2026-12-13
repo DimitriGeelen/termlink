@@ -13,10 +13,10 @@ description: >
   silently. Verification is the re-run, not the fixer's word. Same check, earlier
   bundled record: T-3111. Findings table: .context/audits/arc-008-2026-12-12-findings.json.
 
-status: captured
+status: started-work
 workflow_type: build
 owner: agent
-horizon: later
+horizon: now
 tags: [arc:arc-008, finding:C-006]
 components: []
 related_tasks: [T-3111]
@@ -50,7 +50,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:46:44Z
-last_update: '2026-12-13T13:57:40Z'
+last_update: '2026-12-13T15:26:49Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -91,6 +91,17 @@ bvp_scores_proposed:
       Recommendation (routing to AEF vs local) leaves a durable, findable 
       decision rationale for one inception.)
     rubric_sha: cd2bc95ac9a3
+  - ts: '2026-12-13T15:26:49Z'
+    estimator: bvp-estimator-v1-heuristic
+    scores:
+      D1: 0
+      D2: 4
+      D3: 0
+      D4: 0
+      F-RECALL: 0
+    rationale: D1=0 (no-signal); D2=4 (body:fw-audit-or-doctor); D3=0 
+      (no-signal); D4=0 (no-signal); F-RECALL=0 (no-signal)
+    rubric_sha: e4a00f38e801
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:52Z'
     estimator: bvp-estimator-v1-heuristic
@@ -119,12 +130,18 @@ cost_estimate_proposed:
 
 Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): inception T-2867, auto-created 2026-08-31 from a pickup envelope of type feature-proposal: "verification gates can schedule operator-facing harnesses". The subject is the framework's verification gate (P-011), so the decision belongs to AEF; TermLink would be a user of it. Captured 3.5 months, no IW questions, template-only Recommendation. The recommendation is mainly a routing decision (forward to AEF, or adopt locally).
 
+**Background / trigger:** arc-008 cycle audit finding F-C1-063: C-006 warns that inception T-2867 has a template-only Recommendation block. Traced 2026-12-13: T-2867 was auto-created from pickup envelope `.context/pickup/processed/P-054-feature-proposal.yaml`, a proposal from the opencode agent in 0506-Voxtype-extention addressed "To: aef / framework-agent-systemd" that reached our inbox because it travelled via `termlink exec`. Its twin T-2868 (same envelope, 59 s later, T-2870 cron race) was never committed.
+**Problem / hypothesis:** the inception has no content at all, so it can never be decided from its own record; the proposal's three questions are about AEF's P-011 gate, doctor/audit and handbook, so the decision is not TermLink's to build.
+**Goal:** give T-2867 a real recommendation with evidence, and make sure the proposal reaches the project it was addressed to.
+**Expected outcome:** C-006 no longer reports T-2867 on the next audit re-run; the operator can decide T-2867 from its page; AEF holds the proposal (its task id recorded).
+
 ## Acceptance Criteria
 
 ### Agent
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
-- [ ] [First criterion]
-- [ ] [Second criterion]
+- [ ] T-2867's `## Recommendation` holds a real recommendation (GO / NO-GO / DEFER with a rationale citing evidence), not the template text
+- [ ] The recommendation is routed: the decision itself stays the operator's (no `fw inception decide` by the agent); if it routes the subject to AEF, the proposal is sent to AEF via `fw sidecar send` and the message id recorded in T-2867
+- [ ] Verification is the next arc-008 cycle's `fw audit` re-run: C-006 no longer reports T-2867
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -425,3 +442,7 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-4001-c-006-audit-warn-c-006-inception-t-2867-.md
 - **Context:** Initial task creation
+
+### 2026-12-13T15:26:47Z — status-update [task-update-agent]
+- **Change:** status: captured → started-work
+- **Change:** horizon: later → now (auto-sync)

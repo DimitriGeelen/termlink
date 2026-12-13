@@ -52,7 +52,12 @@ cost_estimate_proposed:
 
 ## Problem Statement
 
-<!-- What problem are we exploring? For whom? Why now? -->
+Source envelope: `.context/pickup/processed/P-054-feature-proposal.yaml` (2026-08-31T13:20:06Z). An opencode agent in 0506-Voxtype-extention found that a P-011 verification command (a regression harness) hijacked the operator's live desktop: it switched the session-wide default microphone, drove the production daemon, injected keystrokes on the real display and replaced the clipboard. It fixed this in its own project (an isolated harness with a `--check-isolation` self-audit that runs first) and proposed three framework changes:
+1. P-011 verification lines gain an operator-safety class: a harness ships a self-audit the gate runs first.
+2. `fw doctor` / audit flag verification blocks that call scripts touching session-global state without such an audit.
+3. A handbook rule that such harnesses are a different safety class from unit-test runners.
+
+The envelope is addressed "To: aef / framework-agent-systemd". It landed in TermLink's pickup inbox only because it travelled `opencode -> sudo termlink exec framework-agent-systemd -> fw pickup send`. Its twin T-2868 (same envelope, 59 s later, the T-2870 cron race) was never committed, so T-2867 is the only record. Filled in 2026-12-13 under T-4001 (audit finding C-006).
 
 ## Assumptions
 
@@ -75,6 +80,15 @@ cost_estimate_proposed:
      §Disposition Gate. Bypass: --skip-disposition-gate "rationale" (direct) or
      FW_SKIP_DISPOSITION_GATE=1 (env-var, T-1890 producer/consumer parity).
 -->
+
+- **IW-1: Is this TermLink's to build, or does it belong to the project it was addressed to?**
+  confidence: 3
+  disposition: answered
+  rationale: P-054 payload names "To: aef / framework-agent-systemd" and all three proposals change AEF-owned code or text (P-011 gate in update-task.sh, fw doctor/audit, the handbook); TermLink only received it in transit. Vendored-code edits here would be erased by the next re-vendor (G-062).
+- **IW-2: Does TermLink need its own local rule meanwhile?**
+  confidence: 2
+  disposition: answered
+  rationale: TermLink already carries the same class of rule for its own risky runs: canary hand runs only via systemd-run, never from a Claude session; tests never drive the real hub `supervisor::run` loop (CLAUDE.md rule 5, T-3293); per-project tmux servers instead of the shared default (T-3806). No TermLink verification block is known to touch a desktop session; this host runs no operator desktop.
 
 ## Exploration Plan
 
@@ -116,12 +130,10 @@ cost_estimate_proposed:
 
 <!-- Fill these BEFORE writing the recommendation. The placeholder detector will block review/decide if left empty. -->
 **GO if:**
-- Root cause identified with bounded fix path
-- Fix is scoped, testable, and reversible
+- The proposal asks for a change TermLink owns (its crates, scripts or project rules), with a bounded fix path
 
 **NO-GO if:**
-- Problem requires fundamental redesign or unbounded scope
-- Fix cost exceeds benefit given current evidence
+- The proposal asks for changes to code or text another project owns; then it is forwarded to that project, not built here
 
 ## Verification
 
@@ -145,6 +157,15 @@ cost_estimate_proposed:
      - Finding 1
      - Finding 2
 -->
+
+**Recommendation:** NO-GO (as TermLink work); forward to AEF
+
+**Rationale:** The proposal was addressed to AEF and all three asks change AEF-owned parts: the P-011 verification gate, fw doctor/audit, the handbook (IW-1). TermLink received it only because the message travelled through `termlink exec`. Building it here would mean editing vendored code that the next re-vendor erases (G-062). TermLink already has its own rules of this class (IW-2), so nothing local is missing meanwhile. The right outcome is that AEF holds the proposal and decides it.
+
+**Evidence:**
+- `.context/pickup/processed/P-054-feature-proposal.yaml`: "To: aef / framework-agent-systemd"; transit "opencode -> sudo termlink exec framework-agent-systemd -> fw pickup send"
+- T-2870: T-2867 and T-2868 are the race duplicates of this one envelope (13:21:02 / 13:22:01); T-2868 was never committed
+- 2026-12-13: asked AEF over the sidecar whether it already holds the proposal (client_msg_id 1a9d9645); answer and AEF task id to be recorded here
 
 ## Decisions
 
