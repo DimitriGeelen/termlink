@@ -49,7 +49,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:47:41Z
-last_update: '2026-12-13T14:29:29Z'
+last_update: 2026-12-13T14:46:39Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -419,6 +419,12 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
      legacy tasks lacking this section. -->
 
 ## Updates
+
+### 2026-12-13 — diagnosis (read only)
+- Both "outages" were host reboots, not crashes: `last -x` shows shutdown 2026-12-05 23:03 CET (kernel 7.0.0-43 -> -44) and 2026-12-10 11:35 CET (host off 35 min); the keep-alive logged "ok: already running" at 22:00Z (12-05) and 10:15Z (12-10), minutes before each shutdown, and restarted Watchtower after boot (22:05Z, 11:11Z).
+- The outage record overstates the downtime: `down_since` is taken from watchtower.log's mtime (the last request: 20:54Z, 09:59Z), not from when it stopped; real gaps ~2 min and ~36 min.
+- A real defect found on the way: `lib/watchtower-ensure.sh` starts Watchtower inside its `flock -n 9` subshell without closing fd 9, so the server inherits the lock (`fuser .context/working/.watchtower-ensure.lock` -> python3 -m web.app, pid 83599). Since the 12-10 restart every keep-alive run (4461 lines) logs "skip: another ensure holds the lock" and never checks health: a hung-but-alive Watchtower would not be restarted.
+- Both reported upstream to AEF (consult-010-termlink, msg dcfec271, addendum to 8e88398f); vendored file, no local edit (G-062).
 
 ### 2026-12-12T18:47:41Z — task-created [task-create-agent]
 - **Action:** Created task via task-create agent
