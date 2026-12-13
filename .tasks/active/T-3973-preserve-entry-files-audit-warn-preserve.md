@@ -38,6 +38,7 @@ origin: {kind: "agent", source: "arc-008-audit"}
 #                                 # An EMPTY list is a real declaration ("writes nothing"),
 #                                 # which is not the same as omitting the field. Omitted
 #                                 # means unknown, and unknown must never score as cheap.
+write_set: [".framework-extensions.yaml"]  # agent-declared 2026-12-13 (7a): one operator-decision entry
 arc_id: arc-008
 # arc_id:                         # T-1849: optional — slug (e.g. "arc-grooming") OR arc-NNN (e.g. "arc-005")
 #                                 # When set, must resolve to .context/arcs/<id>.yaml; PreToolUse hook
@@ -50,7 +51,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:46:12Z
-last_update: '2026-12-12T18:52:51Z'
+last_update: '2026-12-13T14:13:43Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -74,6 +75,23 @@ bvp_scores_proposed:
     rationale: D1=0 (no-signal); D2=4 (body:fw-audit-or-doctor); D3=0 
       (no-signal); D4=0 (no-signal); F-RECALL=0 (no-signal)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T14:13:43Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 2
+      D3: 0
+      D4: 1
+      F-RECALL: 1
+    rationale: 'D1=1 (Records one operator decision for one file; the audit check
+      already guards the class, so this fixes an instance.); D2=2 (Removes one silent-loss
+      risk: a re-vendor could silently drop the /triage registration in one upstream
+      file.); D3=0 (No human- or agent-facing surface changes; the outcome is a config
+      entry and a cleared audit warning.); D4=1 (Makes one local customisation survive
+      re-vendoring of upstream framework files; incidental, single file.); F-RECALL=1
+      (Records an operator decision with a reason in .framework-extensions.yaml for
+      one file; small durable record, no retrieval change.)'
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:51Z'
     estimator: bvp-estimator-v1-heuristic
@@ -85,13 +103,22 @@ cost_estimate_proposed:
       (no-components-no-fabric-paths-no-derived-UNMEASURED-not-zero); tier=2 
       (workflow:build); effort=8 (lines=313,acs=4)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T14:13:43Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 1
+      tier: 2
+      effort: 8
+    rationale: blast_radius=1 (1-write-set-paths); tier=2 (workflow:build); 
+      effort=8 (lines=313,acs=4)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3973: preserve-entry-files (audit WARN): Preserve entry files: web/blueprints/__init__.py has no operator decision i
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): vendored `web/blueprints/__init__.py` carries the registration of the local /triage blueprint (T-3649), kept by `.fwvendor-preserve.yaml` with no operator decision in `.framework-extensions.yaml`. Unlike the three new triage files it is an upstream file, so a re-vendor that dropped the entry would replace it and the /triage page would stop loading while its files stayed. Twin finding: T-3981.
 
 ## Acceptance Criteria
 

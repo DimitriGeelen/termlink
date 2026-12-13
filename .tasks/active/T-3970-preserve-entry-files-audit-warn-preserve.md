@@ -38,6 +38,7 @@ origin: {kind: "agent", source: "arc-008-audit"}
 #                                 # An EMPTY list is a real declaration ("writes nothing"),
 #                                 # which is not the same as omitting the field. Omitted
 #                                 # means unknown, and unknown must never score as cheap.
+write_set: [".framework-extensions.yaml"]  # agent-declared 2026-12-13 (7a): one operator-decision entry
 arc_id: arc-008
 # arc_id:                         # T-1849: optional — slug (e.g. "arc-grooming") OR arc-NNN (e.g. "arc-005")
 #                                 # When set, must resolve to .context/arcs/<id>.yaml; PreToolUse hook
@@ -50,7 +51,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:46:08Z
-last_update: '2026-12-12T18:52:51Z'
+last_update: '2026-12-13T14:13:27Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -74,6 +75,23 @@ bvp_scores_proposed:
     rationale: D1=0 (no-signal); D2=4 (body:fw-audit-or-doctor); D3=0 
       (no-signal); D4=0 (no-signal); F-RECALL=0 (no-signal)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T14:13:27Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 2
+      D3: 0
+      D4: 1
+      F-RECALL: 1
+    rationale: "D1=1 (Records one operator decision for one file; no new check or
+      gate, the existing audit already catches the class.); D2=2 (Removes one silent-loss
+      risk: re-vendor could drop the local triage.py page without a recorded decision;
+      single file.); D3=0 (No human- or agent-facing surface changes; clears one audit
+      WARN line.); D4=1 (Makes one local file's survival across re-vendor explicit;
+      incidental to environment independence.); F-RECALL=1 (Records why triage.py
+      is kept locally in extensions file; a single durable decision note, not a reusable
+      artefact.)"
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:51Z'
     estimator: bvp-estimator-v1-heuristic
@@ -85,13 +103,22 @@ cost_estimate_proposed:
       (no-components-no-fabric-paths-no-derived-UNMEASURED-not-zero); tier=2 
       (workflow:build); effort=8 (lines=313,acs=4)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T14:13:27Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 1
+      tier: 2
+      effort: 8
+    rationale: blast_radius=1 (1-write-set-paths); tier=2 (workflow:build); 
+      effort=8 (lines=313,acs=4)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3970: preserve-entry-files (audit WARN): Preserve entry files: web/blueprints/triage.py has no operator decision in 
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): `web/blueprints/triage.py` is not a modified framework file but a NEW file this project added inside the vendored tree: the Watchtower /triage page (T-3649, operator ruling B 2026-11-02: local-only, to be offered to AEF). Kept by `.fwvendor-preserve.yaml`, no operator decision in `.framework-extensions.yaml`. Only the preserve check reports it (no vendored-file twin, since upstream has no such file). Whether the page was ever offered to AEF is not recorded.
 
 ## Acceptance Criteria
 

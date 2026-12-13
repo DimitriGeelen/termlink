@@ -38,6 +38,7 @@ origin: {kind: "agent", source: "arc-008-audit"}
 #                                 # An EMPTY list is a real declaration ("writes nothing"),
 #                                 # which is not the same as omitting the field. Omitted
 #                                 # means unknown, and unknown must never score as cheap.
+write_set: [".framework-extensions.yaml"]  # agent-declared 2026-12-13 (7a): the same entry as T-3962
 arc_id: arc-008
 # arc_id:                         # T-1849: optional — slug (e.g. "arc-grooming") OR arc-NNN (e.g. "arc-005")
 #                                 # When set, must resolve to .context/arcs/<id>.yaml; PreToolUse hook
@@ -50,7 +51,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:46:13Z
-last_update: '2026-12-12T18:52:51Z'
+last_update: '2026-12-13T14:13:48Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -74,6 +75,22 @@ bvp_scores_proposed:
     rationale: D1=0 (no-signal); D2=4 (body:fw-audit-or-doctor); D3=0 
       (no-signal); D4=0 (no-signal); F-RECALL=0 (no-signal)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T14:13:48Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 2
+      D3: 0
+      D4: 0
+      F-RECALL: 1
+    rationale: "D1=1 (Records one operator decision for one file so a re-vendor won't
+      silently drop it; no class-level protection added.); D2=2 (Removes one silent-loss
+      risk: the local change becomes an explicit, auditable decision, clearing the
+      audit WARN for this file.); D3=0 (No human- or agent-facing surface changes.);
+      D4=0 (No environment, path or provider assumption changes.); F-RECALL=1 (Records
+      why the local change is kept (declined upstream) in .framework-extensions.yaml;
+      a small durable record for one file.)"
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:51Z'
     estimator: bvp-estimator-v1-heuristic
@@ -90,7 +107,7 @@ cost_estimate_proposed:
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): the second check on `.agentic-framework/agents/context/check-active-task.sh` ("locally modified with no operator decision, kept by a hand-written preserve entry"); the same file and the same missing decision as T-3962. The local change is T-3270 (commit-pending exception), DECLINED by AEF and local for good. Recording one decision in `.framework-extensions.yaml` clears both findings.
 
 ## Acceptance Criteria
 

@@ -38,6 +38,7 @@ origin: {kind: "agent", source: "arc-008-audit"}
 #                                 # An EMPTY list is a real declaration ("writes nothing"),
 #                                 # which is not the same as omitting the field. Omitted
 #                                 # means unknown, and unknown must never score as cheap.
+write_set: [".framework-extensions.yaml"]  # agent-declared 2026-12-13 (7a): one operator-decision entry
 arc_id: arc-008
 # arc_id:                         # T-1849: optional — slug (e.g. "arc-grooming") OR arc-NNN (e.g. "arc-005")
 #                                 # When set, must resolve to .context/arcs/<id>.yaml; PreToolUse hook
@@ -50,7 +51,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:46:00Z
-last_update: '2026-12-12T18:52:51Z'
+last_update: '2026-12-13T14:12:58Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -74,6 +75,24 @@ bvp_scores_proposed:
     rationale: D1=0 (no-signal); D2=4 (body:fw-audit-or-doctor); D3=0 
       (no-signal); D4=0 (no-signal); F-RECALL=0 (no-signal)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T14:12:58Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 2
+      D3: 0
+      D4: 1
+      F-RECALL: 1
+    rationale: D1=1 (Fixes one instance of an unrecorded vendored change; no new
+      check or mechanism for the class, which the audit already catches.); D2=2 
+      (Records an operator decision for one file so a re-vendor cannot silently 
+      delete its local blast-radius changes.); D3=0 (No human- or agent-facing 
+      surface changes; placeholder acceptance criteria state no usability 
+      outcome.); D4=1 (Incidentally clarifies vendored-versus-local divergence 
+      for one file; no environment or provider lock-in removed.); F-RECALL=1 (An
+      operator decision entry in .framework-extensions.yaml durably records why 
+      the local change is kept, for one file only.)
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:51Z'
     estimator: bvp-estimator-v1-heuristic
@@ -85,13 +104,22 @@ cost_estimate_proposed:
       (no-components-no-fabric-paths-no-derived-UNMEASURED-not-zero); tier=2 
       (workflow:build); effort=8 (lines=313,acs=4)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T14:12:58Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 1
+      tier: 2
+      effort: 8
+    rationale: blast_radius=1 (1-write-set-paths); tier=2 (workflow:build); 
+      effort=8 (lines=313,acs=4)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3965: preserve-entry-files (audit WARN): Preserve entry files: agents/termlink/bvp-estimator/estimator.py has no ope
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): vendored `agents/termlink/bvp-estimator/estimator.py` carries T-3188 (target blast radius for all types) and T-3189 (blast radius derived from the task body), kept by `.fwvendor-preserve.yaml` with no operator decision in `.framework-extensions.yaml`. AEF is evaluating it as T-4477, overlapping its own T-3512 write_set costing — the mechanism the 7a estimation of 2026-12-13 relies on. Which costing wins after a re-vendor decides how finding tasks get a cost. Twin finding: T-3977.
 
 ## Acceptance Criteria
 

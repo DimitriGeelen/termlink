@@ -38,6 +38,7 @@ origin: {kind: "agent", source: "arc-008-audit"}
 #                                 # An EMPTY list is a real declaration ("writes nothing"),
 #                                 # which is not the same as omitting the field. Omitted
 #                                 # means unknown, and unknown must never score as cheap.
+write_set: [".framework-extensions.yaml"]  # agent-declared 2026-12-13 (7a): one operator-decision entry
 arc_id: arc-008
 # arc_id:                         # T-1849: optional — slug (e.g. "arc-grooming") OR arc-NNN (e.g. "arc-005")
 #                                 # When set, must resolve to .context/arcs/<id>.yaml; PreToolUse hook
@@ -50,7 +51,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:46:04Z
-last_update: '2026-12-12T18:52:51Z'
+last_update: '2026-12-13T14:13:14Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -74,6 +75,23 @@ bvp_scores_proposed:
     rationale: D1=0 (no-signal); D2=4 (body:fw-audit-or-doctor); D3=0 
       (no-signal); D4=0 (no-signal); F-RECALL=0 (no-signal)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T14:13:14Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 2
+      D3: 0
+      D4: 0
+      F-RECALL: 1
+    rationale: 'D1=1 (Records one operator decision for one preserved file; the audit
+      check already exists, so no new class-level protection is added.); D2=2 (Removes
+      one silent-loss risk: a re-vendor can no longer silently drop the local inject.py
+      change, and the audit WARN clears.); D3=0 (No human- or agent-facing surface
+      changes; the doorbell behaviour is kept, not improved.); D4=0 (No environment,
+      path or provider assumption changes.); F-RECALL=1 (A cited operator decision
+      in .framework-extensions.yaml records why the local change exists, so a future
+      session can find it; this is incidental knowledge capture.)'
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:51Z'
     estimator: bvp-estimator-v1-heuristic
@@ -85,13 +103,22 @@ cost_estimate_proposed:
       (no-components-no-fabric-paths-no-derived-UNMEASURED-not-zero); tier=2 
       (workflow:build); effort=8 (lines=313,acs=4)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T14:13:14Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 1
+      tier: 2
+      effort: 8
+    rationale: blast_radius=1 (1-write-set-paths); tier=2 (workflow:build); 
+      effort=8 (lines=313,acs=4)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3968: preserve-entry-files (audit WARN): Preserve entry files: lib/sidecar/inject.py has no operator decision in .fr
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): vendored `lib/sidecar/inject.py` carries T-3533 (the sidecar doorbell rings through `termlink pty notify` with a per-session notify token by path, and records refused rings in doorbell.json), kept by `.fwvendor-preserve.yaml` with no operator decision in `.framework-extensions.yaml`. The upstream filing (framework:pickup offset 355, 2026-10-22) never reached AEF (AEF T-5571); it is now AEF T-5573/T-5575, and the change was kept local at the be.99 re-vendor (T-3911). It is part of how mail wakes a running session on this host. Twin finding: T-3979.
 
 ## Acceptance Criteria
 

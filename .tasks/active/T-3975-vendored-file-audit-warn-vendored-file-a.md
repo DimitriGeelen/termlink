@@ -38,6 +38,7 @@ origin: {kind: "agent", source: "arc-008-audit"}
 #                                 # An EMPTY list is a real declaration ("writes nothing"),
 #                                 # which is not the same as omitting the field. Omitted
 #                                 # means unknown, and unknown must never score as cheap.
+write_set: [".framework-extensions.yaml"]  # agent-declared 2026-12-13 (7a): the same entry as T-3963
 arc_id: arc-008
 # arc_id:                         # T-1849: optional — slug (e.g. "arc-grooming") OR arc-NNN (e.g. "arc-005")
 #                                 # When set, must resolve to .context/arcs/<id>.yaml; PreToolUse hook
@@ -50,7 +51,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:46:14Z
-last_update: '2026-12-12T18:52:51Z'
+last_update: '2026-12-13T14:13:54Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -74,6 +75,23 @@ bvp_scores_proposed:
     rationale: D1=0 (no-signal); D2=4 (body:fw-audit-or-doctor); D3=0 
       (no-signal); D4=0 (no-signal); F-RECALL=0 (no-signal)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T14:13:54Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 2
+      D3: 0
+      D4: 0
+      F-RECALL: 1
+    rationale: "D1=1 (Records a decision entry so one vendored local change survives
+      re-vendor; protects a single instance, no new class-level check.); D2=2 (Removes
+      one silent-loss risk: a re-vendor would otherwise silently delete the guarded
+      write-redirect change in one file.); D3=0 (No human- or agent-facing surface
+      changes; placeholder acceptance criteria add nothing beyond clearing the finding.);
+      D4=0 (No environment, path or provider assumption changes.); F-RECALL=1 (A cited
+      operator decision entry records why the file diverges, a small findable artefact;
+      mostly duplicates T-3963's entry.)"
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:51Z'
     estimator: bvp-estimator-v1-heuristic
@@ -90,7 +108,7 @@ cost_estimate_proposed:
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): the second check on `.agentic-framework/agents/context/lib/safe-commands.sh`; same file and missing decision as T-3963. The local change is T-3178 (the write guard's redirect rule fails closed), being adapted upstream as AEF T-4479 behind a red/green test. One decision entry clears both findings.
 
 ## Acceptance Criteria
 

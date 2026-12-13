@@ -38,6 +38,7 @@ origin: {kind: "agent", source: "arc-008-audit"}
 #                                 # An EMPTY list is a real declaration ("writes nothing"),
 #                                 # which is not the same as omitting the field. Omitted
 #                                 # means unknown, and unknown must never score as cheap.
+write_set: [".framework-extensions.yaml"]  # agent-declared 2026-12-13 (7a): one operator-decision entry
 arc_id: arc-008
 # arc_id:                         # T-1849: optional — slug (e.g. "arc-grooming") OR arc-NNN (e.g. "arc-005")
 #                                 # When set, must resolve to .context/arcs/<id>.yaml; PreToolUse hook
@@ -50,7 +51,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:46:06Z
-last_update: '2026-12-12T18:52:51Z'
+last_update: '2026-12-13T14:13:20Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -74,6 +75,23 @@ bvp_scores_proposed:
     rationale: D1=0 (no-signal); D2=4 (body:fw-audit-or-doctor); D3=0 
       (no-signal); D4=0 (no-signal); F-RECALL=0 (no-signal)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T14:13:20Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 2
+      D3: 0
+      D4: 0
+      F-RECALL: 1
+    rationale: D1=1 (Resolves one instance of the preserve-entry-files finding 
+      for a single file; no new check or class-level protection is added.); D2=2
+      (Records an operator decision so a re-vendor cannot silently delete the 
+      local change to lib/sidecar_cli.py; one site only.); D3=0 (No user- or 
+      agent-facing surface changes; the status line already exists and is only 
+      being preserved.); D4=0 (No environment, path or provider assumption 
+      changes.); F-RECALL=1 (Records the reason for keeping the local change in 
+      .framework-extensions.yaml, a small durable record for future re-vendors.)
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:51Z'
     estimator: bvp-estimator-v1-heuristic
@@ -85,13 +103,22 @@ cost_estimate_proposed:
       (no-components-no-fabric-paths-no-derived-UNMEASURED-not-zero); tier=2 
       (workflow:build); effort=8 (lines=313,acs=4)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T14:13:20Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 1
+      tier: 2
+      effort: 8
+    rationale: blast_radius=1 (1-write-set-paths); tier=2 (workflow:build); 
+      effort=8 (lines=313,acs=4)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3969: preserve-entry-files (audit WARN): Preserve entry files: lib/sidecar_cli.py has no operator decision in .frame
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): vendored `lib/sidecar_cli.py` carries the T-3533 status line that prints the doorbell REFUSED warning, kept by `.fwvendor-preserve.yaml` with no operator decision in `.framework-extensions.yaml`. It belongs with the inject.py change (T-3968): same filing, never received upstream (AEF T-5571), now AEF T-5573/T-5575. The file was last re-vendored at be.101 (T-3924). Twin finding: T-3980.
 
 ## Acceptance Criteria
 

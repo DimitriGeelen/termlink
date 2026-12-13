@@ -38,6 +38,7 @@ origin: {kind: "agent", source: "arc-008-audit"}
 #                                 # An EMPTY list is a real declaration ("writes nothing"),
 #                                 # which is not the same as omitting the field. Omitted
 #                                 # means unknown, and unknown must never score as cheap.
+write_set: [".framework-extensions.yaml"]  # agent-declared 2026-12-13 (7a): one operator-decision entry
 arc_id: arc-008
 # arc_id:                         # T-1849: optional — slug (e.g. "arc-grooming") OR arc-NNN (e.g. "arc-005")
 #                                 # When set, must resolve to .context/arcs/<id>.yaml; PreToolUse hook
@@ -50,7 +51,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:45:56Z
-last_update: '2026-12-12T18:52:51Z'
+last_update: '2026-12-13T14:12:42Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -74,6 +75,22 @@ bvp_scores_proposed:
     rationale: D1=0 (no-signal); D2=4 (body:fw-audit-or-doctor); D3=0 
       (no-signal); D4=0 (no-signal); F-RECALL=0 (no-signal)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T14:12:41Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 2
+      D3: 0
+      D4: 0
+      F-RECALL: 1
+    rationale: D1=1 (Records one file's keep-local decision; resolves a single 
+      instance, adds no new check or class-level protection.); D2=2 (Prevents a 
+      re-vendor from silently deleting the local change to the PreToolUse gate 
+      file; one file, one finding.); D3=0 (No human- or agent-facing surface 
+      changes.); D4=0 (No environment, path or provider assumption changes.); 
+      F-RECALL=1 (Records a durable keep-local operator decision with its reason
+      for one file; incidental retrievable knowledge.)
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:51Z'
     estimator: bvp-estimator-v1-heuristic
@@ -85,13 +102,22 @@ cost_estimate_proposed:
       (no-components-no-fabric-paths-no-derived-UNMEASURED-not-zero); tier=2 
       (workflow:build); effort=8 (lines=313,acs=4)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T14:12:42Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 1
+      tier: 2
+      effort: 8
+    rationale: blast_radius=1 (1-write-set-paths); tier=2 (workflow:build); 
+      effort=8 (lines=313,acs=4)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3962: preserve-entry-files (audit WARN): Preserve entry files: agents/context/check-active-task.sh has no operator d
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): vendored `agents/context/check-active-task.sh` carries the local change T-3270 (an exception for our `scripts/commit-pending.sh`), kept by a hand-written entry in `.fwvendor-preserve.yaml`. The framework now expects an operator decision per locally changed file in `.framework-extensions.yaml`, which this project does not have yet — that is the WARN. AEF DECLINED this change (framework:pickup 345: TermLink-specific), so it stays local for good; the decision to record is "keep, local". The twin finding on the same file is T-3974. The file is the PreToolUse gate every write passes.
 
 ## Acceptance Criteria
 
