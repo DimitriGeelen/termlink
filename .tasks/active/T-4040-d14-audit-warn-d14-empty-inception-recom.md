@@ -13,10 +13,10 @@ description: >
   Verification is the re-run, not the fixer's word. Same check, earlier bundled record:
   T-3112. Findings table: .context/audits/arc-008-2026-12-12-findings.json.
 
-status: captured
+status: started-work
 workflow_type: build
 owner: agent
-horizon: later
+horizon: now
 tags: [arc:arc-008, finding:D14]
 components: []
 related_tasks: [T-3112]
@@ -50,7 +50,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:47:32Z
-last_update: '2026-12-13T13:22:48Z'
+last_update: 2026-12-13T18:36:04Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -91,6 +91,17 @@ bvp_scores_proposed:
       assumptions.); F-RECALL=2 (Written recommendations with rationale persist 
       on inception tasks, local reusable knowledge for future decisions.)
     rubric_sha: cd2bc95ac9a3
+  - ts: '2026-12-13T18:33:52Z'
+    estimator: bvp-estimator-v1-heuristic
+    scores:
+      D1: 0
+      D2: 4
+      D3: 0
+      D4: 0
+      F-RECALL: 0
+    rationale: D1=0 (no-signal); D2=4 (body:fw-audit-or-doctor); D3=0 
+      (no-signal); D4=0 (no-signal); F-RECALL=0 (no-signal)
+    rubric_sha: e4a00f38e801
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:53Z'
     estimator: bvp-estimator-v1-heuristic
@@ -119,12 +130,19 @@ cost_estimate_proposed:
 
 Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): 17 inceptions await a decision with only an HTML-comment Recommendation (T-2862, T-2864, T-2867, T-2898, T-2907 and 12 more); this is the summary of the 17 C-006 findings, each with its own task. Still present in cycle 3. Each needs a real recommendation with rationale before it can be decided; the operator cannot decide from a blank card.
 
+**Background / trigger:** arc-008 audit finding F-C1-104, D14 "Empty inception Recommendation — 17_empty"; the 17 are also individual C-006 findings (T-3999..T-4015). T-2867 was done under T-4001 (NO-GO, forwarded, AEF T-5802), leaving 16.
+**Problem / hypothesis:** traced 2026-12-13: all 16 were minted by our own pickup processor from envelopes P-051..P-072 (2026-08-31..09-09) that the opencode agent in 0506-Voxtype-extention posted to `framework:pickup` through this host, most marked "To: aef". This is the echo defect T-2949 recorded and filed upstream as P-075 (a project's own filings minted as local tasks; minting not idempotent, hence three duplicate pairs T-2931/T-2932, T-2936/T-2937, T-2944/T-2945). None asks TermLink to build anything; each is blank because nobody owned it here.
+**Goal:** each of the 16 gets a real recommendation from its own envelope, the duplicates are named as such, and whatever AEF does not already hold reaches it.
+**Expected outcome:** D14 and the 16 C-006 findings clear on the next audit re-run after the operator decides; the operator can decide each from its own page.
+
 ## Acceptance Criteria
 
 ### Agent
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
-- [ ] [First criterion]
-- [ ] [Second criterion]
+- [ ] Each of the 16 inceptions carries a Recommendation written from its own envelope (envelope id, sender, addressee, what it asks, why it is or is not TermLink work); duplicates name their twin
+- [ ] AEF is asked which of the 13 filings it already holds; the ones it lacks are forwarded on the operator's ruling; its answer is recorded here
+- [ ] Decisions stay the operator's (no `fw inception decide` by the agent)
+- [ ] Verification is the next arc-008 cycle's audit re-run: D14 and the C-006 findings for these inceptions are gone
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -425,3 +443,7 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-4040-d14-audit-warn-d14-empty-inception-recom.md
 - **Context:** Initial task creation
+
+### 2026-12-13T18:33:49Z — status-update [task-update-agent]
+- **Change:** status: captured → started-work
+- **Change:** horizon: later → now (auto-sync)

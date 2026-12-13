@@ -146,6 +146,15 @@ cost_estimate_proposed:
      - Finding 2
 -->
 
+**Recommendation:** NO-GO (as TermLink work)
+
+**Rationale:** A request addressed "To: aef" by the opencode agent in 0506: provision a OneDev git remote and a code-write token for 0506-Voxtype-extention, or name the Ring20 manager/concierge session that can. Creating repositories and issuing credentials is an operator / Ring20 matter, not TermLink code; it is three months old and may be done or obsolete. It is here only through the echo defect (T-2949 / P-075).
+
+**Evidence:**
+- Envelope `.context/pickup/processed/P-062-feature-proposal.yaml`, 2026-09-06, "To: aef. Thread: ring20-onedev-remote", priority high
+- The asks are a OneDev project, a token over a secure channel, or a session name on the .122 hub
+- Recorded under T-4040 / T-4005, 2026-12-13; AEF asked whether it holds the filing (msg af0a467a)
+
 ## Decisions
 
 <!-- Record decisions ONLY when choosing between alternatives.

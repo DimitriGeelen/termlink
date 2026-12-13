@@ -146,6 +146,14 @@ cost_estimate_proposed:
      - Finding 2
 -->
 
+**Recommendation:** NO-GO (duplicate of T-2936)
+
+**Rationale:** Minted from the same envelope P-071 as T-2936, one minute later (2026-09-09 15:40 / 15:41): the non-idempotent minting recorded in T-2870 / T-2949 (filed upstream as P-075). The substance is assessed once, on T-2936 (a 0506 run record for AEF, nothing for TermLink); this copy carries no information of its own.
+
+**Evidence:**
+- Envelope `.context/pickup/processed/P-071-learning.yaml`; T-2936 and T-2937 both name it
+- Recorded under T-4040 / T-4013, 2026-12-13
+
 ## Decisions
 
 <!-- Record decisions ONLY when choosing between alternatives.

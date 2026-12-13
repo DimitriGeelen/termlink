@@ -146,6 +146,15 @@ cost_estimate_proposed:
      - Finding 2
 -->
 
+**Recommendation:** NO-GO (as TermLink work)
+
+**Rationale:** A cross-reference learning addressed "To: aef / framework-agent-systemd" by the opencode agent co-resident with 005-deco / 0501-opencode-playground: a third consumer (003-NTB-ATC-Plugin) independently hit the `fw upgrade` defect family that this agent's T-064 had registered (e.g. `fw upgrade` cannot bootstrap a fresh consumer). Every point is about AEF's upgrade path; it states itself "a cross-reference addendum, not a new defect report". Nothing for TermLink. It is here only through the echo defect (T-2949 / P-075).
+
+**Evidence:**
+- Envelope `.context/pickup/processed/P-060-learning.yaml`, 2026-09-05, "To: aef / framework-agent-systemd"
+- Subject is the framework's `fw upgrade` behaviour in consumers; proposes sending AEF a report file
+- Recorded under T-4040 / T-4003, 2026-12-13; AEF asked whether it holds the filing (msg af0a467a)
+
 ## Decisions
 
 <!-- Record decisions ONLY when choosing between alternatives.

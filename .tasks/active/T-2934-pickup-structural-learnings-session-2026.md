@@ -146,6 +146,14 @@ cost_estimate_proposed:
      - Finding 2
 -->
 
+**Recommendation:** NO-GO (as TermLink work)
+
+**Rationale:** Five structural proposals addressed "To: aef / framework-agent-systemd" by the opencode agent in 0506, consolidated from P-066..P-069: per-uid defaults for framework-owned `/tmp` artifacts (e.g. `web/search.py`'s shared index dir), verification caching, an environment preflight check, a parked task status, and BVP estimator discovery. Every one changes AEF code; the agent says it shipped local mitigations in its own vendored copy. TermLink would only receive them through a re-vendor. It is here only through the echo defect (T-2949 / P-075).
+
+**Evidence:**
+- Envelope `.context/pickup/processed/P-070-feature-proposal.yaml`, 2026-09-08, "To: aef / framework-agent-systemd", "Five structural fixes AEF could make"
+- Recorded under T-4040 / T-4011, 2026-12-13; AEF asked whether it holds the filing (msg af0a467a)
+
 ## Decisions
 
 <!-- Record decisions ONLY when choosing between alternatives.

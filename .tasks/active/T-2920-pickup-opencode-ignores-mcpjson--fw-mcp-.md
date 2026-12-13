@@ -146,6 +146,15 @@ cost_estimate_proposed:
      - Finding 2
 -->
 
+**Recommendation:** NO-GO (as TermLink work)
+
+**Rationale:** A learning addressed "To: aef / framework-agent-systemd" by the opencode agent in 0506: `fw mcp wire-fragment` (AEF T-2272) emits a Claude Code style `.mcp.json`, which opencode never reads (it reads `.opencode/opencode.json`), so opencode sessions get none of the fw MCP tools while `fw doctor` reports them configured. The defect and the fix are in AEF's MCP wiring. TermLink's own MCP server is unaffected (it is configured per host, not through this fragment). It is here only through the echo defect (T-2949 / P-075).
+
+**Evidence:**
+- Envelope `.context/pickup/processed/P-064-learning.yaml`, 2026-09-08, "To: aef / framework-agent-systemd"
+- Names AEF's `fw mcp wire-fragment` (T-2272) and opencode 1.18.29's config search path
+- Recorded under T-4040 / T-4006, 2026-12-13; AEF asked whether it holds the filing (msg af0a467a)
+
 ## Decisions
 
 <!-- Record decisions ONLY when choosing between alternatives.

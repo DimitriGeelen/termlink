@@ -146,6 +146,15 @@ cost_estimate_proposed:
      - Finding 2
 -->
 
+**Recommendation:** NO-GO (as TermLink work)
+
+**Rationale:** A feature proposal addressed "To: aef" by the opencode agent for 0506's voxtype daemon: (1) turn on persistent systemd journaling on the host (`/var/log/journal`), (2) optionally a timer that alerts when voxtype is down. Both are host administration on the operator's workstation for a 0506 service, not TermLink code. Whether the host should keep a persistent journal is an operator decision about the machine, separate from any project. It is here only through the echo defect (T-2949 / P-075).
+
+**Evidence:**
+- Envelope `.context/pickup/processed/P-058-feature-proposal.yaml`, 2026-09-05, "To: aef. Thread: voxtype-observability-hardening"
+- Asks are root commands on the host (mkdir /var/log/journal, systemd-tmpfiles, restart journald) and a voxtype health timer
+- Recorded under T-4040 / T-4002, 2026-12-13; AEF asked whether it holds the filing (msg af0a467a)
+
 ## Decisions
 
 <!-- Record decisions ONLY when choosing between alternatives.

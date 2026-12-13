@@ -146,6 +146,14 @@ cost_estimate_proposed:
      - Finding 2
 -->
 
+**Recommendation:** NO-GO (duplicate of T-2944)
+
+**Rationale:** Minted from the same envelope P-072 as T-2944, one minute later (2026-09-09 18:07 / 18:08): the non-idempotent minting recorded in T-2870 / T-2949 (filed upstream as P-075). The substance is assessed once, on T-2944 (a verification-guard proposal for AEF, same class as AEF T-5802); this copy carries no information of its own.
+
+**Evidence:**
+- Envelope `.context/pickup/processed/P-072-feature-proposal.yaml`; T-2944 and T-2945 both name it
+- Recorded under T-4040 / T-4015, 2026-12-13
+
 ## Decisions
 
 <!-- Record decisions ONLY when choosing between alternatives.

@@ -146,6 +146,14 @@ cost_estimate_proposed:
      - Finding 2
 -->
 
+**Recommendation:** NO-GO (as TermLink work)
+
+**Rationale:** A learning addressed "To: aef / framework-agent-systemd" by the opencode agent in 0506: a keyword grep on its daemon log missed a hook that was firing all along, which inverted a diagnosis; the lesson is to read the raw log window between timestamps before chaining hypotheses from absent lines. It is a general debugging practice for AEF's handbook, observed in 0506; TermLink has nothing to build. It is here only through the echo defect (T-2949 / P-075).
+
+**Evidence:**
+- Envelope `.context/pickup/processed/P-068-learning.yaml`, 2026-09-08, "To: aef / framework-agent-systemd"; related P-066, P-067
+- Recorded under T-4040 / T-4007, 2026-12-13; AEF asked whether it holds the filing (msg af0a467a)
+
 ## Decisions
 
 <!-- Record decisions ONLY when choosing between alternatives.

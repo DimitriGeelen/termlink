@@ -146,6 +146,14 @@ cost_estimate_proposed:
      - Finding 2
 -->
 
+**Recommendation:** NO-GO (as TermLink work)
+
+**Rationale:** A run record addressed "To: aef / framework-agent-systemd" by the opencode agent in 0506 after an autonomous mandate (its arc-001: T-029 and T-023 closed, T-051 4/6 criteria proven). Its one framework point is that BVP quadrants were uncomputable because no task carried a measured cost, so selection fell back to arc order; that is AEF's estimator (and the same gap our own arc-008 work met, T-3512 / AEF T-5779). A report of another project's run asks nothing of TermLink. It is here only through the echo defect (T-2949 / P-075). Its twin T-2932 is a duplicate minted from the same envelope.
+
+**Evidence:**
+- Envelope `.context/pickup/processed/P-069-learning.yaml`, 2026-09-08, "To: aef / framework-agent-systemd"
+- Recorded under T-4040 / T-4009, 2026-12-13; AEF asked whether it holds the filing (msg af0a467a)
+
 ## Decisions
 
 <!-- Record decisions ONLY when choosing between alternatives.

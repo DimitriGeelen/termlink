@@ -146,6 +146,14 @@ cost_estimate_proposed:
      - Finding 2
 -->
 
+**Recommendation:** NO-GO (as TermLink work)
+
+**Rationale:** A learning addressed "To: aef / framework-agent-systemd" by the opencode agent in 0506: a stale voxtype daemon lock (dead pid) blocked fixture restarts, and verify-log paths in task files under shared `/tmp` names break on hosts where root and a user both run fw (Permission denied masquerading as a test failure); it asks for per-user names. The lock is 0506's; the shared-path point is a framework convention for AEF. Nothing for TermLink. It is here only through the echo defect (T-2949 / P-075).
+
+**Evidence:**
+- Envelope `.context/pickup/processed/P-067-learning.yaml`, 2026-09-08, "To: aef / framework-agent-systemd"; related P-066, P-068
+- Recorded under T-4040 / T-4008, 2026-12-13; AEF asked whether it holds the filing (msg af0a467a)
+
 ## Decisions
 
 <!-- Record decisions ONLY when choosing between alternatives.

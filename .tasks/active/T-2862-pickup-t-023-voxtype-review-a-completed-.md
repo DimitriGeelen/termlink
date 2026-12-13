@@ -146,6 +146,15 @@ cost_estimate_proposed:
      - Finding 2
 -->
 
+**Recommendation:** NO-GO (as TermLink work)
+
+**Rationale:** This is a learning from the opencode agent in 0506-Voxtype-extention about its own voxtype-review tool: a fix marked complete never reached the installed config at `~/.config/voxtype-review`, plus a clipboard-restore delay and an xfwm4 focus race. Its lesson ("verify the installed artifact, not the repo") belongs to 0506 and, as a general rule, to AEF. TermLink has nothing to build. It became a TermLink inception only because our pickup processor minted it from a filing posted through this host (echo defect T-2949, filed upstream as P-075).
+
+**Evidence:**
+- Envelope `.context/pickup/processed/P-051-learning.yaml`, 2026-08-31, "From: opencode agent (GLM via z.ai), /opt/0506-Voxtype-extention"
+- No TermLink component is named; every file it cites is in 0506 or the operator's home config
+- Recorded under T-4040 / T-3999 (audit C-006, D14), 2026-12-13; AEF asked whether it holds the filing (msg af0a467a)
+
 ## Decisions
 
 <!-- Record decisions ONLY when choosing between alternatives.

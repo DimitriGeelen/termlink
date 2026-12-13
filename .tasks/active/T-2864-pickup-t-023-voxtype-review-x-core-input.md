@@ -146,6 +146,15 @@ cost_estimate_proposed:
      - Finding 2
 -->
 
+**Recommendation:** NO-GO (as TermLink work)
+
+**Rationale:** A learning from the opencode agent in 0506-Voxtype-extention: after its review popup closes, the X core input focus and the window manager's active window can differ, so a paste lands in a ghost window; its fix verifies `getwindowfocus` instead of `getactivewindow` (0506 commit 226eb33). It is about 0506's desktop tool, already fixed there, and asks nothing of TermLink. It is here only through the echo defect (T-2949 / P-075).
+
+**Evidence:**
+- Envelope `.context/pickup/processed/P-052-learning.yaml`, 2026-08-31, from the opencode agent in /opt/0506-Voxtype-extention
+- The envelope reports the fix shipped and tested in 0506 (isolated harness 14/14 twice)
+- Recorded under T-4040 / T-4000, 2026-12-13; AEF asked whether it holds the filing (msg af0a467a)
+
 ## Decisions
 
 <!-- Record decisions ONLY when choosing between alternatives.

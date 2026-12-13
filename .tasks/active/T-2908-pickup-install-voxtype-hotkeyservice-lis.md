@@ -146,6 +146,15 @@ cost_estimate_proposed:
      - Finding 2
 -->
 
+**Recommendation:** NO-GO (as TermLink work)
+
+**Rationale:** A request addressed "To: aef" by the opencode agent in 0506 to install its hotkey listener as a system unit (`voxtype-hotkey.service`, runs as the user with `SupplementaryGroups=input`) with root commands on the operator's workstation. It is a host action for a 0506 service, three months old; whether it is still wanted is for 0506 and the operator, and a system unit is installed by the operator, not by TermLink. It is here only through the echo defect (T-2949 / P-075).
+
+**Evidence:**
+- Envelope `.context/pickup/processed/P-061-feature-proposal.yaml`, 2026-09-06, "From: opencode agent. To: aef. Thread: voxtype-hotkey-service"
+- The asks are `cp … /etc/systemd/system/`, `systemctl enable --now`, as root
+- Recorded under T-4040 / T-4004, 2026-12-13; AEF asked whether it holds the filing (msg af0a467a)
+
 ## Decisions
 
 <!-- Record decisions ONLY when choosing between alternatives.

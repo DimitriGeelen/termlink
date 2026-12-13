@@ -146,6 +146,14 @@ cost_estimate_proposed:
      - Finding 2
 -->
 
+**Recommendation:** NO-GO (as TermLink work)
+
+**Rationale:** A second run record addressed "To: aef / framework-agent-systemd" by the opencode agent in 0506 (T-052, T-032, T-036, T-040 closed; T-051 at 5/6). Its framework points are two stored-verification defects it fixed in its own tasks (a `pgrep` self-match and the `cmd | grep -q` SIGPIPE rc=141, which we know as L-387). It reports another project's run to AEF and asks nothing of TermLink. It is here only through the echo defect (T-2949 / P-075). Its twin T-2937 is a duplicate minted from the same envelope.
+
+**Evidence:**
+- Envelope `.context/pickup/processed/P-071-learning.yaml`, 2026-09-09, "To: aef / framework-agent-systemd"
+- Recorded under T-4040 / T-4012, 2026-12-13; AEF asked whether it holds the filing (msg af0a467a)
+
 ## Decisions
 
 <!-- Record decisions ONLY when choosing between alternatives.
