@@ -7,12 +7,11 @@ tags:
 - workflow-step
 - aef-inception-flow
 - designer
-purpose: 'Workflow step (aef:uid if_archive, node agt_5_archive, serviceTask) — archive: completed/ + episodic; on DEFER set
-  revisit_at + revisit_evidence_needed (T-1451)'
+purpose: 'Workflow step (aef:uid if_archive, node agt_5_archive, serviceTask) — archive: completed/ + episodic; on DEFER set revisit_at + revisit_evidence_needed (T-1451)'
 workflow: aef-inception-flow
 aef_uid: if_archive
 bpmn_node_id: agt_5_archive
-depends_on:
+depends_on: null
 created_by: T-2839
 last_verified: '2026-08-27'
 pseudocode: 'G-053/T-1451: revisit_at makes a DEFER a PAUSE rather than a silent drop.
@@ -24,3 +23,4 @@ pseudocode: 'G-053/T-1451: revisit_at makes a DEFER a PAUSE rather than a silent
   Reading the whole document instead cost T-2090 its documented no-calendar-trigger
 
   decision.'
+standalone: true

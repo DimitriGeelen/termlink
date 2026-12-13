@@ -8,8 +8,7 @@ tags:
 - tools
 - orchestration
 - terminal
-purpose: MCP tool definitions — termlink_ping, termlink_exec, termlink_interact, termlink_emit, termlink_broadcast, termlink_wait,
-  termlink_spawn, termlink_kv, termlink_status
+purpose: MCP tool definitions — termlink_ping, termlink_exec, termlink_interact, termlink_emit, termlink_broadcast, termlink_wait, termlink_spawn, termlink_kv, termlink_status
 depends_on:
 - target: crates/termlink-session/src/client.rs
   relationship: uses
@@ -27,27 +26,19 @@ depends_on:
   type: calls
 depended_by:
 - target: crates/termlink-mcp/src/lib.rs
-  relationship: re-exported_by
-- target: crates/termlink-mcp/src/server.rs
-  relationship: imported_by
-- target: crates/termlink-mcp/src/lib.rs
   type: _by
 - target: crates/termlink-mcp/src/server.rs
   type: _by
 - target: crates/termlink-mcp/src/lib.rs
   type: called_by
-- target: tests/mutate-2783.sh
-  type: reads
-- target: scripts/test-mcp-desc-budget.sh
-  type: reads
-- target: scripts/check-mcp-parity-census.sh
-  type: reads
 - target: scripts/check-mcp-parity-census.sh
   type: read_by
 - target: scripts/test-mcp-desc-budget.sh
   type: read_by
 - target: tests/mutate-2783.sh
+  type: read_by
+- target: tests/t3757-from-fixtures.sh
   type: read_by
 last_verified: 2026-03-26
 created_by: unknown
-last_enriched: '2026-10-18'
+last_enriched: '2026-12-13'

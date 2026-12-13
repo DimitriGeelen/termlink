@@ -11,6 +11,12 @@ depends_on: []
 depended_by:
 - target: runme.sh
   type: called_by
+- target: .context/cron/telemetry-rollup.crontab
+  type: called_by
+- target: scripts/telemetry-fleet-view.sh
+  type: called_by
+- target: tests/telemetry-rollup-fixtures.sh
+  type: called_by
 last_verified: 2026-10-20
 created_by: unknown
-last_enriched: '2026-11-27'
+last_enriched: '2026-12-13'

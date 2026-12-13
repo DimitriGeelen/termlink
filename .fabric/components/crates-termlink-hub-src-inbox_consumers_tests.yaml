@@ -4,18 +4,11 @@ type: script
 subsystem: hub
 location: crates/termlink-hub/src/inbox_consumers_tests.rs
 tags: []
-
-purpose: "T-3700 unit tests for the inbox consumer list (AL-30, rulings E and D)"
+purpose: T-3700 unit tests for the inbox consumer list (AL-30, rulings E and D)
 purpose_source: file-header (T-3867)
-
-depends_on:
-  # Format: - target: <relative-path>
-  #          type: calls|reads|writes|triggers|renders
-  []
-
+depends_on: []
 depended_by:
-  # Same format as depends_on — filled by enrich.py or manually
-  []
-
+- target: crates/termlink-hub/src/inbox_consumers.rs
+  type: calls
 last_verified: 2026-11-27
 created_by: unknown

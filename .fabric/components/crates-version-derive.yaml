@@ -1,0 +1,25 @@
+id: crates/version-derive.rs
+name: version-derive
+type: script
+subsystem: cli
+location: crates/version-derive.rs
+tags:
+- build
+- version
+purpose: 'Shared git-derived version scheme for every crate''s build.rs (T-3774): included by each build.rs, turns `git describe` into tag / tag+N.g<sha9>'
+purpose_source: header-comment
+depends_on: []
+depended_by:
+- target: crates/termlink-cli/build.rs
+  type: reads
+- target: crates/termlink-hub/build.rs
+  type: reads
+- target: crates/termlink-session/build.rs
+  type: reads
+- target: crates/termlink-mcp/build.rs
+  type: reads
+- target: tests/version-derive-tests.sh
+  type: read_by
+last_verified: 2026-12-13
+created_by: T-3958
+last_enriched: '2026-12-13'

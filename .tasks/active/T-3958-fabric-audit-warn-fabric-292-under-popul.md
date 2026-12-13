@@ -11,10 +11,10 @@ description: >
   supports acknowledgement, so it cannot return silently. Verification is the re-run,
   not the fixer's word. Findings table: .context/audits/arc-008-2026-12-12-findings.json.
 
-status: captured
+status: started-work
 workflow_type: build
 owner: agent
-horizon: later
+horizon: now
 tags: [arc:arc-008, finding:fabric]
 components: []
 related_tasks: []
@@ -48,7 +48,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:45:50Z
-last_update: '2026-12-13T14:28:27Z'
+last_update: 2026-12-13T15:51:23Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -90,6 +90,17 @@ bvp_scores_proposed:
       become retrievable via fabric search, a reusable artefact future sessions 
       can find instead of rereading files.)
     rubric_sha: cd2bc95ac9a3
+  - ts: '2026-12-13T15:45:47Z'
+    estimator: bvp-estimator-v1-heuristic
+    scores:
+      D1: 0
+      D2: 4
+      D3: 0
+      D4: 0
+      F-RECALL: 0
+    rationale: D1=0 (no-signal); D2=4 (body:fw-audit-or-doctor); D3=0 
+      (no-signal); D4=0 (no-signal); F-RECALL=0 (no-signal)
+    rubric_sha: e4a00f38e801
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:51Z'
     estimator: bvp-estimator-v1-heuristic
@@ -118,12 +129,19 @@ cost_estimate_proposed:
 
 Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): 292 fabric cards are under-populated (missing purpose, interfaces or similar fields; the doctor reports the same as T-4046). Still present in cycle 3. A card without a purpose cannot be found by `fw fabric search` and gives a reader nothing. `fw fabric enrich` exists for the mechanical part; the purpose lines need reading each file.
 
+**Background / trigger:** arc-008 audit finding F-C1-019, "Fabric: 292 under-populated card(s)", still present in cycle 3 (293 on 2026-12-13).
+**Problem / hypothesis:** measured 2026-12-13 with the vendored scanner (`agents/fabric/lib/underpopulated.py`): 0 TODO purposes, 0 unknown subsystems, 293 cards with no edges. 207 of the 293 carry `standalone: true`, the acknowledgement T-3440 (ruling 5a B) set for deliberately isolated cards; the audit's other edge check honours it (`audit.sh:3038`), the under-populated scan does not. So 207 are a framework inconsistency, and 86 are real zero-edge cards with no acknowledgement (new sidecar modules and tests, scripts, crontabs, BPMN step cards).
+**Goal:** every one of the 86 either gets its real edges or an explicit `standalone: true` where it truly has none; the scanner inconsistency goes upstream.
+**Expected outcome:** zero-edge cards without `standalone` drop from 86 to 0; AEF holds the scanner report; the audit WARN clears after the upstream fix plus re-vendor (verified by the next cycle's re-run).
+
 ## Acceptance Criteria
 
 ### Agent
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
-- [ ] [First criterion]
-- [ ] [Second criterion]
+- [ ] `fw fabric enrich --no-describe` run; the edges it detects are committed
+- [ ] Every remaining zero-edge card has either a hand-added real edge or `standalone: true`; count of zero-edge cards without `standalone` is 0
+- [ ] The scanner inconsistency (under-populated scan ignores `standalone: true`, which the audit's edge check honours) is reported to AEF with file:line, and the AEF id recorded here
+- [ ] Verification is the next arc-008 cycle's audit re-run (after the upstream fix is vendored): the under-populated WARN is gone
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -424,3 +442,7 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-3958-fabric-audit-warn-fabric-292-under-popul.md
 - **Context:** Initial task creation
+
+### 2026-12-13T15:45:44Z — status-update [task-update-agent]
+- **Change:** status: captured → started-work
+- **Change:** horizon: later → now (auto-sync)

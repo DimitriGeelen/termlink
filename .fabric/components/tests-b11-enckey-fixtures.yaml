@@ -4,18 +4,21 @@ type: script
 subsystem: guard-layer
 location: tests/b11-enckey-fixtures.sh
 tags: []
-
-purpose: "Fixture suite for B-11 (arc-011 plan unit P-6, T-3696): per-agent X25519 encryption keys in the register, the TLBLOB wrapper (format version 2) and the hub's artifact writer check."
+purpose: 'Fixture suite for B-11 (arc-011 plan unit P-6, T-3696): per-agent X25519 encryption keys in the register, the TLBLOB wrapper (format version 2) and the hub''s artifact writer check.'
 purpose_source: header-comment
-
 depends_on:
-  # Format: - target: <relative-path>
-  #          type: calls|reads|writes|triggers|renders
-  []
-
-depended_by:
-  # Same format as depends_on — filled by enrich.py or manually
-  []
-
+- target: crates/termlink-bus/src/artifact_store.rs
+  type: reads
+- target: crates/termlink-hub/src/artifact.rs
+  type: reads
+- target: crates/termlink-protocol/src/tlblob.rs
+  type: reads
+- target: crates/termlink-sidecar/src/daemon.rs
+  type: reads
+- target: crates/termlink-sidecar/src/enckey.rs
+  type: reads
+- target: scripts/check-arc011-inventory.sh
+  type: calls
+depended_by: []
 last_verified: 2026-11-27
 created_by: unknown

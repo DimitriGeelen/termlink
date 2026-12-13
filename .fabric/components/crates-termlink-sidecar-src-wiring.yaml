@@ -4,18 +4,13 @@ type: script
 subsystem: sidecar
 location: crates/termlink-sidecar/src/wiring.rs
 tags: []
-
-purpose: "The four session hooks a project wires for its sidecar, named in one place inside the binary (hooks print, hooks check); T-3936, arc-011 P-36a"
+purpose: The four session hooks a project wires for its sidecar, named in one place inside the binary (hooks print, hooks
+  check); T-3936, arc-011 P-36a
 purpose_source: header-comment
-
-depends_on:
-  # Format: - target: <relative-path>
-  #          type: calls|reads|writes|triggers|renders
-  []
-
+depends_on: []
 depended_by:
-  # Same format as depends_on — filled by enrich.py or manually
-  []
-
+- target: crates/termlink-sidecar/src/lib.rs
+  type: called_by
 last_verified: 2026-12-11
 created_by: unknown
+last_enriched: '2026-12-13'

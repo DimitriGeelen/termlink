@@ -4,18 +4,13 @@ type: script
 subsystem: guard-layer
 location: tests/remote-inbox-relay-fixtures.sh
 tags: []
-
-purpose: "guard-layer: source"
+purpose: 'guard-layer: source'
 purpose_source: header-comment
-
 depends_on:
-  # Format: - target: <relative-path>
-  #          type: calls|reads|writes|triggers|renders
-  []
-
-depended_by:
-  # Same format as depends_on — filled by enrich.py or manually
-  []
-
+- target: scripts/lib/remote-inbox-relay.py
+  type: calls
+- target: scripts/notify-sidecar-supervisor.sh
+  type: calls
+depended_by: []
 last_verified: 2026-11-27
 created_by: unknown

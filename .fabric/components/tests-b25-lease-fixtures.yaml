@@ -4,18 +4,25 @@ type: script
 subsystem: guard-layer
 location: tests/b25-lease-fixtures.sh
 tags: []
-
-purpose: "Fixture suite for B-25 (arc-011 plan unit P-4, T-3694): lease tightening and the waiting-mail signal K-34."
+purpose: 'Fixture suite for B-25 (arc-011 plan unit P-4, T-3694): lease tightening and the waiting-mail signal K-34.'
 purpose_source: header-comment
-
 depends_on:
-  # Format: - target: <relative-path>
-  #          type: calls|reads|writes|triggers|renders
-  []
-
-depended_by:
-  # Same format as depends_on — filled by enrich.py or manually
-  []
-
+- target: crates/termlink-hub/src/channel.rs
+  type: reads
+- target: crates/termlink-session/src/main_lease.rs
+  type: reads
+- target: crates/termlink-sidecar/src/api.rs
+  type: reads
+- target: crates/termlink-sidecar/src/daemon.rs
+  type: reads
+- target: crates/termlink-sidecar/src/deliver.rs
+  type: reads
+- target: crates/termlink-sidecar/src/hook.rs
+  type: reads
+- target: crates/termlink-sidecar/src/mail_waiting.rs
+  type: reads
+- target: crates/termlink-sidecar/src/meter.rs
+  type: reads
+depended_by: []
 last_verified: 2026-11-27
 created_by: unknown

@@ -4,12 +4,15 @@ type: script
 subsystem: sidecar
 location: crates/termlink-sidecar/src/policy.rs
 tags: []
-purpose: 'Receiver checks that decide whether a verified sender''s message is accepted, using the allow-list, operator lists and signed priority. C-7 receiver checks (architecture note section 7; SI-18, SI-23,…'
+purpose: Receiver checks that decide whether a verified sender's message is accepted, using the allow-list, operator lists
+  and signed priority. C-7 receiver checks (architecture note section 7; SI-18, SI-23,…
 purpose_source: header-comment
 depends_on: []
 depended_by:
 - target: crates/termlink-sidecar/src/lib.rs
   type: called_by
+- target: crates/termlink-session/tests/mutants/run-t3708.py
+  type: read_by
 last_verified: 2026-10-17
 created_by: unknown
-last_enriched: '2026-10-18'
+last_enriched: '2026-12-13'

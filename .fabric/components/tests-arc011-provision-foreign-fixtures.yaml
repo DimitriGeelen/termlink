@@ -4,18 +4,11 @@ type: script
 subsystem: guard-layer
 location: tests/arc011-provision-foreign-fixtures.sh
 tags: []
-
-purpose: "T-3936 (arc-011 P-36a, CR-8.11) — hermetic fixtures for the other-project mode of scripts/arc011-w1-provision.sh (W1_FOREIGN=1): a TermLink sidecar for every project on a host."
+purpose: 'T-3936 (arc-011 P-36a, CR-8.11) — hermetic fixtures for the other-project mode of scripts/arc011-w1-provision.sh (W1_FOREIGN=1): a TermLink sidecar for every project on a host.'
 purpose_source: header-comment
-
 depends_on:
-  # Format: - target: <relative-path>
-  #          type: calls|reads|writes|triggers|renders
-  []
-
-depended_by:
-  # Same format as depends_on — filled by enrich.py or manually
-  []
-
+- target: scripts/arc011-w1-provision.sh
+  type: calls
+depended_by: []
 last_verified: 2026-12-11
 created_by: unknown

@@ -99,4 +99,18 @@ depended_by:
   type: called_by
 - target: .claude/commands/substrate.md
   type: called_by
-last_enriched: '2026-11-27'
+- target: tests/fabric-command-cards-fixtures.sh
+  type: read_by
+- target: crates/termlink-cli/tests/t3803_broadcast_hint.rs
+  type: called_by
+- target: crates/termlink-cli/tests/t3805_inbox_untracked.rs
+  type: called_by
+- target: tests/artifact-remote-fixtures.sh
+  type: called_by
+- target: tests/conversation-seq-fixtures.sh
+  type: called_by
+- target: tests/fixtures/t3791-tl-noqueue.sh
+  type: called_by
+- target: tests/hub-token-e2e.sh
+  type: called_by
+last_enriched: '2026-12-13'

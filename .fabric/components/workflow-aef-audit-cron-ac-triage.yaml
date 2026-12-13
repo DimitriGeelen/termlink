@@ -7,12 +7,11 @@ tags:
 - workflow-step
 - aef-audit-cron
 - designer
-purpose: Workflow step (aef:uid ac_triage, node hum_1_operator, userTask) — operator triages findings — Watchtower /audits,
-  /approvals, emitted-task queue
+purpose: Workflow step (aef:uid ac_triage, node hum_1_operator, userTask) — operator triages findings — Watchtower /audits, /approvals, emitted-task queue
 workflow: aef-audit-cron
 aef_uid: ac_triage
 bpmn_node_id: hum_1_operator
-depends_on:
+depends_on: null
 created_by: T-2839
 last_verified: '2026-08-27'
 pseudocode: 'This step assumes the operator can SEE the findings. /approvals currently
@@ -22,3 +21,4 @@ pseudocode: 'This step assumes the operator can SEE the findings. /approvals cur
   2026-08-26; filed framework:pickup 55) and misses two whole categories of
 
   pending action. The triage step is only as good as the surface it reads.'
+standalone: true

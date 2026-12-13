@@ -70,6 +70,18 @@ depends_on:
   type: calls
 - target: crates/termlink-sidecar/src/doorbell.rs
   type: calls
+- target: crates/termlink-sidecar/src/wiring.rs
+  type: calls
+- target: crates/termlink-sidecar/src/seqwin.rs
+  type: calls
+- target: crates/termlink-sidecar/src/forward.rs
+  type: calls
+- target: crates/termlink-sidecar/src/election.rs
+  type: calls
+- target: crates/termlink-sidecar/src/ladder.rs
+  type: calls
+- target: crates/termlink-sidecar/src/verdict.rs
+  type: calls
 depended_by:
 - target: crates/termlink-sidecar/tests/acceptance.rs
   type: called_by
@@ -171,6 +183,14 @@ depended_by:
   type: called_by
 - target: crates/termlink-sidecar/tests/vendor_log_tests.rs
   type: called_by
+- target: crates/termlink-sidecar/tests/t3358_ladder.rs
+  type: called_by
+- target: crates/termlink-sidecar/tests/t3359_election.rs
+  type: called_by
+- target: crates/termlink-sidecar/tests/t3362_seq_window.rs
+  type: called_by
+- target: crates/termlink-sidecar/tests/t3669_forward_soak.rs
+  type: called_by
 last_verified: 2026-10-17
 created_by: unknown
-last_enriched: '2026-11-27'
+last_enriched: '2026-12-13'

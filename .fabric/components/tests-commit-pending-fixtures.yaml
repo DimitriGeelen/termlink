@@ -4,7 +4,8 @@ type: script
 subsystem: guard-layer
 location: tests/commit-pending-fixtures.sh
 tags: []
-purpose: T-3269 — fixtures for scripts/commit-pending.sh (the SQ-22 option C pending-commit manifest) and its wiring into /resume, the handover path and the procAsFit prompt.
+purpose: T-3269 — fixtures for scripts/commit-pending.sh (the SQ-22 option C pending-commit manifest) and its wiring into
+  /resume, the handover path and the procAsFit prompt.
 depends_on:
 - target: scripts/check-release-publication-freshness.sh
   type: calls
@@ -14,7 +15,10 @@ depends_on:
   type: calls
 - target: scripts/warn-escalation-file.sh
   type: calls
+- target: scripts/session-start-alerts.sh
+  type: calls
 depended_by: []
 last_verified: 2026-10-01
 created_by: unknown
 purpose_source: header-comment
+last_enriched: '2026-12-13'

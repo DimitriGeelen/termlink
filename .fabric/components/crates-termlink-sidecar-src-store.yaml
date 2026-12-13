@@ -4,12 +4,17 @@ type: script
 subsystem: sidecar
 location: crates/termlink-sidecar/src/store.rs
 tags: []
-purpose: 'Durable on-disk record store for a sidecar: locks, conversation logs, message records and claims. C-2 durable record store (architecture note section 4). Layout under `<store>/sidecar/<agent>/` (dirs…'
+purpose: 'Durable on-disk record store for a sidecar: locks, conversation logs, message records and claims. C-2 durable record
+  store (architecture note section 4). Layout under `<store>/sidecar/<agent>/` (dirs…'
 purpose_source: header-comment
 depends_on: []
 depended_by:
 - target: crates/termlink-sidecar/src/lib.rs
   type: called_by
+- target: tests/b18-vendor-log-fixtures.sh
+  type: read_by
+- target: crates/termlink-session/tests/mutants/run-t3708.py
+  type: read_by
 last_verified: 2026-10-17
 created_by: unknown
-last_enriched: '2026-10-18'
+last_enriched: '2026-12-13'

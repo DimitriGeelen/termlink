@@ -4,18 +4,13 @@ type: script
 subsystem: guard-layer
 location: tests/workflow-adoption-check-fixtures.sh
 tags: []
-
-purpose: "T-3544 — fixtures for scripts/check-workflow-adoption.sh. Hermetic: a temp repo root with its own manifest, cards and designer projects dir (WORKFLOW_ADOPTION_ROOT / WORKFLOW_ADOPTION_PROJECTS)."
+purpose: 'T-3544 — fixtures for scripts/check-workflow-adoption.sh. Hermetic: a temp repo root with its own manifest, cards and designer projects dir (WORKFLOW_ADOPTION_ROOT / WORKFLOW_ADOPTION_PROJECTS).'
 purpose_source: header-comment
-
 depends_on:
-  # Format: - target: <relative-path>
-  #          type: calls|reads|writes|triggers|renders
-  []
-
-depended_by:
-  # Same format as depends_on — filled by enrich.py or manually
-  []
-
+- target: scripts/check-workflow-adoption.sh
+  type: calls
+- target: scripts/fabric-register-workflow.sh
+  type: calls
+depended_by: []
 last_verified: 2026-10-23
 created_by: unknown

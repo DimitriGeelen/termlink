@@ -4,18 +4,14 @@ type: script
 subsystem: operations
 location: scripts/target-cache-trim.sh
 tags: []
-
-purpose: "target-cache-trim.sh — weekly trim of this repo's cargo debug cache (T-3799)"
+purpose: target-cache-trim.sh — weekly trim of this repo's cargo debug cache (T-3799)
 purpose_source: header-comment
-
-depends_on:
-  # Format: - target: <relative-path>
-  #          type: calls|reads|writes|triggers|renders
-  []
-
+depends_on: []
 depended_by:
-  # Same format as depends_on — filled by enrich.py or manually
-  []
-
+- target: .context/cron/target-cache-trim.crontab
+  type: called_by
+- target: tests/target-cache-trim-fixtures.sh
+  type: called_by
 last_verified: 2026-11-27
 created_by: unknown
+last_enriched: '2026-12-13'

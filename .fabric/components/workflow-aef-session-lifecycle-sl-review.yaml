@@ -7,12 +7,11 @@ tags:
 - workflow-step
 - aef-session-lifecycle
 - designer
-purpose: Workflow step (aef:uid sl_review, node hum_2_operator, userTask) — operator processes review queue — fw task review
-  URLs from the handover
+purpose: Workflow step (aef:uid sl_review, node hum_2_operator, userTask) — operator processes review queue — fw task review URLs from the handover
 workflow: aef-session-lifecycle
 aef_uid: sl_review
 bpmn_node_id: hum_2_operator
-depends_on:
+depends_on: null
 created_by: T-2839
 last_verified: '2026-08-27'
 pseudocode: 'The queue predicate is count_unchecked_human_acs (web/shared.py) — canonical for
@@ -22,3 +21,4 @@ pseudocode: 'The queue predicate is count_unchecked_human_acs (web/shared.py) �
   an inception awaiting a go/no-go decision, and a human-owned task whose work is
 
   finished. Both are operator-gated and invisible to it.'
+standalone: true

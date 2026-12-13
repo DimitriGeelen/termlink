@@ -4,12 +4,17 @@ type: script
 subsystem: sidecar
 location: crates/termlink-sidecar/src/hook.rs
 tags: []
-purpose: 'Claude Code hook entry points run by `termlink-sidecar hook <event>` from the agent''s settings. C-11 Claude adapter: hook entry points (architecture note 6.2, 6.3, 6.4). `termlink-sidecar hook <event…'
+purpose: 'Claude Code hook entry points run by `termlink-sidecar hook <event>` from the agent''s settings. C-11 Claude adapter:
+  hook entry points (architecture note 6.2, 6.3, 6.4). `termlink-sidecar hook <event…'
 purpose_source: header-comment
 depends_on: []
 depended_by:
 - target: crates/termlink-sidecar/src/lib.rs
   type: called_by
+- target: tests/b18-vendor-log-fixtures.sh
+  type: read_by
+- target: tests/b25-lease-fixtures.sh
+  type: read_by
 last_verified: 2026-10-17
 created_by: unknown
-last_enriched: '2026-10-18'
+last_enriched: '2026-12-13'

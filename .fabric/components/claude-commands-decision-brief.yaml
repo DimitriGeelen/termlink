@@ -13,3 +13,4 @@ interfaces:
 depends_on: []
 depended_by: []
 created_by: T-3544
+standalone: true

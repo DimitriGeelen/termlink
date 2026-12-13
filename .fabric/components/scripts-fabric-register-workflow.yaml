@@ -6,8 +6,13 @@ location: scripts/fabric-register-workflow.sh
 tags: []
 purpose: fabric-register-workflow.sh — register a workflow's steps as fabric components.
 depends_on: []
-depended_by: []
+depended_by:
+- target: scripts/check-workflow-adoption.sh
+  type: called_by
+- target: tests/workflow-adoption-check-fixtures.sh
+  type: called_by
 last_verified: 2026-08-26
 created_by: unknown
 purpose_source: header-comment
 standalone: true
+last_enriched: '2026-12-13'

@@ -4,7 +4,8 @@ type: script
 subsystem: hub
 location: crates/termlink-hub/src/channel.rs
 tags: []
-purpose: 'Hub-side handlers for the `channel.*` RPC surface, backed by the embedded bus and verifying sender signatures on post. Hub-side handlers for the T-1160 `channel.*` RPC surface. The hub owns one [`ter…'
+purpose: Hub-side handlers for the `channel.*` RPC surface, backed by the embedded bus and verifying sender signatures on
+  post. Hub-side handlers for the T-1160 `channel.*` RPC surface. The hub owns one [`ter…
 depends_on:
 - target: crates/termlink-bus/src/lib.rs
   type: calls
@@ -15,7 +16,9 @@ depends_on:
 depended_by:
 - target: crates/termlink-hub/src/lib.rs
   type: called_by
+- target: tests/b25-lease-fixtures.sh
+  type: read_by
 last_verified: 2026-04-20
 created_by: unknown
-last_enriched: '2026-05-03'
+last_enriched: '2026-12-13'
 purpose_source: header-comment

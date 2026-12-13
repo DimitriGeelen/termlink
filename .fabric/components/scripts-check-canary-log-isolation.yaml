@@ -8,10 +8,10 @@ purpose: check-canary-log-isolation.sh (T-2761, G-019 prevention for the T-2402-
 depends_on: []
 depended_by:
 - target: tests/canary-log-isolation-fixtures.sh
-  type: calls
-- target: tests/canary-log-isolation-fixtures.sh
+  type: called_by
+- target: tests/agent-send-priority-fixtures.sh
   type: called_by
 last_verified: 2026-08-26
 created_by: unknown
 purpose_source: header-comment
-last_enriched: '2026-10-18'
+last_enriched: '2026-12-13'

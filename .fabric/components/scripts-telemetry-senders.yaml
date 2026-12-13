@@ -4,18 +4,14 @@ type: script
 subsystem: operations
 location: scripts/telemetry-senders.txt
 tags: []
-
-purpose: "T-3615 — who may report for which host on telemetry:daily (read by scripts/telemetry-fleet-view.sh)."
+purpose: T-3615 — who may report for which host on telemetry:daily (read by scripts/telemetry-fleet-view.sh).
 purpose_source: header-comment
-
-depends_on:
-  # Format: - target: <relative-path>
-  #          type: calls|reads|writes|triggers|renders
-  []
-
+depends_on: []
 depended_by:
-  # Same format as depends_on — filled by enrich.py or manually
-  []
-
+- target: scripts/telemetry-fleet-view.sh
+  type: read_by
+- target: tests/telemetry-rollup-fixtures.sh
+  type: read_by
 last_verified: 2026-10-28
 created_by: unknown
+last_enriched: '2026-12-13'

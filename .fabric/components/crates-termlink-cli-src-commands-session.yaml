@@ -37,4 +37,6 @@ depended_by:
   type: declares_by
 - target: crates/termlink-cli/src/commands/mod.rs
   type: called_by
-last_enriched: '2026-04-21'
+- target: tests/t3757-from-fixtures.sh
+  type: read_by
+last_enriched: '2026-12-13'

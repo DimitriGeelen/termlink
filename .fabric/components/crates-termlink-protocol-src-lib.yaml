@@ -159,4 +159,6 @@ depended_by:
   type: called_by
 - target: crates/termlink-sidecar/tests/t3704_impersonation.rs
   type: called_by
-last_enriched: '2026-11-27'
+- target: crates/termlink-sidecar/tests/t3362_seq_window.rs
+  type: called_by
+last_enriched: '2026-12-13'

@@ -4,18 +4,17 @@ type: script
 subsystem: guard-layer
 location: tests/guard-expected-red-fixtures.sh
 tags: []
-
-purpose: "guard-layer: source guard-expected-red-fixtures.sh — T-3632 (operator ruling C on T-3580, 2026-10-31)."
+purpose: 'guard-layer: source guard-expected-red-fixtures.sh — T-3632 (operator ruling C on T-3580, 2026-10-31).'
 purpose_source: header-comment
-
 depends_on:
-  # Format: - target: <relative-path>
-  #          type: calls|reads|writes|triggers|renders
-  []
-
-depended_by:
-  # Same format as depends_on — filled by enrich.py or manually
-  []
-
+- target: scripts/check-guard-severity-markers.sh
+  type: calls
+- target: scripts/check-release-publication-freshness.sh
+  type: calls
+- target: scripts/guard-expected-red.sh
+  type: calls
+- target: scripts/warn-escalation-file.sh
+  type: calls
+depended_by: []
 last_verified: 2026-10-31
 created_by: unknown

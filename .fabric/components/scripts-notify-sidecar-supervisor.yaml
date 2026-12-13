@@ -14,14 +14,12 @@ depended_by:
 - target: runme.sh
   type: called_by
 - target: tests/notify-sidecar-api-fixtures.sh
-  type: calls
-- target: tests/notify-sidecar-supervisor-fixtures.sh
-  type: calls
-- target: tests/notify-sidecar-api-fixtures.sh
   type: called_by
 - target: tests/notify-sidecar-supervisor-fixtures.sh
+  type: called_by
+- target: tests/remote-inbox-relay-fixtures.sh
   type: called_by
 last_verified: 2026-09-25
 created_by: unknown
-last_enriched: '2026-11-27'
+last_enriched: '2026-12-13'
 purpose_source: header-comment

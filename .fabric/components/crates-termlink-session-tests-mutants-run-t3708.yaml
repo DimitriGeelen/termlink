@@ -1,0 +1,35 @@
+id: crates/termlink-session/tests/mutants/run-t3708.py
+name: run-t3708
+type: script
+subsystem: session
+location: crates/termlink-session/tests/mutants/run-t3708.py
+tags: []
+purpose: 'T-3708 (arc-011 P-24 slice a, B-14, AL-29) mutants (FP 3.1.b): apply each, run the unit''s tests, restore. Every mutant must be killed. Design `docs/reports/T-3708-design.md` section 5 (slice-a subset) plus the build''s own rules.'
+purpose_source: docstring
+depends_on:
+- target: crates/termlink-sidecar/src/fields.rs
+  type: reads
+- target: crates/termlink-sidecar/src/host.rs
+  type: reads
+- target: crates/termlink-sidecar/src/store.rs
+  type: reads
+- target: crates/termlink-sidecar/src/pull.rs
+  type: reads
+- target: crates/termlink-sidecar/src/api.rs
+  type: reads
+- target: crates/termlink-sidecar/src/revocation.rs
+  type: reads
+- target: crates/termlink-sidecar/src/policy.rs
+  type: reads
+- target: crates/termlink-hub/src/router.rs
+  type: reads
+- target: crates/termlink-sidecar/src/deliver.rs
+  type: reads
+- target: crates/termlink-sidecar/src/consumers.rs
+  type: reads
+depended_by:
+- target: tests/t3708-evidence.sh
+  type: called_by
+last_verified: 2026-12-13
+created_by: unknown
+last_enriched: '2026-12-13'

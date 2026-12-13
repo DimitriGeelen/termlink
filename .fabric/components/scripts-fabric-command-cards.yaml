@@ -12,6 +12,8 @@ depends_on:
 depended_by:
 - target: scripts/check-command-cards.sh
   type: called_by
+- target: tests/fabric-command-cards-fixtures.sh
+  type: called_by
 last_verified: 2026-10-23
 created_by: unknown
-last_enriched: '2026-11-27'
+last_enriched: '2026-12-13'

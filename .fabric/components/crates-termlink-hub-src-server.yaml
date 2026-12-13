@@ -35,4 +35,8 @@ depended_by:
   type: _by
 - target: crates/termlink-hub/src/lib.rs
   type: called_by
-last_enriched: '2026-04-21'
+- target: tests/t3701-b3-fixtures.sh
+  type: read_by
+- target: tests/t3702-b4-fixtures.sh
+  type: read_by
+last_enriched: '2026-12-13'

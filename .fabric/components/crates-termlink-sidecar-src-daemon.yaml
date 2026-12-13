@@ -4,7 +4,8 @@ type: script
 subsystem: sidecar
 location: crates/termlink-sidecar/src/daemon.rs
 tags: []
-purpose: 'The sidecar process started by `termlink-sidecar start`, which opens the store, send pump, receive loop, deliverer and API sockets. The sidecar process: `termlink-sidecar start --config <file>` (B10)…'
+purpose: 'The sidecar process started by `termlink-sidecar start`, which opens the store, send pump, receive loop, deliverer
+  and API sockets. The sidecar process: `termlink-sidecar start --config <file>` (B10)…'
 purpose_source: header-comment
 depends_on:
 - target: crates/termlink-protocol/src/lib.rs
@@ -14,6 +15,10 @@ depends_on:
 depended_by:
 - target: crates/termlink-sidecar/src/lib.rs
   type: called_by
+- target: tests/b11-enckey-fixtures.sh
+  type: read_by
+- target: tests/b25-lease-fixtures.sh
+  type: read_by
 last_verified: 2026-10-17
 created_by: unknown
-last_enriched: '2026-10-18'
+last_enriched: '2026-12-13'

@@ -4,18 +4,13 @@ type: script
 subsystem: sidecar
 location: crates/termlink-sidecar/src/seqwin.rs
 tags: []
-
-purpose: "Sender-assigned sequence numbers per conversation: the receiver window, the gap wait and up_to receipts (T-3362, arc-011 P-18)"
+purpose: 'Sender-assigned sequence numbers per conversation: the receiver window, the gap wait and up_to receipts (T-3362,
+  arc-011 P-18)'
 purpose_source: header-comment
-
-depends_on:
-  # Format: - target: <relative-path>
-  #          type: calls|reads|writes|triggers|renders
-  []
-
+depends_on: []
 depended_by:
-  # Same format as depends_on — filled by enrich.py or manually
-  []
-
+- target: crates/termlink-sidecar/src/lib.rs
+  type: called_by
 last_verified: 2026-12-11
 created_by: unknown
+last_enriched: '2026-12-13'

@@ -10,6 +10,8 @@ depends_on: []
 depended_by:
 - target: tests/run-wc-vectors-cache-fixtures.sh
   type: called_by
+- target: crates/termlink-hub/tests/wc_conformance.rs
+  type: called_by
 last_verified: 2026-10-21
 created_by: unknown
-last_enriched: '2026-11-27'
+last_enriched: '2026-12-13'

@@ -4,18 +4,11 @@ type: script
 subsystem: guard-layer
 location: tests/canary-escalation-file-fixtures.sh
 tags: []
-
-purpose: "T-2985 — fixtures for scripts/canary-escalation-file.sh."
+purpose: T-2985 — fixtures for scripts/canary-escalation-file.sh.
 purpose_source: header-comment
-
 depends_on:
-  # Format: - target: <relative-path>
-  #          type: calls|reads|writes|triggers|renders
-  []
-
-depended_by:
-  # Same format as depends_on — filled by enrich.py or manually
-  []
-
+- target: scripts/canary-escalation-file.sh
+  type: calls
+depended_by: []
 last_verified: 2026-10-23
 created_by: unknown

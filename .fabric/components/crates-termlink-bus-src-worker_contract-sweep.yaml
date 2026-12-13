@@ -4,18 +4,11 @@ type: script
 subsystem: bus
 location: crates/termlink-bus/src/worker_contract/sweep.rs
 tags: []
-
-purpose: "Shared worker contract, hub backend, slice S2 (T-3502): the hub's state sweep."
+purpose: 'Shared worker contract, hub backend, slice S2 (T-3502): the hub''s state sweep.'
 purpose_source: header-comment
-
-depends_on:
-  # Format: - target: <relative-path>
-  #          type: calls|reads|writes|triggers|renders
-  []
-
+depends_on: []
 depended_by:
-  # Same format as depends_on — filled by enrich.py or manually
-  []
-
+- target: crates/termlink-bus/src/worker_contract.rs
+  type: calls
 last_verified: 2026-10-21
 created_by: unknown

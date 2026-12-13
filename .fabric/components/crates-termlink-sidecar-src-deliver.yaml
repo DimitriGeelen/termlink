@@ -4,12 +4,19 @@ type: script
 subsystem: sidecar
 location: crates/termlink-sidecar/src/deliver.rs
 tags: []
-purpose: 'Claim and deliver: hands stored messages to the agent at a tool call, re-running the receiver checks each time. C-9 claim and deliver (architecture note sections 4.6, 6.4, 7.1, D-4; SI-30, SI-17, FC-…'
+purpose: 'Claim and deliver: hands stored messages to the agent at a tool call, re-running the receiver checks each time.
+  C-9 claim and deliver (architecture note sections 4.6, 6.4, 7.1, D-4; SI-30, SI-17, FC-…'
 purpose_source: header-comment
 depends_on: []
 depended_by:
 - target: crates/termlink-sidecar/src/lib.rs
   type: called_by
+- target: tests/b25-lease-fixtures.sh
+  type: read_by
+- target: tests/p5-withhold-fixtures.sh
+  type: read_by
+- target: crates/termlink-session/tests/mutants/run-t3708.py
+  type: read_by
 last_verified: 2026-10-17
 created_by: unknown
-last_enriched: '2026-10-18'
+last_enriched: '2026-12-13'

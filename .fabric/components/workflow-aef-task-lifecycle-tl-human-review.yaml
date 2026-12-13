@@ -7,12 +7,11 @@ tags:
 - workflow-step
 - aef-task-lifecycle
 - designer
-purpose: 'Workflow step (aef:uid tl_human_review, node hum_1_partial, userTask) — partial-complete: review Human ACs (Watchtower
-  /review), tick, complete'
+purpose: 'Workflow step (aef:uid tl_human_review, node hum_1_partial, userTask) — partial-complete: review Human ACs (Watchtower /review), tick, complete'
 workflow: aef-task-lifecycle
 aef_uid: tl_human_review
 bpmn_node_id: hum_1_partial
-depends_on:
+depends_on: null
 created_by: T-2839
 last_verified: '2026-08-27'
 pseudocode: 'R-033: an agent can never close a human-owned task, and count_unchecked_human_acs
@@ -22,3 +21,4 @@ pseudocode: 'R-033: an agent can never close a human-owned task, and count_unche
   queue. (check-approval-surfaces, which enumerated all three surfaces, was retired
 
   by T-3639 on 2026-11-01: it never ran; restore it from git if the question returns.)'
+standalone: true

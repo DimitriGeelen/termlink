@@ -276,4 +276,12 @@ depended_by:
   type: called_by
 - target: crates/termlink-sidecar/tests/t3854_pointer_origin.rs
   type: called_by
-last_enriched: '2026-11-27'
+- target: crates/termlink-sidecar/src/election.rs
+  type: called_by
+- target: crates/termlink-sidecar/tests/t3359_election.rs
+  type: called_by
+- target: crates/termlink-sidecar/tests/t3362_seq_window.rs
+  type: called_by
+- target: crates/termlink-sidecar/tests/t3669_forward_soak.rs
+  type: called_by
+last_enriched: '2026-12-13'

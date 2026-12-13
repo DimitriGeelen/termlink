@@ -4,12 +4,21 @@ type: script
 subsystem: sidecar
 location: crates/termlink-sidecar/src/api.rs
 tags: []
-purpose: 'The sidecar''s local API on per-scope Unix sockets (send, status, admin) and the status view. C-4 local API (architecture note section 3) and the C-10 status view. One unix stream socket per scope und…'
+purpose: The sidecar's local API on per-scope Unix sockets (send, status, admin) and the status view. C-4 local API (architecture
+  note section 3) and the C-10 status view. One unix stream socket per scope und…
 purpose_source: header-comment
 depends_on: []
 depended_by:
 - target: crates/termlink-sidecar/src/lib.rs
   type: called_by
+- target: tests/b18-vendor-log-fixtures.sh
+  type: read_by
+- target: tests/b25-lease-fixtures.sh
+  type: read_by
+- target: tests/p5-withhold-fixtures.sh
+  type: read_by
+- target: crates/termlink-session/tests/mutants/run-t3708.py
+  type: read_by
 last_verified: 2026-10-17
 created_by: unknown
-last_enriched: '2026-10-18'
+last_enriched: '2026-12-13'

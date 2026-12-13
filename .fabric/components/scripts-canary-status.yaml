@@ -11,12 +11,6 @@ depended_by:
   type: called_by
 - target: scripts/session-start-alerts.sh
   type: called_by
-- target: tests/canary-status-worktree-fixtures.sh
-  type: calls
-- target: tests/canary-status-firing-fixtures.sh
-  type: calls
-- target: tests/canary-status-fixtures.sh
-  type: calls
 - target: tests/canary-status-firing-fixtures.sh
   type: called_by
 - target: tests/canary-status-fixtures.sh
@@ -25,7 +19,9 @@ depended_by:
   type: called_by
 - target: .claude/commands/canaries.md
   type: called_by
+- target: scripts/canary-escalation-file.sh
+  type: called_by
 last_verified: 2026-06-11
 created_by: unknown
-last_enriched: '2026-11-27'
+last_enriched: '2026-12-13'
 purpose_source: header-comment

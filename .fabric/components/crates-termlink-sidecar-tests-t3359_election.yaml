@@ -4,18 +4,15 @@ type: script
 subsystem: sidecar
 location: crates/termlink-sidecar/tests/t3359_election.rs
 tags: []
-
-purpose: "Real-hub tests of the election of the main: three agents and nobody typing elect exactly one; a holder whose session ends loses main to the next"
+purpose: 'Real-hub tests of the election of the main: three agents and nobody typing elect exactly one; a holder whose session
+  ends loses main to the next'
 purpose_source: manual
-
 depends_on:
-  # Format: - target: <relative-path>
-  #          type: calls|reads|writes|triggers|renders
-  []
-
-depended_by:
-  # Same format as depends_on — filled by enrich.py or manually
-  []
-
+- target: crates/termlink-session/src/lib.rs
+  type: calls
+- target: crates/termlink-sidecar/src/lib.rs
+  type: calls
+depended_by: []
 last_verified: 2026-12-10
 created_by: unknown
+last_enriched: '2026-12-13'

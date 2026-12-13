@@ -4,18 +4,11 @@ type: script
 subsystem: cli
 location: crates/termlink-cli/tests/t3805_inbox_untracked.rs
 tags: []
-
-purpose: "T-3805: `agent inbox` for an identity with no local cursors must not look like"
+purpose: 'T-3805: `agent inbox` for an identity with no local cursors must not look like'
 purpose_source: file-header (T-3867)
-
 depends_on:
-  # Format: - target: <relative-path>
-  #          type: calls|reads|writes|triggers|renders
-  []
-
-depended_by:
-  # Same format as depends_on — filled by enrich.py or manually
-  []
-
+- target: crates/termlink-cli/src/main.rs
+  type: calls
+depended_by: []
 last_verified: 2026-11-27
 created_by: unknown

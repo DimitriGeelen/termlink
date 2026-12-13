@@ -4,18 +4,14 @@ type: script
 subsystem: tests
 location: tests/ph1-built-specs.sh
 tags: []
-
-purpose: "T-3718 (arc-011 plan unit P-39): the \"PH-1 built\" specs re-asserted on every push and release."
+purpose: 'T-3718 (arc-011 plan unit P-39): the "PH-1 built" specs re-asserted on every push and release.'
 purpose_source: header-comment
-
 depends_on:
-  # Format: - target: <relative-path>
-  #          type: calls|reads|writes|triggers|renders
-  []
-
+- target: scripts/arc011-mutants.sh
+  type: calls
 depended_by:
-  # Same format as depends_on — filled by enrich.py or manually
-  []
-
+- target: tests/ph1-built-specs-fixtures.sh
+  type: called_by
 last_verified: 2026-12-10
 created_by: unknown
+last_enriched: '2026-12-13'

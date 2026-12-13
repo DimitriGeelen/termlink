@@ -4,7 +4,8 @@ type: script
 subsystem: sidecar
 location: crates/termlink-sidecar/src/pull.rs
 tags: []
-purpose: 'Receive path: reads the agent''s inbox topic from a durable cursor, verifies each message and records it in the store. C-6 receive path (architecture note sections 4.3, 5.2, 5.3, 5.5; table 13 B7). A…'
+purpose: 'Receive path: reads the agent''s inbox topic from a durable cursor, verifies each message and records it in the
+  store. C-6 receive path (architecture note sections 4.3, 5.2, 5.3, 5.5; table 13 B7). A…'
 purpose_source: header-comment
 depends_on:
 - target: crates/termlink-protocol/src/lib.rs
@@ -14,6 +15,8 @@ depends_on:
 depended_by:
 - target: crates/termlink-sidecar/src/lib.rs
   type: called_by
+- target: crates/termlink-session/tests/mutants/run-t3708.py
+  type: read_by
 last_verified: 2026-10-17
 created_by: unknown
-last_enriched: '2026-10-18'
+last_enriched: '2026-12-13'

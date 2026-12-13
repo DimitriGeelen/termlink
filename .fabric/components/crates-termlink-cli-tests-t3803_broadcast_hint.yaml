@@ -4,18 +4,11 @@ type: script
 subsystem: cli
 location: crates/termlink-cli/tests/t3803_broadcast_hint.rs
 tags: []
-
-purpose: "T-3803: the deprecation hint for `event broadcast --targets` must name a command that exists"
+purpose: 'T-3803: the deprecation hint for `event broadcast --targets` must name a command that exists'
 purpose_source: file-header (T-3867)
-
 depends_on:
-  # Format: - target: <relative-path>
-  #          type: calls|reads|writes|triggers|renders
-  []
-
-depended_by:
-  # Same format as depends_on — filled by enrich.py or manually
-  []
-
+- target: crates/termlink-cli/src/main.rs
+  type: calls
+depended_by: []
 last_verified: 2026-11-27
 created_by: unknown

@@ -22,8 +22,10 @@ depends_on:
   type: reads
 - target: scripts/hub-link-provision.sh
   type: calls
+- target: scripts/fleet-token-remint.sh
+  type: calls
 depended_by: []
 last_verified: 2026-09-25
 created_by: unknown
 purpose_source: header-comment
-last_enriched: '2026-11-27'
+last_enriched: '2026-12-13'

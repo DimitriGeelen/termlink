@@ -4,18 +4,11 @@ type: script
 subsystem: guard-layer
 location: tests/target-cache-trim-fixtures.sh
 tags: []
-
-purpose: "Hermetic fixtures for scripts/target-cache-trim.sh (T-3799). Scratch dirs only; a fake cargo records its argv; sizes come from a .fake-gib file per dir; \"busy\" is a sleep with a unique argument. Never touches the real target/."
+purpose: Hermetic fixtures for scripts/target-cache-trim.sh (T-3799). Scratch dirs only; a fake cargo records its argv; sizes come from a .fake-gib file per dir; "busy" is a sleep with a unique argument. Never touches the real target/.
 purpose_source: header-comment
-
 depends_on:
-  # Format: - target: <relative-path>
-  #          type: calls|reads|writes|triggers|renders
-  []
-
-depended_by:
-  # Same format as depends_on — filled by enrich.py or manually
-  []
-
+- target: scripts/target-cache-trim.sh
+  type: calls
+depended_by: []
 last_verified: 2026-11-27
 created_by: unknown

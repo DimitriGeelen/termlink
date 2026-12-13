@@ -4,18 +4,12 @@ type: script
 subsystem: sidecar
 location: crates/termlink-sidecar/src/ladder.rs
 tags: []
-
-purpose: "The sender ladder schedule (OD-3, R-30): the two ruled ladders, jitter per rung, refusal of an early re-send"
+purpose: 'The sender ladder schedule (OD-3, R-30): the two ruled ladders, jitter per rung, refusal of an early re-send'
 purpose_source: manual
-
-depends_on:
-  # Format: - target: <relative-path>
-  #          type: calls|reads|writes|triggers|renders
-  []
-
+depends_on: []
 depended_by:
-  # Same format as depends_on — filled by enrich.py or manually
-  []
-
+- target: crates/termlink-sidecar/src/lib.rs
+  type: called_by
 last_verified: 2026-12-10
 created_by: unknown
+last_enriched: '2026-12-13'
