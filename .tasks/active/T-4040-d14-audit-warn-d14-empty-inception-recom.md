@@ -50,7 +50,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:47:32Z
-last_update: 2026-12-13T18:38:00Z
+last_update: 2026-12-13T18:42:56Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -457,3 +457,4 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 - How to decide (operator, in session): "A" — the operator records each of the 16 on its Watchtower page. A background watch reports when all 16 are in completed/.
 - Forwarding (operator, in session): "A" — full text of all 13 forwarded to AEF, one message per envelope, on thread consult-999 in reply to 8fc8baea; each RECEIVED: P-051 15567ec9, P-052 c10a2277, P-058 2bf7d8a9, P-060 21027e19, P-061 f3088915, P-062 2a3f384f, P-064 c15430a2, P-067 a00faf99, P-068 6e17f2a0, P-069 9461c1f9, P-070 77e21cf5, P-071 e1b5201b, P-072 c27c2fed. Full detail checked against the envelopes (nothing truncated).
 - Next: record AEF's per-id answers here.
+- AEF per-id answers (msgs fd0f3a41, 5c005569, e4211dfa): P-051 project-internal (lesson already AEF practice: T-3282, T-1633); P-052 project-internal (0506 T-023, 226eb33); P-058 host administration, the operator's call, no AEF task; P-060 **AEF T-5812** (re-check three Sept upgrade defects); P-061 host decision for the operator, no AEF task. P-060's second learning (chat-arc per-hub) is already homed here as G-060 / T-1791 / T-1792; told AEF (c9b0c1a3). Remaining 8: P-062, P-064, P-067, P-068, P-069, P-070, P-071, P-072.
