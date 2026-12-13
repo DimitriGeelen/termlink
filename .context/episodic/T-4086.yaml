@@ -1,0 +1,79 @@
+# ============================================================================
+# EPISODIC MEMORY - T-4086: Run 3 of the ontology module with --tables: which violations a framework upgrade removes
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-13T01:20:30Z
+# ============================================================================
+
+task_id: T-4086
+task_name: "Run 3 of the ontology module with --tables: which violations a framework upgrade removes"
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-12-13T01:17:27Z
+completed: 2026-12-13T01:20:11Z
+duration_days: 0
+updates_count: 3
+first_commit: 2026-12-13T02:20:09+01:00
+last_commit: 2026-12-13T02:20:09+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  ontology run 3 with --tables (framework tag v1.8.16-be.119) — 345 of 757 violations an upgrade resolves, 412 remain (own node types, extra fields, missing link types); project unchanged; result sent
+
+# Key outcomes
+outcomes:
+  - 'Module at a commit containing b715d5c and a fresh framework clone, both in the session scratch folder; commits noted here — module 6d8b12e (contains b715d5c); framework tag v1.8.16-be.119 from GitHub (first try with the default branch master 0230eeb9 had no tables, rc 2; a clone from /opt/999-AEF was refused by the project-boundary gate, correctly)'
+  - '`validate … --summary --tables <framework clone>` ran; exit code, the marked kinds and the last line recorded here — rc 1; last line: "violations: 757 in 88 kinds; 345 of them an upgrade resolves"; 19 kinds marked, the largest: calls 132, type module→source 53, triggers 37, triggers_by 35, reads 28, uses/uses_by→imports 40, the tests/tested_by family 14, implements_by 3. Not resolved by an upgrade (412): our own node types (workflow-step 51, slash-command 35, cron-declaration 31, agent-script 3 — AEF T-5763 extension file), extra fields (aef_uid/bpmn_node_id/workflow 44, relationship 42, …), missing link types (42), `_by` 22, declares/exports-via 34'
+  - 'Our project is unchanged: `git status --porcelain` hash before equals after — ad3f996f50e527db both'
+  - 'The result is sent to AEF-ontology-agent on consult-010-termlink — 2026-12-13'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  # No challenges detected in commit messages
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.tasks/active/T-4086-run-3-of-the-ontology-module-with---tabl.md'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-12-13T02:20:09'
+    action: 'T-4086: ontology run 3 with --tables (framework tag v1.8.16-be.119) — 345 of 757 violations an upgrade resolves, 412 remain (own node types, extra fields, missing link types); project unchanged; result sent'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 1 commit(s), 2 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 2
+  commits: 2
+  files_changed: 4
+  lines_added: 505
+  lines_removed: 4
+  footprint_refreshed_at: '2026-12-13T01:20:35Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-4086-run-3-of-the-ontology-module-with---tabl.md
+generated_by: context-agent-hybrid
