@@ -37,6 +37,7 @@ origin: {kind: "agent", source: "arc-008-audit"}
 #                                 # An EMPTY list is a real declaration ("writes nothing"),
 #                                 # which is not the same as omitting the field. Omitted
 #                                 # means unknown, and unknown must never score as cheap.
+write_set: [".tasks/active/*.md"]  # agent-declared 2026-12-13 (7a): a recommendation in each of 17 inceptions
 arc_id: arc-008
 # arc_id:                         # T-1849: optional — slug (e.g. "arc-grooming") OR arc-NNN (e.g. "arc-005")
 #                                 # When set, must resolve to .context/arcs/<id>.yaml; PreToolUse hook
@@ -49,7 +50,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:47:32Z
-last_update: '2026-12-12T18:52:53Z'
+last_update: '2026-12-13T13:22:48Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -73,6 +74,23 @@ bvp_scores_proposed:
     rationale: D1=0 (no-signal); D2=4 (body:fw-audit-or-doctor); D3=0 
       (no-signal); D4=0 (no-signal); F-RECALL=0 (no-signal)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T13:22:47Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 1
+      D3: 2
+      D4: 0
+      F-RECALL: 2
+    rationale: D1=1 (Fixes one audit finding instance; acknowledgement path 
+      prevents silent return but adds no new class-level check or gate.); D2=1 
+      (Clears a standing WARN so audit output is cleaner; no silent-failure mode
+      removed, check already exists.); D3=2 (Operator gets real recommendations 
+      on inception cards to decide from instead of blank HTML-comment 
+      placeholders.); D4=0 (No effect on environment, path or provider 
+      assumptions.); F-RECALL=2 (Written recommendations with rationale persist 
+      on inception tasks, local reusable knowledge for future decisions.)
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:53Z'
     estimator: bvp-estimator-v1-heuristic
@@ -84,13 +102,22 @@ cost_estimate_proposed:
       (no-components-no-fabric-paths-no-derived-UNMEASURED-not-zero); tier=2 
       (workflow:build); effort=8 (lines=313,acs=4)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T13:22:48Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 9
+      tier: 2
+      effort: 8
+    rationale: blast_radius=9 (518-write-set-paths-cross-cutting); tier=2 
+      (workflow:build); effort=8 (lines=313,acs=4)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-4040: D14 (audit WARN): D14: Empty inception Recommendation — 17_empty: T-2862 T-2864 T-2867 T-2898 T-2907 (+12 more
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): 17 inceptions await a decision with only an HTML-comment Recommendation (T-2862, T-2864, T-2867, T-2898, T-2907 and 12 more); this is the summary of the 17 C-006 findings, each with its own task. Still present in cycle 3. Each needs a real recommendation with rationale before it can be decided; the operator cannot decide from a blank card.
 
 ## Acceptance Criteria
 

@@ -36,6 +36,7 @@ origin: {kind: "agent", source: "arc-008-audit"}
 #                                 # An EMPTY list is a real declaration ("writes nothing"),
 #                                 # which is not the same as omitting the field. Omitted
 #                                 # means unknown, and unknown must never score as cheap.
+write_set: [".context/audits/integration-suite/*"]  # agent-declared 2026-12-13 (7a): the suite's report after one run
 arc_id: arc-008
 # arc_id:                         # T-1849: optional — slug (e.g. "arc-grooming") OR arc-NNN (e.g. "arc-005")
 #                                 # When set, must resolve to .context/arcs/<id>.yaml; PreToolUse hook
@@ -48,7 +49,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:45:45Z
-last_update: '2026-12-12T18:52:51Z'
+last_update: '2026-12-13T13:21:23Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -72,6 +73,23 @@ bvp_scores_proposed:
     rationale: D1=0 (no-signal); D2=4 (body:fw-audit-or-doctor); D3=0 
       (no-signal); D4=0 (no-signal); F-RECALL=0 (no-signal)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T13:21:23Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 2
+      D3: 0
+      D4: 0
+      F-RECALL: 0
+    rationale: D1=1 (Fixes one missing-report instance; acceptance wants it not 
+      to return silently, but no new class-level gate or test is specified.); 
+      D2=2 (Integration suite starts producing a report and the nightly cron is 
+      checked, so one audit check reports real status instead of NOT CHECKED.); 
+      D3=0 (No human- or agent-facing friction changes; operational fix to an 
+      audit input.); D4=0 (No environment, path or provider assumption 
+      changes.); F-RECALL=0 (No effect on durable or retrievable knowledge; 
+      audit report is a status artefact, not reusable memory.)
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:51Z'
     estimator: bvp-estimator-v1-heuristic
@@ -83,13 +101,22 @@ cost_estimate_proposed:
       (no-components-no-fabric-paths-no-derived-UNMEASURED-not-zero); tier=2 
       (workflow:build); effort=8 (lines=313,acs=4)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T13:21:23Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 1
+      tier: 2
+      effort: 8
+    rationale: blast_radius=1 (1-write-set-paths); tier=2 (workflow:build); 
+      effort=8 (lines=313,acs=4)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3954: integration-suite (audit WARN): Integration suite NOT CHECKED — no report at .context/audits/integration-suite
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): the framework's integration suite has never produced a report here (`.context/audits/integration-suite/LATEST.yaml` missing; nightly runner `integration-suite-nightly`). Still present in cycle 3. Fix: run `agents/audit/integration-suite.sh` once and check the nightly cron. Twin of T-3953 (unit suite); it is the vendored framework's suite, not TermLink's.
 
 ## Acceptance Criteria
 

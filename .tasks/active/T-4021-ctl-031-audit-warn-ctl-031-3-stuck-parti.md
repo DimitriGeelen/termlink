@@ -37,6 +37,8 @@ origin: {kind: "agent", source: "arc-008-audit"}
 #                                 # An EMPTY list is a real declaration ("writes nothing"),
 #                                 # which is not the same as omitting the field. Omitted
 #                                 # means unknown, and unknown must never score as cheap.
+write_set: [".tasks/active/T-1442-*.md", ".tasks/active/T-1722-*.md", ".tasks/active/T-2402-*.md",
+  ".tasks/completed/*.md"]                                                                                                   # agent-declared 2026-12-13 (7a): archive three
 arc_id: arc-008
 # arc_id:                         # T-1849: optional — slug (e.g. "arc-grooming") OR arc-NNN (e.g. "arc-005")
 #                                 # When set, must resolve to .context/arcs/<id>.yaml; PreToolUse hook
@@ -49,7 +51,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:47:09Z
-last_update: '2026-12-12T18:52:52Z'
+last_update: '2026-12-13T13:22:25Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -73,6 +75,22 @@ bvp_scores_proposed:
     rationale: D1=0 (no-signal); D2=4 (body:fw-audit-or-doctor); D3=0 
       (no-signal); D4=0 (no-signal); F-RECALL=0 (no-signal)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T13:22:25Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 1
+      D3: 0
+      D4: 0
+      F-RECALL: 0
+    rationale: D1=1 (Mechanical archive of three stuck tasks; source-fix clause 
+      is vague and no class-level gate or check is specified.); D2=1 (Clears one
+      audit WARN instance so task state matches reality; no silent-failure mode 
+      removed structurally.); D3=0 (No human- or agent-facing surface changes; 
+      runs an existing command.); D4=0 (No effect on environment, path or 
+      provider assumptions.); F-RECALL=0 (Moving three tasks to completed/ 
+      creates no new reusable knowledge or retrieval improvement.)
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:52Z'
     estimator: bvp-estimator-v1-heuristic
@@ -84,13 +102,22 @@ cost_estimate_proposed:
       (no-components-no-fabric-paths-no-derived-UNMEASURED-not-zero); tier=2 
       (workflow:build); effort=8 (lines=313,acs=4)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T13:22:25Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 9
+      tier: 2
+      effort: 8
+    rationale: blast_radius=9 (3277-write-set-paths-cross-cutting); tier=2 
+      (workflow:build); effort=8 (lines=313,acs=4)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-4021: CTL-031 (audit WARN): CTL-031: 3 stuck partial-complete task(s) — all ACs ticked, in active/ — run: .agentic-f
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): 3 partial-complete tasks have every criterion ticked but sit in active/: T-1442, T-1722, T-2402. T-2402 was ruled overtaken in the T-2940 group D triage tonight. Mechanical: `fw task archive-eligible` moves them to completed/. Also linked: T-1442 and T-1722 are the two CTL-025 findings (work-completed in active/ with owner agent).
 
 ## Acceptance Criteria
 

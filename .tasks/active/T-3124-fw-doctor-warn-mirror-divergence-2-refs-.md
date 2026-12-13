@@ -26,7 +26,7 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-09-25T00:00:41Z
-last_update: '2026-12-12T18:51:15Z'
+last_update: '2026-12-13T13:23:36Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -64,6 +64,23 @@ bvp_scores_proposed:
       (body:fw-audit-or-doctor); D3=0 (no-signal); D4=0 (no-signal); F-RECALL=0 
       (no-signal)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T13:23:35Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 0
+      D2: 2
+      D3: 0
+      D4: 0
+      F-RECALL: 0
+    rationale: D1=0 (Fixes one live drift instance; no new test, gate or check 
+      added for the mirror-divergence class (doctor canary already exists).); 
+      D2=2 (Restores consistency between origin and github mirrors for two refs,
+      clearing a live doctor warning; local, one-instance reconciliation.); D3=0
+      (No human- or agent-facing surface changes; only clears an existing 
+      warning.); D4=0 (No environment, provider or path assumption changes.); 
+      F-RECALL=0 (No durable artefact or retrieval improvement; investigation 
+      findings are not stated as captured anywhere.)
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-09-25T00:07:08Z'
     estimator: bvp-estimator-v1-heuristic

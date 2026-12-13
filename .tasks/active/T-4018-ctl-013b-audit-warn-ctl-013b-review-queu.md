@@ -36,6 +36,7 @@ origin: {kind: "agent", source: "arc-008-audit"}
 #                                 # An EMPTY list is a real declaration ("writes nothing"),
 #                                 # which is not the same as omitting the field. Omitted
 #                                 # means unknown, and unknown must never score as cheap.
+write_set: [".tasks/active/T-1430-*.md", ".tasks/active/T-1487-*.md", ".tasks/active/T-1498-*.md"]  # agent-declared 2026-12-13 (7a): repair three verification blocks
 arc_id: arc-008
 # arc_id:                         # T-1849: optional — slug (e.g. "arc-grooming") OR arc-NNN (e.g. "arc-005")
 #                                 # When set, must resolve to .context/arcs/<id>.yaml; PreToolUse hook
@@ -48,7 +49,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:47:06Z
-last_update: '2026-12-12T18:52:52Z'
+last_update: '2026-12-13T13:22:20Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -72,6 +73,24 @@ bvp_scores_proposed:
     rationale: D1=0 (no-signal); D2=4 (body:fw-audit-or-doctor); D3=0 
       (no-signal); D4=0 (no-signal); F-RECALL=0 (no-signal)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T13:22:20Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 2
+      D3: 1
+      D4: 0
+      F-RECALL: 0
+    rationale: D1=1 (Fixes three instances of red verification blocks per task; 
+      acknowledgement path adds no new class-level guard beyond the existing 
+      audit check.); D2=2 (Repairs failing stored Verification lines for three 
+      queued tasks so the review-queue re-run is green and the operator's gate 
+      is trustworthy locally.); D3=1 (Operator avoids tripping a red gate when 
+      reviewing three tasks; incidental friction removal, nothing structural.); 
+      D4=0 (No effect on environment, path or provider assumptions.); F-RECALL=0
+      (No durable retrievable knowledge produced; per-task verification repairs 
+      only.)
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:52Z'
     estimator: bvp-estimator-v1-heuristic
@@ -83,13 +102,22 @@ cost_estimate_proposed:
       (no-components-no-fabric-paths-no-derived-UNMEASURED-not-zero); tier=2 
       (workflow:build); effort=8 (lines=313,acs=4)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T13:22:20Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 3
+      tier: 2
+      effort: 8
+    rationale: blast_radius=3 (3-write-set-paths); tier=2 (workflow:build); 
+      effort=8 (lines=313,acs=4)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-4018: CTL-013b (audit WARN): CTL-013b: review-queue verification re-run: 3 of 3 task(s) red
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): 3 tasks awaiting the operator's review have a failing stored Verification block: T-1430, T-1487, T-1498. T-1487 (agent ping) and T-1498 (agent recent --watch) are among the T-2940 group A exceptions held behind T-4080/T-4081, so the operator would hit a red gate there; T-1430 (channel describe) is not in that triage. The fix is per task: repair the line or confirm the regression (`fw verify-queue --task <id>`) before the operator trips it.
 
 ## Acceptance Criteria
 

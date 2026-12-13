@@ -39,6 +39,7 @@ origin: {kind: "agent", source: "arc-008-audit"}
 #                                 # An EMPTY list is a real declaration ("writes nothing"),
 #                                 # which is not the same as omitting the field. Omitted
 #                                 # means unknown, and unknown must never score as cheap.
+write_set: [".tasks/active/*.md", ".tasks/completed/*.md"]  # agent-declared 2026-12-13 (7a): unlocks_inception_decision on the building tasks of up to 85 GO inceptions
 arc_id: arc-008
 # arc_id:                         # T-1849: optional — slug (e.g. "arc-grooming") OR arc-NNN (e.g. "arc-005")
 #                                 # When set, must resolve to .context/arcs/<id>.yaml; PreToolUse hook
@@ -51,7 +52,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:45:32Z
-last_update: '2026-12-12T18:52:51Z'
+last_update: '2026-12-13T13:21:01Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -75,6 +76,24 @@ bvp_scores_proposed:
     rationale: D1=0 (no-signal); D2=4 (body:fw-audit-or-doctor); D3=0 
       (no-signal); D4=0 (no-signal); F-RECALL=0 (no-signal)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T13:21:00Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 2
+      D3: 0
+      D4: 0
+      F-RECALL: 2
+    rationale: D1=1 (Resolves existing audit finding instances; the WARN check 
+      already exists, so no new class-level protection is added.); D2=2 
+      (Declares build links for 85 GO'd inceptions, making build status 
+      auditable instead of unknown; local traceability within inception 
+      records.); D3=0 (No change to human- or agent-facing defaults, messages or
+      workflow.); D4=0 (No effect on environment, path or provider 
+      assumptions.); F-RECALL=2 (Recorded inception-to-build links let future 
+      sessions find whether a GO was built without rediscovery; data fix, not 
+      retrieval layer.)
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:51Z'
     estimator: bvp-estimator-v1-heuristic
@@ -86,13 +105,22 @@ cost_estimate_proposed:
       (no-components-no-fabric-paths-no-derived-UNMEASURED-not-zero); tier=2 
       (workflow:build); effort=8 (lines=313,acs=4)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T13:21:01Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 9
+      tier: 2
+      effort: 8
+    rationale: blast_radius=9 (3792-write-set-paths-cross-cutting); tier=2 
+      (workflow:build); effort=8 (lines=313,acs=4)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3944: 85-go'd-inception(s)-have-no-d (audit WARN): 85 GO'd inception(s) have NO declared build link — whether they w
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): 85 inceptions with a GO decision have no declared build link, so whether each GO was ever built is unknown; 2 (T-2540, T-002) are not even mentioned by a later task. Still present in cycle 3. The fix is per inception: find the building task and declare `unlocks_inception_decision`, or record that it was never built. It is traceability over decisions the operator already made; the two unmentioned ones are where an unbuilt GO is most likely.
 
 ## Acceptance Criteria
 

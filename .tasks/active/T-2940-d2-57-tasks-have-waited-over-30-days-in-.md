@@ -24,7 +24,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-09-09T17:56:23Z
-last_update: 2026-12-12T21:52:09Z
+last_update: '2026-12-13T13:23:17Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -61,6 +61,23 @@ bvp_scores_proposed:
     rationale: D1=2 (body:concern-ref); D2=4 (body:fw-audit-or-doctor); D3=0 
       (no-signal); D4=0 (no-signal); F-RECALL=0 (no-signal)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T13:23:16Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 2
+      D3: 2
+      D4: 0
+      F-RECALL: 1
+    rationale: D1=1 (One-off triage of the queue; uses existing revisit_at 
+      deferral but adds no new gate or check for the backlog class.); D2=2 
+      (Clears or shrinks the D2 audit FAIL so the review queue signal becomes 
+      readable again; local, one queue, no structural change.); D3=2 (Operator 
+      rules on five groups instead of ~47 tasks, cutting review friction for 
+      this one queue.); D4=0 (No effect on environment, path or provider 
+      assumptions.); F-RECALL=1 (Groups-and-rulings report is a findable 
+      artefact, but mostly a one-off record of this triage.)
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-09-09T18:03:15Z'
     estimator: bvp-estimator-v1-heuristic
@@ -70,6 +87,15 @@ cost_estimate_proposed:
       effort: 4
     rationale: blast_radius=1 (single-component); tier=2 (workflow:build); 
       effort=4 (lines=125,acs=2)
+    rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T13:23:17Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 1
+      tier: 2
+      effort: 5
+    rationale: blast_radius=1 (single-component); tier=2 (workflow:build); 
+      effort=5 (lines=154,acs=2)
     rubric_sha: e4a00f38e801
 ---
 

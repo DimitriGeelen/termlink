@@ -37,6 +37,7 @@ origin: {kind: "agent", source: "arc-008-audit"}
 #                                 # An EMPTY list is a real declaration ("writes nothing"),
 #                                 # which is not the same as omitting the field. Omitted
 #                                 # means unknown, and unknown must never score as cheap.
+write_set: []  # agent-declared 2026-12-13 (7a): an upstream scoping report or an acknowledgement; nothing in this repo
 arc_id: arc-008
 # arc_id:                         # T-1849: optional — slug (e.g. "arc-grooming") OR arc-NNN (e.g. "arc-005")
 #                                 # When set, must resolve to .context/arcs/<id>.yaml; PreToolUse hook
@@ -49,7 +50,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:45:29Z
-last_update: '2026-12-12T18:52:51Z'
+last_update: '2026-12-13T13:20:49Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -73,6 +74,23 @@ bvp_scores_proposed:
     rationale: D1=0 (no-signal); D2=4 (body:fw-audit-or-doctor); D3=0 
       (no-signal); D4=0 (no-signal); F-RECALL=0 (no-signal)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T13:20:49Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 2
+      D3: 1
+      D4: 2
+      F-RECALL: 1
+    rationale: "D1=1 (Fix or acknowledgement stops this one finding recurring silently;
+      no class-level guard is defined, and acceptance criteria are placeholders.);
+      D2=2 (Removes one noisy NOT EVALUATED audit result in a consumer, so that single
+      check's output means something again.); D3=1 (Incidental: one less spurious
+      audit warning for operators reading consumer audit output.); D4=2 (Scoping a
+      framework-repo check so it behaves correctly in consumer layouts (.agentic-framework/)
+      is a local portability improvement to one check.); F-RECALL=1 (A recorded acknowledgement
+      with a cited reason leaves a small retrievable artefact; no retrieval improvement.)"
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:51Z'
     estimator: bvp-estimator-v1-heuristic
@@ -84,13 +102,22 @@ cost_estimate_proposed:
       (no-components-no-fabric-paths-no-derived-UNMEASURED-not-zero); tier=2 
       (workflow:build); effort=8 (lines=313,acs=4)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T13:20:49Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 0
+      tier: 2
+      effort: 8
+    rationale: blast_radius=0 (empty-write-set-DECLARED-not-unmeasured); tier=2 
+      (workflow:build); effort=8 (lines=313,acs=4)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3942: no-project_root (audit WARN): No PROJECT_ROOT resolution of framework-owned assets (T-2648, OBS-097) — NOT EVA
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): the audit check "no PROJECT_ROOT resolution of framework-owned assets" (T-2648, OBS-097) reports NOT EVALUATED: it scans `.py` files under `web/` and `lib/`, and this consumer has neither directory at its root (they live inside `.agentic-framework/`). Still present in cycle 3. Same shape as T-3940 and T-3943: a framework-repo check that finds nothing to look at in a consumer; the fix is an upstream scoping report or a recorded acknowledgement.
 
 ## Acceptance Criteria
 

@@ -24,7 +24,7 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-09-24T23:56:46Z
-last_update: '2026-12-12T18:51:15Z'
+last_update: '2026-12-13T13:23:22Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -61,6 +61,24 @@ bvp_scores_proposed:
     rationale: D1=2 (body:learning-ref); D2=0 (no-signal); D3=0 (no-signal); 
       D4=0 (no-signal); F-RECALL=0 (no-signal)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T13:23:22Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 0
+      D3: 0
+      D4: 0
+      F-RECALL: 3
+    rationale: D1=1 (Promoting learnings may turn past failures into practices, 
+      but this is a one-off review pass, not a new mechanism or gate.); D2=0 (No
+      change to observable, deterministic or auditable execution; clears an 
+      audit WARN by doing the review, not by fixing a silent-failure path.); 
+      D3=0 (No human- or agent-facing surface changes; existing fw promote 
+      commands are used as-is.); D4=0 (No environment, path or provider 
+      assumption changes.); F-RECALL=3 (Graduates selected learnings into 
+      durable practices that future sessions can find and reuse; one batch of 
+      curation, not a retrieval-layer improvement.)
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-09-25T00:07:08Z'
     estimator: bvp-estimator-v1-heuristic

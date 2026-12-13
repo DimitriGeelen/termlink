@@ -35,6 +35,7 @@ origin: {kind: "agent", source: "arc-008-audit"}
 #                                 # An EMPTY list is a real declaration ("writes nothing"),
 #                                 # which is not the same as omitting the field. Omitted
 #                                 # means unknown, and unknown must never score as cheap.
+write_set: []  # agent-declared 2026-12-13 (7a): absent in cycles 2 and 3; nothing to change
 arc_id: arc-008
 # arc_id:                         # T-1849: optional — slug (e.g. "arc-grooming") OR arc-NNN (e.g. "arc-005")
 #                                 # When set, must resolve to .context/arcs/<id>.yaml; PreToolUse hook
@@ -47,7 +48,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:47:30Z
-last_update: '2026-12-12T18:52:53Z'
+last_update: '2026-12-13T13:22:36Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -71,6 +72,23 @@ bvp_scores_proposed:
     rationale: D1=0 (no-signal); D2=4 (body:fw-audit-or-doctor); D3=0 
       (no-signal); D4=0 (no-signal); F-RECALL=1 (body:episodic-only)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T13:22:36Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 1
+      D3: 0
+      D4: 0
+      F-RECALL: 1
+    rationale: D1=1 (Acceptance asks for a source fix so it cannot recur, but 
+      the criteria are placeholders and context says nothing is left to fix.); 
+      D2=1 (Clears one audit WARN instance about unfilled handovers; no 
+      structural change to the pre-compact hook is specified.); D3=0 (No human- 
+      or agent-facing surface changes.); D4=0 (No effect on environment, path or
+      provider assumptions.); F-RECALL=1 (Handovers without [TODO]s are slightly
+      more useful to later sessions, but no retrieval or synthesis improvement 
+      is defined.)
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:53Z'
     estimator: bvp-estimator-v1-heuristic
@@ -82,13 +100,22 @@ cost_estimate_proposed:
       (no-components-no-fabric-paths-no-derived-UNMEASURED-not-zero); tier=2 
       (workflow:build); effort=8 (lines=313,acs=4)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T13:22:36Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 0
+      tier: 2
+      effort: 8
+    rationale: blast_radius=0 (empty-write-set-DECLARED-not-unmeasured); tier=2 
+      (workflow:build); effort=8 (lines=313,acs=4)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-4038: D8b (audit WARN): D8b: Handover archive — 3/10 recent handovers have [TODO]s
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): D8b "3 of the last 10 handovers have [TODO]s" was present in cycle 1 and absent in cycles 2 and 3 (the latest handover was filled on 2026-12-12). Nothing is left to fix unless it recurs; the underlying cause is the pre-compact hook writing a handover whose sections are filled later, or never.
 
 ## Acceptance Criteria
 

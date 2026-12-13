@@ -36,6 +36,7 @@ origin: {kind: "agent", source: "arc-008-audit"}
 #                                 # An EMPTY list is a real declaration ("writes nothing"),
 #                                 # which is not the same as omitting the field. Omitted
 #                                 # means unknown, and unknown must never score as cheap.
+write_set: []  # agent-declared 2026-12-13 (7a): false positive in the vendored doctor; an upstream report
 arc_id: arc-008
 # arc_id:                         # T-1849: optional — slug (e.g. "arc-grooming") OR arc-NNN (e.g. "arc-005")
 #                                 # When set, must resolve to .context/arcs/<id>.yaml; PreToolUse hook
@@ -48,7 +49,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:48:16Z
-last_update: '2026-12-12T18:52:54Z'
+last_update: '2026-12-13T13:23:11Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -72,6 +73,24 @@ bvp_scores_proposed:
     rationale: D1=0 (no-signal); D2=0 (no-signal); D3=0 (no-signal); D4=0 
       (no-signal); F-RECALL=0 (no-signal)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T13:23:11Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 2
+      D3: 1
+      D4: 0
+      F-RECALL: 1
+    rationale: D1=1 (Routes a doctor false positive to an upstream report; no 
+      test, gate or class-level protection is added in this task.); D2=2 (If 
+      fixed, removes one false-positive WARN from the orphaned-cron check so its
+      signal means real drift; one check, one site.); D3=1 (Incidentally removes
+      a misleading doctor warning operators would otherwise chase; acceptance 
+      criteria are template placeholders.); D4=0 (No environment, path or 
+      provider assumption changes; the crontab form stays as is.); F-RECALL=1 
+      (Records the diagnosis that $(pwd) after cd is a false positive, but no 
+      reusable artefact for future sessions is produced.)
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:54Z'
     estimator: bvp-estimator-v1-heuristic
@@ -83,13 +102,22 @@ cost_estimate_proposed:
       (no-components-no-fabric-paths-no-derived-UNMEASURED-not-zero); tier=2 
       (workflow:build); effort=8 (lines=313,acs=4)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T13:23:11Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 0
+      tier: 2
+      effort: 8
+    rationale: blast_radius=0 (empty-write-set-DECLARED-not-unmeasured); tier=2 
+      (workflow:build); effort=8 (lines=313,acs=4)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-4075: orphaned-cron (doctor WARN): Orphaned cron entries: 1 deployed job file(s) declare a PROJECT_ROOT that no long
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): `fw doctor` reports `/etc/cron.d/agentic-audit-termlink` as orphaned, "PROJECT_ROOT → $(pwd) (gone)". Checked 2026-12-13: the line is `cd "/opt/termlink" && PROJECT_ROOT="$(pwd)" …revisit-due-scan.sh` (line 48), the form CLAUDE.md rule 3 / T-2810 requires; after the cd, $(pwd) is /opt/termlink. The doctor reads the literal `$(pwd)` as a path — a false positive in the vendored doctor, so the route is an upstream report, not a crontab change.
 
 ## Acceptance Criteria
 

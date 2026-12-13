@@ -37,6 +37,9 @@ origin: {kind: "agent", source: "arc-008-audit"}
 #                                 # An EMPTY list is a real declaration ("writes nothing"),
 #                                 # which is not the same as omitting the field. Omitted
 #                                 # means unknown, and unknown must never score as cheap.
+write_set: [".tasks/active/T-2026-*.md", ".tasks/active/T-212-*.md", ".tasks/active/T-3010-*.md",
+  ".tasks/active/T-3687-*.md", ".tasks/active/T-3704-*.md", ".tasks/active/T-3781-*.md",
+  ".tasks/completed/*.md", ".context/episodic/*.yaml"]                                                                                                                                                                                         # agent-declared 2026-12-13 (7a): six closes
 arc_id: arc-008
 # arc_id:                         # T-1849: optional — slug (e.g. "arc-grooming") OR arc-NNN (e.g. "arc-005")
 #                                 # When set, must resolve to .context/arcs/<id>.yaml; PreToolUse hook
@@ -49,7 +52,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:45:53Z
-last_update: '2026-12-12T18:52:51Z'
+last_update: '2026-12-13T13:21:46Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -73,6 +76,23 @@ bvp_scores_proposed:
     rationale: D1=0 (no-signal); D2=4 (body:fw-audit-or-doctor); D3=0 
       (no-signal); D4=0 (no-signal); F-RECALL=0 (no-signal)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T13:21:45Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 2
+      D3: 1
+      D4: 0
+      F-RECALL: 1
+    rationale: D1=1 (Clause (2) asks the cause be fixed at source, but the work 
+      as stated is closing six specific tasks; no class-level gate is 
+      described.); D2=2 (Clears a standing audit WARN and shrinks the inflated 
+      started-work count, so in-flight status becomes more accurate locally.); 
+      D3=1 (Smaller started-work list makes real in-flight work slightly easier 
+      for operators to see; incidental.); D4=0 (No effect on environment, path 
+      or provider assumptions.); F-RECALL=1 (Closing tasks through the gate may 
+      produce episodic summaries, but no retrieval improvement is described.)
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:51Z'
     estimator: bvp-estimator-v1-heuristic
@@ -84,13 +104,22 @@ cost_estimate_proposed:
       (no-components-no-fabric-paths-no-derived-UNMEASURED-not-zero); tier=2 
       (workflow:build); effort=8 (lines=313,acs=4)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T13:21:46Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 9
+      tier: 2
+      effort: 8
+    rationale: blast_radius=9 (6554-write-set-paths-cross-cutting); tier=2 
+      (workflow:build); effort=8 (lines=313,acs=4)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3960: 6-active-task(s)-have-every-ag (audit WARN): 6 active task(s) have every Agent AC ticked and no Human AC outst
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): 6 active tasks (T-2026, T-212, T-3010, T-3687, T-3704, T-3781) have every Agent criterion ticked and no Human criterion outstanding, yet stay started-work; 2 have an empty Verification block. Still present in cycle 3. Each is a close candidate to spot-check (`fw task verify`) and close through the gate; T-2026 is also the D13 limbo inception (T-4039). Closing them shrinks the started-work count (83 others) that hides real in-flight work.
 
 ## Acceptance Criteria
 

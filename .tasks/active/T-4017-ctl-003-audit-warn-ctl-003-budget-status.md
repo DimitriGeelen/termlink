@@ -35,6 +35,7 @@ origin: {kind: "agent", source: "arc-008-audit"}
 #                                 # An EMPTY list is a real declaration ("writes nothing"),
 #                                 # which is not the same as omitting the field. Omitted
 #                                 # means unknown, and unknown must never score as cheap.
+write_set: []  # agent-declared 2026-12-13 (7a): vendored checker and writer, already filed upstream (T-3127/T-3128)
 arc_id: arc-008
 # arc_id:                         # T-1849: optional — slug (e.g. "arc-grooming") OR arc-NNN (e.g. "arc-005")
 #                                 # When set, must resolve to .context/arcs/<id>.yaml; PreToolUse hook
@@ -47,7 +48,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:47:04Z
-last_update: '2026-12-12T18:52:52Z'
+last_update: '2026-12-13T13:22:14Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -71,6 +72,23 @@ bvp_scores_proposed:
     rationale: D1=0 (no-signal); D2=4 (body:fw-audit-or-doctor); D3=0 
       (no-signal); D4=0 (no-signal); F-RECALL=0 (no-signal)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T13:22:14Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 1
+      D3: 1
+      D4: 0
+      F-RECALL: 0
+    rationale: 'D1=1 (Acceptance asks the cause be fixed or acknowledged so it cannot
+      return silently; context says WARN tracks idleness, not a fault; criteria are
+      placeholders.); D2=1 (At most removes a noisy, activity-driven audit WARN for
+      one check; checker and writer are vendored, so no structural observability change
+      is shown.); D3=1 (Incidental: fewer spurious WARNs in audit output for operators;
+      no workflow or default changes.); D4=0 (No effect on environment, path or provider
+      assumptions.); F-RECALL=0 (No durable retrievable knowledge produced; the explanation
+      is already recorded in CLAUDE.md and T-3127.)'
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:52Z'
     estimator: bvp-estimator-v1-heuristic
@@ -82,13 +100,22 @@ cost_estimate_proposed:
       (no-components-no-fabric-paths-no-derived-UNMEASURED-not-zero); tier=2 
       (workflow:build); effort=8 (lines=313,acs=4)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T13:22:14Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 0
+      tier: 2
+      effort: 8
+    rationale: blast_radius=0 (empty-write-set-DECLARED-not-unmeasured); tier=2 
+      (workflow:build); effort=8 (lines=313,acs=4)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-4017: CTL-003 (audit WARN): CTL-003: Budget status file stale (10min old)
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): CTL-003 "budget status file stale (10 min old)": present in cycle 1, absent in cycle 2, back in cycle 3. The file is a single cache shared by every session and worker (CLAUDE.md, T-3127); it goes stale whenever the session that refreshes it is idle, so the WARN tracks session activity, not a fault. The checker and its writer are vendored (filed upstream, T-3127/T-3128).
 
 ## Acceptance Criteria
 

@@ -35,6 +35,7 @@ origin: {kind: "agent", source: "arc-008-audit"}
 #                                 # An EMPTY list is a real declaration ("writes nothing"),
 #                                 # which is not the same as omitting the field. Omitted
 #                                 # means unknown, and unknown must never score as cheap.
+write_set: [".context/**", ".gitignore"]  # agent-declared 2026-12-13 (7a): commit or gitignore the unattended writes
 arc_id: arc-008
 # arc_id:                         # T-1849: optional — slug (e.g. "arc-grooming") OR arc-NNN (e.g. "arc-005")
 #                                 # When set, must resolve to .context/arcs/<id>.yaml; PreToolUse hook
@@ -47,7 +48,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:45:54Z
-last_update: '2026-12-12T18:52:51Z'
+last_update: '2026-12-13T13:21:57Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -71,6 +72,25 @@ bvp_scores_proposed:
     rationale: D1=0 (no-signal); D2=4 (body:fw-audit-or-doctor); D3=0 
       (no-signal); D4=0 (no-signal); F-RECALL=0 (no-signal)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T13:21:51Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 2
+      D3: 1
+      D4: 1
+      F-RECALL: 2
+    rationale: D1=1 (Acceptance asks the cause not to return silently, but no 
+      gate or test is specified; outcome is mainly a one-off cleanup of paths.);
+      D2=2 (Unattended .context writes get committed or gitignored, so git 
+      status stops being noisy and the audit WARN becomes meaningful again.); 
+      D3=1 (A cleaner git status for operators and agents is an incidental 
+      convenience, with no new workflow or default.); D4=1 (Committing state 
+      that a re-clone would otherwise lose slightly reduces dependence on one 
+      working tree; nothing structural changes.); F-RECALL=2 (Episodics and 
+      metrics that would be lost on re-clone become durable when committed; this
+      is preservation, not better retrieval.)
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:51Z'
     estimator: bvp-estimator-v1-heuristic
@@ -82,13 +102,22 @@ cost_estimate_proposed:
       (no-components-no-fabric-paths-no-derived-UNMEASURED-not-zero); tier=2 
       (workflow:build); effort=8 (lines=313,acs=4)
     rubric_sha: e4a00f38e801
+  - ts: '2026-12-13T13:21:57Z'
+    estimator: bvp-estimator-v1-heuristic
+    cost_estimate:
+      blast_radius: 9
+      tier: 2
+      effort: 8
+    rationale: blast_radius=9 (281109-write-set-paths-cross-cutting); tier=2 
+      (workflow:build); effort=8 (lines=313,acs=4)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-3961: uncommitted-changes (audit WARN): Uncommitted changes present
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): 137 real files are modified or untracked in the working tree (462 session-state files ignored), mostly unattended writes under `.context/` (daily audit yamls since 2026-09-30, episodics, metrics) that no writer commits. Still present in cycle 3. Uncommitted state is lost on a re-clone and makes every `git status` noisy; the fix is deciding per path whether it is committed (via commit-pending, T-3270) or gitignored.
 
 ## Acceptance Criteria
 
