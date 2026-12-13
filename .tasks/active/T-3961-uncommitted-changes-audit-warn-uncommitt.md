@@ -48,7 +48,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:45:54Z
-last_update: 2026-12-13T18:19:19Z
+last_update: 2026-12-13T18:20:27Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -463,3 +463,4 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 - Q5 `.context/inbox.yaml` — ruling A: committed (40 pending observations) (2c3be08b7).
 - Q6 `.termlink-task` — ruling A ("Â"): untracked and ignored; focus.sh rewrites it on every focus change (58aaac5a3, naming T-3192 for the foreign-delete guard).
 - Result with the audit's own filter: **0 real dirty paths**. Remaining: criterion 4, the next cycle's re-run.
+- AEF filed the sidecar-ledger question as **T-5811** (msg 99c6d237): its own code comment (lib/sidecar/lifecycle.py, T-4231) calls the *.jsonl ledgers tracked audit records while nothing commits them; it will decide one way and align the receiver-written .gitignore, its root .gitignore and the comment. Until then our ignore entries are confirmed as the right call; AEF leans to ignore (they record peer traffic and can carry receiver addresses; committed copies would reach public mirrors).
