@@ -50,7 +50,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:46:28Z
-last_update: '2026-12-13T12:55:25Z'
+last_update: '2026-12-13T13:12:09Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -90,6 +90,23 @@ bvp_scores_proposed:
       assumptions.); F-RECALL=2 (Makes one inception's research trail durable in
       docs/reports/, a single findable artifact for future sessions.)
     rubric_sha: cd2bc95ac9a3
+  - ts: '2026-12-13T13:12:09Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 1
+      D3: 0
+      D4: 0
+      F-RECALL: 2
+    rationale: D1=1 (Clears one audit finding for one inception; acknowledgement
+      may stop silent recurrence for this instance, but no class-level 
+      protection is added.); D2=1 (Removes one standing WARN from the audit 
+      output, so it is slightly cleaner; no silent-failure mode is removed.); 
+      D3=0 (No human- or agent-facing surface changes.); D4=0 (No environment, 
+      path or provider assumption changes.); F-RECALL=2 (A durable research 
+      artifact for one deferred inception records the AEF scope question, so 
+      future sessions need not rediscover it; local effect only.)
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:52Z'
     estimator: bvp-estimator-v1-heuristic
@@ -116,7 +133,7 @@ cost_estimate_proposed:
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): inception T-2918, a pickup proposal for a two-way operator-channel "desk" architecture, captured since 2026-09-07, DEFER. Its rationale says the proposal is mainly AEF scope and its full paper lives in the ring20-management repo, not read from here; TermLink's four-verb charter does not obviously include an operator-desk transport. An artifact would mostly record that scope question; the decision likely belongs to AEF.
 
 ## Acceptance Criteria
 

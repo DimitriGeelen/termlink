@@ -50,7 +50,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:46:27Z
-last_update: '2026-12-13T12:55:21Z'
+last_update: '2026-12-13T13:12:04Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -91,6 +91,24 @@ bvp_scores_proposed:
       for one inception (T-2423), so later sessions can find its thinking 
       trail.)
     rubric_sha: cd2bc95ac9a3
+  - ts: '2026-12-13T13:12:04Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 1
+      D3: 0
+      D4: 1
+      F-RECALL: 2
+    rationale: D1=1 (Fixes one instance of an audit finding; acceptance (2) 
+      mentions source fix but no class-level gate or test is defined.); D2=1 
+      (Clears one audit WARN so the audit report is cleaner; no silent-failure 
+      mode removed.); D3=0 (No human- or agent-facing surface changes stated.); 
+      D4=1 (Research artifact is first step of an inception on fleet deploy; 
+      investigation scored well below the build it might authorise.); F-RECALL=2
+      (Produces one durable research artifact in docs/reports/ for one 
+      inception; acceptance criteria are template placeholders, limiting 
+      credit.)
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:52Z'
     estimator: bvp-estimator-v1-heuristic
@@ -117,7 +135,7 @@ cost_estimate_proposed:
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): inception T-2423, "managed fleet deploy/upgrade story — kill the bespoke binary ritual" (T-2419 GAP-5), captured since 2026-07-19, recommendation DEFER with an empty rationale, revisit date 2026-09-25 long overdue. Its own context: deployment is the #1 incident source (68 of 271 learnings: stale binaries, deleted-exe hubs, detached processes; G-069/G-070), and every fleet upgrade is still a hand ritual. A research artifact here is not paperwork: it is the first step of the inception behind the largest single incident class, and it would let the overdue DEFER be decided on evidence.
 
 ## Acceptance Criteria
 

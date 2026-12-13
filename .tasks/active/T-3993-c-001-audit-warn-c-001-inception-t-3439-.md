@@ -50,7 +50,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:46:35Z
-last_update: '2026-12-13T12:55:51Z'
+last_update: '2026-12-13T13:12:39Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -90,6 +90,23 @@ bvp_scores_proposed:
       artifact for one inception so its thinking trail becomes durable and 
       findable; single-instance, not a retrieval improvement.)
     rubric_sha: cd2bc95ac9a3
+  - ts: '2026-12-13T13:12:39Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 1
+      D3: 0
+      D4: 0
+      F-RECALL: 1
+    rationale: D1=1 (Clears one audit finding instance; the C-001 check already 
+      exists, so no new class-level protection is added.); D2=1 (Removes one 
+      WARN from audit output, so the audit is slightly cleaner, but no 
+      silent-failure mode is removed.); D3=0 (No human- or agent-facing surface 
+      changes; acceptance criteria are unfilled placeholders.); D4=0 (No 
+      environment, path or provider assumption changes.); F-RECALL=1 (May add 
+      one research artifact or acknowledgement for a deferred inception; it is 
+      marginal reusable knowledge, and the Context argues against starting it.)
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:52Z'
     estimator: bvp-estimator-v1-heuristic
@@ -116,7 +133,7 @@ cost_estimate_proposed:
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): inception T-3439, a hub-routed PTY stream for remote sessions (055 cockpit request, 2026-10-13), captured, DEFER: shaping not started; data-plane routing through the hub, who may watch which session, and secrets in terminal contents are unexamined; no urgency because 055 uses SSH plus the remote pty stream (T-3833/T-3838 shipped since). An artifact would start a security-sensitive design for another project's convenience; no deadline.
 
 ## Acceptance Criteria
 

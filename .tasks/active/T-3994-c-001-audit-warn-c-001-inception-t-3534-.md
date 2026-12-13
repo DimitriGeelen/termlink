@@ -50,7 +50,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:46:36Z
-last_update: '2026-12-13T12:55:55Z'
+last_update: '2026-12-13T13:12:44Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -91,6 +91,23 @@ bvp_scores_proposed:
       produces one research artifact for inception T-3534 in docs/reports, 
       making that thinking trail findable.)
     rubric_sha: cd2bc95ac9a3
+  - ts: '2026-12-13T13:12:44Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 1
+      D3: 0
+      D4: 0
+      F-RECALL: 2
+    rationale: D1=1 (Clears one audit finding for T-3534; acceptance's 
+      source-fix clause is generic and adds no class-level check beyond existing
+      C-001.); D2=1 (Removes one standing audit WARN so the audit output is 
+      cleaner; no silent-failure mode removed.); D3=0 (No human- or agent-facing
+      surface changes.); D4=0 (No effect on environment, path or provider 
+      assumptions.); F-RECALL=2 (Produces a durable research artifact for one 
+      security inception (signed inject allowlist), retrievable by future 
+      sessions; acceptance criteria are placeholders.)
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:52Z'
     estimator: bvp-estimator-v1-heuristic
@@ -117,7 +134,7 @@ cost_estimate_proposed:
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): inception T-3534, signed inject and spawn-time allowlist (T-3493 part C: sender identity on inject RPCs, per-session allowlist, operator attach), captured, DEFER with an empty rationale; external reviewers' answers (signed RPC envelopes with nonce, T-1427 Ed25519 key) are the starting point. Inject into a running terminal is the most powerful act TermLink offers, and objective P-5 names "inject is signed (T-3493)" as done while the allowlist and per-session authorisation are not. An artifact would move a security control from shaping to decision.
 
 ## Acceptance Criteria
 

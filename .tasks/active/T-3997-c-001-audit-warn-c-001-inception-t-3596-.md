@@ -50,7 +50,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:46:40Z
-last_update: '2026-12-13T12:56:08Z'
+last_update: '2026-12-13T13:13:01Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -91,6 +91,22 @@ bvp_scores_proposed:
       inception's research trail durable in docs/reports/, so future sessions 
       can find T-3596's reasoning; a single artefact.)
     rubric_sha: cd2bc95ac9a3
+  - ts: '2026-12-13T13:13:01Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 1
+      D3: 0
+      D4: 0
+      F-RECALL: 2
+    rationale: D1=1 (Clears one audit finding for one inception; acceptance 
+      mentions fixing at source but no class-level gate or check is added.); 
+      D2=1 (Removes one WARN from audit output; no silent-failure mode changes 
+      structurally.); D3=0 (No human- or agent-facing surface changes.); D4=0 
+      (No effect on environment, path or provider assumptions.); F-RECALL=2 
+      (Produces one durable research artifact measuring TermLink capability 
+      against T-3596's asks, findable by future sessions.)
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:52Z'
     estimator: bvp-estimator-v1-heuristic
@@ -117,7 +133,7 @@ cost_estimate_proposed:
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): inception T-3596, host-wide worker admission, deadline reaping and a cheap heartbeat (proposal received 2026-10-27), captured, DEFER: what TermLink already has (spawn, supervisor sweep, presence heartbeat) is not yet measured against the three asks. Tonight's group-A finding that nothing feeds presence heartbeats (T-4081) bears directly on its third ask. An artifact measuring existing capability against the asks would be modest work.
 
 ## Acceptance Criteria
 

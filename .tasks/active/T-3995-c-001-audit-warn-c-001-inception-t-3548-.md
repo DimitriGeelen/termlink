@@ -50,7 +50,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:46:37Z
-last_update: '2026-12-13T12:55:59Z'
+last_update: '2026-12-13T13:12:49Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -91,6 +91,24 @@ bvp_scores_proposed:
       trail durable in docs/reports/, so future sessions can find T-3548's 
       reasoning.)
     rubric_sha: cd2bc95ac9a3
+  - ts: '2026-12-13T13:12:49Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 1
+      D3: 0
+      D4: 1
+      F-RECALL: 2
+    rationale: D1=1 (Clears one audit finding instance for T-3548; the source 
+      fix or acknowledgement guards only this instance, not the class.); D2=1 
+      (Removes one WARN from audit output; any cross-project tmux leak fix is 
+      only an option the artifact would weigh, not a delivered outcome.); D3=0 
+      (No human- or agent-facing surface changes; acceptance criteria are 
+      placeholders.); D4=1 (Research on per-session tmux environment isolation 
+      may inform later portability work; no environment assumption changes 
+      here.); F-RECALL=2 (Produces one durable research artifact in 
+      docs/reports/ that records the inception's reasoning for future sessions.)
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:52Z'
     estimator: bvp-estimator-v1-heuristic
@@ -117,7 +135,7 @@ cost_estimate_proposed:
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): inception T-3548, tmux environment leak (AEF T-4635): when the shared default tmux server dies, the next `termlink spawn` from another project starts a server whose PROJECT_ROOT/CONTEXT_DIR/TASKS_DIR leak into later sessions of other projects. Captured, DEFER, empty rationale; options named (dedicated socket, clean server env, explicit per-session env). A cross-project leak that can make one project's agent act in another's directory is a correctness and isolation defect; an artifact would choose between the options. (Tonight's T-2940 probe was itself refused for acting on the shared default server.)
 
 ## Acceptance Criteria
 

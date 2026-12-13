@@ -50,7 +50,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:46:41Z
-last_update: '2026-12-13T12:56:12Z'
+last_update: '2026-12-13T13:13:07Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -91,6 +91,23 @@ bvp_scores_proposed:
       durable as a research artifact in docs/reports/ that future sessions can 
       find.)
     rubric_sha: cd2bc95ac9a3
+  - ts: '2026-12-13T13:13:07Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 1
+      D3: 0
+      D4: 0
+      F-RECALL: 3
+    rationale: D1=1 (Fixes one instance of a known audit finding; source-fix 
+      clause is generic, no new class-level check or gate described.); D2=1 
+      (Clears one audit WARN for T-3928; no silent-failure mode removed beyond 
+      this single instance.); D3=0 (No human- or agent-facing surface changes; 
+      adds a report file only.); D4=0 (No effect on environment, path or 
+      provider assumptions.); F-RECALL=3 (Creates a durable research artifact 
+      consolidating three answers for inception T-3928, findable by the revisit 
+      and later sessions.)
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:52Z'
     estimator: bvp-estimator-v1-heuristic
@@ -117,7 +134,7 @@ cost_estimate_proposed:
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): inception T-3928, arc-011 forward-once: what happens to role mail when the project's main is unreachable. Created 2026-12-09, EXPLORING, revisit 2026-12-16 (three days). Three independent answers agree on hold-and-show and split on hand-over-on-a-bound versus an explicit lease take. It sits on the active arc and decides objective P-1's "delivered or loudly stuck" for role mail. An artifact consolidating the three answers is what the revisit needs; the nearest deadline of this group.
 
 ## Acceptance Criteria
 

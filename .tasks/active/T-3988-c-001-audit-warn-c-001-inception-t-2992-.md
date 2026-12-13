@@ -50,7 +50,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:46:29Z
-last_update: '2026-12-13T12:55:30Z'
+last_update: '2026-12-13T13:12:14Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -90,6 +90,22 @@ bvp_scores_proposed:
       (Adds a durable research artifact for one inception (T-2992) in 
       docs/reports, findable by future sessions.)
     rubric_sha: cd2bc95ac9a3
+  - ts: '2026-12-13T13:12:14Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 1
+      D3: 0
+      D4: 0
+      F-RECALL: 2
+    rationale: D1=1 (Clears one audit finding instance; acceptance asks source 
+      fix or acknowledgement but adds no class-level protection.); D2=1 (Removes
+      one WARN from audit output for T-2992; no silent-failure mode changes.); 
+      D3=0 (No human- or agent-facing surface changes.); D4=0 (No environment or
+      provider assumption changes.); F-RECALL=2 (Would record a research 
+      artifact for one deferred inception, making its rationale findable; single
+      local artifact.)
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:52Z'
     estimator: bvp-estimator-v1-heuristic
@@ -116,7 +132,7 @@ cost_estimate_proposed:
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): inception T-2992, coordinated split design of the large tools.rs and channel.rs, captured since 2026-09-19, DEFER. Its rationale: the behaviour-preservation net (MCP/CLI parity coverage, 9.2 percent) must be raised first (S-17) before a split can be judged safe; revisit when that ratchet moves. An artifact now would document a decision that is explicitly gated on another measure.
 
 ## Acceptance Criteria
 

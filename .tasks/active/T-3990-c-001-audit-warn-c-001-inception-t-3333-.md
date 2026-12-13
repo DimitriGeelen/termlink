@@ -50,7 +50,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:46:31Z
-last_update: '2026-12-13T12:55:38Z'
+last_update: '2026-12-13T13:12:23Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -91,6 +91,23 @@ bvp_scores_proposed:
       inception T-3333 in docs/reports/, making that thinking trail durable and 
       findable.)
     rubric_sha: cd2bc95ac9a3
+  - ts: '2026-12-13T13:12:23Z'
+    estimator: bvp-estimator-v2-judged
+    scores:
+      D1: 1
+      D2: 1
+      D3: 1
+      D4: 0
+      F-RECALL: 2
+    rationale: D1=1 (Fixes one audit finding instance; 'fixed at source' is 
+      generic, no class-level gate or test is specified.); D2=1 (Clears one WARN
+      from the audit output; incidental observability gain, no silent-failure 
+      mode removed.); D3=1 (Artifact helps the operator judge one deferred idea 
+      against T-3714; incidental, no framework friction removed.); D4=0 (No 
+      effect on environment, path or provider assumptions.); F-RECALL=2 (Adds 
+      one durable research artifact for inception T-3333, letting future 
+      sessions find its thinking trail; local, single artifact.)
+    rubric_sha: cd2bc95ac9a3
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:52Z'
     estimator: bvp-estimator-v1-heuristic
@@ -117,7 +134,7 @@ cost_estimate_proposed:
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): inception T-3333, the operator's idea of 2026-10-03 for a hub steward agent per hub that owns communication telemetry, surfaces urgent alarms and escalates stalls, captured, DEFER with an empty rationale. It overlaps directly with today's operational-effectiveness work (T-3714: telemetry from the running process; the host reader of step 3) and with the comms audit arc. An artifact would let the operator see whether T-3714 step 3 already answers the steward idea or needs it.
 
 ## Acceptance Criteria
 
