@@ -557,6 +557,71 @@ if [ "${#HANDBACKS_T3800[@]}" -gt 0 ]; then
 fi
 
 # ---------------------------------------------------------------------------
+# ACTION 2d — declare the GO build links on CLOSED building tasks (T-3944)
+#
+# The audit flags a GO inception until some task names it on a related_tasks: line
+# (go-scope-unpropagated, criterion 4). docs/reports/T-3944-go-build-links.md section A
+# lists, per inception, the task that by its own name or body builds that GO. The five
+# still open were linked in the session; these 50 are closed records, which the agent
+# may not edit (closed-record gate T-4285), so the operator applies them by running this.
+# Each entry is "BUILDER|INCEPTION". The ONLY change is adding INCEPTION to the builder's
+# one related_tasks: line ([] -> [INC]; [a, b] -> [a, b, INC], quoting kept). Idempotent:
+# a builder that already names INCEPTION is a skip. Verified on disk per entry; any other
+# related_tasks: shape is FAILED, never guessed. Remove the list once the log shows rc=0.
+# RUNME_TEST_GO_LINKS is a FIXTURE seam; when SET (even empty) it replaces the real list.
+# ---------------------------------------------------------------------------
+GO_LINKS=(
+    "T-3908|T-3903" "T-3147|T-3144" "T-2915|T-2828" "T-2703|T-2702" "T-2699|T-2698"
+    "T-2695|T-2694" "T-2691|T-2690" "T-2684|T-2683" "T-2480|T-2477" "T-2420|T-2419"
+    "T-2384|T-2380" "T-1636|T-1635" "T-973|T-972"   "T-3897|T-3896" "T-3176|T-3170"
+    "T-2679|T-2678" "T-2479|T-2476" "T-2432|T-2430" "T-2426|T-2425" "T-2394|T-2393"
+    "T-2349|T-2348" "T-2230|T-2229" "T-2103|T-2089" "T-1832|T-1830" "T-1255|T-1253"
+    "T-1102|T-1101" "T-1131|T-1071" "T-1134|T-1070" "T-1026|T-1025" "T-986|T-984"
+    "T-981|T-980"   "T-987|T-959"   "T-987|T-942"   "T-989|T-951"   "T-988|T-946"
+    "T-964|T-690"   "T-535|T-534"   "T-961|T-292"   "T-288|T-287"   "T-285|T-283"
+    "T-234|T-232"   "T-210|T-207"   "T-211|T-206"   "T-150|T-149"   "T-080|T-066"
+    "T-014|T-013"   "T-077|T-008"   "T-022|T-007"   "T-015|T-006"   "T-016|T-005"
+    "T-016|T-004"   "T-018|T-003"
+)
+if [ -n "${RUNME_TEST_GO_LINKS+x}" ]; then
+    GO_LINKS=()
+    [ -n "$RUNME_TEST_GO_LINKS" ] && read -r -a GO_LINKS <<< "$RUNME_TEST_GO_LINKS"
+fi
+
+go_link() {  # <BUILDER> <INCEPTION>
+    local b="$1" inc="$2" f line new tmp
+    f=$(ls "$TASKS_DIR"/completed/"$b"-*.md "$TASKS_DIR"/active/"$b"-*.md 2>/dev/null | head -1)
+    [ -n "$f" ] || { say "  FAILED  $b: no task file in completed/ or active/"; FAILED=$((FAILED+1)); return; }
+    [ "$(grep -c '^related_tasks:' "$f")" = 1 ] || { say "  FAILED  $b: not exactly one related_tasks: line"; FAILED=$((FAILED+1)); return; }
+    line=$(grep -m1 '^related_tasks:' "$f")
+    if printf '%s\n' "$line" | grep -Eq "(^|[^0-9-])${inc}([^0-9]|\$)"; then
+        say "  skip    $b already names $inc"; SKIPPED=$((SKIPPED+1)); return
+    fi
+    case "$line" in
+        'related_tasks: []') new="related_tasks: [$inc]" ;;
+        'related_tasks: ["'*'"]') new="${line%]}, \"$inc\"]" ;;
+        'related_tasks: ['*']') new="${line%]}, $inc]" ;;
+        *) say "  FAILED  $b: related_tasks: shape not understood ($line); nothing changed"; FAILED=$((FAILED+1)); return ;;
+    esac
+    if [ "$DRY_RUN" = "1" ]; then
+        say "  [DRY]   would link $b -> $inc ($new)"; DONE=$((DONE+1)); return
+    fi
+    tmp="$f.t3944.$$"
+    awk -v old="$line" -v new="$new" 'done!=1 && $0==old {print new; done=1; next} {print}' "$f" > "$tmp" \
+        && chmod --reference="$f" "$tmp" 2>/dev/null; mv "$tmp" "$f"
+    if [ "$(grep -m1 '^related_tasks:' "$f")" = "$new" ]; then
+        say "  OK      linked and verified: $b related_tasks names $inc"; DONE=$((DONE+1))
+    else
+        say "  FAILED  $b: related_tasks: does not read '$new' after the write"; FAILED=$((FAILED+1))
+    fi
+}
+
+if [ "${#GO_LINKS[@]}" -gt 0 ]; then
+    head2 "2d. Declare ${#GO_LINKS[@]} GO build links on closed building tasks (T-3944; docs/reports/T-3944-go-build-links.md section A)"
+    for pair in "${GO_LINKS[@]}"; do go_link "${pair%%|*}" "${pair##*|}"; done
+fi
+
+# ---------------------------------------------------------------------------
 # ACTION 3 — inception decisions the operator has ALREADY made (T-3285)
 #
 # One "T-ID|verdict|rationale" per entry (verdict: go | no-go | defer). An entry

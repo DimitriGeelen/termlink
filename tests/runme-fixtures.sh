@@ -321,6 +321,8 @@ export RUNME_TEST_FINISH_DECIDED=""   # T-3909: action 3b is off unless a case s
 # T-3592 action 2b: hand-backs go through their own seam (SET replaces the real list).
 # Default = empty, so ordinary cases run no hand-back and never touch a real task.
 export RUNME_TEST_HANDBACKS=""
+# T-3944 action 2d: GO build links go through their own seam; default empty (never the real list).
+export RUNME_TEST_GO_LINKS=""
 # T-3287: the termlink install action must NEVER build or touch ~/.cargo/bin in a
 # fixture. A fake "built" binary that accepts --no-create (exit 3, writes nothing),
 # and an "old" one that rejects it, as installed binaries would.
@@ -1633,6 +1635,34 @@ if [ "$rc" = "0" ] && echo "$out" | grep_all "skip    T-9800 already owner: agen
     ok "T-3800 handback (2c): second run skips (idempotent)"
 else bad "T-3800 handback idempotent" "rc=$rc: $out"; fi
 rm -f "$TMP/tasks/active/T-9800-fixture.md"
+# T-3944 action 2d: GO build links on closed building tasks (scratch tasks only).
+printf -- '---\nid: T-9901\nrelated_tasks: []\nstatus: work-completed\n---\nbody related_tasks: [] stays\n' > "$TMP/tasks/completed/T-9901-fixture.md"
+printf -- '---\nid: T-9902\nrelated_tasks: ["T-1804", "T-1818"]\n---\n' > "$TMP/tasks/completed/T-9902-fixture.md"
+printf -- '---\nid: T-9903\nrelated_tasks:\n  - T-1\n---\n' > "$TMP/tasks/completed/T-9903-fixture.md"
+GL="T-9901|T-9951 T-9901|T-9952 T-9902|T-9961"
+out=$(RUNME_TEST_GO_LINKS="$GL" run --dry-run); rc=$?
+if [ "$rc" = "0" ] && echo "$out" | grep_all "would link T-9901 -> T-9951" && grep -qx 'related_tasks: \[\]' "$TMP/tasks/completed/T-9901-fixture.md"; then
+    ok "go links (2d): --dry-run names the link and changes nothing"
+else bad "go links dry-run" "rc=$rc: $out"; fi
+out=$(RUNME_TEST_GO_LINKS="$GL" run); rc=$?
+if [ "$rc" = "0" ] && echo "$out" | grep_all "OK      linked and verified: T-9901 related_tasks names T-9952" \
+   && grep -qx 'related_tasks: \[T-9951, T-9952\]' "$TMP/tasks/completed/T-9901-fixture.md" \
+   && grep -qx 'body related_tasks: \[\] stays' "$TMP/tasks/completed/T-9901-fixture.md" \
+   && grep -qx 'related_tasks: \["T-1804", "T-1818", "T-9961"\]' "$TMP/tasks/completed/T-9902-fixture.md"; then
+    ok "go links (2d): [] and a quoted list both gain the inception; nothing else in the file changes"
+else bad "go links run" "rc=$rc: $out $(cat "$TMP/tasks/completed/T-9901-fixture.md")"; fi
+out=$(RUNME_TEST_GO_LINKS="$GL" run); rc=$?
+if [ "$rc" = "0" ] && echo "$out" | grep_all "skip    T-9901 already names T-9951" && echo "$out" | grep_all "skip    T-9902 already names T-9961" \
+   && grep -qx 'related_tasks: \[T-9951, T-9952\]' "$TMP/tasks/completed/T-9901-fixture.md"; then
+    ok "go links (2d): second run skips every link (idempotent)"
+else bad "go links idempotent" "rc=$rc: $out"; fi
+out=$(RUNME_TEST_GO_LINKS="T-9901|T-995 T-9903|T-9971 T-9904|T-9981" run); rc=$?
+if [ "$rc" = "1" ] && echo "$out" | grep_all "OK      linked and verified: T-9901 related_tasks names T-995" \
+   && echo "$out" | grep_all "FAILED  T-9903: related_tasks: shape not understood" && echo "$out" | grep_all "FAILED  T-9904: no task file" \
+   && grep -qx '  - T-1' "$TMP/tasks/completed/T-9903-fixture.md"; then
+    ok "go links (2d): T-995 is not mistaken for T-9951; a block list and a missing task are FAILED, never guessed"
+else bad "go links failures" "rc=$rc: $out"; fi
+rm -f "$TMP/tasks/completed/T-990"[1-3]"-fixture.md"
 hub_state 500 "/old/termlink (deleted)"
 out=$(FAKE_HUB_RESTART_MODE=rotate run); rc=$?
 if [ "$rc" = "1" ] && echo "$out" | grep_all "hub.secret-CHANGED"; then

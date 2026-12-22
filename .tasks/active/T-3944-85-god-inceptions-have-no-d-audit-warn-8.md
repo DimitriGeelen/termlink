@@ -52,7 +52,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:45:32Z
-last_update: 2026-12-22T12:24:22Z
+last_update: 2026-12-22T13:26:14Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -420,6 +420,12 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 -->
 
 ## Decisions
+
+### 2026-12-22 — how the 52 closed-record links are applied (operator)
+- **Asked:** A (Tier-2 closed-record edits by the agent), B (leave flagged), C (ask AEF to accept an appended note), D (recent ones only).
+- **Operator, verbatim:** "can we do is s a runem script ?"
+- **Chose:** the operator applies the links himself through runme action 2d (`runme.sh`, T-3944): one `related_tasks:` line per closed building task from report section A, nothing else, verified on disk. No agent bypass of the closed-record gate.
+- **Why:** the operator running the script is the authorisation; the agent never edits a closed record.
 
 <!-- Record decisions ONLY when choosing between alternatives.
      Skip for tasks with no meaningful choices.
