@@ -52,7 +52,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:45:53Z
-last_update: '2026-12-22T13:50:03Z'
+last_update: 2026-12-22T13:50:35Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -449,3 +449,9 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 ### 2026-12-22T13:50:01Z — status-update [task-update-agent]
 - **Change:** status: captured → started-work
 - **Change:** horizon: later → now (auto-sync)
+
+### 2026-12-22 — progress [agent]
+- Closed: T-3687 (verification 3/3; the self-deferral gate wrongly treated its two completed plan units as stranded, sentence reworded to the facts) and T-3781 (5/5; Evolution entry written from its own Decisions). Each close its own commit.
+- Open criteria added: T-3704 (slice B T-3819), T-212 (tap repo still empty per `gh api`, while its Human "brew install tested" box is ticked: raised with the operator, ticks untouched).
+- Upstream: the self-deferral false positive filed by AEF as **T-5827** (msg 89df06b8): a completed target that mentions the deferring task will count as discharged.
+- T-3010 revisit (due 2026-12-18) measured: the hub RPC and invocation logs keep only ~11 h (0 artifact calls, 0 file sends), so no 90-day count exists; `artifact.put` is the >64 KB path of `file send`. Put to the operator (options A-D).
