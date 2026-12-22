@@ -12,7 +12,7 @@ owner: agent
 horizon: later
 tags: [homebrew]
 components: []
-related_tasks: []
+related_tasks: [T-208]  # T-3944 (2026-12-13): "Build task from T-208 inception (GO)"
 created: 2026-03-21T15:43:22Z
 last_update: '2026-12-12T18:52:44Z'
 date_finished:

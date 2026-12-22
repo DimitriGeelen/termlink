@@ -15,10 +15,10 @@ description: >
   where the check supports acknowledgement, so it cannot return silently. Verification
   is the re-run, not the fixer's word. Findings table: .context/audits/arc-008-2026-12-12-findings.json.
 
-status: captured
+status: started-work
 workflow_type: build
 owner: agent
-horizon: later
+horizon: now
 tags: [arc:arc-008, finding:85-go'd-inception(s)-have-no-d]
 components: []
 related_tasks: []
@@ -52,7 +52,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:45:32Z
-last_update: '2026-12-13T13:21:01Z'
+last_update: 2026-12-22T12:24:22Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -94,6 +94,17 @@ bvp_scores_proposed:
       sessions find whether a GO was built without rediscovery; data fix, not 
       retrieval layer.)
     rubric_sha: cd2bc95ac9a3
+  - ts: '2026-12-22T12:23:03Z'
+    estimator: bvp-estimator-v1-heuristic
+    scores:
+      D1: 0
+      D2: 4
+      D3: 0
+      D4: 0
+      F-RECALL: 2
+    rationale: D1=0 (no-signal); D2=4 (body:fw-audit-or-doctor); D3=0 
+      (no-signal); D4=0 (no-signal); F-RECALL=2 (body:lightly-promoted)
+    rubric_sha: e4a00f38e801
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:51Z'
     estimator: bvp-estimator-v1-heuristic
@@ -122,12 +133,19 @@ cost_estimate_proposed:
 
 Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): 85 inceptions with a GO decision have no declared build link, so whether each GO was ever built is unknown; 2 (T-2540, T-002) are not even mentioned by a later task. Still present in cycle 3. The fix is per inception: find the building task and declare `unlocks_inception_decision`, or record that it was never built. It is traceability over decisions the operator already made; the two unmentioned ones are where an unbuilt GO is most likely.
 
+**Background / trigger:** arc-008 audit finding F-C1-005: 85 completed GO inceptions with no declared build link (`.context/audits/go-scope-unpropagated/LATEST.md`).
+**Problem / hypothesis:** the audit cannot tell built from unbuilt GOs because nobody declared the link. Triage 2026-12-13 (evidence read from each inception's Decision and its followers): 57 have a task that by its own name or body builds the GO; 28 have none here (GO over a NO-GO/DEFER recommendation, delivered upstream, absorbed learnings, never built, or an empty Decision).
+**Goal:** declare `unlocks_inception_decision` on the building task for the 57, and put the 28 to the operator with what would resolve each.
+**Expected outcome:** the finding drops from 85 to the 28 that need a ruling or a build; per-inception table in `docs/reports/T-3944-go-build-links.md`.
+
 ## Acceptance Criteria
 
 ### Agent
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
-- [ ] [First criterion]
-- [ ] [Second criterion]
+- [ ] `docs/reports/T-3944-go-build-links.md` classifies all 85 with the evidence rule (a link only where the task itself says it builds the GO)
+- [ ] The 55 building tasks for the 57 built inceptions carry `unlocks_inception_decision:` naming them (one edit each, Edit tool)
+- [ ] The 28 without a local build are listed for the operator with what would resolve each; none is linked
+- [ ] Verification is the next arc-008 cycle's audit re-run: the count is 28 or lower and every remaining id is in section B
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -428,3 +446,7 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-3944-85-god-inceptions-have-no-d-audit-warn-8.md
 - **Context:** Initial task creation
+
+### 2026-12-22T12:23:01Z — status-update [task-update-agent]
+- **Change:** status: captured → started-work
+- **Change:** horizon: later → now (auto-sync)

@@ -10,7 +10,7 @@ owner: agent
 horizon: now
 tags: []
 components: []
-related_tasks: []
+related_tasks: [T-1906]  # T-3944 (2026-12-13): "T-1906 primary fix"
 created: 2026-06-01T10:11:25Z
 last_update: '2026-09-27T21:34:04Z'
 date_finished:
