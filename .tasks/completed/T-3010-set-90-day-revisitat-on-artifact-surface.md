@@ -6,12 +6,12 @@ description: >
   revisit_at + revisit_evidence_needed per T-1451 so G-053 resurfaces it. Evidence:
   docs/reports/VALUE-REVIEW-repo-2026-09-19-consolidated.md C-29.
 
-status: started-work
+status: work-completed
 workflow_type: build
 owner: agent
-horizon: now
+horizon: null
 tags: [value-review, arc:arc-009]
-components: []
+components: [scripts/archive-governance-artifacts.sh]
 related_tasks: []
 # arc_id:                         # T-1849: optional — slug (e.g. "arc-grooming") OR arc-NNN (e.g. "arc-005")
 #                                 # When set, must resolve to .context/arcs/<id>.yaml; PreToolUse hook
@@ -24,8 +24,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-09-19T22:32:15Z
-last_update: 2026-09-27T22:40:50Z
-date_finished:
+last_update: 2026-12-22T14:06:59Z
+date_finished: 2026-12-22T14:06:59Z
 revisit_at: 2026-12-18          # 90 days after the C-29 measurement date (2026-09-19)
 revisit_evidence_needed: "Re-measure termlink artifact.get/put call volume (hub logs
   / termlink_channel_cv_keys or equivalent telemetry). If still ~zero after 90+ days
@@ -98,6 +98,11 @@ silently defeating the reminder it exists to carry. It is expected to sit dorman
 in `active/` until 2026-12-18, at which point the daily G-053 scan will surface it
 (`.context/working/.revisits-due.txt`) for whoever is on session then to re-measure
 call volume and decide.
+
+**Background / trigger:** value-review finding C-29 (2026-09-19): `artifact.get`/`put` fully wired but zero calls in 34.2 days; the review asked for a 90-day look before any verdict.
+**Problem / hypothesis:** the artifact surface might be dead weight, or might be used too rarely to show in a short sample.
+**Goal:** carry the 90-day reminder, then decide from evidence whether to keep or remove the surface.
+**Expected outcome:** a recorded keep-or-remove decision. Outcome 2026-12-22: keep (operator ruling A); `artifact.put` is the large-file path of `file send`; usage counters filed as T-4088.
 
 ## Acceptance Criteria
 
@@ -246,6 +251,11 @@ python3 -c "import yaml,re; body=open('.tasks/active/T-3010-set-90-day-revisitat
      (logged Tier-2). Non-arc tasks may leave this empty.
 -->
 
+### 2026-12-22 — the revisit could not be answered by a call count
+- **What changed:** at filing the plan was to re-measure `artifact.*` call volume after 90 days. At the revisit the hub's audit logs held only ~11 h (they rotate at ~32-100 MB), so the count asked for does not exist; and the code shows `artifact.put` is the >64 KB path of `file send`, so the surface is a dependency, not an idle feature.
+- **Plan impact:** the "zero calls -> delete" rule does not apply to a dependency of a live verb; decided on the code dependency instead (operator ruling A).
+- **Triggered:** T-4088 (usage counters that survive log rotation).
+
 ## Recommendation
 
 <!-- T-2945: same shape as inception.md's block — the gate that reads it
@@ -276,6 +286,13 @@ python3 -c "import yaml,re; body=open('.tasks/active/T-3010-set-90-day-revisitat
 -->
 
 ## Decisions
+
+### 2026-12-22 — revisit outcome: keep the artifact surface (operator ruling A)
+- **Measured (T-3960, 2026-12-22):** the hub's `rpc-audit.jsonl` and `invocation-audit.jsonl` rotate within ~11 h; in that window 0 `artifact.*` calls and 0 `file send` runs, so no 90-day count exists. In code, `artifact.put` is the path for every `file send` payload over 64 KB (`crates/termlink-session/src/artifact.rs`, used by CLI `file send`, `remote`, MCP `termlink_file_send`).
+- **Chose:** A — close with no change; the surface is part of file transfer, not a deletion candidate whatever its call count.
+- **Operator, verbatim:** "A" (after asking "what is 3010 ?" and the explanation).
+- **Also:** usage counters that survive rotation filed as T-4088, so the next usage question can be answered from the running process.
+- **Rejected:** B (another 90 days: the code dependency already answers it), C (deletion would break large file sends), D (close without the counters: the measurement gap would remain).
 
 ### 2026-09-25 — Where the revisit reminder lives, and whether to close this task
 - **Chose:** Set `revisit_at`/`revisit_evidence_needed` directly on T-3010's own
@@ -313,3 +330,16 @@ python3 -c "import yaml,re; body=open('.tasks/active/T-3010-set-90-day-revisitat
 ### 2026-09-25T05:51:51Z — status-update [task-update-agent]
 - **Change:** status: captured → started-work
 - **Change:** horizon: later → now (auto-sync)
+
+### 2026-12-22T14:06:59Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-98408c5c
+- **Timestamp:** 2026-12-22T14:07:02Z
+- **Catalogue:** v1.3-seed
+- **Overall:** PASS
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** none
