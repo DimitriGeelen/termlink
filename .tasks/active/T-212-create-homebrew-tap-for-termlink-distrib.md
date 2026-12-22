@@ -82,6 +82,7 @@ Build task from T-208 inception (GO). Homebrew tap enables `brew install termlin
 - [x] Formula includes SHA256 verification of downloaded binaries
 - [x] README documents `brew install` usage (homebrew/README.md)
 - [x] SHA256 update script for releases (scripts/update-homebrew-sha.sh)
+- [ ] The tap repo `DimitriGeelen/homebrew-termlink` actually serves `Formula/termlink.rb` from a real release (checked 2026-12-22 by T-3960: `gh api repos/DimitriGeelen/homebrew-termlink/contents` answers "This repository is empty"; waits for the next release, operator ruling E2, post-release check T-3754)
 
 ### Human
 - [x] [RUBBER-STAMP] Create GitHub repo `DimitriGeelen/homebrew-termlink`

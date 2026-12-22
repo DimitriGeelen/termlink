@@ -13,10 +13,10 @@ description: >
   cannot return silently. Verification is the re-run, not the fixer's word. Findings
   table: .context/audits/arc-008-2026-12-12-findings.json.
 
-status: captured
+status: started-work
 workflow_type: build
 owner: agent
-horizon: later
+horizon: now
 tags: [arc:arc-008, finding:6-active-task(s)-have-every-ag]
 components: []
 related_tasks: []
@@ -52,7 +52,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:45:53Z
-last_update: '2026-12-13T13:21:46Z'
+last_update: '2026-12-22T13:50:03Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -93,6 +93,17 @@ bvp_scores_proposed:
       or provider assumptions.); F-RECALL=1 (Closing tasks through the gate may 
       produce episodic summaries, but no retrieval improvement is described.)
     rubric_sha: cd2bc95ac9a3
+  - ts: '2026-12-22T13:50:03Z'
+    estimator: bvp-estimator-v1-heuristic
+    scores:
+      D1: 4
+      D2: 4
+      D3: 0
+      D4: 0
+      F-RECALL: 0
+    rationale: D1=4 (body:structural-gate); D2=4 (body:fw-audit-or-doctor); D3=0
+      (no-signal); D4=0 (no-signal); F-RECALL=0 (no-signal)
+    rubric_sha: e4a00f38e801
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:51Z'
     estimator: bvp-estimator-v1-heuristic
@@ -121,12 +132,19 @@ cost_estimate_proposed:
 
 Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): 6 active tasks (T-2026, T-212, T-3010, T-3687, T-3704, T-3781) have every Agent criterion ticked and no Human criterion outstanding, yet stay started-work; 2 have an empty Verification block. Still present in cycle 3. Each is a close candidate to spot-check (`fw task verify`) and close through the gate; T-2026 is also the D13 limbo inception (T-4039). Closing them shrinks the started-work count (83 others) that hides real in-flight work.
 
+**Background / trigger:** arc-008 audit finding F-C1-021: 6 active tasks have every Agent criterion ticked and no Human criterion open, but stay started-work.
+**Problem / hypothesis:** checked one by one 2026-12-22: two were done and never closed (T-3687, T-3781); two are open on purpose but their records say nothing is left (T-3704 waits for slice B T-3819; T-212 waits for a release, operator ruling E2); T-3010's revisit came due 2026-12-18 and needs a ruling; T-2026 is the D13 limbo inception owned by T-4039.
+**Goal:** close what is done through the gate; make each deliberately open task say what it waits for with an open criterion; put T-3010's revisit to the operator.
+**Expected outcome:** the finding no longer lists T-3687, T-3781, T-3704, T-212; T-3010 and T-2026 have a recorded path.
+
 ## Acceptance Criteria
 
 ### Agent
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
-- [ ] [First criterion]
-- [ ] [Second criterion]
+- [ ] T-3687 and T-3781 closed through the completion gate (verification passed), each close its own commit
+- [ ] T-3704 and T-212 each carry an open Agent criterion naming what they wait for (T-3819 closed; a real release in the tap)
+- [ ] T-3010's revisit measured from live data and put to the operator; T-2026 left to T-4039
+- [ ] Verification is the next arc-008 cycle's audit re-run: the finding no longer names T-3687, T-3781, T-3704, T-212
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -427,3 +445,7 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-3960-6-active-tasks-have-every-ag-audit-warn-.md
 - **Context:** Initial task creation
+
+### 2026-12-22T13:50:01Z — status-update [task-update-agent]
+- **Change:** status: captured → started-work
+- **Change:** horizon: later → now (auto-sync)
