@@ -52,7 +52,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:45:53Z
-last_update: 2026-12-22T13:50:35Z
+last_update: 2026-12-22T13:55:01Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -141,9 +141,9 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 
 ### Agent
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
-- [ ] T-3687 and T-3781 closed through the completion gate (verification passed), each close its own commit
-- [ ] T-3704 and T-212 each carry an open Agent criterion naming what they wait for (T-3819 closed; a real release in the tap)
-- [ ] T-3010's revisit measured from live data and put to the operator; T-2026 left to T-4039
+- [x] T-3687 and T-3781 closed through the completion gate (verification passed), each close its own commit
+- [x] T-3704 and T-212 each carry an open Agent criterion naming what they wait for (T-3819 closed; a real release in the tap)
+- [x] T-3010's revisit measured from live data and put to the operator; T-2026 left to T-4039 (operator ruling A 2026-12-22: T-3010 closed, keep; T-4088 filed)
 - [ ] Verification is the next arc-008 cycle's audit re-run: the finding no longer names T-3687, T-3781, T-3704, T-212
 
 ### Human
