@@ -10,7 +10,7 @@ owner: human
 horizon: null
 tags: []
 components: []
-related_tasks: []
+related_tasks: [T-1025]
 created: 2026-04-13T13:08:20Z
 last_update: 2026-04-23T19:17:04Z
 date_finished: 2026-04-13T13:11:24Z

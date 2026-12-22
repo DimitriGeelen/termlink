@@ -10,7 +10,7 @@ owner: agent
 horizon: null
 tags: []
 components: []
-related_tasks: []
+related_tasks: [T-149]
 created: 2026-03-16T05:43:05Z
 last_update: 2026-03-16T06:33:08Z
 date_finished: 2026-03-16T06:33:08Z

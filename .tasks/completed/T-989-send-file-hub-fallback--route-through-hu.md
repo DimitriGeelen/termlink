@@ -10,7 +10,7 @@ owner: agent
 horizon: null
 tags: []
 components: [crates/termlink-cli/src/commands/file.rs]
-related_tasks: []
+related_tasks: [T-951]
 created: 2026-04-12T21:59:27Z
 last_update: 2026-04-12T22:04:23Z
 date_finished: 2026-04-12T22:04:23Z

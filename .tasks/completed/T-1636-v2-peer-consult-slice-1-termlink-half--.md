@@ -10,7 +10,7 @@ owner: agent
 horizon: null
 tags: ["arc:peer-consult", "cross-repo", "termlink-hub"]
 components: [crates/termlink-hub/src/aggregator.rs, crates/termlink-hub/src/channel.rs, crates/termlink-hub/src/router.rs, crates/termlink-protocol/src/events.rs]
-related_tasks: ["T-1804", "T-1818"]
+related_tasks: ["T-1804", "T-1818", "T-1635"]
 created: 2026-05-13T22:00:00Z
 last_update: 2026-05-15T23:31:46Z
 date_finished: 2026-05-15T23:31:46Z

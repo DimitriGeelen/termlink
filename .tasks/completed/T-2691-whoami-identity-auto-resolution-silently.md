@@ -13,7 +13,7 @@ owner: agent
 horizon: null
 tags: []
 components: [crates/termlink-cli/src/commands/metadata.rs, crates/termlink-mcp/src/tools.rs, scripts/canary-status.sh, scripts/check-alloc-sink-clamps.sh, scripts/check-busy-spin.sh, scripts/check-charter-drift-freshness.sh, scripts/check-charter-sentence-drift.sh, scripts/check-cron-install-drift.sh, scripts/check-dead-letter-freshness.sh, scripts/check-drain-sink-caps.sh, scripts/check-fleet-binary-freshness.sh, scripts/check-fleet-capability-freshness.sh, scripts/check-fleet-doorbell-mail-health.sh, scripts/check-forever-archival-freshness.sh, scripts/check-framework-pickup-freshness.sh, scripts/check-frozen-husk-freshness.sh, scripts/check-mirror-freshness.sh, scripts/check-platform-lock.sh, scripts/check-preflight-doc-set-drift.sh, scripts/check-session-control-freshness.sh, scripts/check-silent-exit.sh, scripts/check-stale-waker-code-freshness.sh, scripts/check-stuck-claims-freshness.sh, scripts/check-task-finalization-freshness.sh, scripts/check-topic-growth-freshness.sh, scripts/check-unconfirmed-delivery-freshness.sh, scripts/check-waker-liveness-freshness.sh, scripts/substrate-preflight.sh, tests/pickup-canary-selffilter-fixtures.sh, tests/platform-lock-check-fixtures.sh]
-related_tasks: []
+related_tasks: [T-2690]
 # arc_id:                         # T-1849: optional — slug (e.g. "arc-grooming") OR arc-NNN (e.g. "arc-005")
 #                                 # When set, must resolve to .context/arcs/<id>.yaml; PreToolUse hook
 #                                 # (check-arc-id) blocks save under agent control if it doesn't resolve.

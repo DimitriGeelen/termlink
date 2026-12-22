@@ -10,7 +10,7 @@ owner: human
 horizon: null
 tags: [install, ux, T-1070, distribution]
 components: [install.sh]
-related_tasks: []
+related_tasks: [T-1070]
 created: 2026-04-18T23:02:15Z
 last_update: 2026-04-23T19:26:45Z
 date_finished: 2026-04-19T13:54:45Z

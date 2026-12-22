@@ -10,7 +10,7 @@ owner: human
 horizon: null
 tags: []
 components: [crates/termlink-cli/src/cli.rs, crates/termlink-cli/src/commands/remote.rs, crates/termlink-cli/src/main.rs, crates/termlink-cli/tests/cli_integration.rs, crates/termlink-mcp/src/tools.rs]
-related_tasks: []
+related_tasks: [T-1101]
 created: 2026-04-17T08:42:26Z
 last_update: 2026-04-23T19:17:44Z
 date_finished: 2026-04-17T09:02:39Z

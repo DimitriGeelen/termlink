@@ -10,7 +10,7 @@ owner: agent
 horizon: null
 tags: []
 components: [crates/termlink-hub/src/inbox.rs, crates/termlink-hub/src/lib.rs, crates/termlink-hub/src/router.rs, crates/termlink-hub/src/supervisor.rs]
-related_tasks: []
+related_tasks: [T-946]
 created: 2026-04-12T21:30:08Z
 last_update: 2026-04-12T21:56:28Z
 date_finished: 2026-04-12T21:56:28Z

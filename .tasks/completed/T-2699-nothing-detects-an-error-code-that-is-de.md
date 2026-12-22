@@ -13,7 +13,7 @@ owner: agent
 horizon: null
 tags: []
 components: [crates/termlink-hub/src/artifact.rs, crates/termlink-hub/src/server.rs, crates/termlink-protocol/src/control.rs, crates/termlink-session/src/auth.rs, crates/termlink-session/src/server.rs, scripts/check-error-code-emission.sh, tests/error-code-emission-fixtures.sh]
-related_tasks: []
+related_tasks: [T-2698]
 # arc_id:                         # T-1849: optional — slug (e.g. "arc-grooming") OR arc-NNN (e.g. "arc-005")
 #                                 # When set, must resolve to .context/arcs/<id>.yaml; PreToolUse hook
 #                                 # (check-arc-id) blocks save under agent control if it doesn't resolve.

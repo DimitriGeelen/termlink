@@ -17,7 +17,7 @@ owner: agent
 horizon: null
 tags: []
 components: [crates/termlink-cli/src/commands/agent.rs, crates/termlink-mcp/src/tools.rs, crates/termlink-mcp/tests/mcp_integration.rs, crates/termlink-session/src/fleet_presence.rs]
-related_tasks: []
+related_tasks: [T-3903]
 # write_set:                      # T-3512: optional — globs (relative to PROJECT_ROOT)
 #                                 # naming the files this task intends to write. Declared
 #                                 # at CAPTURE, unlike components: which the framework

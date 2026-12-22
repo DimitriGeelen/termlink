@@ -12,7 +12,7 @@ owner: agent
 horizon: null
 tags: []
 components: [scripts/check-alloc-sink-clamps.sh, scripts/check-busy-spin.sh, scripts/check-charter-sentence-drift.sh, scripts/check-drain-sink-caps.sh, scripts/check-env-var-docs.sh, scripts/check-error-code-docs.sh, scripts/check-preflight-doc-set-drift.sh, scripts/check-silent-exit.sh, scripts/run-guard-layer.sh, tests/guard-layer-runner-fixtures.sh]
-related_tasks: []
+related_tasks: [T-2683]
 # arc_id:                         # T-1849: optional — slug (e.g. "arc-grooming") OR arc-NNN (e.g. "arc-005")
 #                                 # When set, must resolve to .context/arcs/<id>.yaml; PreToolUse hook
 #                                 # (check-arc-id) blocks save under agent control if it doesn't resolve.
