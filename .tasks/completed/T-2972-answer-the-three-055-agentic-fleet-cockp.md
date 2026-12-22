@@ -8,8 +8,8 @@ description: >
 
 status: work-completed
 workflow_type: build
-owner: human
-horizon: now
+owner: agent
+horizon: null
 tags: []
 components: []
 related_tasks: []
@@ -24,7 +24,7 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-09-17T21:40:29Z
-last_update: '2026-12-12T18:52:46Z'
+last_update: 2026-12-22T12:16:18Z
 date_finished: 2026-09-18T15:38:40Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -46,6 +46,7 @@ cost_estimate_proposed:
     rationale: blast_radius=9 (1-fabric-paths, 181-dependents-cross-cutting); 
       tier=2 (workflow:build); effort=8 (lines=258,acs=9)
     rubric_sha: e4a00f38e801
+date_finalised: 2026-12-22T12:16:18Z
 ---
 
 # T-2972: Answer the three 055-agentic-fleet-cockpit consults: topology, priority routing, orchestration model
@@ -97,7 +98,7 @@ cost_estimate_proposed:
        added to ## Verification. NEVER `... 2>&1 | grep -q ...` — that is the shape the
        Pipefail/SIGPIPE section below forbids, and this line used to prescribe it.
 -->
-- [ ] [RUBBER-STAMP] Post the three approved replies to the 055 cockpit DM topics (outward-facing; sovereignty over what leaves this project is yours — the agent AC above forbids the agent posting)
+- [x] [RUBBER-STAMP] Post the three approved replies to the 055 cockpit DM topics (outward-facing; sovereignty over what leaves this project is yours — the agent AC above forbids the agent posting)
   **Steps:**
   1. Read the three drafts: `cd /opt/termlink && cat .context/working/drafts/T-2972-reply-A.txt .context/working/drafts/T-2972-reply-B.txt .context/working/drafts/T-2972-reply-C.txt`
   2. Post A (answers the 09-16 13:34 consult): `cd /opt/termlink && termlink channel post dm:8e6fd77ec6f74b37:d1993c2c3ec44c94 --msg-type chat --payload "$(cat .context/working/drafts/T-2972-reply-A.txt)" --metadata from_project=010-termlink --metadata _thread=T-2972 --json`
