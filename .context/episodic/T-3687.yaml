@@ -1,0 +1,133 @@
+# ============================================================================
+# EPISODIC MEMORY - T-3687: arc-011 B-27: activity meter (S1 PTY input counters, S2 turn events and transcript growth, S3 sent/handed-over), conversation signal, status activity
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-22T13:46:19Z
+# ============================================================================
+
+task_id: T-3687
+task_name: "arc-011 B-27: activity meter (S1 PTY input counters, S2 turn events and transcript growth, S3 sent/handed-over), conversation signal, status activity"
+workflow_type: build
+enrichment_status: complete  # AC checked + decisions recorded
+
+# Timeline
+created: 2026-11-11T21:46:09Z
+completed: 2026-12-22T13:45:56Z
+duration_days: 41
+updates_count: 3
+first_commit: 2026-11-11T22:46:56+01:00
+last_commit: 2026-11-12T20:37:04+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  B-27 activity meter build task; T-3426: operator ruling A (build PH-2 now, design continues). B-27 S1 — per-source PTY input counters (client/client_auto/notify/inject) and session.input_activity RPC (notify scope, AL-2). B-27 sidecar activity meter — adapter/2 intake (AL-1), S1/S2/S3 meter (AL-3), conversation signal (AL-4), status activity. agent ACs ticked with evidence, deviations D-1..D-8, verification, evolution. meter test scratch in CARGO_TARGET_TMPDIR, not <cwd>/target in the source tree (read-only on node1). CR-B27.1 (F-3) S2 moves only on turn events and READY state changes. CR-B27.2 (F-4) origin counter check for every human origin of a PTY session. CR-B27.3 (F-22) the tick's S1 reads run in parallel under one deadline. CR-B27.4 (F-26) restart rule for the lost last_prompt. CR-B27.6 (F-28) S2 unknown when the transcript cannot be read and no report is fresh. CR-B27.5 (F-27) test documenting the current at_ms READY ordering (open). CR-B27.4 (F-26) api test expects operator for a session with no prompt this epoch. record CR-B27.1..6 in Decisions (F-27 ordering left open). note F-26/F-27 build is behind 06 v0.3 (persisted last_prompt, CR-6.24 ordering) as open follow-ups. record F-26 (T-3692) and F-27 (T-3693) follow-ups done
+
+# Key outcomes
+outcomes:
+  - 'AL-1..AL-4 implemented as specified in 06 (adapter report intake, PTY input counters per source, the S1/S2/S3 meter, the conversation signal), with the deviations from the pseudo-code listed in this task'
+  - 'Status exposes `activity` per session (last activity per source, conversation signal) as in 04 6.14'
+  - 'Hermetic tests for each signal with a negative control (removing the code turns the test red), per the evidence spec''s B-27 specs (05)'
+  - 'No behaviour change for sessions and projects that do not report the new fields (NID): defaults keep today''s behaviour'
+  - '`cargo test` for the touched crates passes; full workspace suite has no new failure'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  # No challenges detected in commit messages
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  - decision: '2026-11-12 — Items F-26 and F-27 done (P-1 T-3692, P-2 T-3693)'
+  - decision: '2026-11-12 — plan G-0'
+    chose: 'reuse as proposed in plan 08 v0.3 section 7.2 (approved by the operator 2026-11-12, ruling A with PD-3, recorded in T-3357): this task stays open for its own criteria; F-26 persist `last_prompt` (plan unit P-1, T-3692, revises D-4) and F-27 READY order on `(boot_id, mono_ns)` (plan unit P-2, T-3693) were built as their own plan units, each citing this task. This task is not itself a plan unit. (2026-12-22, T-3960: T-3692 and T-3693 are both built and closed; nothing of this task''s work is outstanding.)'
+    rationale: 'the follow-ups are separate deliverables that B-16 (P-7) depends on.'
+    alternatives_rejected: ['folding the follow-ups into this task (it would stay open across ruling A''s sequence).']
+  - decision: '2026-11-11 — Deviations from 06 AL-1..AL-4 (the brief asks each to be listed with its reason)'
+  - decision: '2026-11-12 — Step 7 change requests CR-B27.1..CR-B27.6 (07-review 6.7; operator approved step 7, 2026-11-12)'
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.context/episodic/T-3355.yaml'
+  - '.tasks/active/T-3426-arc-011-ph-2-planning-architecture--buil.md'
+  - '.tasks/active/T-3687-arc-011-b-27-activity-meter-s1-pty-input.md'
+  - 'crates/termlink-protocol/src/control.rs'
+  - 'crates/termlink-session/src/auth.rs'
+  - 'crates/termlink-session/src/data_server.rs'
+  - 'crates/termlink-session/src/handler.rs'
+  - 'crates/termlink-session/src/input_meter.rs'
+  - 'crates/termlink-session/src/lib.rs'
+  - 'crates/termlink-session/src/pty.rs'
+  - 'crates/termlink-session/src/server.rs'
+  - 'crates/termlink-sidecar/src/api.rs'
+  - 'crates/termlink-sidecar/src/daemon.rs'
+  - 'crates/termlink-sidecar/src/deliver.rs'
+  - 'crates/termlink-sidecar/src/lib.rs'
+  - 'crates/termlink-sidecar/src/meter.rs'
+  - 'crates/termlink-sidecar/tests/api_tests.rs'
+  - 'crates/termlink-sidecar/tests/deliver_tests.rs'
+  - 'crates/termlink-sidecar/tests/meter_session_rpc.rs'
+  - 'crates/termlink-sidecar/tests/meter_tests.rs'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-11-11T22:46:56'
+    action: 'T-3687: B-27 activity meter build task; T-3426: operator ruling A (build PH-2 now, design continues)'
+  - time: '2026-11-11T22:56:47'
+    action: 'T-3687: B-27 S1 — per-source PTY input counters (client/client_auto/notify/inject) and session.input_activity RPC (notify scope, AL-2)'
+  - time: '2026-11-11T23:13:55'
+    action: 'T-3687: B-27 sidecar activity meter — adapter/2 intake (AL-1), S1/S2/S3 meter (AL-3), conversation signal (AL-4), status activity'
+  - time: '2026-11-11T23:22:46'
+    action: 'T-3687: agent ACs ticked with evidence, deviations D-1..D-8, verification, evolution'
+  - time: '2026-11-12T01:53:22'
+    action: 'T-3687: meter test scratch in CARGO_TARGET_TMPDIR, not <cwd>/target in the source tree (read-only on node1)'
+  - time: '2026-11-12T12:45:50'
+    action: 'T-3687: CR-B27.1 (F-3) S2 moves only on turn events and READY state changes'
+  - time: '2026-11-12T12:46:27'
+    action: 'T-3687: CR-B27.2 (F-4) origin counter check for every human origin of a PTY session'
+  - time: '2026-11-12T12:47:23'
+    action: 'T-3687: CR-B27.3 (F-22) the tick''s S1 reads run in parallel under one deadline'
+  - time: '2026-11-12T12:48:06'
+    action: 'T-3687: CR-B27.4 (F-26) restart rule for the lost last_prompt'
+  - time: '2026-11-12T12:48:42'
+    action: 'T-3687: CR-B27.6 (F-28) S2 unknown when the transcript cannot be read and no report is fresh'
+  - time: '2026-11-12T12:49:58'
+    action: 'T-3687: CR-B27.5 (F-27) test documenting the current at_ms READY ordering (open)'
+  - time: '2026-11-12T12:51:38'
+    action: 'T-3687: CR-B27.4 (F-26) api test expects operator for a session with no prompt this epoch'
+  - time: '2026-11-12T13:03:20'
+    action: 'T-3687: record CR-B27.1..6 in Decisions (F-27 ordering left open)'
+  - time: '2026-11-12T13:03:58'
+    action: 'T-3687: note F-26/F-27 build is behind 06 v0.3 (persisted last_prompt, CR-6.24 ordering) as open follow-ups'
+  - time: '2026-11-12T20:37:04'
+    action: 'T-3687: record F-26 (T-3692) and F-27 (T-3693) follow-ups done'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 15 commit(s), 58559 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: [arc:arc-011]
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 58559
+  commits: 16
+  files_changed: 22
+  lines_added: 3216
+  lines_removed: 83
+  footprint_refreshed_at: '2026-12-22T13:46:28Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-3687-arc-011-b-27-activity-meter-s1-pty-input.md
+generated_by: context-agent-hybrid

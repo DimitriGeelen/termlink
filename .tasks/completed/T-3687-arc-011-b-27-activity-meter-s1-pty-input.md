@@ -7,12 +7,12 @@ description: >
   06 AL-1..AL-4). Operator 2026-11-11 ruled A: build now in parallel with steps 7/8.
   B-16 doorbell depends on it.
 
-status: started-work
+status: work-completed
 workflow_type: build
 owner: agent
-horizon: now
+horizon: null
 tags: [arc:arc-011]
-components: []
+components: [crates/termlink-protocol/src/control.rs, crates/termlink-session/src/auth.rs, crates/termlink-session/src/data_server.rs, crates/termlink-session/src/handler.rs, crates/termlink-session/src/input_meter.rs, crates/termlink-session/src/lib.rs, crates/termlink-session/src/pty.rs, crates/termlink-session/src/server.rs, crates/termlink-sidecar/src/api.rs, crates/termlink-sidecar/src/daemon.rs, crates/termlink-sidecar/src/deliver.rs, crates/termlink-sidecar/src/lib.rs, crates/termlink-sidecar/src/meter.rs, crates/termlink-sidecar/tests/api_tests.rs, crates/termlink-sidecar/tests/deliver_tests.rs, crates/termlink-sidecar/tests/meter_session_rpc.rs, crates/termlink-sidecar/tests/meter_tests.rs]
 related_tasks: [T-3357, T-3692, T-3693]
 # write_set:                      # T-3512: optional — globs (relative to PROJECT_ROOT)
 #                                 # naming the files this task intends to write. Declared
@@ -41,8 +41,8 @@ related_tasks: [T-3357, T-3692, T-3693]
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-11-11T21:46:09Z
-last_update: '2026-12-12T18:52:48Z'
-date_finished:
+last_update: 2026-12-22T13:45:56Z
+date_finished: 2026-12-22T13:45:56Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -401,7 +401,7 @@ TMPDIR=/var/tmp cargo test -p termlink-sidecar --test api_tests --test deliver_t
 - This task stays open for its own criteria.
 
 ### 2026-11-12 — plan G-0
-- **Chose:** reuse as proposed in plan 08 v0.3 section 7.2 (approved by the operator 2026-11-12, ruling A with PD-3, recorded in T-3357): this task stays open for its own criteria; its two follow-ups are new tasks that cite it, F-26 persist `last_prompt` = plan unit P-1 (T-3692, revises D-4) and F-27 READY order on `(boot_id, mono_ns)` = plan unit P-2 (T-3693). This task is not itself a plan unit.
+- **Chose:** reuse as proposed in plan 08 v0.3 section 7.2 (approved by the operator 2026-11-12, ruling A with PD-3, recorded in T-3357): this task stays open for its own criteria; F-26 persist `last_prompt` (plan unit P-1, T-3692, revises D-4) and F-27 READY order on `(boot_id, mono_ns)` (plan unit P-2, T-3693) were built as their own plan units, each citing this task. This task is not itself a plan unit. (2026-12-22, T-3960: T-3692 and T-3693 are both built and closed; nothing of this task's work is outstanding.)
 - **Why:** the follow-ups are separate deliverables that B-16 (P-7) depends on.
 - **Rejected:** folding the follow-ups into this task (it would stay open across ruling A's sequence).
 
@@ -453,3 +453,16 @@ TMPDIR=/var/tmp cargo test -p termlink-sidecar --test api_tests --test deliver_t
 
 ### 2026-11-11T21:46:38Z — status-update [task-update-agent]
 - **Change:** status: captured → started-work
+
+### 2026-12-22T13:45:56Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-3d8c9877
+- **Timestamp:** 2026-12-22T13:46:10Z
+- **Catalogue:** v1.3-seed
+- **Overall:** PASS
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** none
