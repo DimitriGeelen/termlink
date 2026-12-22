@@ -9,12 +9,12 @@ description: >
   user's claim token instead of the local runtime dir; never fall back to root; refuse
   when no claim token is provisioned.
 
-status: started-work
+status: work-completed
 workflow_type: build
 owner: agent
-horizon: now
+horizon: null
 tags: [arc:arc-011, security]
-components: []
+components: [crates/termlink-cli/src/commands/dispatch.rs, crates/termlink-cli/src/commands/hub_link.rs, crates/termlink-cli/src/commands/hub_register.rs, crates/termlink-cli/src/commands/mod.rs, crates/termlink-cli/src/commands/session.rs, crates/termlink-cli/src/main.rs, crates/termlink-cli/tests/t3781_hub_link.rs, crates/termlink-session/src/server.rs, runme.sh, scripts/hub-link-provision.sh, tests/runme-fixtures.sh]
 related_tasks: [T-3759]
 # write_set:                      # T-3512: optional — globs (relative to PROJECT_ROOT)
 #                                 # naming the files this task intends to write. Declared
@@ -43,8 +43,8 @@ related_tasks: [T-3759]
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-11-13T17:55:21Z
-last_update: '2026-12-12T18:52:50Z'
-date_finished:
+last_update: 2026-12-22T13:47:48Z
+date_finished: 2026-12-22T13:47:48Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -395,6 +395,11 @@ bash -n scripts/hub-link-provision.sh && bash -n runme.sh
      (logged Tier-2). Non-arc tasks may leave this empty.
 -->
 
+### 2026-11-14 — the non-root route belongs in termlink, not in the vendored fw
+- **What changed:** at filing the expected fix was in `fw termlink dispatch`; building it showed that `fw` only runs `termlink spawn --shell` plus a local `pty inject`, so once `register` links to the hub for a user with a hub link (and ignores a `TERMLINK_RUNTIME_DIR` it cannot write), every caller works unchanged.
+- **Plan impact:** no vendored change and no AEF release needed; the 7-day capability (operator ruling A, 2026-11-13) is renewed by the existing re-mint, so no new expiry mechanism either.
+- **Triggered:** the runme provisioning step for the non-root user's link (recorded in this task's Decisions); nothing further filed. Written 2026-12-22 under T-3960 from this task's own Decisions, when the completion gate asked for it.
+
 ## Recommendation
 
 <!-- T-2945: same shape as inception.md's block — the gate that reads it
@@ -510,3 +515,16 @@ bash -n scripts/hub-link-provision.sh && bash -n runme.sh
 
 ### 2026-11-25T09:31:56Z — status-update [task-update-agent]
 - **Change:** related_tasks: +T-3759
+
+### 2026-12-22T13:47:48Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-cf118bc6
+- **Timestamp:** 2026-12-22T13:48:30Z
+- **Catalogue:** v1.3-seed
+- **Overall:** PASS
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** none

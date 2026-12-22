@@ -1,0 +1,121 @@
+# ============================================================================
+# EPISODIC MEMORY - T-3781: Non-root dispatch: termlink dispatch / fw termlink dispatch use register --hub for a non-root caller (T-3760 follow-up)
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-22T13:48:42Z
+# ============================================================================
+
+task_id: T-3781
+task_name: "Non-root dispatch: termlink dispatch / fw termlink dispatch use register --hub for a non-root caller (T-3760 follow-up)"
+workflow_type: build
+enrichment_status: complete  # AC checked + decisions recorded
+
+# Timeline
+created: 2026-11-13T17:55:21Z
+completed: 2026-12-22T13:47:48Z
+duration_days: 39
+updates_count: 5
+first_commit: 2026-11-13T22:13:27+01:00
+last_commit: 2026-11-14T10:18:05+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  operator ruling A — registration capability expires after 7 days, renewed weekly. non-root dispatch over the user's hub link — register (also --shell) and dispatch link to the hub over TCP; runtime-dir rule; runme 22e + weekly renewal. runme fixtures for 22e green (356/0); register --hub regression test; ACs evidenced. live on .107 (runme 22e OK on the real hub); fw dispatch confirmation asked of 1409
+
+# Key outcomes
+outcomes:
+  - 'Hub-link resolution: env first, then the two default files; one file without the other is an error that'
+  - 'Runtime-dir rule: a non-root caller with a hub link and an unwritable `TERMLINK_RUNTIME_DIR` resolves to'
+  - 'Hub-side name: local name kept when the claim permits it, else `<prefix><name>`; a result the claim still'
+  - '`termlink register` (plain and `--shell`) with a hub link serves TCP with token auth, registers on the hub'
+  - '`termlink dispatch` in linked mode registers N workers on the hub and collects their results from the'
+  - 'Live smoke on .107 as `dimitri-mint-dev`: `termlink spawn --shell` + `pty inject` + the record visible in'
+  - 'runme action provisions `dimitri-mint-dev`''s link (token 0600 owned by the user, addr file), idempotent and'
+  - '`cargo test -p termlink` (cli crate) and `cargo clippy --workspace -- -D warnings` clean; mutants of the'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  - description: 'runme fixtures for 22e green (356/0); register --hub regression test; ACs evidenced'
+    source: git-mined
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  - decision: '2026-11-13 — expiry of the non-root registration capability (operator ruling, from T-3760)'
+    chose: 'A — 7 days (the existing token ceiling), renewed weekly by the existing re-mint mechanism (as for the dimitri-mint-dev token, T-3756).'
+    rationale: 'the capability can only register the user''s own prefixed workers and forward nothing above observe; 7 days adds little risk and needs no new mechanism.'
+    alternatives_rejected: ['B 24 h (daily re-mint, a missed renewal fails sooner); C 30 days (raise the hub ceiling for all tokens). - Operator words in chat: "A". Provisioning the 1409 user''s token becomes a runme action in this task.']
+  - decision: '2026-11-14 — where the non-root route lives (agent, within ruling A)'
+    chose: 'inside `termlink` itself: `register` (also `--shell`) links to the hub when the user has a hub link, and a non-root caller with a link ignores a `TERMLINK_RUNTIME_DIR` it cannot write. `fw termlink dispatch` (vendored) needs no change: it runs `termlink spawn --shell` + a local `pty inject`, which now just work.'
+    rationale: 'a vendored change would be lost at the next re-vendor (G-062) and would need AEF''s release; the rule in termlink covers every caller (fw, MCP, scripts).'
+    alternatives_rejected: ['a separate `--hub` flag on spawn/dispatch (fw strips unknown env and passes no such flag); editing AEF''s `_tl_resolve_runtime_dir` (upstream, slower, still leaves other callers broken).']
+  - decision: '2026-11-14 — the link is two files, plus an env override'
+    chose: '`~/.termlink/hub-register.token` + `~/.termlink/hub-register.addr`; env `TERMLINK_HUB_REGISTER_TOKEN_FILE` + `TERMLINK_HUB_REGISTER_ADDR` override (both or neither).'
+    rationale: '`fw` spawns through an `env -i` allow-list (lib/spawn-env.sh), so env alone would not reach a worker; HOME does. Half a link is an error that names the missing file, never a silent fallback.'
+  - decision: '2026-11-14 — hub-side name gets the claim''s prefix'
+    chose: 'a linked session keeps its local name and registers on the hub as that name, or `<prefix><name>` when the claim does not permit it. `register --hub` (T-3760) stays strict.'
+    rationale: 'callers such as fw name their workers without knowing the claim; refusing would break every fw dispatch. The prefix still binds every hub name to the user, so no impersonation is possible.'
+  - decision: '2026-11-14 — a linked session''s own user keeps full access on the Unix socket'
+    chose: 'the TCP side needs a token secret (token-only); a new `run_accept_loop_tcp_token_only` keeps same-UID Unix connections at Execute (peer credentials already prove the user). `--token-secret` still restricts local connections as before.'
+    rationale: 'with the secret, local connections fell to Observe, so the user''s own `pty inject` and `exec` (what fw dispatch uses) would fail. Found by reading `server.rs:335` before testing; the integration test pins it (`exec` as the user succeeds).'
+  - decision: '2026-11-14 — dispatch collects from the workers'' own sockets in linked mode'
+    chose: 'when linked, `termlink dispatch` polls each worker''s own Unix socket (same user) for its result.'
+    rationale: 'the hub''s `event.collect` resolves targets with `manager::find_session` on its own disk (`router.rs:572`), so it never sees a TCP-registered worker. Forwarding through the hub is T-3782''s scope.'
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.context/cron/fleet-token-remint.crontab'
+  - '.tasks/active/T-3781-non-root-dispatch-termlink-dispatch--fw-.md'
+  - 'crates/termlink-cli/src/commands/dispatch.rs'
+  - 'crates/termlink-cli/src/commands/hub_link.rs'
+  - 'crates/termlink-cli/src/commands/hub_register.rs'
+  - 'crates/termlink-cli/src/commands/mod.rs'
+  - 'crates/termlink-cli/src/commands/session.rs'
+  - 'crates/termlink-cli/src/main.rs'
+  - 'crates/termlink-cli/tests/t3781_hub_link.rs'
+  - 'crates/termlink-session/src/server.rs'
+  - 'runme.sh'
+  - 'scripts/hub-link-provision.sh'
+  - 'tests/runme-fixtures.sh'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-11-13T22:13:27'
+    action: 'T-3781: operator ruling A — registration capability expires after 7 days, renewed weekly'
+  - time: '2026-11-14T00:34:43'
+    action: 'T-3781: non-root dispatch over the user''s hub link — register (also --shell) and dispatch link to the hub over TCP; runtime-dir rule; runme 22e + weekly renewal'
+  - time: '2026-11-14T01:34:30'
+    action: 'T-3781: runme fixtures for 22e green (356/0); register --hub regression test; ACs evidenced'
+  - time: '2026-11-14T10:18:05'
+    action: 'T-3781: live on .107 (runme 22e OK on the real hub); fw dispatch confirmation asked of 1409'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 4 commit(s), 55912 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: [arc:arc-011, security]
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 55912
+  commits: 5
+  files_changed: 15
+  lines_added: 1601
+  lines_removed: 328
+  footprint_refreshed_at: '2026-12-22T13:48:51Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-3781-non-root-dispatch-termlink-dispatch--fw-.md
+generated_by: context-agent-hybrid
