@@ -52,7 +52,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:45:32Z
-last_update: 2026-12-22T14:14:51Z
+last_update: 2026-12-23T21:33:02Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -142,10 +142,10 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 
 ### Agent
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
-- [ ] `docs/reports/T-3944-go-build-links.md` classifies all 85 with the evidence rule (a link only where the task itself says it builds the GO)
-- [ ] The 55 building tasks for the 57 built inceptions carry `unlocks_inception_decision:` naming them (one edit each, Edit tool)
-- [ ] The 28 without a local build are listed for the operator with what would resolve each; none is linked
-- [ ] Verification is the next arc-008 cycle's audit re-run: the count is 28 or lower and every remaining id is in section B
+- [x] `docs/reports/T-3944-go-build-links.md` classifies all 85 with the evidence rule (a link only where the task itself says it builds the GO) (section A 57, section B 28)
+- [x] The building tasks for the 57 built inceptions declare the link. Amended 2026-12-23 from "carry `unlocks_inception_decision:` (one edit each, Edit tool)": that form was refused, since it needs decision ids the old inceptions lack and 50 of the builders are closed records (report section C). Done instead as a `related_tasks:` line, which the audit counts: 5 open builders by Edit on 2026-12-13, and the 52 closed ones by the operator's runme action 2d (run 20261222T141409Z, 52/52 OK, commit cfc0f8f41; report section D)
+- [x] The 28 without a local build are listed for the operator with what would resolve each; none is linked (section B; cycle 4 flags exactly these 28)
+- [x] Verification is the next arc-008 cycle's audit re-run: the count is 28 or lower and every remaining id is in section B (cycle 4, 2026-12-23 20:45Z: "28 GO'd inception(s) have NO declared build link"; all 28 ids found in section B, none missing)
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -350,6 +350,9 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 # Origin: T-1849/T-1730/T-1731 each added a legitimate hook without refreshing
 # the baseline — FAIL sat for multiple sessions until T-1886 cleaned up.
 
+grep -q '^## A. Built' docs/reports/T-3944-go-build-links.md && grep -q '^## B. No local build' docs/reports/T-3944-go-build-links.md && grep -q '^## D. How the 52 were applied' docs/reports/T-3944-go-build-links.md
+test -s .tasks/active/T-4091-28-god-inceptions-with-no-local-build-t-.md
+
 ## RCA
 
 <!-- REQUIRED for bug-class tasks (workflow_type=build with bug-tag, OR title matches
@@ -389,6 +392,16 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
      section exists but is empty/template-only. Use --skip-evolution to bypass
      (logged Tier-2). Non-arc tasks may leave this empty.
 -->
+
+### 2026-12-22 — the planned link form was the wrong one
+- **What changed:** `unlocks_inception_decision:` needs a decision id listed on the inception (T-1984 guard), and none of the 85 old inceptions has one. Most builders are also closed records. Both gates were right to refuse.
+- **Plan impact:** the link became a `related_tasks:` line, which the audit's criterion 4 counts. The operator applied the closed-record half himself through runme 2d.
+- **Triggered:** runme action 2d and its four fixture cases.
+
+### 2026-12-23 — what is left needs the operator, not more triage
+- **What changed:** cycle 4 shows 85 → 28, all of them section B. No further local evidence can turn any of them into a link.
+- **Plan impact:** this task's scope (classify and link) is done. The 28 rulings, made one at a time, are a separate deliverable.
+- **Triggered:** a new task for the 28 operator rulings (see Updates).
 
 ## Recommendation
 
@@ -447,6 +460,8 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
      legacy tasks lacking this section. -->
 
 ## Updates
+
+- 2026-12-23: cycle 4 shows 28, all section B. The 28 operator rulings are filed as T-4091 (owner human, horizon next); this task's classify-and-link scope is done.
 
 ### 2026-12-12T18:45:32Z — task-created [task-create-agent]
 - **Action:** Created task via task-create agent

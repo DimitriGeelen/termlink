@@ -121,3 +121,16 @@ record.
 The check accepts no acknowledgement, so the 28 in section B keep the finding open until each gets a build link
 or a re-decision. That is the judgement the check exists to force (`LATEST.md`: "Deciding which is which is the
 judgement this check exists to force").
+
+## D. How the 52 were applied, and the cycle-4 result (2026-12-23)
+
+The operator chose neither Tier-2 nor leaving them flagged: "can we do is s a runem script ?" (2026-12-22, recorded
+in T-3944 Decisions). Runme action 2d added the inception to the single `related_tasks:` line of each closed
+building task in section A. It was idempotent and verified by re-reading the line. Run
+`runme-20261222T141409Z-1789888`: 52/52 OK; the 50 changed task records were committed in cfc0f8f41. With the five
+open builders from section C, all 57 built inceptions now carry a declared link.
+
+Cycle-4 audit (2026-12-23 20:45Z, `.context/audits/2026-12-23-2155.yaml`): 28 flagged, 0 with no mention at all,
+13 mentioned by an open task, 15 mentioned only by closed tasks. Every one of the 28 is in section B (checked by id
+against `go-scope-unpropagated/LATEST.md`). None of section A is flagged. The 28 now wait on an operator ruling or
+a build, one inception at a time.
