@@ -1,0 +1,93 @@
+# ============================================================================
+# EPISODIC MEMORY - T-3960: 6-active-task(s)-have-every-ag (audit WARN): 6 active task(s) have every Agent AC ticked and no Human AC outst
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-23T21:11:15Z
+# ============================================================================
+
+task_id: T-3960
+task_name: "6-active-task(s)-have-every-ag (audit WARN): 6 active task(s) have every Agent AC ticked and no Human AC outst"
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-12-12T18:45:53Z
+completed: 2026-12-23T21:11:01Z
+duration_days: 11
+updates_count: 4
+first_commit: 2026-12-22T14:50:33+01:00
+last_commit: 2026-12-23T13:36:33+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  T-3704 and T-212 carry an open criterion for what they wait for (slice B T-3819; a real release in the still-empty tap repo). progress recorded; AEF T-5827 for the self-deferral false positive. criteria 1-3 met (T-3687, T-3781, T-3010 closed; T-3704, T-212 carry open criteria); the re-run remains. file the captured task T-4089 (pty stream --no-resize, 055 consult msg 844d315e, not started); also commits T-4087, the task the canary escalation filed for the firing fleet-doorbell-mail canary, and five last_update stamps
+
+# Key outcomes
+outcomes:
+  - 'T-3687 and T-3781 closed through the completion gate (verification passed), each close its own commit'
+  - 'T-3704 and T-212 each carry an open Agent criterion naming what they wait for (T-3819 closed; a real release in the tap)'
+  - 'T-3010''s revisit measured from live data and put to the operator; T-2026 left to T-4039 (operator ruling A 2026-12-22: T-3010 closed, keep; T-4088 filed)'
+  - 'Verification is the next arc-008 cycle''s audit re-run: the finding no longer names T-3687, T-3781, T-3704, T-212 (cycle 4, 2026-12-23 20:45Z: "2 active task(s) …"; `.context/audits/unclosed-satisfied/LATEST.md` lists only T-2026 and T-3694)'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  # No challenges detected in commit messages
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.tasks/active/T-212-create-homebrew-tap-for-termlink-distrib.md'
+  - '.tasks/active/T-3704-p-16-b-6-agent-key-card-and-post-time-si.md'
+  - '.tasks/active/T-3960-6-active-tasks-have-every-ag-audit-warn-.md'
+  - '.tasks/active/T-3961-uncommitted-changes-audit-warn-uncommitt.md'
+  - '.tasks/active/T-3996-c-001-audit-warn-c-001-inception-t-3553-.md'
+  - '.tasks/active/T-4040-d14-audit-warn-d14-empty-inception-recom.md'
+  - '.tasks/active/T-4087-canary-fleet-doorbell-mail-canary-is-fir.md'
+  - '.tasks/active/T-4088-usage-counters-that-survive-log-rotation.md'
+  - '.tasks/active/T-4089-termlink-pty-stream---no-resize-forward-.md'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-12-22T14:50:33'
+    action: 'T-3960: T-3704 and T-212 carry an open criterion for what they wait for (slice B T-3819; a real release in the still-empty tap repo)'
+  - time: '2026-12-22T14:55:00'
+    action: 'T-3960: progress recorded; AEF T-5827 for the self-deferral false positive'
+  - time: '2026-12-22T15:11:39'
+    action: 'T-3960: criteria 1-3 met (T-3687, T-3781, T-3010 closed; T-3704, T-212 carry open criteria); the re-run remains'
+  - time: '2026-12-23T13:36:33'
+    action: 'T-3960: file the captured task T-4089 (pty stream --no-resize, 055 consult msg 844d315e, not started); also commits T-4087, the task the canary escalation filed for the firing fleet-doorbell-mail canary, and five last_update stamps'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 4 commit(s), 15985 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: [arc:arc-008, finding:6-active-task(s)-have-every-ag]
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 15985
+  commits: 5
+  files_changed: 11
+  lines_added: 914
+  lines_removed: 20
+  footprint_refreshed_at: '2026-12-23T21:11:22Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-3960-6-active-tasks-have-every-ag-audit-warn-.md
+generated_by: context-agent-hybrid

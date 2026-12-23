@@ -13,10 +13,10 @@ description: >
   cannot return silently. Verification is the re-run, not the fixer's word. Findings
   table: .context/audits/arc-008-2026-12-12-findings.json.
 
-status: started-work
+status: work-completed
 workflow_type: build
 owner: agent
-horizon: now
+horizon: null
 tags: [arc:arc-008, finding:6-active-task(s)-have-every-ag]
 components: []
 related_tasks: []
@@ -52,8 +52,8 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:45:53Z
-last_update: 2026-12-23T12:36:33Z
-date_finished:
+last_update: 2026-12-23T21:11:01Z
+date_finished: 2026-12-23T21:11:01Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -144,7 +144,7 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 - [x] T-3687 and T-3781 closed through the completion gate (verification passed), each close its own commit
 - [x] T-3704 and T-212 each carry an open Agent criterion naming what they wait for (T-3819 closed; a real release in the tap)
 - [x] T-3010's revisit measured from live data and put to the operator; T-2026 left to T-4039 (operator ruling A 2026-12-22: T-3010 closed, keep; T-4088 filed)
-- [ ] Verification is the next arc-008 cycle's audit re-run: the finding no longer names T-3687, T-3781, T-3704, T-212
+- [x] Verification is the next arc-008 cycle's audit re-run: the finding no longer names T-3687, T-3781, T-3704, T-212 (cycle 4, 2026-12-23 20:45Z: "2 active task(s) …"; `.context/audits/unclosed-satisfied/LATEST.md` lists only T-2026 and T-3694)
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -349,6 +349,10 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 # Origin: T-1849/T-1730/T-1731 each added a legitimate hook without refreshing
 # the baseline — FAIL sat for multiple sessions until T-1886 cleaned up.
 
+test -s .tasks/completed/T-3687-*.md && test -s .tasks/completed/T-3781-*.md
+grep -q '^- \[ \]' .tasks/active/T-3704-*.md
+grep -q '^- \[ \]' .tasks/active/T-212-*.md
+
 ## RCA
 
 <!-- REQUIRED for bug-class tasks (workflow_type=build with bug-tag, OR title matches
@@ -388,6 +392,11 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
      section exists but is empty/template-only. Use --skip-evolution to bypass
      (logged Tier-2). Non-arc tasks may leave this empty.
 -->
+
+### 2026-12-23 — four of the six were cleared, and one new name appeared
+- **What changed:** cycle 4 lists two tasks. T-2026 was left to T-4039 on purpose. T-3694 (arc-011 P-4) is new to the list: its criteria were all ticked earlier in this session, after this task was filed.
+- **Plan impact:** this task's scope (the four named tasks) is done. T-3694 is judged on its own merits as a close candidate, not under this task.
+- **Triggered:** none.
 
 ## Recommendation
 
@@ -455,3 +464,21 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 - Open criteria added: T-3704 (slice B T-3819), T-212 (tap repo still empty per `gh api`, while its Human "brew install tested" box is ticked: raised with the operator, ticks untouched).
 - Upstream: the self-deferral false positive filed by AEF as **T-5827** (msg 89df06b8): a completed target that mentions the deferring task will count as discharged.
 - T-3010 revisit (due 2026-12-18) measured: the hub RPC and invocation logs keep only ~11 h (0 artifact calls, 0 file sends), so no 90-day count exists; `artifact.put` is the >64 KB path of `file send`. Put to the operator (options A-D).
+
+### 2026-12-23T21:11:01Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-a5e3a21b
+- **Timestamp:** 2026-12-23T21:11:03Z
+- **Catalogue:** v1.3-seed
+- **Overall:** CONCERN
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** 1
+
+**Verification-level findings:**
+
+  1. **write-set-underdeclared** (partial, heuristic) @ write_set: vs body cross-check
+     - evidence: `path='web/app.py' not in write_set=['.tasks/active/T-2026-*.md', '.tasks/active/T-212-*.md', '.tasks/active/T-3010-*.md', '.tasks/active/T-3687-*.md', '.tasks/active/T-3704-*.md', '.tasks/active/T-3781-*.md', '.tasks/completed/*.md', '.context/episodic/*.yaml']; context='web/app.py …) add a section headed "Visual Verification" (level-2 heading) after'`
