@@ -18,7 +18,7 @@ description: >
   not completed for N runs (why did nothing notice for three weeks?). One bug; the
   'nothing noticed' part is the G-019 question.
 
-status: started-work
+status: captured
 workflow_type: build
 owner: agent
 horizon: now
@@ -53,7 +53,7 @@ origin: {kind: "agent"}
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-10T13:17:25Z
-last_update: '2026-12-12T18:52:50Z'
+last_update: 2026-12-23T19:39:26Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -430,3 +430,7 @@ cost_estimate_proposed:
 
 ### 2026-12-10T13:21:17Z — status-update [task-update-agent]
 - **Change:** status: captured → started-work
+
+### 2026-12-23T19:39:26Z — status-update [task-update-agent]
+- **Change:** status: started-work → captured
+- **Reason:** T-4074 batch 3 (operator approved 2026-12-23): not in flight since 2026-12-10: the remaining step is whether to build a signal when push CI does not complete for N runs
