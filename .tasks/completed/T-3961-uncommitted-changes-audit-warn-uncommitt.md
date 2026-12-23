@@ -11,12 +11,12 @@ description: >
   cannot return silently. Verification is the re-run, not the fixer's word. Findings
   table: .context/audits/arc-008-2026-12-12-findings.json.
 
-status: started-work
+status: work-completed
 workflow_type: build
 owner: agent
-horizon: now
+horizon: null
 tags: [arc:arc-008, finding:uncommitted-changes]
-components: []
+components: [scripts/rail-post.sh]
 related_tasks: []
 origin: {kind: "agent", source: "arc-008-audit"}
 # write_set:                      # T-3512: optional — globs (relative to PROJECT_ROOT)
@@ -48,8 +48,8 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:45:54Z
-last_update: 2026-12-23T21:30:21Z
-date_finished:
+last_update: 2026-12-23T21:30:44Z
+date_finished: 2026-12-23T21:30:44Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -142,7 +142,7 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 - [x] `.context/secrets/` is ignored (`git check-ignore` confirms) and nothing under it is tracked
 - [x] `docs/reports/T-3961-uncommitted-triage.md` gives every one of the 142 paths a disposition with its reason
 - [x] The dispositions the operator approves are applied; durable records committed through the framework's commit path, untracking done with `git rm --cached` only (files stay on disk)
-- [ ] Verification is the next arc-008 cycle's audit re-run: the real-dirty count is reported and any remainder is named
+- [x] Verification is the next arc-008 cycle's audit re-run: the real-dirty count is reported and any remainder is named (cycle 4, `.context/audits/2026-12-23-2155.yaml`, 20:45Z: "3 real file(s) modified (535 session-state file(s) ignored)", down from 142 at filing. At the re-check 2026-12-23 ~22:30Z the audit's own filter gave the same three kinds: `.context/project/decisions.yaml` (auto-captured at the T-3694 close), `.context/handovers/S-2026-1223-2134.discard-manifest.yaml` (written by the PreCompact handover), and this task's own `last_update` stamp. The first two were committed in 6982bf22d, per ruling A)
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -347,6 +347,10 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 # Origin: T-1849/T-1730/T-1731 each added a legitimate hook without refreshing
 # the baseline — FAIL sat for multiple sessions until T-1886 cleaned up.
 
+git check-ignore -q .context/secrets/
+test -z "$(git ls-files .context/secrets/)"
+test -s docs/reports/T-3961-uncommitted-triage.md
+
 ## RCA
 
 <!-- REQUIRED for bug-class tasks (workflow_type=build with bug-tag, OR title matches
@@ -386,6 +390,11 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
      section exists but is empty/template-only. Use --skip-evolution to bypass
      (logged Tier-2). Non-arc tasks may leave this empty.
 -->
+
+### 2026-12-23 — the backlog is gone; ordinary churn remains
+- **What changed:** cycle 4 shows 3 real dirty paths, against 142 at filing. What remains is no longer a backlog. It is per-session churn: records the framework writes during a close or a handover (`decisions.yaml`, discard manifests, `last_update` stamps). Committing them belongs to the session that produced them, as in 6982bf22d.
+- **Plan impact:** the warning will come back for a few paths after any session that closes tasks and does not commit those records. That is a commit-cadence matter, not this triage.
+- **Triggered:** none.
 
 ## Recommendation
 
@@ -464,3 +473,26 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 - Q6 `.termlink-task` — ruling A ("Â"): untracked and ignored; focus.sh rewrites it on every focus change (58aaac5a3, naming T-3192 for the foreign-delete guard).
 - Result with the audit's own filter: **0 real dirty paths**. Remaining: criterion 4, the next cycle's re-run.
 - AEF filed the sidecar-ledger question as **T-5811** (msg 99c6d237): its own code comment (lib/sidecar/lifecycle.py, T-4231) calls the *.jsonl ledgers tracked audit records while nothing commits them; it will decide one way and align the receiver-written .gitignore, its root .gitignore and the comment. Until then our ignore entries are confirmed as the right call; AEF leans to ignore (they record peer traffic and can carry receiver addresses; committed copies would reach public mirrors).
+
+### 2026-12-23T21:30:44Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-e95a9f73
+- **Timestamp:** 2026-12-23T21:30:46Z
+- **Catalogue:** v1.3-seed
+- **Overall:** CONCERN
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** 2
+
+**Per-AC findings:**
+
+- **AC#4 (Agent)** — Verification is the next arc-008 cycle's audit re-run: the real-dirty count is reported and any remainder is named (cycle 4, `.context/audits/2026-12-23-2155.yaml`, 20:45Z: "3 real file(s) modified (5
+  - **AC-verify-mismatch** (narrow, heuristic) — `path=context/audits/2026-12-23-2155.yaml in: Verification is the next arc-008 cycle's audit re-run: the real-dirty count is reported and any remainder is named (cycle 4, `.context/audits/2026-12-`
+
+**Verification-level findings:**
+
+  1. **write-set-underdeclared** (partial, heuristic) @ write_set: vs body cross-check
+     - evidence: `path='web/app.py' not in write_set=['.context/**', '.gitignore']; context='web/app.py …) add a section headed "Visual Verification" (level-2 heading) after'`
