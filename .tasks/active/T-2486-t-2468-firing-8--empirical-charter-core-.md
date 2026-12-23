@@ -4,15 +4,15 @@ name: "T-2468 firing #8 — empirical charter-core health review"
 description: >
   Inception: T-2468 firing #8 — empirical charter-core health review
 
-status: started-work
+status: captured
 workflow_type: inception
 owner: human
-horizon: now
+horizon: later
 tags: []
 components: []
 related_tasks: []
 created: 2026-08-02T06:01:39Z
-last_update: '2026-08-20T15:21:21Z'
+last_update: 2026-12-23T22:05:43Z
 date_finished:
 revisit_at: 2026-11-01           # T-1451: DEFER — residual is the fsync-before-index durability half (T-2464)
 revisit_evidence_needed: "Human ADR decision on fsync-before-index in LogAppender::append
@@ -129,15 +129,15 @@ Time-boxed, empirical-first:
 
 ### Agent
 <!-- @auto-tick-on-decide -->
-- [ ] Problem statement validated
+- [x] Problem statement validated
 <!-- @auto-tick-on-decide -->
-- [ ] Assumptions tested
+- [x] Assumptions tested
 <!-- @auto-tick-on-decide -->
-- [ ] Recommendation written with rationale
+- [x] Recommendation written with rationale
 
 ### Human
 <!-- @auto-tick-on-decide -->
-- [ ] [REVIEW] Review exploration findings and approve go/no-go decision
+- [x] [REVIEW] Review exploration findings and approve go/no-go decision
   **Steps:**
   1. Run: `fw task review T-XXX` (opens Watchtower with recommendation, assumptions, research artifacts)
   2. Review the Agent Recommendation section and go/no-go criteria evaluation
@@ -216,7 +216,11 @@ deprecated-tool deletion (soak + GO). This inception is left for the human to fo
 
 ## Decision
 
-<!-- Filled at completion via: fw inception decide T-XXX go|no-go --rationale "..." -->
+**Decision**: DEFER
+
+**Rationale**: 8th firing of the recurring purpose-review mandate. After 13 canaries + 4 provers, the review verdict stands: subtract-and-deepen, do not add breadth. This firing runs the four affirmative charter-verb provers against the live substrate to establish empirical ground truth before choosing any build. DEFER until prover results direct a specific in-authority gap (or confirm saturation).
+
+**Date**: 2026-12-23T22:05:42Z
 
 ## Updates
 
@@ -225,3 +229,8 @@ deprecated-tool deletion (soak + GO). This inception is left for the human to fo
 
 ### 2026-08-02T06:02:06Z — status-update [task-update-agent]
 - **Change:** status: captured → started-work
+
+### 2026-12-23T22:05:42Z — inception-decision [inception-workflow]
+- **Action:** Recorded inception decision
+- **Decision:** DEFER
+- **Rationale:** 8th firing of the recurring purpose-review mandate. After 13 canaries + 4 provers, the review verdict stands: subtract-and-deepen, do not add breadth. This firing runs the four affirmative charter-verb provers against the live substrate to establish empirical ground truth before choosing any build. DEFER until prover results direct a specific in-authority gap (or confirm saturation).
