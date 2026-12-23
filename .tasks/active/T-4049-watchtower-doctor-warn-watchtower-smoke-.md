@@ -138,7 +138,7 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
 - [x] The four cards (`workflow-aef-audit-cron-ac-triage`, `-inception-flow-if-archive`, `-session-lifecycle-sl-review`, `-task-lifecycle-tl-human-review`) read `depends_on: []`; no card in `.fabric/components` has a null `depends_on`/`depended_by` (2026-12-23 scan: 0 null edge lists)
 - [x] `/fabric` and `/fabric/graph` answer HTTP 200 on the running Watchtower (2026-12-23, after the card fix; before: 500 with the TypeError at fabric.py:318)
-- [ ] The template's null handling (fabric.py:318 and siblings) reported to AEF with file:line; its id recorded here (reported 2026-12-23, msg a533d3f8; six reads at fabric.py:115, 176, 280, 281, 318, 368; id pending)
+- [x] The template's null handling (fabric.py:318 and siblings) reported to AEF with file:line; its id recorded here (reported 2026-12-23, msg a533d3f8; six reads at fabric.py:115, 176, 280, 281, 318, 368; **AEF T-5840**, msg c92213de: tolerate null edge lists at every read, drift/audit flag a null list as malformed)
 - [ ] Verification is the next arc-008 cycle's doctor re-run: the Watchtower smoke reports 0 failed endpoints
 
 ### Human
