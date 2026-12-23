@@ -14,7 +14,9 @@ related_tasks: []
 created: 2026-08-15T07:47:26Z
 last_update: 2026-12-23T22:14:47Z
 date_finished:
-# revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
+revisit_at: 2027-03-23           # T-1451: operator DEFER 2026-12-23 (Watchtower); date: operator "A" via T-4074
+revisit_evidence_needed: "arc-011's mail-safety parts are live; then pick from herdr backlog items 9-23
+  (.context/upstream/herdr-adoption-backlog.md)"
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── Inception scoring exception (T-2186 Slice 2 / T-2188). See 050-Inceptions.md §Scoring Exception. ──
 target_blast_radius: 3            # int 0..9. Anticipated component count of the build work this inception would authorise on GO.
