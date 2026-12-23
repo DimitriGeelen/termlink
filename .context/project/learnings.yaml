@@ -4692,3 +4692,9 @@ learnings:
   task: T-3925
   date: 2026-12-07
   context: Added via context agent
+- id: PL-416
+  learning: "In Python, dict.get(key, []) returns None, not [], when the key is present with a YAML null value (e.g. 'depends_on:' with nothing after it). Coerce with (c.get(k) or []) at the read, or reject the null at write/drift time. Seen when T-3639 emptied four fabric cards and Watchtower /fabric 500'd (fabric.py:318); upstream AEF T-5840."
+  source: P-001
+  task: T-4049
+  date: 2026-12-23
+  context: Added via context agent
