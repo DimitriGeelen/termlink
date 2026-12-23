@@ -4,15 +4,15 @@ name: "Herdr adoption research — what to adopt from the herdr codebase"
 description: >
   Inception: Herdr adoption research — what to adopt from the herdr codebase
 
-status: started-work
+status: captured
 workflow_type: inception
 owner: human
-horizon: now
+horizon: later
 tags: []
 components: []
 related_tasks: []
 created: 2026-08-15T07:47:26Z
-last_update: '2026-08-23T19:13:47Z'
+last_update: 2026-12-23T22:14:47Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -141,15 +141,15 @@ where you looked. A count of zero deserves more suspicion than a count of a few.
 
 ### Agent
 <!-- @auto-tick-on-decide -->
-- [ ] Problem statement validated
+- [x] Problem statement validated
 <!-- @auto-tick-on-decide -->
-- [ ] Assumptions tested
+- [x] Assumptions tested
 <!-- @auto-tick-on-decide -->
-- [ ] Recommendation written with rationale
+- [x] Recommendation written with rationale
 
 ### Human
 <!-- @auto-tick-on-decide -->
-- [ ] [REVIEW] Review exploration findings and approve go/no-go decision
+- [x] [REVIEW] Review exploration findings and approve go/no-go decision
   **Steps:**
   1. Run: `fw task review T-XXX` (opens Watchtower with recommendation, assumptions, research artifacts)
   2. Review the Agent Recommendation section and go/no-go criteria evaluation
@@ -206,12 +206,28 @@ The replacement question is already settled NO (herdr socket API cannot return e
 
 ## Decision
 
-<!-- Filled at completion via: fw inception decide T-XXX go|no-go --rationale "..." -->
+**Decision**: DEFER
+
+**Rationale**: The replacement question is already settled NO (herdr socket API cannot return exit codes or deliver signals, both asserted by charter verb 4 prover session-selftest.sh; synthesis in .context/upstream/herdr-evaluation-synthesis-2026-08-15.md). This task asks the separate and still-open question of what to ADOPT — ideas, test cases, and architectural patterns — where I have no evidence yet beyond the recon. Five independent read-only workers gather it; the go/no-go per adoption item belongs to the human after synthesis. DEFER until worker findings land.
+
+**Date**: 2026-12-23T22:14:46Z
 
 ## Updates
 
 <!-- Auto-populated by git mining at task completion.
      Manual entries optional during execution. -->
 
+- 2026-12-23: research artifact docs/reports/T-2725-herdr-adoption-research.md (index of the August research in .context/upstream/herdr-*, and what was built from it: T-2727..T-2736), added so the operator's DEFER could be committed (C-001 / G-009).
+
 ### 2026-08-15T07:48:41Z — status-update [task-update-agent]
 - **Change:** status: captured → started-work
+
+### 2026-12-23T22:14:46Z — inception-decision [inception-workflow]
+- **Action:** Recorded inception decision
+- **Decision:** DEFER
+- **Rationale:** The replacement question is already settled NO (herdr socket API cannot return exit codes or deliver signals, both asserted by charter verb 4 prover session-selftest.sh; synthesis in .context/upstream/herdr-evaluation-synthesis-2026-08-15.md). This task asks the separate and still-open question of what to ADOPT — ideas, test cases, and architectural patterns — where I have no evidence yet beyond the recon. Five independent read-only workers gather it; the go/no-go per adoption item belongs to the human after synthesis. DEFER until worker findings land.
+
+### 2026-12-23T22:14:47Z — status-update [task-update-agent]
+- **Change:** horizon: now → later
+- **Change:** status: started-work → captured (auto-sync)
+- **Reason:** Inception decision: DEFER — parking task
