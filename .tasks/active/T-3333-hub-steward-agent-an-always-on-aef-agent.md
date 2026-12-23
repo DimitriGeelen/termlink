@@ -126,13 +126,19 @@ cost_estimate_proposed:
 
 ## Recommendation
 
-**Recommendation:** DEFER
+**Recommendation:** NO-GO (on a separate steward agent)
 
 **Rationale:**
 
 Operator idea 2026-10-03, out of T-3330 IW-1. Open: how urgent alarms surface (3a), how/where accumulated stalls escalate like audit warnings (3b), and who runs the observability database and learning (T-3319). Precedents on this host: framework-agent-systemd already runs always-on under systemd; audit-warning escalation exists (T-3260/T-3267 WARN ledger and filer). Needs external consultation (models and AEF) before a recommendation.
 
+Updated 2026-12-23 (T-3990, research artifact below): since October the four steward functions have been built as code, not as an agent. Telemetry: each sidecar reports on itself, including its verdict history (T-3714 step 2, live). Alarms (3a): needs-attention, session-start alerts, runme and relay notices into the main session, canaries that file their own task. Stalls (3b): the 14-day WARN clock and escalation file, the unanswered-mail sweep, the sender's ladder and dead-letter. Learning: T-3319 GO, an evidence digest with AEF owning conclusions. The design since then keeps AI agents off such paths (CR-8.10) and asks for telemetry of the running process (T-3714). The real gaps are code: one host-level reader over all sidecars (T-3714 step 3), the daily digest R-36, and logs that keep more than ~11 h (T-4088). The external consultation the filing asked for was not run; this rests on what is built. If the operator would rather keep the idea until those three exist, DEFER (option B of the artifact) is the alternative.
+
 **Evidence:**
+- Research artifact: `docs/reports/T-3333-hub-steward.md` (function-by-function table, options A-C)
+- `docs/reports/T-3714-operational-effectiveness.md` items 12-17 (step 3 host reader, step 5 R-36 digest)
+- T-3319 Decision GO (2026-10-02); plan 14.10 (CR-8.10, no AI agent on the path)
+- Live 2026-12-16..23: remote-inbox relay outage notices, runme start/finish notices, canary-filed task T-4087
 
 <!-- Add evidence bullets as exploration progresses (file paths,
      commit hashes, test results). The filing-time recommendation

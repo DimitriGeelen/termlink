@@ -13,10 +13,10 @@ description: >
   silently. Verification is the re-run, not the fixer's word. Same check, earlier
   bundled record: T-3110. Findings table: .context/audits/arc-008-2026-12-12-findings.json.
 
-status: captured
+status: started-work
 workflow_type: build
 owner: agent
-horizon: later
+horizon: now
 tags: [arc:arc-008, finding:C-001]
 components: []
 related_tasks: [T-3110]
@@ -50,7 +50,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:46:31Z
-last_update: '2026-12-13T13:12:23Z'
+last_update: '2026-12-23T19:52:09Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -108,6 +108,17 @@ bvp_scores_proposed:
       one durable research artifact for inception T-3333, letting future 
       sessions find its thinking trail; local, single artifact.)
     rubric_sha: cd2bc95ac9a3
+  - ts: '2026-12-23T19:52:09Z'
+    estimator: bvp-estimator-v1-heuristic
+    scores:
+      D1: 0
+      D2: 4
+      D3: 0
+      D4: 0
+      F-RECALL: 2
+    rationale: D1=0 (no-signal); D2=4 (body:fw-audit-or-doctor); D3=0 
+      (no-signal); D4=0 (no-signal); F-RECALL=2 (body:lightly-promoted)
+    rubric_sha: e4a00f38e801
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:52Z'
     estimator: bvp-estimator-v1-heuristic
@@ -136,12 +147,18 @@ cost_estimate_proposed:
 
 Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): inception T-3333, the operator's idea of 2026-10-03 for a hub steward agent per hub that owns communication telemetry, surfaces urgent alarms and escalates stalls, captured, DEFER with an empty rationale. It overlaps directly with today's operational-effectiveness work (T-3714: telemetry from the running process; the host reader of step 3) and with the comms audit arc. An artifact would let the operator see whether T-3714 step 3 already answers the steward idea or needs it.
 
+**Background / trigger:** arc-008 audit finding F-C1-052, C-001 "Inception T-3333 (recommendation) has no research artifact".
+**Problem / hypothesis:** T-3333's DEFER (2026-10-03) has no evidence; since then most of the steward's functions were built as code (sidecar self-telemetry, alarms into the session, escalation of stalls, the traffic digest ruling), so the idea may be answered or reduced to named gaps.
+**Goal:** a research artifact mapping each steward function to what exists and what is missing, and an evidenced recommendation in T-3333.
+**Expected outcome:** `docs/reports/T-3333-hub-steward.md` exists and is cited; T-3333 decidable from its record; C-001 clears on the next re-run.
+
 ## Acceptance Criteria
 
 ### Agent
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
-- [ ] [First criterion]
-- [ ] [Second criterion]
+- [x] `docs/reports/T-3333-hub-steward.md` maps the four steward functions to what exists today and the gaps, with options and a recommendation
+- [x] T-3333's Recommendation carries the evidence and cites the artifact; its decision stays the operator's (it is operator-owned)
+- [ ] Verification is the next arc-008 cycle's audit re-run: C-001 no longer reports T-3333
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -442,3 +459,7 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-3990-c-001-audit-warn-c-001-inception-t-3333-.md
 - **Context:** Initial task creation
+
+### 2026-12-23T19:52:07Z — status-update [task-update-agent]
+- **Change:** status: captured → started-work
+- **Change:** horizon: later → now (auto-sync)
