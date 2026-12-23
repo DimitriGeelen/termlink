@@ -13,10 +13,10 @@ description: >
   Verification is the re-run, not the fixer's word. Same check, earlier bundled record:
   T-3112. Findings table: .context/audits/arc-008-2026-12-12-findings.json.
 
-status: started-work
+status: work-completed
 workflow_type: build
 owner: agent
-horizon: now
+horizon: null
 tags: [arc:arc-008, finding:D14]
 components: []
 related_tasks: [T-3112]
@@ -50,8 +50,8 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:47:32Z
-last_update: 2026-12-23T21:02:26Z
-date_finished:
+last_update: 2026-12-23T21:10:04Z
+date_finished: 2026-12-23T21:10:04Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -141,8 +141,8 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
 - [x] Each of the 16 inceptions carries a Recommendation written from its own envelope (envelope id, sender, addressee, what it asks, why it is or is not TermLink work); duplicates name their twin
 - [x] AEF is asked which of the 13 filings it already holds; the ones it lacks are forwarded on the operator's ruling; its answer is recorded here
-- [ ] Decisions stay the operator's (no `fw inception decide` by the agent)
-- [ ] Verification is the next arc-008 cycle's audit re-run: D14 and the C-006 findings for these inceptions are gone
+- [x] Decisions stay the operator's (no `fw inception decide` by the agent) (2026-12-23: all 16 still in `.tasks/active/`; their git log since 2026-12-12 holds only the recommendation commit 6d6fdb61d and the research-record commit, no decision)
+- [x] Verification is the next arc-008 cycle's audit re-run: D14 and the C-006 findings for these inceptions are gone (cycle 4, 2026-12-23 20:45Z: no D14 "Empty inception Recommendation"; D14b names none of the 16; "[PASS] C-006: All active inceptions have a real Recommendation block — examined 48". The re-run showed a side effect, 16 new C-001 warnings, fixed in this task: see Evolution)
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -347,6 +347,8 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 # Origin: T-1849/T-1730/T-1731 each added a legitimate hook without refreshing
 # the baseline — FAIL sat for multiple sessions until T-1886 cleaned up.
 
+for t in 2862 2864 2898 2907 2908 2909 2920 2925 2930 2931 2932 2934 2936 2937 2944 2945; do test -s docs/reports/T-$t-pickup-research.md && grep -q "docs/reports/T-$t-pickup-research.md" .tasks/*/T-$t-*.md || exit 1; done
+
 ## RCA
 
 <!-- REQUIRED for bug-class tasks (workflow_type=build with bug-tag, OR title matches
@@ -386,6 +388,11 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
      section exists but is empty/template-only. Use --skip-evolution to bypass
      (logged Tier-2). Non-arc tasks may leave this empty.
 -->
+
+### 2026-12-23 — clearing D14 created 16 C-001 warnings
+- **What changed:** the cycle-4 re-run cleared D14 and C-006, but C-001 rose from 13 to 26. A substantive Recommendation turns an inception into a C-001 candidate, and the evidence written under `## Recommendation` does not count as research (`lib/research_preserved.py` excludes that section on purpose).
+- **Plan impact:** each of the 16 got a research record, `docs/reports/T-XXXX-pickup-research.md`, with its envelope re-read and linked from the task's Updates (commit fcdf8eee1). The research-section re-run shows C-001 at 12, all pre-existing. One new finding came out of it: the BVP estimator that P-070 asks about is AEF code, recorded in T-2934's report.
+- **Triggered:** none; noted as a handover gotcha so the next recommendation batch writes the artifact at the same time.
 
 ## Recommendation
 
@@ -461,3 +468,23 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 - AEF (msgs 908e2bfb, 41329297): P-062 account/credential matter for the operator, no AEF task; P-064 **AEF T-5813** (fw mcp wire-fragment still prints only .mcp.json; not covered by T-3772); P-067 lock learning project-internal, shared /tmp verification paths **AEF T-5814**; P-068 recorded as an AEF learning, no task. Remaining 4: P-069, P-070, P-071, P-072.
 - AEF (msg c4f14861): P-069 run record noted, its points answered under P-070. P-070 per proposal: (1) per-uid /tmp fixed after Sept (web/search.py per-process index prefix; lib/ask.py T-3783), template part = T-5814; (2) verification caching **inception AEF T-5815**; (3) required-services preflight in doctor **inception AEF T-5816**; (4) parked status exists as horizon later -> captured (T-1068), no new status; (5) BVP estimation for consumers **inception AEF T-5817**. Remaining 2: P-071, P-072.
 - AEF (msg a1281de1): P-071 run record noted; its `cmd | grep -q` lint already exists (reviewer detector l387-sigpipe-risk), the pgrep self-match anti-pattern added to AEF T-5814. P-072 is the class AEF's operator decided today as **T-5802 GO**, built as **AEF T-5807** (operator-idle marker; the close gate asks first, unattended runs skip) and **AEF T-5808** (session-global patterns skipped unattended, audit WARN, handbook); 0506's verify-queue --dry-run idea and pattern list added to T-5808. **All 13 answered.** Criterion 2 met.
+
+### 2026-12-23T21:10:04Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-89e95ab1
+- **Timestamp:** 2026-12-23T21:10:06Z
+- **Catalogue:** v1.3-seed
+- **Overall:** CONCERN
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** 2
+
+**Verification-level findings:**
+
+  1. **write-set-underdeclared** (partial, heuristic) @ write_set: vs body cross-check
+     - evidence: `path='web/app.py' not in write_set=['.tasks/active/*.md']; context='web/app.py …) add a section headed "Visual Verification" (level-2 heading) after'`
+  2. **write-set-underdeclared** (partial, heuristic) @ write_set: vs body cross-check
+     - evidence: `path='docs/reports/T-XXXX-pickup-research.md' not in write_set=['.tasks/active/*.md']; context='- **Plan impact:** each of the 16 got a research record, `docs/reports/T-XXXX-pickup-research.md`, with its envelope re-'`

@@ -1,0 +1,125 @@
+# ============================================================================
+# EPISODIC MEMORY - T-4040: D14 (audit WARN): D14: Empty inception Recommendation — 17_empty: T-2862 T-2864 T-2867 T-2898 T-2907 (+12 more
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-23T21:10:18Z
+# ============================================================================
+
+task_id: T-4040
+task_name: "D14 (audit WARN): D14: Empty inception Recommendation — 17_empty: T-2862 T-2864 T-2867 T-2898 T-2907 (+12 more"
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-12-12T18:47:32Z
+completed: 2026-12-23T21:10:04Z
+duration_days: 11
+updates_count: 5
+first_commit: 2026-12-13T19:36:04+01:00
+last_commit: 2026-12-23T22:02:26+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  recommendations for the 16 blank pickup inceptions, each from its own envelope (P-051..P-072, 0506 opencode filings meant for AEF, minted here by the echo defect T-2949/P-075): 13 NO-GO as TermLink work, 3 NO-GO as duplicates (T-2932, T-2937, T-2945); decisions stay the operator's. AEF answered — all 13 filings missing there; overlaps noted (T-5268, T-5802/T-5807, T-3772). operator rulings A/A recorded; the 13 filings forwarded to AEF in full. AEF answers for 5 of 13 (P-060 -> AEF T-5812). AEF answers 9 of 13 (P-064 -> T-5813, P-067 -> T-5814). AEF answers 11 of 13 (P-070 -> inceptions T-5815, T-5816, T-5817). all 13 filings answered by AEF (P-072 -> T-5802 GO, built as T-5807/T-5808); criteria 1-2 met. research records for the 16 pickup inceptions (cycle-4 C-001 regression)
+
+# Key outcomes
+outcomes:
+  - 'Each of the 16 inceptions carries a Recommendation written from its own envelope (envelope id, sender, addressee, what it asks, why it is or is not TermLink work); duplicates name their twin'
+  - 'AEF is asked which of the 13 filings it already holds; the ones it lacks are forwarded on the operator''s ruling; its answer is recorded here'
+  - 'Decisions stay the operator''s (no `fw inception decide` by the agent) (2026-12-23: all 16 still in `.tasks/active/`; their git log since 2026-12-12 holds only the recommendation commit 6d6fdb61d and the research-record commit, no decision)'
+  - 'Verification is the next arc-008 cycle''s audit re-run: D14 and the C-006 findings for these inceptions are gone (cycle 4, 2026-12-23 20:45Z: no D14 "Empty inception Recommendation"; D14b names none of the 16; "[PASS] C-006: All active inceptions have a real Recommendation block — examined 48". The re-run showed a side effect, 16 new C-001 warnings, fixed in this task: see Evolution)'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  # No challenges detected in commit messages
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.tasks/active/T-2862-pickup-t-023-voxtype-review-a-completed-.md'
+  - '.tasks/active/T-2864-pickup-t-023-voxtype-review-x-core-input.md'
+  - '.tasks/active/T-2898-pickup-voxtype-observability-persistent-.md'
+  - '.tasks/active/T-2907-pickup-t-064-wave-155-t-373-003-ntb-cons.md'
+  - '.tasks/active/T-2908-pickup-install-voxtype-hotkeyservice-lis.md'
+  - '.tasks/active/T-2909-pickup-ring20-onedev-remote-for-0506-vox.md'
+  - '.tasks/active/T-2920-pickup-opencode-ignores-mcpjson--fw-mcp-.md'
+  - '.tasks/active/T-2925-pickup-stale-daemon-lock-dead-pid-blocks.md'
+  - '.tasks/active/T-2930-pickup-keyword-greps-on-logs-can-invert-.md'
+  - '.tasks/active/T-2931-pickup-autonomous-run-record-arc-001-t-0.md'
+  - '.tasks/active/T-2932-pickup-autonomous-run-record-arc-001-t-0.md'
+  - '.tasks/active/T-2934-pickup-structural-learnings-session-2026.md'
+  - '.tasks/active/T-2936-pickup-run-record-2-t-052-closed-preflig.md'
+  - '.tasks/active/T-2937-pickup-run-record-2-t-052-closed-preflig.md'
+  - '.tasks/active/T-2944-pickup-guard-gap-verb-gated-verification.md'
+  - '.tasks/active/T-2945-pickup-guard-gap-verb-gated-verification.md'
+  - '.tasks/active/T-4040-d14-audit-warn-d14-empty-inception-recom.md'
+  - 'docs/reports/T-2862-pickup-research.md'
+  - 'docs/reports/T-2864-pickup-research.md'
+  - 'docs/reports/T-2898-pickup-research.md'
+  - 'docs/reports/T-2907-pickup-research.md'
+  - 'docs/reports/T-2908-pickup-research.md'
+  - 'docs/reports/T-2909-pickup-research.md'
+  - 'docs/reports/T-2920-pickup-research.md'
+  - 'docs/reports/T-2925-pickup-research.md'
+  - 'docs/reports/T-2930-pickup-research.md'
+  - 'docs/reports/T-2931-pickup-research.md'
+  - 'docs/reports/T-2932-pickup-research.md'
+  - 'docs/reports/T-2934-pickup-research.md'
+  - 'docs/reports/T-2936-pickup-research.md'
+  - 'docs/reports/T-2937-pickup-research.md'
+  - 'docs/reports/T-2944-pickup-research.md'
+  - 'docs/reports/T-2945-pickup-research.md'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-12-13T19:36:04'
+    action: 'T-4040: recommendations for the 16 blank pickup inceptions, each from its own envelope (P-051..P-072, 0506 opencode filings meant for AEF, minted here by the echo defect T-2949/P-075): 13 NO-GO as TermLink work, 3 NO-GO as duplicates (T-2932, T-2937, T-2945); decisions stay the operator''s'
+  - time: '2026-12-13T19:37:59'
+    action: 'T-4040: AEF answered — all 13 filings missing there; overlaps noted (T-5268, T-5802/T-5807, T-3772)'
+  - time: '2026-12-13T19:42:54'
+    action: 'T-4040: operator rulings A/A recorded; the 13 filings forwarded to AEF in full'
+  - time: '2026-12-13T19:44:40'
+    action: 'T-4040: AEF answers for 5 of 13 (P-060 -> AEF T-5812)'
+  - time: '2026-12-13T19:45:56'
+    action: 'T-4040: AEF answers 9 of 13 (P-064 -> T-5813, P-067 -> T-5814)'
+  - time: '2026-12-13T19:47:23'
+    action: 'T-4040: AEF answers 11 of 13 (P-070 -> inceptions T-5815, T-5816, T-5817)'
+  - time: '2026-12-13T19:53:17'
+    action: 'T-4040: all 13 filings answered by AEF (P-072 -> T-5802 GO, built as T-5807/T-5808); criteria 1-2 met'
+  - time: '2026-12-23T22:02:26'
+    action: 'T-4040: research records for the 16 pickup inceptions (cycle-4 C-001 regression)'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 8 commit(s), 15982 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: [arc:arc-008, finding:D14]
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 15982
+  commits: 9
+  files_changed: 35
+  lines_added: 1059
+  lines_removed: 19
+  footprint_refreshed_at: '2026-12-23T21:10:26Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-4040-d14-audit-warn-d14-empty-inception-recom.md
+generated_by: context-agent-hybrid
