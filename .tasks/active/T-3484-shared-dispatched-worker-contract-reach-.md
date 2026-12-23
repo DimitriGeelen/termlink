@@ -7,7 +7,7 @@ description: >
   on one per-dispatch record contract based on ring20 arc-009 S-1, then file the TermLink
   ledger-primitive build task with the agreed shape.
 
-status: started-work
+status: captured
 workflow_type: design
 owner: agent
 horizon: now
@@ -41,7 +41,7 @@ related_tasks: [T-3483]
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-10-19T22:03:42Z
-last_update: '2026-12-12T18:52:48Z'
+last_update: 2026-12-23T19:15:20Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -503,3 +503,7 @@ from its own evidence, and accept a supervisor writing on behalf of a worker wit
 
 ### 2026-11-25T09:31:50Z — status-update [task-update-agent]
 - **Change:** related_tasks: +T-3483
+
+### 2026-12-23T19:15:20Z — status-update [task-update-agent]
+- **Change:** status: started-work → captured
+- **Reason:** T-4074 batch 1 (operator approved 2026-12-23): waits for ring20's and AEF's operators' answers on the shared worker contract

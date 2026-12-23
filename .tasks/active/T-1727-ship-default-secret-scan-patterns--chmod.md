@@ -6,7 +6,7 @@ description: >
   Channel-1 upstream fix: framework ships secret-scan.sh + installer but no default
   pattern catalogue; result is silently-no-op hooks. Also chmod +x missing.
 
-status: started-work
+status: captured
 workflow_type: build
 owner: agent
 horizon: now
@@ -14,7 +14,7 @@ tags: []
 components: []
 related_tasks: []
 created: 2026-05-20T18:42:17Z
-last_update: '2026-09-27T21:34:04Z'
+last_update: 2026-12-23T19:15:21Z
 date_finished:
 bvp_scores_proposed:
   - ts: '2026-08-20T15:20:36Z'
@@ -177,3 +177,7 @@ Both defects make the T-1844 secret-scan hook useless out-of-the-box. T-1725 fix
 ### 2026-05-20T18:44:13Z — status-update [task-update-agent]
 - **Change:** status: captured → started-work
 - **Change:** horizon: next → now (auto-sync)
+
+### 2026-12-23T19:15:21Z — status-update [task-update-agent]
+- **Change:** status: started-work → captured
+- **Reason:** T-4074 batch 1 (operator approved 2026-12-23): not in flight: the change belongs in the vendored framework, upstream (G-062)

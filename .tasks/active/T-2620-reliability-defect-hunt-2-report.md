@@ -4,7 +4,7 @@ name: "Reliability defect hunt 2 report"
 description: >
   Adversarial silent-failure defect hunt; write findings report to scratchpad
 
-status: started-work
+status: captured
 workflow_type: build
 owner: agent
 horizon: now
@@ -16,7 +16,7 @@ related_tasks: []
 #                                 # (check-arc-id) blocks save under agent control if it doesn't resolve.
 #                                 # Empty/missing → unassigned (allowed). See CLAUDE.md §Task System.
 created: 2026-08-11T21:56:32Z
-last_update: '2026-08-27T21:13:21Z'
+last_update: 2026-12-23T19:15:28Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -207,3 +207,7 @@ cost_estimate_proposed:
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-2620-reliability-defect-hunt-2-report.md
 - **Context:** Initial task creation
+
+### 2026-12-23T19:15:28Z — status-update [task-update-agent]
+- **Change:** status: started-work → captured
+- **Reason:** T-4074 batch 1 (operator approved 2026-12-23): not in flight: the August dispatched defect-hunt report

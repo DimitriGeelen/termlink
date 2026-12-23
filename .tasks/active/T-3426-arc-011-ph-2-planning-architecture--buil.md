@@ -4,7 +4,7 @@ name: "arc-011 PH-2 planning: architecture + build table (first operational rele
 description: >
   arc-011 PH-2 planning: architecture + build table (first operational release)
 
-status: started-work
+status: captured
 workflow_type: design
 owner: agent
 horizon: now
@@ -38,7 +38,7 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-10-12T19:17:19Z
-last_update: '2026-12-12T18:52:47Z'
+last_update: 2026-12-23T19:15:19Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -508,3 +508,7 @@ cost_estimate_proposed:
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-3426-arc-011-ph-2-planning-architecture--buil.md
 - **Context:** Initial task creation
+
+### 2026-12-23T19:15:19Z — status-update [task-update-agent]
+- **Change:** status: started-work → captured
+- **Reason:** T-4074 batch 1 (operator approved 2026-12-23): waits for the operator's rulings on the PH-2 plan's OQ items

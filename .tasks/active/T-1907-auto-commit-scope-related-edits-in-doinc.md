@@ -4,7 +4,7 @@ name: "Auto-commit scope-related edits in do_inception_decide (T-1906 primary fi
 description: >
   Auto-commit scope-related edits in do_inception_decide (T-1906 primary fix)
 
-status: started-work
+status: captured
 workflow_type: build
 owner: agent
 horizon: now
@@ -12,7 +12,7 @@ tags: []
 components: []
 related_tasks: [T-1906]  # T-3944 (2026-12-13): "T-1906 primary fix"
 created: 2026-06-01T10:11:25Z
-last_update: '2026-09-27T21:34:04Z'
+last_update: 2026-12-23T19:15:23Z
 date_finished:
 bvp_scores_proposed:
   - ts: '2026-08-20T15:20:36Z'
@@ -184,3 +184,7 @@ grep -q "git commit -m.*decision recorded" .agentic-framework/lib/inception.sh
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-1907-auto-commit-scope-related-edits-in-doinc.md
 - **Context:** Initial task creation
+
+### 2026-12-23T19:15:23Z — status-update [task-update-agent]
+- **Change:** status: started-work → captured
+- **Reason:** T-4074 batch 1 (operator approved 2026-12-23): not in flight: the change is in vendored lib/inception.sh, upstream (G-062)

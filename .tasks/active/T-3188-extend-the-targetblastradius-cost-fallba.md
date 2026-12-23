@@ -34,7 +34,7 @@ description: >
   because this changes the cost axis the agent is SELECTED BY - an agent signing off
   its own ranking inputs is the one case where appearance matters as much as fact.
 
-status: started-work
+status: captured
 workflow_type: build
 owner: agent
 horizon: now
@@ -52,7 +52,7 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-09-27T19:56:46Z
-last_update: '2026-12-12T18:52:47Z'
+last_update: 2026-12-23T19:15:16Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -382,3 +382,7 @@ bash scripts/check-vendor-divergence.sh
 - Verification passes today (fixtures 19/0; vendor divergence all registered).
 - The one open criterion records a FAILURE (costable count unchanged, 211/248), and it was routed to operator review in 453e75e44. The triage says the goal was met by T-3189 (quadrant 6 → 111). But T-3189 is itself still `started-work`, and no operator ruling accepting the failed criterion is recorded here. Ticking it would assert the opposite of what it says.
 - Closes when T-3189 closes (cite its measurement) or the operator accepts the criterion as superseded.
+
+### 2026-12-23T19:15:16Z — status-update [task-update-agent]
+- **Change:** status: started-work → captured
+- **Reason:** T-4074 batch 1 (operator approved 2026-12-23): waits for the operator's [REVIEW] on T-3189's ranking; closes with T-3189 or when accepted as superseded

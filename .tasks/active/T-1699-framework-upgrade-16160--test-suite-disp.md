@@ -4,7 +4,7 @@ name: "framework upgrade 1.6.160 + test suite (dispatched)"
 description: >
   framework upgrade 1.6.160 + test suite (dispatched)
 
-status: started-work
+status: captured
 workflow_type: build
 owner: agent
 horizon: now
@@ -12,7 +12,7 @@ tags: []
 components: []
 related_tasks: []
 created: 2026-05-18T21:31:22Z
-last_update: 2026-11-02T00:18:13Z
+last_update: 2026-12-23T19:14:40Z
 date_finished:
 bvp_scores_proposed:
   - ts: '2026-08-20T15:20:36Z'
@@ -320,3 +320,7 @@ this session. Doorbell+mail arc paying off twice in 90 minutes.
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-1699-framework-upgrade-16160--test-suite-disp.md
 - **Context:** Initial task creation
+
+### 2026-12-23T19:14:40Z — status-update [task-update-agent]
+- **Change:** status: started-work → captured
+- **Reason:** T-4074 batch 1 (operator approved 2026-12-23): not in flight; superseded — the 1.6.160 upgrade it carried was overtaken by later re-vendors (now 1.8.15)

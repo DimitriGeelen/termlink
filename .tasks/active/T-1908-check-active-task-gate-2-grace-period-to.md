@@ -6,7 +6,7 @@ description: >
   check-active-task Gate 2 grace-period: tolerate completed-task ref within 30min
   (T-1906 defence-in-depth)
 
-status: started-work
+status: captured
 workflow_type: build
 owner: agent
 horizon: now
@@ -14,7 +14,7 @@ tags: []
 components: []
 related_tasks: []
 created: 2026-06-01T10:12:14Z
-last_update: '2026-09-27T21:34:04Z'
+last_update: 2026-12-23T19:15:24Z
 date_finished:
 bvp_scores_proposed:
   - ts: '2026-08-20T15:20:36Z'
@@ -187,3 +187,7 @@ grep -q "date_finished" .agentic-framework/agents/context/check-active-task.sh
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-1908-check-active-task-gate-2-grace-period-to.md
 - **Context:** Initial task creation
+
+### 2026-12-23T19:15:24Z — status-update [task-update-agent]
+- **Change:** status: started-work → captured
+- **Reason:** T-4074 batch 1 (operator approved 2026-12-23): not in flight: the change is in vendored check-active-task.sh, upstream (G-062)

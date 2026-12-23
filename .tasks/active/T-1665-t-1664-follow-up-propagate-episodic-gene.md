@@ -10,7 +10,7 @@ description: >
   288/304/361 in agents/context/lib/episodic.sh) need 'sed s/\\\\/\\\\\\\\/g' prepended
   before the existing quote-escape.
 
-status: started-work
+status: captured
 workflow_type: build
 owner: agent
 horizon: now
@@ -18,7 +18,7 @@ tags: []
 components: []
 related_tasks: []
 created: 2026-05-17T18:54:38Z
-last_update: 2026-10-26T15:21:32Z
+last_update: 2026-12-23T19:15:13Z
 date_finished:
 bvp_scores_proposed:
   - ts: '2026-08-20T15:20:36Z'
@@ -221,3 +221,7 @@ no consumer patch yet.
 ### 2026-10-26T15:21:32Z — status-update [task-update-agent]
 - **Change:** owner: human → agent
 - **Reason:** T-3592 stage 1, operator ruling A 2026-10-26: no open Human criterion
+
+### 2026-12-23T19:15:13Z — status-update [task-update-agent]
+- **Change:** status: started-work → captured
+- **Reason:** T-4074 batch 1 (operator approved 2026-12-23): waits for the owner's direction; the 2026-05-26 premise check found upstream does not need the fix (proposed: close as not needed)

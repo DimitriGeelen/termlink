@@ -20,7 +20,7 @@ description: >
   v0.11.806 binary, both LXC ext4) work end-to-end so it's NOT a generic regression
   — laptop-141 specific.
 
-status: started-work
+status: captured
 workflow_type: build
 owner: agent
 horizon: now
@@ -32,7 +32,7 @@ related_tasks: [T-2013]  # T-3650: was tag arc:T-2013 (a task, not an arc; the d
 #                                 # (check-arc-id) blocks save under agent control if it doesn't resolve.
 #                                 # Empty/missing → unassigned (allowed). See CLAUDE.md §Task System.
 created: 2026-06-06T12:20:15Z
-last_update: '2026-09-27T21:34:04Z'
+last_update: 2026-12-23T19:15:25Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -284,3 +284,7 @@ Same `cursor=0 limit=1000` call returned 1000 lines / 355890 bytes in 280ms in o
 
 ### 2026-06-06T12:43:42Z — status-update [task-update-agent]
 - **Change:** status: captured → started-work
+
+### 2026-12-23T19:15:25Z — status-update [task-update-agent]
+- **Change:** status: started-work → captured
+- **Reason:** T-4074 batch 1 (operator approved 2026-12-23): not in flight: .141 WSL channel.info wedge, untouched since 2026-11

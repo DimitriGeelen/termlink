@@ -11,7 +11,7 @@ description: >
   posts to, including agent-chat-arc, so the T-2838 receiver-ack-lag guard decays
   back to non-zero after every broadcast.
 
-status: started-work
+status: captured
 workflow_type: build
 owner: claude-code
 horizon: now
@@ -29,7 +29,7 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-08-31T19:46:32Z
-last_update: '2026-12-12T18:52:46Z'
+last_update: 2026-12-23T19:15:29Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -506,3 +506,7 @@ completion.
 **Our own row is separately real.** `d1993c2c3ec44c94 BEHIND lag=57` on `agent-chat-arc` is
 this host not keeping up with a broadcast topic. That is worth its own look and is NOT what
 this task is about — filed nowhere yet, deliberately named here so it is not lost.
+
+### 2026-12-23T19:15:29Z — status-update [task-update-agent]
+- **Change:** status: started-work → captured
+- **Reason:** T-4074 batch 1 (operator approved 2026-12-23): not in flight: the off-by-one location question open since 2026-09

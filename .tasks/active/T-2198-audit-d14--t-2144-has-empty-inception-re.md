@@ -10,7 +10,7 @@ description: >
   via fw inception decide to record the conclusion structurally. Both — fix the auditor
   false-positive AND structurally close T-2144.
 
-status: started-work
+status: captured
 workflow_type: build
 owner: agent
 horizon: now
@@ -22,7 +22,7 @@ related_tasks: []
 #                                 # (check-arc-id) blocks save under agent control if it doesn't resolve.
 #                                 # Empty/missing → unassigned (allowed). See CLAUDE.md §Task System.
 created: 2026-06-12T10:21:07Z
-last_update: '2026-12-12T18:52:44Z'
+last_update: 2026-12-23T19:15:14Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -286,3 +286,7 @@ judgement that separates mitigation from prevention under G-019, and not mine to
 
 ### 2026-06-12T10:52:15Z — status-update [task-update-agent]
 - **Change:** owner: agent → human
+
+### 2026-12-23T19:15:14Z — status-update [task-update-agent]
+- **Change:** status: started-work → captured
+- **Reason:** T-4074 batch 1 (operator approved 2026-12-23): waits for the operator: its open step was the T-2144 decision, now completed; the operator ticks it and it can close

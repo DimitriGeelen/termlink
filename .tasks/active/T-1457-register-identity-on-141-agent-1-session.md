@@ -4,7 +4,7 @@ name: "Register identity on .141 agent-1 session (chat-arc peer-addressability g
 description: >
   Register identity on .141 agent-1 session (chat-arc peer-addressability gap)
 
-status: started-work
+status: captured
 workflow_type: build
 owner: agent
 horizon: now
@@ -12,7 +12,7 @@ tags: []
 components: []
 related_tasks: []
 created: 2026-05-03T20:52:09Z
-last_update: '2026-12-12T18:52:43Z'
+last_update: 2026-12-23T19:15:11Z
 date_finished:
 bvp_scores_proposed:
   - ts: '2026-08-20T15:20:36Z'
@@ -251,6 +251,10 @@ Refreshed evidence so the [REVIEW] taste-call is actionable today.
 - **Converted to [REVIEWER] Agent criteria:** AC#2
 - **Left under ### Human:** unclassified: AC#1 (reviewer-judgeable ones are reported, not converted — T-3557; nothing closes without an independent verdict)
 - **Close path:** `.agentic-framework/bin/fw reviewer T-1457` PASS auto-ticks the converted criteria (T-1985); the normal close gates do the rest.
+
+### 2026-12-23T19:15:11Z — status-update [task-update-agent]
+- **Change:** status: started-work → captured
+- **Reason:** T-4074 batch 1 (operator approved 2026-12-23): waits for the operator: whether .141 needs a peer Claude at all ([REVIEW] criterion)
 
 ## Reviewer Verdict (v1.5)
 

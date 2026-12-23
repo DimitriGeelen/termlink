@@ -10,7 +10,7 @@ description: >
   turns OD-1..OD-18 into the interview question list, and hands back a role-handback/1
   record. The orchestrator then interviews the operator one OD at a time.
 
-status: started-work
+status: captured
 workflow_type: build
 owner: agent
 horizon: now
@@ -28,7 +28,7 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-10-04T14:28:12Z
-last_update: '2026-12-12T18:52:47Z'
+last_update: 2026-12-23T19:15:30Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -547,3 +547,7 @@ exists: `docs/design/roles/README.md` section 3. Operator ruling A recorded in D
 
 ### 2026-10-04T14:28:28Z — status-update [task-update-agent]
 - **Change:** status: captured → started-work
+
+### 2026-12-23T19:15:30Z — status-update [task-update-agent]
+- **Change:** status: started-work → captured
+- **Reason:** T-4074 batch 1 (operator approved 2026-12-23): not in flight: arc-011 requirements step 1; the plan has moved on to its later documents

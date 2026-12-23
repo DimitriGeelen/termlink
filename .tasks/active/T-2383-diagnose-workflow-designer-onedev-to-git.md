@@ -8,7 +8,7 @@ description: >
   buildspec secret name github-push-token matches. Remaining: pull build #184 log
   to split repo-absent vs secret-missing.
 
-status: started-work
+status: captured
 workflow_type: build
 owner: agent
 horizon: now
@@ -20,7 +20,7 @@ related_tasks: []
 #                                 # (check-arc-id) blocks save under agent control if it doesn't resolve.
 #                                 # Empty/missing → unassigned (allowed). See CLAUDE.md §Task System.
 created: 2026-07-09T09:20:19Z
-last_update: '2026-08-27T21:13:20Z'
+last_update: 2026-12-23T19:15:27Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -222,3 +222,7 @@ PAT-Workflows-permission if the repo carries `.github/workflows/`.
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-2383-diagnose-workflow-designer-onedev-to-git.md
 - **Context:** Initial task creation
+
+### 2026-12-23T19:15:27Z — status-update [task-update-agent]
+- **Change:** status: started-work → captured
+- **Reason:** T-4074 batch 1 (operator approved 2026-12-23): not in flight: needs the OneDev build #184 log for workflow-designer's mirror

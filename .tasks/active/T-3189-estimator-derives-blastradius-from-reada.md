@@ -6,7 +6,7 @@ description: >
   Estimator derives blast_radius from readable task evidence instead of leaving 85%
   uncosted
 
-status: started-work
+status: captured
 workflow_type: build
 owner: agent
 horizon: now
@@ -24,7 +24,7 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-09-27T21:20:40Z
-last_update: '2026-09-27T21:34:09Z'
+last_update: 2026-12-23T19:15:18Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -492,3 +492,7 @@ silently, and the two tasks named above are the known place to start looking.
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-3189-estimator-derives-blastradius-from-reada.md
 - **Context:** Initial task creation
+
+### 2026-12-23T19:15:18Z — status-update [task-update-agent]
+- **Change:** status: started-work → captured
+- **Reason:** T-4074 batch 1 (operator approved 2026-12-23): waits for the operator's [REVIEW] criterion: the repopulated cost axis gives a sane ranking
