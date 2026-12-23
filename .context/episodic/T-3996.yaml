@@ -1,0 +1,82 @@
+# ============================================================================
+# EPISODIC MEMORY - T-3996: C-001 (audit WARN): C-001: Inception T-3553 (recommendation) has no research artifact in docs/reports/
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-23T21:07:40Z
+# ============================================================================
+
+task_id: T-3996
+task_name: "C-001 (audit WARN): C-001: Inception T-3553 (recommendation) has no research artifact in docs/reports/"
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-12-12T18:46:39Z
+completed: 2026-12-23T21:07:30Z
+duration_days: 11
+updates_count: 3
+first_commit: 2026-12-13T19:51:23+01:00
+last_commit: 2026-12-13T19:52:11+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  research artifact for inception T-3553 — supervised lifetimes is built (38 tmux servers as transient systemd units, T-3620; hub and sidecars systemd), real isolation not started (all root); isolation cost itemised, options A-D; T-3553 recommendation updated with evidence, DEFER kept for the isolation half with revisit triggers. criteria 1-2 met (artifact f5234cedf); the re-run remains
+
+# Key outcomes
+outcomes:
+  - '`docs/reports/T-3553-supervised-lifetimes-and-isolation.md` exists with live measurements (users, supervision, limits, cgroups), the cost of isolation itemised, options A-D and a recommendation'
+  - 'T-3553''s Recommendation cites the artifact; its verdict stays the operator''s to decide'
+  - 'Verification is the next arc-008 cycle''s audit re-run: C-001 no longer reports T-3553 (cycle 4, 2026-12-23 20:45Z full audit and the research-section re-run: T-3553 absent from the C-001 list, which went 13 → 12 pre-existing)'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  # No challenges detected in commit messages
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.tasks/active/T-3553-sev-1-fix-4-supervised-lifetimes-and-rea.md'
+  - '.tasks/active/T-3996-c-001-audit-warn-c-001-inception-t-3553-.md'
+  - 'docs/reports/T-3553-supervised-lifetimes-and-isolation.md'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-12-13T19:51:23'
+    action: 'T-3996: research artifact for inception T-3553 — supervised lifetimes is built (38 tmux servers as transient systemd units, T-3620; hub and sidecars systemd), real isolation not started (all root); isolation cost itemised, options A-D; T-3553 recommendation updated with evidence, DEFER kept for the isolation half with revisit triggers'
+  - time: '2026-12-13T19:52:11'
+    action: 'T-3996: criteria 1-2 met (artifact f5234cedf); the re-run remains'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 2 commit(s), 15980 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: [arc:arc-008, finding:C-001]
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 15980
+  commits: 3
+  files_changed: 5
+  lines_added: 235
+  lines_removed: 12
+  footprint_refreshed_at: '2026-12-23T21:07:46Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-3996-c-001-audit-warn-c-001-inception-t-3553-.md
+generated_by: context-agent-hybrid
