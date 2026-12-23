@@ -130,7 +130,7 @@ Unblocks: P-5 (T-3695), P-6 (T-3696), P-32 (T-3360), P-35 (T-3654), P-38 (T-3717
 - [x] The B-25 specs pass (origin counting, `ignored: origin`, PostToolUse no longer renews, provisional SessionStart claim, fast takeover V-20, waiting-mail signal K-34 / V-21)
 - [x] Projects whose origin is `absent` behave as before until they report origin (NID)
 - [x] The unit's fixture suite exits 0 with a PASS line per B-25 E-n and its mutant list is all killed (FP 3.1.b)
-- [ ] `termlink main status` shows `origin` and `last_human_at` on the W1 pair
+- [x] `termlink main status` shows `origin` and `last_human_at` on the W1 pair (2026-12-23, T-4074: `termlink main status` -> "origin: human | last_human_at: 1798053269747 (425s ago) | state: held"; the sidecar status lease of claude-termlink and claude-termlink-alt both carry origin=human, last_human_at=1798053269747)
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.

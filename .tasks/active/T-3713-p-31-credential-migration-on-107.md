@@ -145,9 +145,9 @@ Unblocks: part of gate G-2 (the T1 release installed on .107).
 ## Acceptance Criteria
 
 ### Agent
-- [ ] Every W-agent has a register entry whose public key matches its private key (E-144 check passes)
-- [ ] The hub id is unchanged from the fingerprint-derived one
-- [ ] Status `hub {id, declared, match}` reads true
+- [x] Every W-agent has a register entry whose public key matches its private key (E-144 check passes) (2026-12-23, T-4074: runme-20261222T141409Z action 17 "claude-termlink: key 31e02dbd… (register matches)", "claude-termlink-alt: key 32302f18… (register matches)"; action 35 the same for claude-117, claude-832-designer, testdev-canary-a/b)
+- [x] The hub id is unchanged from the fingerprint-derived one (same run, action 4/5: "hub.id cacc73ea32b121dd kept (already present)"; secret, cert and hub.id unchanged across the restart)
+- [x] Status `hub {id, declared, match}` reads true (2026-12-23 live: both W1 sidecars report hub {id: cacc73ea32b121dd, declared: cacc73ea32b121dd, match: true})
 - [ ] The action is idempotent, verifies itself on disk and has a hermetic case in `tests/runme-fixtures.sh`
 - [ ] (from T-3704 design v2 O-M4) after cards are published the key-card check moves to `log`, and to `enforce` only after 7 days of log with zero false refusal; each move is a runme action with an admin row
 - [ ] The five code follow-ups from the T-3704 and T-3703 reviews (receiver roster live, card attention keys, setting baseline, orphan claims after restart, caches) are closed in T-3823 before the key-card check moves to `enforce` (split 2026-11-18: this task is the deployment)

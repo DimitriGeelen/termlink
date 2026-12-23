@@ -446,3 +446,13 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 ### 2026-12-23T19:09:46Z — status-update [task-update-agent]
 - **Change:** status: captured → started-work
 - **Change:** horizon: later → now (auto-sync)
+
+### 2026-12-23 — the 80 stale started-work tasks, batches 1-2 (operator ruling B, then "yes" per batch) [agent]
+- Evidence per task: `/tmp/claude-0/s/471204076710/scratchpad/stale_evidence.py` (owner, type, open Agent/Human criteria, last commit) and `task_brief.py` (open criteria, last dated note). 28 of the 80 are operator-owned (not touched); 51 agent-owned + 1 claude-code.
+- Batch 1 (c22787083): 18 set back to captured with their reason (8 wait for the operator, 10 not in flight); kept T-3358, T-3488. T-3488 re-measured: 0 slow writes in the 5.7 h the audit logs hold (3f786fcbe).
+- Batch 2 (bcd2e5d45): 16 set back to captured (4 wait for the operator, 5 for others, 7 not in flight). Live checks on the 4 kept:
+  - T-3670: the three warnings it was opened for are acknowledged; it now fires on 5 newer unexamined warnings (fabric orphan + drift + malformed edges, 2 dead-lettered consults, 44 orphan inboxes). Stays open.
+  - T-3694: its open criterion met and ticked (origin/last_human_at on both W1 sidecars). Stays open: step 5 waits for the operator's go (runme action 39).
+  - T-3713: criteria 1-3 met and ticked (register matches, hub.id unchanged, hub match true); 5 remain (key-card enforce after 7 days, T-3823 follow-ups, revocation roll-out, a runme rc=0). Stays open.
+  - T-3757: its 7-day use-log condition cannot be measured: the logs rotate within hours (T-4088). Stays open.
+- Remaining: the operator's 28; the 8 arc-008 tasks of this session (in flight, waiting for the re-run); T-2872 is claude-code-owned and was paused in batch 1.
