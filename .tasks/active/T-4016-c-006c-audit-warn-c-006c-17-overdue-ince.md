@@ -11,10 +11,10 @@ description: >
   where the check supports acknowledgement, so it cannot return silently. Verification
   is the re-run, not the fixer's word. Findings table: .context/audits/arc-008-2026-12-12-findings.json.
 
-status: captured
+status: started-work
 workflow_type: build
 owner: agent
-horizon: later
+horizon: now
 tags: [arc:arc-008, finding:C-006c]
 components: []
 related_tasks: []
@@ -48,7 +48,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:47:03Z
-last_update: '2026-12-13T13:22:08Z'
+last_update: '2026-12-23T20:16:24Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -90,6 +90,17 @@ bvp_scores_proposed:
       research make 17 inception records decidable from their own text, local 
       reusable knowledge.)
     rubric_sha: cd2bc95ac9a3
+  - ts: '2026-12-23T20:16:24Z'
+    estimator: bvp-estimator-v1-heuristic
+    scores:
+      D1: 0
+      D2: 4
+      D3: 0
+      D4: 0
+      F-RECALL: 1
+    rationale: D1=0 (no-signal); D2=4 (body:fw-audit-or-doctor); D3=0 
+      (no-signal); D4=0 (no-signal); F-RECALL=1 (body:episodic-only)
+    rubric_sha: e4a00f38e801
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:52Z'
     estimator: bvp-estimator-v1-heuristic
@@ -118,12 +129,17 @@ cost_estimate_proposed:
 
 Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): 17 inceptions owned by the agent are past their revisit date (T-5227 routes them to the handover's next actions). Still present in cycle 3. Several overlap the C-001/C-006 groups (e.g. T-2423 overdue since 2026-09-25, T-3423 since 2026-11-12). The fix is per inception: do the research or re-date with evidence needed (`fw inception lifecycle --overdue --owner agent`).
 
+**Background / trigger:** arc-008 audit finding F-C1-078, C-006c "17 overdue inception(s) waiting on the agent".
+**Problem / hypothesis:** inceptions sat in "exploring, waiting on the agent" past their revisit date with blank or EXPLORING recommendations, so nobody could decide them.
+**Goal:** every agent-owned overdue inception researched (recommendation with evidence) or re-dated with the evidence needed.
+**Expected outcome:** `fw inception lifecycle` shows 0 waiting on the agent and 0 overdue; C-006c clears on the next re-run.
+
 ## Acceptance Criteria
 
 ### Agent
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
-- [ ] [First criterion]
-- [ ] [Second criterion]
+- [x] `fw inception lifecycle --json` reports 0 inceptions "exploring, waiting on the agent" and 0 overdue (2026-12-23: il_wait_agent count 0 overdue 0; il_ready 0; il_awaiting_decision 41; open 78, overdue 0). Cleared by this session's research: T-4040 (16 pickup inceptions), T-3996 (T-3553), T-3998 (T-3928, decided NO-GO), T-3990 (T-3333, operator ruling B), T-4001 (T-2867, decided NO-GO)
+- [ ] Verification is the next arc-008 cycle's audit re-run: C-006c no longer fires
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -424,3 +440,7 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-4016-c-006c-audit-warn-c-006c-17-overdue-ince.md
 - **Context:** Initial task creation
+
+### 2026-12-23T20:16:22Z — status-update [task-update-agent]
+- **Change:** status: captured → started-work
+- **Change:** horizon: later → now (auto-sync)
