@@ -34,7 +34,7 @@ date_finished:
 target_blast_radius: 3            # int 0..9. Anticipated component count of the build work this inception would authorise on GO.
                                   # Substitutes for the absent components: list in the F8 cost formula (040). Required.
                                   # Guide: 0=docs only, 1=single file, 3=small subsystem (S), 5=cross-subsystem (M), 7=multi-arc (L), 9=framework-wide (XL).
-voi_score:                        # float 0..1. Value of Information — expected value of resolving this question,
+voi_score: 0.2                    # float 0..1. Value of Information — expected value of resolving this question, (0.2 set 2026-12-22 by T-3998: the field was empty and the schema gate requires it; low because CR-8.10's election already answers most of the question)
                                   # independent of build cost. Higher when answer affects many tasks or unblocks a strategic decision. Required.
                                   # T-3172: deliberately EMPTY — set a considered value. 0.5 (and 0.3/0.4) score 2, the same as "not assessed".
 bvp_scores_proposed:
@@ -87,7 +87,7 @@ cost_estimate_proposed:
 
 ## Problem Statement
 
-<!-- What problem are we exploring? For whom? Why now? -->
+With forwarding on, role mail waits when the main is unreachable: the main's sidecar down (the forward waits on the hub) or its session not pulling (mail stored, unread). The CR-8.9 consultation agreed on hold-and-show and split on the next step. Research artifact: `docs/reports/T-3928-main-unreachable.md` (2026-12-22, T-3998).
 
 ## Assumptions
 
@@ -110,6 +110,11 @@ cost_estimate_proposed:
      §Disposition Gate. Bypass: --skip-disposition-gate "rationale" (direct) or
      FW_SKIP_DISPOSITION_GATE=1 (env-var, T-1890 producer/consumer parity).
 -->
+
+- **IW-1: After the election (CR-8.10, T-3359), is a separate step for an unreachable main still needed?**
+  confidence: 2
+  disposition: answered
+  rationale: election.rs renews the lease only while the holder's session can take a turn, so a down sidecar or a non-pulling session both end in a lapsed lease that the next ready agent takes (lease 15 min, quiet 5, cooldown 10, main_lease.rs); plan 14.10 replaces the non-main hand-over by "role mail waits for the main and follows the lease"; live 2026-12-22 both W1 sidecars report election.on true. Not yet seen in the field: one real election with role mail waiting.
 
 ## Exploration Plan
 
@@ -171,9 +176,16 @@ cost_estimate_proposed:
 
 ## Recommendation
 
-**Recommendation:** EXPLORING
+**Recommendation:** NO-GO (dissolved by CR-8.10)
 
-**Rationale:** Three independent answers agree on hold-and-show and split on hand-over-on-a-bound versus explicit lease take; not explored here yet
+**Rationale:** The question was what role mail does when the main is unreachable. One day after this was filed the operator ruled the election (CR-8.10), built in T-3359 and live on the W1 pair: a main whose sidecar is down, or whose session cannot take a turn, stops renewing the lease, the lease lapses, and the next ready eligible agent becomes main by code; role mail follows the lease and is never handed to a non-main. That is the AEF and ring20 answer of the consultation, and plan 14.10 records it as the replacement for the non-main hand-over. The 832/1409 option (hand over on a bound) is no longer needed, and the bound itself now exists (lease + quiet + cooldown, about 30 min). What remains, showing the sender that mail is waiting, already lives in T-3358 (sender's ladder) and T-3930.
+
+**Evidence:**
+- Research artifact: `docs/reports/T-3928-main-unreachable.md`
+- `crates/termlink-sidecar/src/election.rs` header (readiness-gated renewal, election, `main-unassigned`); `crates/termlink-session/src/main_lease.rs` (LEASE_MS 15 min, QUIET_MS 5 min, COOLDOWN_MS 10 min)
+- Plan `docs/design/interactive-agent-communication-08-plan.md` 14.10; T-3669 Decisions (four consultation answers)
+- Live 2026-12-22: claude-termlink and claude-termlink-alt status `election.on: true`, lease generation 6 held by claude-termlink
+- Not yet observed: an election with role mail waiting (the cheapest field check if evidence is wanted first)
 
 ## Decisions
 
