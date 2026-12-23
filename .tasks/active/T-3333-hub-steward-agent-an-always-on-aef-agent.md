@@ -18,8 +18,8 @@ related_tasks: []
 created: 2026-10-03T14:54:07Z
 last_update: '2026-12-12T18:52:47Z'
 date_finished:
-# revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
-# revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
+revisit_at: 2027-03-23            # T-1451: set on DEFER decisions (operator ruling B, 2026-12-23; 90 days)
+revisit_evidence_needed: "T-3714 step 3 (host-level reader over all sidecars) and the daily digest R-36 are built and running; then ask whether anything left needs judgement (an agent) rather than rules (code)"
 # ── Inception scoring exception (T-2186 Slice 2 / T-2188). See 050-Inceptions.md §Scoring Exception. ──
 target_blast_radius: 3            # int 0..9. Anticipated component count of the build work this inception would authorise on GO.
                                   # Substitutes for the absent components: list in the F8 cost formula (040). Required.
@@ -126,7 +126,7 @@ cost_estimate_proposed:
 
 ## Recommendation
 
-**Recommendation:** NO-GO (on a separate steward agent)
+**Recommendation:** DEFER (operator ruling B, 2026-12-23; the agent's analysis recommended NO-GO, see below)
 
 **Rationale:**
 
@@ -145,6 +145,12 @@ Updated 2026-12-23 (T-3990, research artifact below): since October the four ste
      can be revised before fw inception decide. -->
 
 ## Decisions
+
+### 2026-12-23 — keep the idea until the host reader and digest exist (operator ruling)
+- **Asked:** A NO-GO on a separate agent (agent's recommendation) / B DEFER until T-3714 step 3 and R-36 exist, then ask again / C GO on an agent per hub now / D run the external consultation first.
+- **Operator, verbatim:** "b".
+- **Chose:** B, DEFER; `revisit_at: 2027-03-23`, `revisit_evidence_needed` names the two builds. The decision is recorded by the operator on Watchtower (Tier 0).
+- **Why (agent's reading):** the steward's functions exist as code today, but the two pieces that would show whether anything needs an agent (the host reader, the digest) are not built yet.
 
 <!-- Record decisions ONLY when choosing between alternatives.
      Skip for tasks with no meaningful choices.
