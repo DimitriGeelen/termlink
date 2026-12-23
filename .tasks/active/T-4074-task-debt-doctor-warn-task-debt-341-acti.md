@@ -49,7 +49,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:48:15Z
-last_update: 2026-12-23T19:39:41Z
+last_update: 2026-12-23T21:36:21Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -141,7 +141,7 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 - [x] `docs/reports/T-4074-task-debt.md` splits the 507 by status and horizon, from `fw task stale`
 - [x] The counting point (parked and partial-complete tasks counted as debt) reported to AEF (msg 734e20bf); its id recorded here when it answers — **AEF T-5832** (msg 23de8768: count split by status/horizon, WARN only on untouched started-work)
 - [ ] The 80 `started-work now` stale tasks handled per the operator's ruling, each on its own evidence; no `last_update` touched without a real change
-- [ ] Verification is the next arc-008 cycle's doctor re-run, read against the breakdown
+- [x] Verification is the next arc-008 cycle's doctor re-run, read against the breakdown (cycle 4, 2026-12-23: doctor 463; `fw task stale` 461; `started-work now` 80 → 39 = 28 operator-owned + 11 agent-owned in flight or closed; other buckets unchanged; report section "Cycle-4 re-read")
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.

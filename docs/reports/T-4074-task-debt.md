@@ -24,3 +24,27 @@ Notes:
 4. The 48 partial-completes are the operator's review queue (T-2940), already triaged into groups A-E on 2026-12-12.
 5. The 80 `started-work now` tasks are where a decision helps most: each is either still in flight or should go back to
    `captured` (the framework's own hint: "Consider pausing tasks you're not actively working on").
+
+## Cycle-4 re-read (2026-12-23 ~22:40Z)
+
+`fw doctor`: "Task debt: 463 active tasks with last_update older than 7 days or unreadable". `fw task stale` at the
+same time: 461 stale, split as follows.
+
+| Status | Horizon | 12-23 (filing) | 12-23 (cycle 4) | Change |
+|---|---|---:|---:|---|
+| captured | later | 212 | 208 | |
+| captured | next | 100 | 100 | |
+| captured | now | 63 | 62 | |
+| work-completed | now | 48 | 48 | the operator's review queue (T-2940), unchanged |
+| started-work | now | 80 | 39 | 37 set back to `captured` in batches 1-3 (operator-approved per batch); arc-008 tasks closed this cycle |
+| started-work | later / next | 4 | 4 | |
+
+How to read it:
+1. The headline rose (341 at cycle 1, 463 now) because of file age, not new work. Note 1 above explains it: the
+   2026-12-12 sweep reset the clock on hundreds of files, and those files have now aged past 7 days again.
+2. The bucket this task acts on, `started-work now`, halved: 80 → 39. The 39 are 28 operator-owned tasks, not
+   touched by the agent and waiting for him, and 11 agent-owned tasks that are in flight with a named open
+   criterion each (T-3358, T-3488, T-3670, T-3704, T-3713, T-3714, T-3757, T-3936, T-3955, T-3958) or closed in
+   this cycle (T-4001).
+3. No `last_update` was touched to lower the number. AEF T-5832 (split by status, WARN only on untouched
+   `started-work`) would make the doctor report the bucket that matters.
