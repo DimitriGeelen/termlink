@@ -20,7 +20,7 @@ tags: [infrastructure, proxmox, operations]
 components: []
 related_tasks: [T-1064, T-1028, T-1053]
 created: 2026-04-19T08:43:09Z
-last_update: 2026-12-23T22:51:45Z
+last_update: 2026-12-23T23:45:48Z
 date_finished:
 bvp_scores_proposed:
   - ts: '2026-08-20T15:20:35Z'
@@ -76,6 +76,11 @@ on the proxmox .180 host.
 
 See `.context/project/concerns.yaml` entry G-009 for full diagnosis.
 
+**Background / trigger:** 2026-04-19, CT 200 (ring20-management, .122) rebooted 5 times in 5 h, rotating its TLS cert each time; the cause was /var/log on proxmox .180 (a 224 MiB zram volume) filling to 100% (G-009).
+**Problem / hypothesis:** a full /var/log degrades the PVE host, which restarts containers; logrotate on `pveproxy/access.log` should stop the fill.
+**Goal:** /var/log stays well below full, and CT 200 stops rebooting.
+**Expected outcome:** rotation runs daily, /var/log has headroom, CT 200 stays up for days, and the ring20-management hub answers.
+
 ## Acceptance Criteria
 
 ### Human
@@ -98,14 +103,16 @@ See `.context/project/concerns.yaml` entry G-009 for full diagnosis.
   **Expected:** access.log is rotated to access.log.1.gz; new access.log is small/empty
   **If not:** Check `/var/log/pveproxy/` permissions and logrotate version
 
-- [ ] [REVIEW] /var/log on proxmox .180 is below 50 % after rotation + daily cron active
+- [ ] [REVIEW] /var/log on proxmox .180 is not a separate small (zram) volume, the filesystem holding it is below 80 % used, and pveproxy access.log is rotated at least daily with a compressed access.log.1.gz present
+  **Restated:** 2026-12-23, accepting V-20261223-be1092d2; was: [REVIEW] /var/log on proxmox .180 is below 50 % after rotation + daily cron active
   **Steps:**
   1. `ssh root@192.168.10.180 df -h /var/log`
   2. Wait 24h, re-check: `ssh root@192.168.10.180 ls -la /var/log/pveproxy/` — expect access.log.1.gz present
   **Expected:** /var/log < 50 %, one rotated compressed file visible
   **If not:** Check `/etc/cron.daily/logrotate` is enabled, or add a specific cron
 
-- [ ] [REVIEW] CT 200 (.122) stops rebooting
+- [ ] [REVIEW] CT 200 (.122, now on node proxmox1, 192.168.10.81) has been up for more than 24h with no new boots, and `termlink fleet doctor` shows ring20-management [PASS]
+  **Restated:** 2026-12-23, accepting V-20261223-72c48c1d; was: [REVIEW] CT 200 (.122) stops rebooting
   **Steps:**
   1. After 24h of stable pve host: `ssh root@192.168.10.180 pct status 200`
   2. `ssh root@192.168.10.180 journalctl --list-boots -n 10` (via CT or host — however reachable)
@@ -182,6 +189,12 @@ for — and the change that actually fixed this (disabling log2ram) happened out
 this project with no entry here, which is itself worth your eye.
 
 ## Decisions
+
+### 2026-12-24 — accept the reviewer's restatements of AC 2 and AC 3 (operator)
+- **Asked (T-4074, decision 3 of 28):** A accept both restatements with the reviewer's 80 % limit; B accept with a different limit; C reject (criteria stay as written); D close as dissolved.
+- **Operator, verbatim:** "A"
+- **Chose:** accept V-20261223-be1092d2 (AC 2) and V-20261223-72c48c1d (AC 3), with the wording the reviewer proposed and its 80 % limit. Applied by runme action 32 (`fw reviewer restatement accept`, the operator's act).
+- **Why:** the April wording assumed a 224 MiB zram /var/log and CT 200 on .180; both changed. The independent reviewer re-checked the hosts and found the intent met (root fs 57 %, rotation active; CT 200 up 68 days on proxmox1, hub PASS).
 
 ## Updates
 
