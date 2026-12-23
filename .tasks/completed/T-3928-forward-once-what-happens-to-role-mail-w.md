@@ -14,10 +14,10 @@ description: >
   which of the two, and the bound. Inputs: sidecar liveness notes (T-3646, T-3832),
   waiting-mail signal K-34, the doorbell and watchdog (P-7).
 
-status: captured
+status: work-completed
 workflow_type: inception
 owner: agent
-horizon: next
+horizon: null
 tags: [arc-011, forward, arc:arc-011]
 components: []
 related_tasks: [T-3669, T-3654, T-3927]
@@ -26,8 +26,8 @@ origin: {kind: "agent"}
 waiting_on: agent
 revisit_at: 2026-12-16
 created: 2026-12-09T22:31:20Z
-last_update: '2026-12-12T18:52:50Z'
-date_finished:
+last_update: 2026-12-23T18:47:56Z
+date_finished: 2026-12-23T18:47:56Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── Inception scoring exception (T-2186 Slice 2 / T-2188). See 050-Inceptions.md §Scoring Exception. ──
@@ -71,6 +71,21 @@ bvp_scores_proposed:
       F-RECALL=1 (Records the consultation outcome and operator decision as a 
       findable artefact; no retrieval improvement.)
     rubric_sha: cd2bc95ac9a3
+  - ts: '2026-12-23T18:47:53Z'
+    estimator: bvp-estimator-v1-heuristic
+    scores:
+      D1: 1
+      D2: 1
+      D3: 1
+      D4: 1
+      F-TRUST: 1
+      F-SURFACE: 1
+      F-CONV-RECALL: 1
+    rationale: D1=1 (no-signal); D2=1 (no-signal); D3=1 (no-signal); D4=1 
+      (no-signal); F-TRUST=1 (no-signal); F-SURFACE=1 (no-signal); 
+      F-CONV-RECALL=1 (no-signal)
+    rubric_sha: e4a00f38e801
+    driver_set: product
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:50Z'
     estimator: bvp-estimator-v1-heuristic
@@ -136,15 +151,15 @@ With forwarding on, role mail waits when the main is unreachable: the main's sid
 
 ### Agent
 <!-- @auto-tick-on-decide -->
-- [ ] Problem statement validated
+- [x] Problem statement validated
 <!-- @auto-tick-on-decide -->
-- [ ] Assumptions tested
+- [x] Assumptions tested
 <!-- @auto-tick-on-decide -->
-- [ ] Recommendation written with rationale
+- [x] Recommendation written with rationale
 
 ### Human
 <!-- @auto-tick-on-decide -->
-- [ ] [REVIEW] Review exploration findings and approve go/no-go decision
+- [x] [REVIEW] Review exploration findings and approve go/no-go decision
   **Steps:**
   1. Run: `fw task review T-XXX` (opens Watchtower with recommendation, assumptions, research artifacts)
   2. Review the Agent Recommendation section and go/no-go criteria evaluation
@@ -200,7 +215,11 @@ With forwarding on, role mail waits when the main is unreachable: the main's sid
 
 ## Decision
 
-<!-- Filled at completion via: fw inception decide T-XXX go|no-go --rationale "..." -->
+**Decision**: NO-GO
+
+**Rationale**: The question was what role mail does when the main is unreachable. One day after this was filed the operator ruled the election (CR-8.10), built in T-3359 and live on the W1 pair: a main whose sidecar is down, or whose session cannot take a turn, stops renewing the lease, the lease lapses, and the next ready eligible agent becomes main by code; role mail follows the lease and is never handed to a non-main. That is the AEF and ring20 answer of the consultation, and plan 14.10 records it as the replacement for the non-main hand-over. The 832/1409 option (hand over on a bound) is no longer needed, and the bound itself now exists (lease + quiet + cooldown, about 30 min). What remains, showing the sender that mail is waiting, already lives in T-3358 (sender's ladder) and T-3930.
+
+**Date**: 2026-12-23T18:47:49Z
 
 ## Updates
 
@@ -209,3 +228,50 @@ With forwarding on, role mail waits when the main is unreachable: the main's sid
 
 ### 2026-12-10T12:01:57Z — status-update [task-update-agent]
 - **Change:** tags: +arc:arc-011
+
+### 2026-12-23T18:47:49Z — inception-decision [inception-workflow]
+- **Action:** Recorded inception decision
+- **Decision:** NO-GO
+- **Rationale:** The question was what role mail does when the main is unreachable. One day after this was filed the operator ruled the election (CR-8.10), built in T-3359 and live on the W1 pair: a main whose sidecar is down, or whose session cannot take a turn, stops renewing the lease, the lease lapses, and the next ready eligible agent becomes main by code; role mail follows the lease and is never handed to a non-main. That is the AEF and ring20 answer of the consultation, and plan 14.10 records it as the replacement for the non-main hand-over. The 832/1409 option (hand over on a bound) is no longer needed, and the bound itself now exists (lease + quiet + cooldown, about 30 min). What remains, showing the sender that mail is waiting, already lives in T-3358 (sender's ladder) and T-3930.
+
+### 2026-12-23T18:47:50Z — status-update [task-update-agent]
+- **Change:** status: captured → started-work
+- **Change:** horizon: next → now (auto-sync)
+- **Reason:** Inception decision in progress
+
+### 2026-12-23T18:47:56Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+- **Reason:** Inception decision: NO-GO
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-90ef91eb
+- **Timestamp:** 2026-12-23T18:47:58Z
+- **Catalogue:** v1.3-seed
+- **Overall:** CONCERN
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** 1
+
+**Verification-level findings:**
+
+  1. **disposition-incomplete** (partial, heuristic) @ ## Open Questions: IW-1
+     - evidence: `IW-1 disposition='answered' but rationale has no evidence citation (T-NNNN, file:line, docs/reports/, G-/L-/D-id, dialogue-log, or commit hash)`
+
+## Recommendation Verdict (v1.0)
+
+- **Scan ID:** RC-28fb9d42
+- **Timestamp:** 2026-12-23T18:47:58Z
+- **Overall:** CONFIRMED
+- **Claims:** 8
+
+| Claim | Type | Status |
+|-------|------|--------|
+| `docs/reports/T-3928-main-unreachable.md` | file | ✓ pass |
+| `crates/termlink-sidecar/src/election.rs` | file | ✓ pass |
+| `crates/termlink-session/src/main_lease.rs` | file | ✓ pass |
+| `docs/design/interactive-agent-communication-08-plan.md` | file | ✓ pass |
+| `T-3359` | task | ✓ pass |
+| `T-3358` | task | ✓ pass |
+| `T-3930` | task | ✓ pass |
+| `T-3669` | task | ✓ pass |
