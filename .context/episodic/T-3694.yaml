@@ -1,0 +1,174 @@
+# ============================================================================
+# EPISODIC MEMORY - T-3694: P-4: B-25 lease tightening and waiting-mail signal K-34
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-23T21:28:15Z
+# ============================================================================
+
+task_id: T-3694
+task_name: "P-4: B-25 lease tightening and waiting-mail signal K-34"
+workflow_type: build
+enrichment_status: complete  # AC checked + decisions recorded
+
+# Timeline
+created: 2026-11-12T16:56:27Z
+completed: 2026-12-23T21:22:52Z
+duration_days: 41
+updates_count: 3
+first_commit: 2026-11-12T20:23:16+01:00
+last_commit: 2026-12-23T22:22:51+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  B-25 lease tightening (origin per harness, ignored: origin, tool never renews, provisional SessionStart, fast takeover V-20, Touch/last_human_at) + K-34 waiting-mail definition; fixture suite + 14 mutants. mutant runner passes one cargo test filter (two filters ran no tests and read as SURVIVED); no-test-run is TOOLING; task Verification/Decisions/Evolution. M12 mutant string follows the collapsed if (indent); 13/14 killed, M12 re-run. wire the K-34 waiting-mail signal into the sidecar tick and status (E-28) — deliverer lists waiting mail, a Runner ticks once per meter tick with the fresh lease view, each raised entry lands once in needs-attention (coalesced by episode key; a failed write shows in status), status main.mail_waiting is the object while active, null while not, unknown before the first tick; oob 'not available' until GP-11; wiring test on a real estate sidecar with 9-min and no-project controls. hub receive stamp hub_rx_ms (CR-6.21, E-24.6) — channel.post with stamp_rx:true gets metadata.hub_rx_ms = the hub's own receive time (a client-supplied value is always removed; posts that do not ask stay byte-identical), channel.subscribe returns hub_now_ms; every lease record asks for the stamp; fast takeover and the holder's age use hub clocks with no cross-host margin when every counted record is stamped, else the v0.2 claimer-clock rule with the 30 s margin (clocks never mixed); status shows last_human_rx_ms, hub_now_ms, age_clock; waiting-mail 'reading' uses the hub clock too. E-153 receiver-side origin check feeds the lease claim (FCW-195, CR-6.4) — for a session whose PTY counters read, a human prompt with no client byte since the previous submit, or none since the last line the receiver typed, is recorded automated (origin-overridden counted; client_auto never a client byte); the adapter reply carries origin_checked/basis_checked; hook::checked_origin returns them and (unknown, absent) when the sidecar cannot be asked, so (a) doorbell line, (b) /loop, (c) unreachable never renew main and (d) a typed prompt does. Two B-27 tests get a moving clock (their submits all landed at one instant), one P-2 test checks ok instead of the whole reply. fixture suite covers the K-34 wiring, the hub receive stamp and E-153 (PASS lines, DEFERRED lines updated) and 14 more mutants (M15-M28); the mutant runner uses a git clone --shared of HEAD under .context/working/t3694/src driven with cargo --manifest-path. M9 mutant anchored to last_human (last_human_rx repeats the line, so it matched twice: tooling, not a survival). tick Agent ACs 1 and 3 (fixture suite ALL IN-SCOPE PASS incl. E-153; 28/28 mutants killed); AC 4 (W1-pair status) waits for a release on those hosts. record AEF's 17.5.d measurement (harness prompt marks downgrade only; PTY check decides human). AEF correction — promptSource queued is the operator's own text, not a generated prompt. external review bundle and prompt for the W1 pair prompt-origin route (options A-D, fixed front matter: recommended_option, scores, top_risk, blocking_unknowns); three isolated seats running. three isolated external reviews of the W1 prompt-origin route (claude-code C 20, codex C 28, opencode C 34; all 'partly'; independence.json all independent). Agent check after: S1 is unbound for the operator's interactive session (no harness_pid reported), so every reporting route returns unknown today. operator ruling A on the W1 prompt-origin route (C in order: S1 binding, switch lockout guard, scoped AEF request, observe, then switch as its own approval; no automatic fallback). ruling A progress (step 1 = T-3848 built; step 3 request sent to AEF msg 6745a655; step 2 guard pending). record operator ruling B; correct the step-5 evidence (basis inferred is by design; S1 known, origin human, origin_overridden 0). finding: a task-notification prompt was reported human (AEF transcript_mark miss) and passed the S1 client-byte check; main re-taken by it 21:41Z. be.70 live, but T-5379's first field sample still misses (task-notification at 21:21:45Z matched no record by prompt_id in 0.4 s -> human/inferred); origin-reporting go stays on hold; reported to AEF. operator go (ruling A, 2026-11-28) for origin reporting on 010-termlink; runme action 39 switches it on behind its lockout guard and 6 h revert; dry run reads ready; fixtures 485/0. re-aim mutant M17 at the current waiting-mail line
+
+# Key outcomes
+outcomes:
+  - 'The B-25 specs pass (origin counting, `ignored: origin`, PostToolUse no longer renews, provisional SessionStart claim, fast takeover V-20, waiting-mail signal K-34 / V-21)'
+  - 'Projects whose origin is `absent` behave as before until they report origin (NID)'
+  - 'The unit''s fixture suite exits 0 with a PASS line per B-25 E-n and its mutant list is all killed (FP 3.1.b)'
+  - '`termlink main status` shows `origin` and `last_human_at` on the W1 pair (2026-12-23, T-4074: `termlink main status` -> "origin: human | last_human_at: 1798053269747 (425s ago) | state: held"; the sidecar status lease of claude-termlink and claude-termlink-alt both carry origin=human, last_human_at=1798053269747)'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  - description: 'operator go (ruling A, 2026-11-28) for origin reporting on 010-termlink; runme action 39 switches it on behind its lockout guard and 6 h revert; dry run reads ready; fixtures 485/0'
+    source: git-mined
+  - description: 'external review bundle and prompt for the W1 pair prompt-origin route (options A-D, fixed front matter: recommended_option, scores, top_risk, blocking_unknowns); three isolated seats running'
+    source: git-mined
+  - description: 'tick Agent ACs 1 and 3 (fixture suite ALL IN-SCOPE PASS incl. E-153; 28/28 mutants killed); AC 4 (W1-pair status) waits for a release on those hosts'
+    source: git-mined
+  - description: 'fixture suite covers the K-34 wiring, the hub receive stamp and E-153 (PASS lines, DEFERRED lines updated) and 14 more mutants (M15-M28); the mutant runner uses a git clone --shared of HEAD under .context/working/t3694/src driven with cargo --manifest-path'
+    source: git-mined
+  - description: 'B-25 lease tightening (origin per harness, ignored: origin, tool never renews, provisional SessionStart, fast takeover V-20, Touch/last_human_at) + K-34 waiting-mail definition; fixture suite + 14 mutants'
+    source: git-mined
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  - decision: '2026-11-28 — Step 5: switch 010-termlink to origin reporting (operator ruling: "A")'
+    chose: 'A — go now. runme action 39 switches claude-code to origin reporting for 010-termlink once its lockout guard reads the main holder ready (S1 bound, a checked human prompt within 24 h), reads it back, and switches back off by itself (REVERTED, counted FAILED) if no human-counted prompt arrives within 6 h. - **Operator''s words:** "A" (2026-11-28), after a plain-language brief and a follow-up "Can you give me a little bit more context, background and what the options are?" answered with the main lease, the 23 November re-take, origin checking, the guard and the 6-hour revert.'
+    rationale: 'be.74 (AEF T-5439) made task-notifications report automated/harness-mark (TermLink meter, 2026-11-28 10:50Z), the step-4 entry condition; the guard makes a wrong call a few hours of waiting mail, while staying in built mode keeps the known re-take bug.'
+    alternatives_rejected: ['B (wait 2-3 days for more samples: the guard already gives that safety), C (stay in built mode).']
+  - decision: '2026-11-23 — work this task although the estimator scores it low-value (operator ruling: "B")'
+    chose: 'B: under the autonomous mandate, the focus anchor outranks the estimator score for the arc-011 one-main critical path (T-3694, then T-3654, T-3669), plus the T-3853 scope fix. The operator said "A", then interrupted and said "B".'
+    rationale: 'the estimator (heuristic, proposed only) scores this task 33 / lv-hc; the mandate''s Q1/Q2 gate would exclude the work the operator''s focus anchor names.'
+    alternatives_rejected: ['A (without T-3853), C (scores binding, run stops), D (T-3433 to its dependency wall). No score changed.']
+  - decision: '2026-11-21 — how the W1 pair reports prompt origin (operator ruling: "A")'
+    chose: 'A of the revised brief, i.e. route C in order: 1. TermLink makes S1 (the PTY input counters) bind for the interactive session. Checked 2026-11-21: unbound, "no harness_pid reported". 2. TermLink adds a lockout guard to the origin-reporting switch action. It refuses unless a checked-`human` claim has been seen, and it reverts automatically. 3. TermLink sends AEF a scoped request: one `prompt_submit` report into the W1 socket from `sidecar-inbox`, adapter/2''s guard and BUSY stay off, with the test list from the reviews. 4. Observe before any switch: human prompts read `human`, zero `unknown`. 5. The switch comes back to the operator as its own approval.'
+    rationale: 'all three external reviews (`docs/reports/T-3694-reviews/`: claude-code, codex, opencode, all independent) chose C. The S1 check shows that no route can return `human` until binding is fixed, and that fix is TermLink''s own and is needed by every route.'
+    alternatives_rejected: ['1. B, the gated W1 prompt hook (permanent two claims per prompt). 2. C, moving the W1 pair onto AEF''s hook stack (switches off working W1 behaviour). 3. D, parking the criterion. 4. The first brief''s automatic fallback to A after a week (codex and opencode: no technical justification). If AEF cannot take C, the agent brings a new brief. - **Left open:** the switch itself (operator approval, its own runme action). - **Progress 2026-11-21:** 1. Step 1 built as T-3848 (W1 session-start reports `harness_pid`; deploys with the next runme, then binds at the session''s next start). 2. Step 3 sent to AEF (msg 6745a655, conversation `termlink-t3694-w1-origin`, received direct). The request is scoped: prompt_submit only when W1 hooks are present, adapter/2 stays off, failures give origin `unknown`, behind a flag that defaults off, with the five tests. 3. Step 2 (switch lockout guard) not built yet. It is needed only before a switch, which waits for AEF''s change and the observation period.']
+  - decision: '2026-11-12 — origin reporting is decided per harness at the hub, by an operator record only'
+    chose: 'a `main-config:<project>` topic (forever retention, owner and reason named) holding `OriginReporting` records written only by `termlink main origin-reporting --harness H [--off]` (the operator act, to be run from a runme action at rollout P-35). Claims from a harness not switched on are decided exactly as built and tagged `origin: absent|<given>` (NID); a switched harness gets the AL-11 table.'
+    rationale: 'CR-6.6: never switched by a claim, never reverted by retention; unreadable switch = unknown (FCW-201).'
+    alternatives_rejected: ['switching on the first claim that carries an origin (the v0.1 rule; mutant M4 pins that it is gone).']
+  - decision: '2026-11-12 — vacancy with an operator pin naming another session'
+    chose: 'for a reporting harness a human prompt does not take a VACANT lease pinned to another session (AL-11 guard `pinned in {none, me}`); the built path keeps its behaviour (takes after quiet and cooldown).'
+    rationale: 'the table states the guard; the built path is unchanged for NID.'
+    alternatives_rejected: ['applying the built behaviour to reporting harnesses too.']
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.context/episodic/T-3701.yaml'
+  - '.tasks/active/T-3694-p-4-b-25-lease-tightening-and-waiting-ma.md'
+  - '.tasks/completed/T-3701-p-13-b-3-admin-rpc-log-sweep-refusal-ret.md'
+  - 'crates/termlink-cli/src/cli.rs'
+  - 'crates/termlink-cli/src/commands/main_lease.rs'
+  - 'crates/termlink-cli/src/main.rs'
+  - 'crates/termlink-cli/tests/main_lease_integration.rs'
+  - 'crates/termlink-hub/src/channel.rs'
+  - 'crates/termlink-session/src/main_lease.rs'
+  - 'crates/termlink-sidecar/src/api.rs'
+  - 'crates/termlink-sidecar/src/daemon.rs'
+  - 'crates/termlink-sidecar/src/deliver.rs'
+  - 'crates/termlink-sidecar/src/hook.rs'
+  - 'crates/termlink-sidecar/src/lease.rs'
+  - 'crates/termlink-sidecar/src/lib.rs'
+  - 'crates/termlink-sidecar/src/mail_waiting.rs'
+  - 'crates/termlink-sidecar/src/meter.rs'
+  - 'crates/termlink-sidecar/tests/api_tests.rs'
+  - 'crates/termlink-sidecar/tests/b25_mail_waiting_wiring.rs'
+  - 'crates/termlink-sidecar/tests/e153_origin_check.rs'
+  - 'crates/termlink-sidecar/tests/meter_tests.rs'
+  - 'docs/reports/T-3694-reviews/bundle.md'
+  - 'docs/reports/T-3694-reviews/independence.json'
+  - 'docs/reports/T-3694-reviews/prompt.md'
+  - 'docs/reports/T-3694-reviews/review-claude-code.md'
+  - 'docs/reports/T-3694-reviews/review-codex.md'
+  - 'docs/reports/T-3694-reviews/review-opencode.md'
+  - 'runme.sh'
+  - 'tests/b25-lease-fixtures.sh'
+  - 'tests/fixtures/b25-parity/r3-prompt-origin.json'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-11-12T20:23:16'
+    action: 'T-3694: B-25 lease tightening (origin per harness, ignored: origin, tool never renews, provisional SessionStart, fast takeover V-20, Touch/last_human_at) + K-34 waiting-mail definition; fixture suite + 14 mutants'
+  - time: '2026-11-12T20:25:36'
+    action: 'T-3694: mutant runner passes one cargo test filter (two filters ran no tests and read as SURVIVED); no-test-run is TOOLING; task Verification/Decisions/Evolution'
+  - time: '2026-11-12T20:33:25'
+    action: 'T-3694: M12 mutant string follows the collapsed if (indent); 13/14 killed, M12 re-run'
+  - time: '2026-11-12T21:14:15'
+    action: 'T-3694: wire the K-34 waiting-mail signal into the sidecar tick and status (E-28) — deliverer lists waiting mail, a Runner ticks once per meter tick with the fresh lease view, each raised entry lands once in needs-attention (coalesced by episode key; a failed write shows in status), status main.mail_waiting is the object while active, null while not, unknown before the first tick; oob ''not available'' until GP-11; wiring test on a real estate sidecar with 9-min and no-project controls'
+  - time: '2026-11-12T21:23:56'
+    action: 'T-3694: hub receive stamp hub_rx_ms (CR-6.21, E-24.6) — channel.post with stamp_rx:true gets metadata.hub_rx_ms = the hub''s own receive time (a client-supplied value is always removed; posts that do not ask stay byte-identical), channel.subscribe returns hub_now_ms; every lease record asks for the stamp; fast takeover and the holder''s age use hub clocks with no cross-host margin when every counted record is stamped, else the v0.2 claimer-clock rule with the 30 s margin (clocks never mixed); status shows last_human_rx_ms, hub_now_ms, age_clock; waiting-mail ''reading'' uses the hub clock too'
+  - time: '2026-11-12T21:28:19'
+    action: 'T-3694: E-153 receiver-side origin check feeds the lease claim (FCW-195, CR-6.4) — for a session whose PTY counters read, a human prompt with no client byte since the previous submit, or none since the last line the receiver typed, is recorded automated (origin-overridden counted; client_auto never a client byte); the adapter reply carries origin_checked/basis_checked; hook::checked_origin returns them and (unknown, absent) when the sidecar cannot be asked, so (a) doorbell line, (b) /loop, (c) unreachable never renew main and (d) a typed prompt does. Two B-27 tests get a moving clock (their submits all landed at one instant), one P-2 test checks ok instead of the whole reply'
+  - time: '2026-11-12T21:32:49'
+    action: 'T-3694: fixture suite covers the K-34 wiring, the hub receive stamp and E-153 (PASS lines, DEFERRED lines updated) and 14 more mutants (M15-M28); the mutant runner uses a git clone --shared of HEAD under .context/working/t3694/src driven with cargo --manifest-path'
+  - time: '2026-11-12T21:40:30'
+    action: 'T-3694: M9 mutant anchored to last_human (last_human_rx repeats the line, so it matched twice: tooling, not a survival)'
+  - time: '2026-11-12T21:48:28'
+    action: 'T-3694: tick Agent ACs 1 and 3 (fixture suite ALL IN-SCOPE PASS incl. E-153; 28/28 mutants killed); AC 4 (W1-pair status) waits for a release on those hosts'
+  - time: '2026-11-13T08:12:51'
+    action: 'T-3694: record AEF''s 17.5.d measurement (harness prompt marks downgrade only; PTY check decides human)'
+  - time: '2026-11-13T08:40:55'
+    action: 'T-3694: AEF correction — promptSource queued is the operator''s own text, not a generated prompt'
+  - time: '2026-11-21T22:22:01'
+    action: 'T-3694: external review bundle and prompt for the W1 pair prompt-origin route (options A-D, fixed front matter: recommended_option, scores, top_risk, blocking_unknowns); three isolated seats running'
+  - time: '2026-11-21T22:29:44'
+    action: 'T-3694: three isolated external reviews of the W1 prompt-origin route (claude-code C 20, codex C 28, opencode C 34; all ''partly''; independence.json all independent). Agent check after: S1 is unbound for the operator''s interactive session (no harness_pid reported), so every reporting route returns unknown today'
+  - time: '2026-11-21T23:13:00'
+    action: 'T-3694: operator ruling A on the W1 prompt-origin route (C in order: S1 binding, switch lockout guard, scoped AEF request, observe, then switch as its own approval; no automatic fallback)'
+  - time: '2026-11-21T23:26:59'
+    action: 'T-3694: ruling A progress (step 1 = T-3848 built; step 3 request sent to AEF msg 6745a655; step 2 guard pending)'
+  - time: '2026-11-23T18:39:13'
+    action: 'T-3694: record operator ruling B; correct the step-5 evidence (basis inferred is by design; S1 known, origin human, origin_overridden 0)'
+  - time: '2026-11-23T22:43:22'
+    action: 'T-3694: finding: a task-notification prompt was reported human (AEF transcript_mark miss) and passed the S1 client-byte check; main re-taken by it 21:41Z'
+  - time: '2026-11-27T22:25:04'
+    action: 'T-3694: be.70 live, but T-5379''s first field sample still misses (task-notification at 21:21:45Z matched no record by prompt_id in 0.4 s -> human/inferred); origin-reporting go stays on hold; reported to AEF'
+  - time: '2026-11-28T13:04:27'
+    action: 'T-3694: operator go (ruling A, 2026-11-28) for origin reporting on 010-termlink; runme action 39 switches it on behind its lockout guard and 6 h revert; dry run reads ready; fixtures 485/0'
+  - time: '2026-12-23T22:22:51'
+    action: 'T-3694: re-aim mutant M17 at the current waiting-mail line'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 21 commit(s), 59306 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: [arc:arc-011]
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 59306
+  commits: 22
+  files_changed: 33
+  lines_added: 4072
+  lines_removed: 205
+  footprint_refreshed_at: '2026-12-23T21:28:23Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-3694-p-4-b-25-lease-tightening-and-waiting-ma.md
+generated_by: context-agent-hybrid

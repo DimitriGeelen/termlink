@@ -7,12 +7,12 @@ description: >
   PostToolUse no longer renews, provisional SessionStart claim, fast takeover V-20)
   and the waiting-mail signal K-34 (V-21)
 
-status: started-work
+status: work-completed
 workflow_type: build
 owner: agent
-horizon: now
+horizon: null
 tags: [arc:arc-011]
-components: []
+components: [crates/termlink-cli/src/cli.rs, crates/termlink-cli/src/commands/main_lease.rs, crates/termlink-cli/src/main.rs, crates/termlink-cli/tests/main_lease_integration.rs, crates/termlink-hub/src/channel.rs, crates/termlink-session/src/main_lease.rs, crates/termlink-sidecar/src/api.rs, crates/termlink-sidecar/src/daemon.rs, crates/termlink-sidecar/src/deliver.rs, crates/termlink-sidecar/src/hook.rs, crates/termlink-sidecar/src/lease.rs, crates/termlink-sidecar/src/lib.rs, crates/termlink-sidecar/src/mail_waiting.rs, crates/termlink-sidecar/src/meter.rs, crates/termlink-sidecar/tests/api_tests.rs, crates/termlink-sidecar/tests/b25_mail_waiting_wiring.rs, crates/termlink-sidecar/tests/e153_origin_check.rs, crates/termlink-sidecar/tests/meter_tests.rs, runme.sh, tests/b25-lease-fixtures.sh]
 related_tasks: [T-3357, T-3686, T-3359, T-3654, T-3426]
 plan_unit: P-4
 arc_id: arc-011
@@ -45,8 +45,8 @@ origin: {kind: "operator", source: "T-3357", ref: "G-0"}
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-11-12T16:56:27Z
-last_update: 2026-12-23T21:22:51Z
-date_finished:
+last_update: 2026-12-23T21:22:52Z
+date_finished: 2026-12-23T21:22:52Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -558,3 +558,16 @@ bash tests/b25-lease-fixtures.sh --mutants > .context/working/.t3694-mut.out 2>&
 ### 2026-11-12T18:51:34Z — status-update [task-update-agent]
 - **Change:** status: captured → started-work
 - **Change:** horizon: next → now (auto-sync)
+
+### 2026-12-23T21:22:52Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-b142c4cd
+- **Timestamp:** 2026-12-23T21:28:05Z
+- **Catalogue:** v1.3-seed
+- **Overall:** PASS
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** none
