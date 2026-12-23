@@ -174,3 +174,5 @@ cost_estimate_proposed:
 
 <!-- Auto-populated by git mining at task completion.
      Manual entries optional during execution. -->
+
+- 2026-12-23 (T-4040, audit C-001): research record written to docs/reports/T-2944-pickup-research.md (envelope re-read; no TermLink component named).

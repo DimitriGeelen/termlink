@@ -173,3 +173,5 @@ cost_estimate_proposed:
 
 <!-- Auto-populated by git mining at task completion.
      Manual entries optional during execution. -->
+
+- 2026-12-23 (T-4040, audit C-001): research record written to docs/reports/T-2934-pickup-research.md (envelope re-read; proposal 5's estimator is AEF code at .agentic-framework/agents/termlink/bvp-estimator/).
