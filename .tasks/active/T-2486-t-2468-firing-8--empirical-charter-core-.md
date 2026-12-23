@@ -14,9 +14,9 @@ related_tasks: []
 created: 2026-08-02T06:01:39Z
 last_update: 2026-12-23T22:05:43Z
 date_finished:
-revisit_at: 2026-11-01           # T-1451: DEFER — residual is the fsync-before-index durability half (T-2464)
-revisit_evidence_needed: "Human ADR decision on fsync-before-index in LogAppender::append
-  (perf vs durability); reader-resilience half already shipped (T-2487)"
+revisit_at: 2027-03-23           # T-1451: operator DEFER 2026-12-23 (Watchtower, bfd95e113); date: operator "A" via T-4074
+revisit_evidence_needed: "arc-011's three mail-safety parts are live; then re-run the four charter-verb
+  provers and compare with the 2026-08-02 results"
 # ── Inception scoring exception (T-2186 Slice 2 / T-2188). See 050-Inceptions.md §Scoring Exception. ──
 target_blast_radius: 3            # int 0..9. Anticipated component count of the build work this inception would authorise on GO.
                                   # Substitutes for the absent components: list in the F8 cost formula (040). Required.
