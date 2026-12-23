@@ -128,7 +128,7 @@ open(p,"w").write(s.replace(o,os.environ["NEW"],1))'; then
         '                    Some(m) => m.status_view(),' \
         '                    Some(_) => serde_json::Value::Null,'
     run M17-waiting-mail-not-role "$DL" "$WIRE" \
-        'stored_ms, role: true, urgent' \
+        'stored_ms, role, urgent' \
         'stored_ms, role: false, urgent'
     run M18-failed-land-hidden "$W" "${MW}e28_runner" \
         'Err(e) => g.land_error = Some(format!("{}: {e}", a.key)),' \
