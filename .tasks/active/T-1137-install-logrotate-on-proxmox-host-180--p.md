@@ -20,7 +20,7 @@ tags: [infrastructure, proxmox, operations]
 components: []
 related_tasks: [T-1064, T-1028, T-1053]
 created: 2026-04-19T08:43:09Z
-last_update: '2026-08-27T21:13:19Z'
+last_update: 2026-12-23T22:51:45Z
 date_finished:
 bvp_scores_proposed:
   - ts: '2026-08-20T15:20:35Z'
@@ -230,3 +230,13 @@ this project with no entry here, which is itself worth your eye.
   * **3 reboots between Apr 27 10:42 and Apr 27 18:24** — instability persists post-T-1137-AC1 + post-T-1294
 - **Diagnosis:** pveproxy logrotate (T-1137 AC1) is doing its job (3-day retention, daily cron working). The cascade is NOT yet broken because (a) journald can eat 140M unbounded, (b) the legacy 23M backup is still loitering, (c) today's rotated-but-uncompressed 38M file is in flight. AC 2 (<50%) requires either lowering `SystemMaxUse` to ~30M OR expanding /var/log, neither of which is in T-1137 scope. AC 3 requires identifying the actual reboot cause from inside CT 200.
 - **Recommendation:** (1) spawn follow-up task for journald sizing + backup cleanup; (2) dispatch ring20-management agent on CT 200 (.122) to investigate CT-internal reboot cause (OOM killer? cron-triggered? watchdog flap?). T-1137 stays open until AC 2 + AC 3 mechanically satisfied. Side gap: G-009 cascade is not yet structurally closed.
+
+### 2026-12-23T23:30Z — AC 2/AC 3 re-check, read-only over ssh [agent, T-4074]
+- **AC 2:** `ssh root@192.168.10.180 'df -h /var/log; mount | grep " /var/log "; ls -la /var/log/pveproxy/'`
+  * /var/log is **no longer a separate zram0 volume** (no mount line); it is on `/dev/mapper/pve-root`, 117G, **57% used** (64G / 117G). The 224 MiB volume the AC's 50% threshold was written for no longer exists.
+  * Rotation runs: `access.log.1.gz` (Dec 23 21:16), `access.log.2.gz` (Dec 23 18:16); live `access.log` 8.6 MB. `/etc/logrotate.d/pve` present.
+- **AC 3:** `ssh root@192.168.10.180 'pct list; pvesh get /cluster/resources --type vm --output-format json'`
+  * CT 200 is no longer on .180 (`pct status 200`: "Configuration file 'nodes/proxmox/lxc/200.conf' does not exist"); the cluster (proxmox, proxmox1, proxmox2, proxmox4) shows CT 200 `ring20-manager` **running on proxmox1, uptime 1643.4 h (~68 days)**, so no reboot since about 2026-10-16.
+  * `termlink remote ping ring20-management` → PONG from 192.168.10.122:9100, 4 sessions, hub 0.12.13+740.g529324fa3.
+  * .180 itself: up 68 days.
+- **Reading:** both criteria's protected outcome holds (no full /var/log; CT 200 not rebooting). Their literal Steps assumed the April layout (zram volume, CT 200 on .180), which has since changed. Delegation scan (`fw task delegate T-1137 --dry-run`): both criteria are reviewer-judged.
