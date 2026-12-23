@@ -1,0 +1,86 @@
+# ============================================================================
+# EPISODIC MEMORY - T-4049: watchtower (doctor WARN): Watchtower smoke: 2/55 endpoints failed
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-23T21:05:21Z
+# ============================================================================
+
+task_id: T-4049
+task_name: "watchtower (doctor WARN): Watchtower smoke: 2/55 endpoints failed"
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-12-12T18:47:44Z
+completed: 2026-12-23T21:05:10Z
+duration_days: 11
+updates_count: 3
+first_commit: 2026-12-23T21:22:03+01:00
+last_commit: 2026-12-23T21:27:54+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  Watchtower /fabric and /fabric/graph 500 fixed — four BPMN step cards carried depends_on: null (left by T-3639's script retirement), fabric.py:318 iterates it; now [] and both pages answer 200; template null handling reported to AEF. AEF T-5840 recorded (null edge lists in fabric.py); only the doctor re-run remains
+
+# Key outcomes
+outcomes:
+  - 'The four cards (`workflow-aef-audit-cron-ac-triage`, `-inception-flow-if-archive`, `-session-lifecycle-sl-review`, `-task-lifecycle-tl-human-review`) read `depends_on: []`; no card in `.fabric/components` has a null `depends_on`/`depended_by` (2026-12-23 scan: 0 null edge lists)'
+  - '`/fabric` and `/fabric/graph` answer HTTP 200 on the running Watchtower (2026-12-23, after the card fix; before: 500 with the TypeError at fabric.py:318)'
+  - 'The template''s null handling (fabric.py:318 and siblings) reported to AEF with file:line; its id recorded here (reported 2026-12-23, msg a533d3f8; six reads at fabric.py:115, 176, 280, 281, 318, 368; **AEF T-5840**, msg c92213de: tolerate null edge lists at every read, drift/audit flag a null list as malformed)'
+  - 'Verification is the next arc-008 cycle''s doctor re-run: the Watchtower smoke reports 0 failed endpoints (cycle 4, 2026-12-23 ~22:10Z: `fw doctor` "OK  Watchtower smoke test (55/55 endpoints)")'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  - description: 'Watchtower /fabric and /fabric/graph 500 fixed — four BPMN step cards carried depends_on: null (left by T-3639''s script retirement), fabric.py:318 iterates it; now [] and both pages answer 200; template null handling reported to AEF'
+    source: git-mined
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.fabric/components/workflow-aef-audit-cron-ac-triage.yaml'
+  - '.fabric/components/workflow-aef-inception-flow-if-archive.yaml'
+  - '.fabric/components/workflow-aef-session-lifecycle-sl-review.yaml'
+  - '.fabric/components/workflow-aef-task-lifecycle-tl-human-review.yaml'
+  - '.tasks/active/T-4049-watchtower-doctor-warn-watchtower-smoke-.md'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-12-23T21:22:03'
+    action: 'T-4049: Watchtower /fabric and /fabric/graph 500 fixed — four BPMN step cards carried depends_on: null (left by T-3639''s script retirement), fabric.py:318 iterates it; now [] and both pages answer 200; template null handling reported to AEF'
+  - time: '2026-12-23T21:27:54'
+    action: 'T-4049: AEF T-5840 recorded (null edge lists in fabric.py); only the doctor re-run remains'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 2 commit(s), 15977 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: [arc:arc-008, finding:watchtower]
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 15977
+  commits: 3
+  files_changed: 7
+  lines_added: 155
+  lines_removed: 15
+  footprint_refreshed_at: '2026-12-23T21:05:29Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-4049-watchtower-doctor-warn-watchtower-smoke-.md
+generated_by: context-agent-hybrid

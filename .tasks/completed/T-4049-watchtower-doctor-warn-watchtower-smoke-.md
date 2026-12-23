@@ -10,10 +10,10 @@ description: >
   with a cited reason where the check supports acknowledgement, so it cannot return
   silently. Verification is the re-run, not the fixer's word. Findings table: .context/audits/arc-008-2026-12-12-findings.json.
 
-status: started-work
+status: work-completed
 workflow_type: build
 owner: agent
-horizon: now
+horizon: null
 tags: [arc:arc-008, finding:watchtower]
 components: []
 related_tasks: []
@@ -47,8 +47,8 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:47:44Z
-last_update: 2026-12-23T20:22:04Z
-date_finished:
+last_update: 2026-12-23T21:05:10Z
+date_finished: 2026-12-23T21:05:10Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -139,7 +139,7 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 - [x] The four cards (`workflow-aef-audit-cron-ac-triage`, `-inception-flow-if-archive`, `-session-lifecycle-sl-review`, `-task-lifecycle-tl-human-review`) read `depends_on: []`; no card in `.fabric/components` has a null `depends_on`/`depended_by` (2026-12-23 scan: 0 null edge lists)
 - [x] `/fabric` and `/fabric/graph` answer HTTP 200 on the running Watchtower (2026-12-23, after the card fix; before: 500 with the TypeError at fabric.py:318)
 - [x] The template's null handling (fabric.py:318 and siblings) reported to AEF with file:line; its id recorded here (reported 2026-12-23, msg a533d3f8; six reads at fabric.py:115, 176, 280, 281, 318, 368; **AEF T-5840**, msg c92213de: tolerate null edge lists at every read, drift/audit flag a null list as malformed)
-- [ ] Verification is the next arc-008 cycle's doctor re-run: the Watchtower smoke reports 0 failed endpoints
+- [x] Verification is the next arc-008 cycle's doctor re-run: the Watchtower smoke reports 0 failed endpoints (cycle 4, 2026-12-23 ~22:10Z: `fw doctor` "OK  Watchtower smoke test (55/55 endpoints)")
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -344,7 +344,16 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 # Origin: T-1849/T-1730/T-1731 each added a legitimate hook without refreshing
 # the baseline — FAIL sat for multiple sessions until T-1886 cleaned up.
 
+curl -sf "$(.agentic-framework/bin/fw watchtower url)/fabric" -o .context/working/.t4049-fabric.out
+curl -sf "$(.agentic-framework/bin/fw watchtower url)/fabric/graph" -o .context/working/.t4049-graph.out
+! grep -E '^depends_on:[[:space:]]*$' .fabric/components/workflow-aef-audit-cron-ac-triage.yaml .fabric/components/workflow-aef-inception-flow-if-archive.yaml .fabric/components/workflow-aef-session-lifecycle-sl-review.yaml .fabric/components/workflow-aef-task-lifecycle-tl-human-review.yaml
+
 ## RCA
+
+**Symptom:** `fw doctor` Watchtower smoke failed 2 of 55 endpoints: `/fabric` and `/fabric/graph` answered HTTP 500.
+**Root cause:** four BPMN step cards carried `depends_on:` with no value (YAML null). T-3639 (24c0c92c1) retired the script they pointed at and left the key empty. `web/blueprints/fabric.py:318` reads `c.get("depends_on", [])`, which returns None for a key that is present with no value, so iterating it raised a TypeError.
+**Why structurally allowed:** neither the fabric drift check nor the audit rejected a null edge list, and the vendored template trusted the `.get` default.
+**Prevention:** AEF T-5840 makes every edge read tolerate a null list, and drift/audit flag one as malformed. Until it is re-vendored, the doctor smoke check catches the page failure, as it did here.
 
 <!-- REQUIRED for bug-class tasks (workflow_type=build with bug-tag, OR title matches
      fix/bug/rca/broken/crash/error/regression/fail/hotfix).
@@ -383,6 +392,11 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
      section exists but is empty/template-only. Use --skip-evolution to bypass
      (logged Tier-2). Non-arc tasks may leave this empty.
 -->
+
+### 2026-12-23 — the cause was not the suspected one
+- **What changed:** at filing, the 76 malformed fabric edges (T-3959) were the suspected cause. The Watchtower log showed instead four null `depends_on` lists left behind by T-3639.
+- **Plan impact:** the fix was four card edits, not edge repair; the template half went upstream.
+- **Triggered:** AEF T-5840 (null-tolerant edge reads and a drift flag).
 
 ## Recommendation
 
@@ -444,3 +458,21 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 ### 2026-12-23T20:20:50Z — status-update [task-update-agent]
 - **Change:** status: captured → started-work
 - **Change:** horizon: later → now (auto-sync)
+
+### 2026-12-23T21:05:10Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-4cfd72e9
+- **Timestamp:** 2026-12-23T21:05:12Z
+- **Catalogue:** v1.3-seed
+- **Overall:** CONCERN
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** 1
+
+**Verification-level findings:**
+
+  1. **write-set-underdeclared** (partial, heuristic) @ write_set: vs body cross-check
+     - evidence: `path='web/app.py' not in write_set=['.fabric/components/*.yaml']; context='web/app.py …) add a section headed "Visual Verification" (level-2 heading) after'`
