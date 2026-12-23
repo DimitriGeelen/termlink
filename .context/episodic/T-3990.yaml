@@ -1,0 +1,82 @@
+# ============================================================================
+# EPISODIC MEMORY - T-3990: C-001 (audit WARN): C-001: Inception T-3333 (recommendation) has no research artifact in docs/reports/
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-23T21:08:20Z
+# ============================================================================
+
+task_id: T-3990
+task_name: "C-001 (audit WARN): C-001: Inception T-3333 (recommendation) has no research artifact in docs/reports/"
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-12-12T18:46:31Z
+completed: 2026-12-23T21:08:09Z
+duration_days: 11
+updates_count: 3
+first_commit: 2026-12-23T20:52:14+01:00
+last_commit: 2026-12-23T21:08:30+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  research artifact for inception T-3333 (hub steward agent) — its four functions now exist as code; gaps are the host reader (T-3714 step 3), the R-36 digest and durable logs (T-4088); T-3333 recommendation NO-GO on a separate agent, evidenced. T-3333 prepared for the operator's DEFER (ruling B): recommendation set to DEFER, revisit_at 2027-03-23 with the evidence needed, ruling recorded in Decisions
+
+# Key outcomes
+outcomes:
+  - '`docs/reports/T-3333-hub-steward.md` maps the four steward functions to what exists today and the gaps, with options and a recommendation'
+  - 'T-3333''s Recommendation carries the evidence and cites the artifact; its decision stays the operator''s (it is operator-owned)'
+  - 'Verification is the next arc-008 cycle''s audit re-run: C-001 no longer reports T-3333 (cycle 4, 2026-12-23 20:45Z full audit and the research-section re-run: T-3333 absent from the C-001 list)'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  # No challenges detected in commit messages
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.tasks/active/T-3333-hub-steward-agent-an-always-on-aef-agent.md'
+  - '.tasks/active/T-3990-c-001-audit-warn-c-001-inception-t-3333-.md'
+  - 'docs/reports/T-3333-hub-steward.md'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-12-23T20:52:14'
+    action: 'T-3990: research artifact for inception T-3333 (hub steward agent) — its four functions now exist as code; gaps are the host reader (T-3714 step 3), the R-36 digest and durable logs (T-4088); T-3333 recommendation NO-GO on a separate agent, evidenced'
+  - time: '2026-12-23T21:08:30'
+    action: 'T-3990: T-3333 prepared for the operator''s DEFER (ruling B): recommendation set to DEFER, revisit_at 2027-03-23 with the evidence needed, ruling recorded in Decisions'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 2 commit(s), 15981 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: [arc:arc-008, finding:C-001]
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 15981
+  commits: 3
+  files_changed: 5
+  lines_added: 203
+  lines_removed: 14
+  footprint_refreshed_at: '2026-12-23T21:08:27Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-3990-c-001-audit-warn-c-001-inception-t-3333-.md
+generated_by: context-agent-hybrid

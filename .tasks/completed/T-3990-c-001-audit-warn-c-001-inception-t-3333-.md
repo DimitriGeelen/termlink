@@ -13,10 +13,10 @@ description: >
   silently. Verification is the re-run, not the fixer's word. Same check, earlier
   bundled record: T-3110. Findings table: .context/audits/arc-008-2026-12-12-findings.json.
 
-status: started-work
+status: work-completed
 workflow_type: build
 owner: agent
-horizon: now
+horizon: null
 tags: [arc:arc-008, finding:C-001]
 components: []
 related_tasks: [T-3110]
@@ -50,8 +50,8 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:46:31Z
-last_update: 2026-12-23T20:08:32Z
-date_finished:
+last_update: 2026-12-23T21:08:09Z
+date_finished: 2026-12-23T21:08:09Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -158,7 +158,7 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
 - [x] `docs/reports/T-3333-hub-steward.md` maps the four steward functions to what exists today and the gaps, with options and a recommendation
 - [x] T-3333's Recommendation carries the evidence and cites the artifact; its decision stays the operator's (it is operator-owned)
-- [ ] Verification is the next arc-008 cycle's audit re-run: C-001 no longer reports T-3333
+- [x] Verification is the next arc-008 cycle's audit re-run: C-001 no longer reports T-3333 (cycle 4, 2026-12-23 20:45Z full audit and the research-section re-run: T-3333 absent from the C-001 list)
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -363,6 +363,9 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 # Origin: T-1849/T-1730/T-1731 each added a legitimate hook without refreshing
 # the baseline — FAIL sat for multiple sessions until T-1886 cleaned up.
 
+test -s docs/reports/T-3333-hub-steward.md
+grep -q 'docs/reports/T-3333-hub-steward.md' .tasks/*/T-3333-*.md
+
 ## RCA
 
 <!-- REQUIRED for bug-class tasks (workflow_type=build with bug-tag, OR title matches
@@ -402,6 +405,11 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
      section exists but is empty/template-only. Use --skip-evolution to bypass
      (logged Tier-2). Non-arc tasks may leave this empty.
 -->
+
+### 2026-12-23 — most of the steward was built as code in the meantime
+- **What changed:** mapped against today's code, most of the steward's four functions have been built since 2026-10-03 without it: sidecar self-telemetry, alarms raised into the session, and escalation of stalls. The remaining gaps are named in the artifact.
+- **Plan impact:** what is left is the named gaps, not a new always-on agent. The operator chose DEFER (option B, via Watchtower 87c3109c1), with `revisit_at: 2027-03-23`.
+- **Triggered:** none.
 
 ## Recommendation
 
@@ -463,3 +471,21 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 ### 2026-12-23T19:52:07Z — status-update [task-update-agent]
 - **Change:** status: captured → started-work
 - **Change:** horizon: later → now (auto-sync)
+
+### 2026-12-23T21:08:09Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-8ac947b0
+- **Timestamp:** 2026-12-23T21:08:11Z
+- **Catalogue:** v1.3-seed
+- **Overall:** CONCERN
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** 1
+
+**Verification-level findings:**
+
+  1. **write-set-underdeclared** (partial, heuristic) @ write_set: vs body cross-check
+     - evidence: `path='web/app.py' not in write_set=['docs/reports/T-3333-*.md', '.tasks/active/T-3333-*.md']; context='web/app.py …) add a section headed "Visual Verification" (level-2 heading) after'`
