@@ -7,4 +7,3 @@ check-platform-lock.sh  2026-12-06T15:09:48Z  FAIL
 check-unpaired-capture.sh  2026-12-06T15:09:48Z  FAIL
 check-vacuous-verification.sh  2026-12-06T15:09:48Z  FAIL
 check-workflow-adoption.sh  2026-12-06T15:09:48Z  FAIL
-runme-fixtures.sh  2026-12-13T06:41:01Z  ERROR

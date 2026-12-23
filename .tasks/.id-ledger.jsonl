@@ -521,3 +521,11 @@
 {"event":"created","id":4085,"ts":"2026-12-13T00:53:27Z"}
 {"event":"reserve","first":4086,"last":4086,"n":1,"purpose":"create-task","ts":"2026-12-13T01:17:27Z","pid":600698,"view":"/opt/termlink/.tasks"}
 {"event":"created","id":4086,"ts":"2026-12-13T01:17:27Z"}
+{"event":"reserve","first":4087,"last":4087,"n":1,"purpose":"create-task","ts":"2026-12-18T08:15:05Z","pid":3476119,"view":"/opt/termlink/.tasks"}
+{"event":"created","id":4087,"ts":"2026-12-18T08:15:05Z"}
+{"event":"reserve","first":4088,"last":4088,"n":1,"purpose":"create-task","ts":"2026-12-22T14:05:49Z","pid":998366,"view":"/opt/termlink/.tasks"}
+{"event":"created","id":4088,"ts":"2026-12-22T14:05:49Z"}
+{"event":"reserve","first":4089,"last":4089,"n":1,"purpose":"create-task","ts":"2026-12-23T12:35:59Z","pid":3911554,"view":"/opt/termlink/.tasks"}
+{"event":"created","id":4089,"ts":"2026-12-23T12:35:59Z"}
+{"event":"reserve","first":4090,"last":4090,"n":1,"purpose":"create-task","ts":"2026-12-23T19:37:06Z","pid":3514994,"view":"/opt/termlink/.tasks"}
+{"event":"created","id":4090,"ts":"2026-12-23T19:37:06Z"}

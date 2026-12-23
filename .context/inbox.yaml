@@ -283,3 +283,45 @@ observations:
   tags: []
   status: pending
   promoted_to: null
+- id: OBS-041
+  text: "sidecar consult to cacc73ea32b121dd/150-skills-manager unanswered after 13 attempt(s) on the retry ladder (rung 6, conversation consult-150-skills-manager, client_msg_id 20a21f48-75bd-46c4-8760-dde391c76f19). Re-posts and inbox nudges have not produced a reply."
+  captured: 2026-12-13T21:18:03Z
+  context_task: T-4040
+  tags: [sidecar]
+  status: pending
+  promoted_to: null
+- id: OBS-042
+  text: "sidecar consult to cacc73ea32b121dd/150-skills-manager unanswered after 13 attempt(s) on the retry ladder (rung 6, conversation consult-150-skills-manager, client_msg_id 777deb86-e43b-49bf-98df-511606680ce1). Re-posts and inbox nudges have not produced a reply."
+  captured: 2026-12-13T22:18:02Z
+  context_task: T-4040
+  tags: [sidecar]
+  status: pending
+  promoted_to: null
+- id: OBS-043
+  text: "sidecar consult to cacc73ea32b121dd/150-skills-manager unanswered after 13 attempt(s) on the retry ladder (rung 6, conversation consult-150-skills-manager, client_msg_id 7d6272e4-273c-4d75-b7d5-d59065098a99). Re-posts and inbox nudges have not produced a reply."
+  captured: 2026-12-14T08:18:02Z
+  context_task: T-4040
+  tags: [sidecar]
+  status: pending
+  promoted_to: null
+- id: OBS-044
+  text: "sidecar consult to cacc73ea32b121dd/150-skills-manager unanswered after 14 attempt(s) on the retry ladder (rung 6, conversation consult-150-skills-manager, client_msg_id 20a21f48-75bd-46c4-8760-dde391c76f19). Re-posts and inbox nudges have not produced a reply."
+  captured: 2026-12-20T21:23:01Z
+  context_task: T-4040
+  tags: [sidecar]
+  status: pending
+  promoted_to: null
+- id: OBS-045
+  text: "sidecar consult to cacc73ea32b121dd/150-skills-manager unanswered after 14 attempt(s) on the retry ladder (rung 6, conversation consult-150-skills-manager, client_msg_id 777deb86-e43b-49bf-98df-511606680ce1). Re-posts and inbox nudges have not produced a reply."
+  captured: 2026-12-20T22:23:01Z
+  context_task: T-4040
+  tags: [sidecar]
+  status: pending
+  promoted_to: null
+- id: OBS-046
+  text: "sidecar consult to cacc73ea32b121dd/150-skills-manager unanswered after 14 attempt(s) on the retry ladder (rung 6, conversation consult-150-skills-manager, client_msg_id 7d6272e4-273c-4d75-b7d5-d59065098a99). Re-posts and inbox nudges have not produced a reply."
+  captured: 2026-12-21T08:23:02Z
+  context_task: T-4040
+  tags: [sidecar]
+  status: pending
+  promoted_to: null

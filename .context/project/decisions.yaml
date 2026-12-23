@@ -3087,3 +3087,66 @@ decisions:
     date: 2026-12-13
     task: T-3361
     rationale: "Auto-captured from task file on completion"
+
+  - id: PD-435
+    decision: "reuse as proposed in plan 08 v0.3 section 7.2 (approved by the operator 2026-11-12, ruling A with PD-3, recorded in T-3357): this task stays open for its own criteria; F-26 persist `last_prompt` (plan unit P-1, T-3692, revises D-4) and F-27 READY order on `(boot_id, mono_ns)` (plan unit P-2, T-3693) were built as their own plan units, each citing this task. This task is not itself a plan unit. (2026-12-22, T-3960: T-3692 and T-3693 are both built and closed; nothing of this task's work is outstanding.)"
+    scope: project
+    date: 2026-12-22
+    task: T-3687
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-436
+    decision: "A — 7 days (the existing token ceiling), renewed weekly by the existing re-mint mechanism"
+    scope: project
+    date: 2026-12-22
+    task: T-3781
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-437
+    decision: "inside `termlink` itself: `register` (also `--shell`) links to the hub when the user has a hub link,"
+    scope: project
+    date: 2026-12-22
+    task: T-3781
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-438
+    decision: "`~/.termlink/hub-register.token` + `~/.termlink/hub-register.addr`; env"
+    scope: project
+    date: 2026-12-22
+    task: T-3781
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-439
+    decision: "a linked session keeps its local name and registers on the hub as that name, or `<prefix><name>`"
+    scope: project
+    date: 2026-12-22
+    task: T-3781
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-440
+    decision: "the TCP side needs a token secret (token-only); a new `run_accept_loop_tcp_token_only` keeps"
+    scope: project
+    date: 2026-12-22
+    task: T-3781
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-441
+    decision: "when linked, `termlink dispatch` polls each worker's own Unix socket (same user) for its result."
+    scope: project
+    date: 2026-12-22
+    task: T-3781
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-442
+    decision: "A — close with no change; the surface is part of file transfer, not a deletion candidate whatever its call count."
+    scope: project
+    date: 2026-12-22
+    task: T-3010
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-443
+    decision: "Set `revisit_at`/`revisit_evidence_needed` directly on T-3010's own"
+    scope: project
+    date: 2026-12-22
+    task: T-3010
+    rationale: "Auto-captured from task file on completion"
