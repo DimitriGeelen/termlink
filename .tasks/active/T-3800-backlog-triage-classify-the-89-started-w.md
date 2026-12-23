@@ -6,7 +6,7 @@ description: >
   Backlog triage: classify the 89 started-work tasks (done / superseded / live / blocked
   / needs-operator)
 
-status: started-work
+status: captured
 workflow_type: build
 owner: agent
 horizon: now
@@ -40,7 +40,7 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-11-15T18:08:40Z
-last_update: '2026-12-12T18:52:50Z'
+last_update: 2026-12-23T19:20:23Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -392,3 +392,7 @@ cost_estimate_proposed:
 ### 2026-11-16 — the measured-evidence ruling goes upstream [agent]
 - AEF opened inception **T-5171** (project-declared widening of delegation for one class under stated conditions; their T-3968 was closed). AEF recommends GO with hard conditions: operator-authored policy entry, measured evidence plus reviewer green, the ruling id cited on every tick, an audit WARN per tick, Tier-0 and sovereignty out of scope. The go/no-go is AEF's operator's call.
 - Sent the ruling's verbatim wording at AEF's request (msg 1a622646). Until T-5171 lands, tasks with an open act-in-the-world Human criterion (T-1632, T-2258, T-3685) wait in the operator's review queue.
+
+### 2026-12-23T19:20:23Z — status-update [task-update-agent]
+- **Change:** status: started-work → captured
+- **Reason:** T-4074 batch 2 (operator approved 2026-12-23): not in flight: an earlier backlog triage, overtaken by T-4074

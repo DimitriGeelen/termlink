@@ -7,7 +7,7 @@ description: >
   Options then: A encrypted route + new key (recommended), B route only. No change
   to VPN service or keys until the operator's explicit go.
 
-status: started-work
+status: captured
 workflow_type: specification
 owner: agent
 horizon: now
@@ -41,7 +41,7 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-11-03T16:12:13Z
-last_update: '2026-12-12T18:52:48Z'
+last_update: 2026-12-23T19:20:15Z
 date_finished:
 revisit_at: 2026-11-10          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 revisit_evidence_needed: operator back from travel; then decide A (encrypted 
@@ -415,3 +415,7 @@ removed from the WireGuard peer list; the plain-HTTP endpoint no longer serves k
 
 ### 2026-11-11T17:05:08Z — status-update [task-update-agent]
 - **Change:** horizon: now → now
+
+### 2026-12-23T19:20:15Z — status-update [task-update-agent]
+- **Change:** status: started-work → captured
+- **Reason:** T-4074 batch 2 (operator approved 2026-12-23): waits for ring20's runme for the WireGuard key, once greenfield (.132) is back

@@ -7,7 +7,7 @@ description: >
   that installs a named release on .107, checks `checksums.txt` in status, and rolls
   back to the previous release
 
-status: started-work
+status: captured
 workflow_type: build
 owner: agent
 horizon: now
@@ -45,7 +45,7 @@ origin: {kind: "operator", source: "T-3357", ref: "G-0"}
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-11-12T16:56:32Z
-last_update: '2026-12-12T18:52:48Z'
+last_update: 2026-12-23T19:20:16Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -461,3 +461,7 @@ grep -q "^=== runme.sh finished rc=0" .context/working/runme-logs/latest.log && 
 ### 2026-11-12T18:29:43Z — status-update [task-update-agent]
 - **Change:** status: captured → started-work
 - **Change:** horizon: next → now (auto-sync)
+
+### 2026-12-23T19:20:16Z — status-update [task-update-agent]
+- **Change:** status: started-work → captured
+- **Reason:** T-4074 batch 2 (operator approved 2026-12-23): waits for a real release tag (REL_TAG empty until one is cut)

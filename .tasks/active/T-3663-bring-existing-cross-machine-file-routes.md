@@ -6,7 +6,7 @@ description: >
   Operator 2026-11-03 on O-1: 'For now yes, but we want to improve it for the future'.
   O-1 A covers only new artifact put --hub.
 
-status: started-work
+status: captured
 workflow_type: specification
 owner: agent
 horizon: now
@@ -43,7 +43,7 @@ depends_on: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-11-03T11:25:05Z
-last_update: '2026-11-23T14:45:28Z'
+last_update: 2026-12-23T19:20:25Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -424,3 +424,7 @@ Depends on: gate G-0 (decision: plan approved 2026-11-12; satisfied). No other e
 
 ### 2026-11-03T11:25:38Z — status-update [task-update-agent]
 - **Change:** status: captured → started-work
+
+### 2026-12-23T19:20:25Z — status-update [task-update-agent]
+- **Change:** status: started-work → captured
+- **Reason:** T-4074 batch 2 (operator approved 2026-12-23): not in flight: the X-7 file-route exploration

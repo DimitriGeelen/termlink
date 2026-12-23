@@ -6,7 +6,7 @@ description: >
   Found 2026-11-02 during the focus survey: fw sidecar waiting lists 74 messages (70
   older than 7 days). arc-011 goal: every message reaches its recipient.
 
-status: started-work
+status: captured
 workflow_type: build
 owner: agent
 horizon: now
@@ -40,7 +40,7 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-11-02T12:53:07Z
-last_update: '2026-12-12T18:52:48Z'
+last_update: 2026-12-23T19:20:10Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -419,3 +419,7 @@ test "$(wc -l < .context/working/t3656/drop-list.tsv)" -gt 0
 ### 2026-11-16 — measured: nothing stuck any more (T-3800 triage) [agent]
 - `fw sidecar status` on be.52: messages total 237, **pending 0**, expired unswept 0. The 74 were dropped with evidence via runme action 26 (T-3657), and delivery has since moved to direct receivers and the arc-011 main lease (T-3693, T-3654).
 - Still open: the root cause with file:line in AEF's receiver. That code path has been replaced since, so this is archaeology; it was left for a session with budget. If not pursued, the honest close is "superseded by T-3693/T-3654, not root-caused".
+
+### 2026-12-23T19:20:10Z — status-update [task-update-agent]
+- **Change:** status: started-work → captured
+- **Reason:** T-4074 batch 2 (operator approved 2026-12-23): waits for the operator: nothing is stuck any more; only root-cause archaeology on replaced code is left (proposed: close as obsolete)

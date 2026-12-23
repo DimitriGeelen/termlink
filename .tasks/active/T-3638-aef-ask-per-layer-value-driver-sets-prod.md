@@ -11,7 +11,7 @@ description: >
   and rankings read only the live file (bvp.sh:285-364). Tracks the ask and its answer;
   if AEF declines, swap-files (B) vs local patch (D) returns to the operator.
 
-status: started-work
+status: captured
 workflow_type: build
 owner: agent
 horizon: now
@@ -45,7 +45,7 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-11-01T12:24:22Z
-last_update: '2026-12-12T18:52:48Z'
+last_update: 2026-12-23T19:20:12Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -426,3 +426,7 @@ by hand, labelled "product set".
 ### 2026-11-01T14:38:44Z — status-update [task-update-agent]
 - **Change:** status: captured → started-work
 - **Change:** horizon: later → now (auto-sync)
+
+### 2026-12-23T19:20:12Z — status-update [task-update-agent]
+- **Change:** status: started-work → captured
+- **Reason:** T-4074 batch 2 (operator approved 2026-12-23): waits for AEF's per-layer value-driver sets

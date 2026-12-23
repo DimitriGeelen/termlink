@@ -6,7 +6,7 @@ description: >
   T-3612 round 4: record operator rulings on the purpose draft (draft + dialogue log
   upkeep until adoption)
 
-status: started-work
+status: captured
 workflow_type: specification
 owner: agent
 horizon: now
@@ -40,7 +40,7 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-10-29T08:13:38Z
-last_update: '2026-12-12T18:52:48Z'
+last_update: 2026-12-23T19:20:07Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -409,3 +409,7 @@ adoption.
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-3624-t-3612-round-4-record-operator-rulings-o.md
 - **Context:** Initial task creation
+
+### 2026-12-23T19:20:07Z — status-update [task-update-agent]
+- **Change:** status: started-work → captured
+- **Reason:** T-4074 batch 2 (operator approved 2026-12-23): waits for the operator's rulings on the open points of the purpose draft
