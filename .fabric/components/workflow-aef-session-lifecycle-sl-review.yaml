@@ -11,7 +11,7 @@ purpose: Workflow step (aef:uid sl_review, node hum_2_operator, userTask) — op
 workflow: aef-session-lifecycle
 aef_uid: sl_review
 bpmn_node_id: hum_2_operator
-depends_on: null
+depends_on: []
 created_by: T-2839
 last_verified: '2026-08-27'
 pseudocode: 'The queue predicate is count_unchecked_human_acs (web/shared.py) — canonical for

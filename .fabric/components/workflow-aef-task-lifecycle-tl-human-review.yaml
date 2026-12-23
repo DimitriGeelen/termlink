@@ -11,7 +11,7 @@ purpose: 'Workflow step (aef:uid tl_human_review, node hum_1_partial, userTask) 
 workflow: aef-task-lifecycle
 aef_uid: tl_human_review
 bpmn_node_id: hum_1_partial
-depends_on: null
+depends_on: []
 created_by: T-2839
 last_verified: '2026-08-27'
 pseudocode: 'R-033: an agent can never close a human-owned task, and count_unchecked_human_acs

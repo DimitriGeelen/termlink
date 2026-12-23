@@ -11,7 +11,7 @@ purpose: 'Workflow step (aef:uid if_archive, node agt_5_archive, serviceTask) â€
 workflow: aef-inception-flow
 aef_uid: if_archive
 bpmn_node_id: agt_5_archive
-depends_on: null
+depends_on: []
 created_by: T-2839
 last_verified: '2026-08-27'
 pseudocode: 'G-053/T-1451: revisit_at makes a DEFER a PAUSE rather than a silent drop.

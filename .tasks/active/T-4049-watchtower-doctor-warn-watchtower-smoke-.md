@@ -10,10 +10,10 @@ description: >
   with a cited reason where the check supports acknowledgement, so it cannot return
   silently. Verification is the re-run, not the fixer's word. Findings table: .context/audits/arc-008-2026-12-12-findings.json.
 
-status: captured
+status: started-work
 workflow_type: build
 owner: agent
-horizon: later
+horizon: now
 tags: [arc:arc-008, finding:watchtower]
 components: []
 related_tasks: []
@@ -47,7 +47,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:47:44Z
-last_update: '2026-12-13T14:29:35Z'
+last_update: '2026-12-23T20:20:52Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -88,6 +88,17 @@ bvp_scores_proposed:
       F-RECALL=0 (No durable knowledge or retrieval improvement; fabric view 
       restored, not improved.)
     rubric_sha: cd2bc95ac9a3
+  - ts: '2026-12-23T20:20:52Z'
+    estimator: bvp-estimator-v1-heuristic
+    scores:
+      D1: 0
+      D2: 0
+      D3: 0
+      D4: 0
+      F-RECALL: 0
+    rationale: D1=0 (no-signal); D2=0 (no-signal); D3=0 (no-signal); D4=0 
+      (no-signal); F-RECALL=0 (no-signal)
+    rubric_sha: e4a00f38e801
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:53Z'
     estimator: bvp-estimator-v1-heuristic
@@ -116,12 +127,19 @@ cost_estimate_proposed:
 
 Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): the Watchtower smoke test fails 2 of 55 endpoints: `/fabric` and `/fabric/graph` return HTTP 500 (cycle-3 doctor, 2026-12-13). Same class as T-4082 (24 task pages return 500 on a data shape the template does not expect); the 76 malformed fabric edges (T-3959) are a plausible cause, not yet confirmed. The fabric pages are the visual view of the component map.
 
+**Background / trigger:** arc-008 finding F-C1-113, doctor "Watchtower smoke: 2/55 endpoints failed"; still failing 2026-12-23 (`/fabric`, `/fabric/graph` HTTP 500).
+**Problem / hypothesis:** confirmed from `.context/working/watchtower.log`: `web/blueprints/fabric.py:318` `for dep in c.get("depends_on", [])` raises `TypeError: 'NoneType' object is not iterable`. Four BPMN step cards carry `depends_on: null`: T-3639 (24c0c92c1) retired the script they pointed at and left the key with no value. Not the malformed edges.
+**Goal:** the four cards carry an empty list; the vendored template's brittleness goes upstream.
+**Expected outcome:** both pages answer 200; AEF holds the template fix; the doctor smoke passes on the next re-run.
+
 ## Acceptance Criteria
 
 ### Agent
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
-- [ ] [First criterion]
-- [ ] [Second criterion]
+- [x] The four cards (`workflow-aef-audit-cron-ac-triage`, `-inception-flow-if-archive`, `-session-lifecycle-sl-review`, `-task-lifecycle-tl-human-review`) read `depends_on: []`; no card in `.fabric/components` has a null `depends_on`/`depended_by` (2026-12-23 scan: 0 null edge lists)
+- [x] `/fabric` and `/fabric/graph` answer HTTP 200 on the running Watchtower (2026-12-23, after the card fix; before: 500 with the TypeError at fabric.py:318)
+- [ ] The template's null handling (fabric.py:318 and siblings) reported to AEF with file:line; its id recorded here (reported 2026-12-23, msg a533d3f8; six reads at fabric.py:115, 176, 280, 281, 318, 368; id pending)
+- [ ] Verification is the next arc-008 cycle's doctor re-run: the Watchtower smoke reports 0 failed endpoints
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -422,3 +440,7 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-4049-watchtower-doctor-warn-watchtower-smoke-.md
 - **Context:** Initial task creation
+
+### 2026-12-23T20:20:50Z — status-update [task-update-agent]
+- **Change:** status: captured → started-work
+- **Change:** horizon: later → now (auto-sync)
