@@ -423,3 +423,8 @@ grep -q '"synchronous", "NORMAL"' crates/termlink-bus/src/meta.rs
 
 ### 2026-10-20T10:57:54Z — status-update [task-update-agent]
 - **Change:** status: captured → started-work
+
+### 2026-12-23 — interim re-measure from the running hub (T-4074) [agent]
+- Source: the hub's own slow lines (`"slow":true` in `/var/lib/termlink/rpc-audit.jsonl{,.1}`, written by `build_slow_line`, T-3478). The journal carries no slow lines; the old `T-3488` journal text is gone since the meta-lock warning moved to stderr of the bus.
+- Window: 2026-12-23 13:34..19:17 UTC (5.7 h; the two files hold only that much). **0 slow lines at all, 0 `channel.create`/`channel.post` over 5 s.**
+- Not yet the criterion: it asks for 24 h, and the audit logs rotate faster than that (the same gap T-4088 covers). Stays open; re-measure once T-4088's durable counters exist, or by sampling the files four times a day.
