@@ -13,10 +13,10 @@ description: >
   silently. Verification is the re-run, not the fixer's word. Same check, earlier
   bundled record: T-3111. Findings table: .context/audits/arc-008-2026-12-12-findings.json.
 
-status: started-work
+status: work-completed
 workflow_type: build
 owner: agent
-horizon: now
+horizon: null
 tags: [arc:arc-008, finding:C-006]
 components: []
 related_tasks: [T-3111]
@@ -50,8 +50,8 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:46:44Z
-last_update: 2026-12-13T15:41:45Z
-date_finished:
+last_update: 2026-12-23T21:35:34Z
+date_finished: 2026-12-23T21:35:34Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -141,7 +141,7 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
 - [x] T-2867's `## Recommendation` holds a real recommendation (GO / NO-GO / DEFER with a rationale citing evidence), not the template text
 - [x] The recommendation is routed: the decision itself stays the operator's (no `fw inception decide` by the agent); if it routes the subject to AEF, the proposal is sent to AEF via `fw sidecar send` and the message id recorded (here, since T-2867 closed on its decision first)
-- [ ] Verification is the next arc-008 cycle's `fw audit` re-run: C-006 no longer reports T-2867
+- [x] Verification is the next arc-008 cycle's `fw audit` re-run: C-006 no longer reports T-2867 (cycle 4, 2026-12-23 20:45Z: no C-006 finding names T-2867; the research-section re-run reads "[PASS] C-006: All active inceptions have a real Recommendation block". T-2867 is closed on the operator's NO-GO; AEF holds the subject as T-5802)
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -346,6 +346,8 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 # Origin: T-1849/T-1730/T-1731 each added a legitimate hook without refreshing
 # the baseline — FAIL sat for multiple sessions until T-1886 cleaned up.
 
+grep -q '^\*\*Recommendation:\*\* NO-GO' .tasks/completed/T-2867-*.md
+
 ## RCA
 
 <!-- REQUIRED for bug-class tasks (workflow_type=build with bug-tag, OR title matches
@@ -385,6 +387,11 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
      section exists but is empty/template-only. Use --skip-evolution to bypass
      (logged Tier-2). Non-arc tasks may leave this empty.
 -->
+
+### 2026-12-13 — a routing decision, not a build
+- **What changed:** T-2867 turned out to be a 0506 proposal addressed to AEF, minted here by the echo defect (T-2949 / P-075). Its three questions are about AEF's P-011 gate.
+- **Plan impact:** the recommendation became NO-GO as TermLink work, with the subject forwarded. The operator decided NO-GO, and AEF filed it as T-5802. The same pattern held for the 16 T-4040 pickup inceptions.
+- **Triggered:** none here (AEF T-5802 upstream).
 
 ## Recommendation
 
@@ -451,3 +458,21 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 - Recommendation written into T-2867 from envelope P-054 (commit b249f84ec). Operator ruling A in session; the operator recorded NO-GO via Watchtower (commit 5c85c7389, 2026-12-13T15:40:58Z); T-2867 is now in completed/.
 - Asked AEF whether it holds the proposal (client_msg_id 1a9d9645); no reply yet, so the full P-054 text was forwarded on the ruling (client_msg_id a6c3e0f0, RECEIVED). AEF's task id to be added here when it answers. **AEF answered (msg 884e5581): filed as inception T-5802** (operator-safety class for verification harnesses; its three questions as open questions; awaits AEF's operator).
 - Remaining: criterion 3 is the next arc-008 cycle's audit re-run (producer, not judge).
+
+### 2026-12-23T21:35:34Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-1a8c5a0d
+- **Timestamp:** 2026-12-23T21:35:36Z
+- **Catalogue:** v1.3-seed
+- **Overall:** CONCERN
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** 1
+
+**Verification-level findings:**
+
+  1. **write-set-underdeclared** (partial, heuristic) @ write_set: vs body cross-check
+     - evidence: `path='web/app.py' not in write_set=['.tasks/active/T-2867-*.md']; context='web/app.py …) add a section headed "Visual Verification" (level-2 heading) after'`

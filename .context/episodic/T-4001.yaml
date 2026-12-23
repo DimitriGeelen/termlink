@@ -1,0 +1,81 @@
+# ============================================================================
+# EPISODIC MEMORY - T-4001: C-006 (audit WARN): C-006: Inception T-2867 has template-only Recommendation block
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-23T21:35:46Z
+# ============================================================================
+
+task_id: T-4001
+task_name: "C-006 (audit WARN): C-006: Inception T-2867 has template-only Recommendation block"
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-12-12T18:46:44Z
+completed: 2026-12-23T21:35:34Z
+duration_days: 11
+updates_count: 4
+first_commit: 2026-12-13T16:28:57+01:00
+last_commit: 2026-12-13T16:41:44+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  inception T-2867 filled from its source envelope P-054 — recommendation NO-GO as TermLink work, forward to AEF (the proposal was addressed to AEF and reached us in transit); AEF asked whether it holds it. T-2867 decided NO-GO by the operator; P-054 proposal forwarded to AEF (msg a6c3e0f0); audit re-run remains
+
+# Key outcomes
+outcomes:
+  - 'T-2867''s `## Recommendation` holds a real recommendation (GO / NO-GO / DEFER with a rationale citing evidence), not the template text'
+  - 'The recommendation is routed: the decision itself stays the operator''s (no `fw inception decide` by the agent); if it routes the subject to AEF, the proposal is sent to AEF via `fw sidecar send` and the message id recorded (here, since T-2867 closed on its decision first)'
+  - 'Verification is the next arc-008 cycle''s `fw audit` re-run: C-006 no longer reports T-2867 (cycle 4, 2026-12-23 20:45Z: no C-006 finding names T-2867; the research-section re-run reads "[PASS] C-006: All active inceptions have a real Recommendation block". T-2867 is closed on the operator''s NO-GO; AEF holds the subject as T-5802)'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  # No challenges detected in commit messages
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.tasks/active/T-2867-pickup-verification-gates-can-schedule-o.md'
+  - '.tasks/active/T-4001-c-006-audit-warn-c-006-inception-t-2867-.md'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-12-13T16:28:57'
+    action: 'T-4001: inception T-2867 filled from its source envelope P-054 — recommendation NO-GO as TermLink work, forward to AEF (the proposal was addressed to AEF and reached us in transit); AEF asked whether it holds it'
+  - time: '2026-12-13T16:41:44'
+    action: 'T-4001: T-2867 decided NO-GO by the operator; P-054 proposal forwarded to AEF (msg a6c3e0f0); audit re-run remains'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 3 commit(s), 16008 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: [arc:arc-008, finding:C-006]
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 16008
+  commits: 4
+  files_changed: 5
+  lines_added: 176
+  lines_removed: 23
+  footprint_refreshed_at: '2026-12-23T21:35:53Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-4001-c-006-audit-warn-c-006-inception-t-2867-.md
+generated_by: context-agent-hybrid
