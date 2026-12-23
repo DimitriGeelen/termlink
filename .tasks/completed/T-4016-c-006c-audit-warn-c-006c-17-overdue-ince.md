@@ -11,10 +11,10 @@ description: >
   where the check supports acknowledgement, so it cannot return silently. Verification
   is the re-run, not the fixer's word. Findings table: .context/audits/arc-008-2026-12-12-findings.json.
 
-status: started-work
+status: work-completed
 workflow_type: build
 owner: agent
-horizon: now
+horizon: null
 tags: [arc:arc-008, finding:C-006c]
 components: []
 related_tasks: []
@@ -48,8 +48,8 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:47:03Z
-last_update: 2026-12-23T20:16:30Z
-date_finished:
+last_update: 2026-12-23T21:06:36Z
+date_finished: 2026-12-23T21:06:36Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -139,7 +139,7 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 ### Agent
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
 - [x] `fw inception lifecycle --json` reports 0 inceptions "exploring, waiting on the agent" and 0 overdue (2026-12-23: il_wait_agent count 0 overdue 0; il_ready 0; il_awaiting_decision 41; open 78, overdue 0). Cleared by this session's research: T-4040 (16 pickup inceptions), T-3996 (T-3553), T-3998 (T-3928, decided NO-GO), T-3990 (T-3333, operator ruling B), T-4001 (T-2867, decided NO-GO)
-- [ ] Verification is the next arc-008 cycle's audit re-run: C-006c no longer fires
+- [x] Verification is the next arc-008 cycle's audit re-run: C-006c no longer fires (cycle 4, 2026-12-23 20:45Z full audit: no C-006c WARN; the research-section re-run reads "[PASS] C-006c: No inception is past its revisit date")
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -344,6 +344,8 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 # Origin: T-1849/T-1730/T-1731 each added a legitimate hook without refreshing
 # the baseline — FAIL sat for multiple sessions until T-1886 cleaned up.
 
+.agentic-framework/bin/fw inception lifecycle --json > .context/working/.t4016-il.json && python3 -c "import json,sys; d=json.load(open('.context/working/.t4016-il.json')); n=[x for x in d['nodes'] if x['node']=='il_wait_agent'][0]; sys.exit(0 if n['overdue']==0 else 1)"
+
 ## RCA
 
 <!-- REQUIRED for bug-class tasks (workflow_type=build with bug-tag, OR title matches
@@ -383,6 +385,11 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
      section exists but is empty/template-only. Use --skip-evolution to bypass
      (logged Tier-2). Non-arc tasks may leave this empty.
 -->
+
+### 2026-12-23 — cleared by the sibling tasks, with one side effect
+- **What changed:** C-006c was not worked on its own. It cleared as the sibling tasks gave each overdue inception a real recommendation (T-4040, T-3996, T-3998, T-3990, T-4001). The cycle-4 re-run then showed a side effect: the 16 T-4040 recommendations each turned into a C-001 "no research artifact" warning (13 → 26).
+- **Plan impact:** giving an inception a recommendation has to come with its research artifact. T-4040 wrote the 16 records (docs/reports/T-28xx/T-29xx-pickup-research.md), and C-001 is back to 12, all pre-existing.
+- **Triggered:** nothing new; the fix landed under T-4040.
 
 ## Recommendation
 
@@ -444,3 +451,21 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 ### 2026-12-23T20:16:22Z — status-update [task-update-agent]
 - **Change:** status: captured → started-work
 - **Change:** horizon: later → now (auto-sync)
+
+### 2026-12-23T21:06:36Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-8788cf9f
+- **Timestamp:** 2026-12-23T21:06:38Z
+- **Catalogue:** v1.3-seed
+- **Overall:** CONCERN
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** 1
+
+**Verification-level findings:**
+
+  1. **write-set-underdeclared** (partial, heuristic) @ write_set: vs body cross-check
+     - evidence: `path='web/app.py' not in write_set=['.tasks/active/*.md', 'docs/reports/*.md']; context='web/app.py …) add a section headed "Visual Verification" (level-2 heading) after'`
