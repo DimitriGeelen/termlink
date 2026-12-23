@@ -1,0 +1,147 @@
+# ============================================================================
+# EPISODIC MEMORY - T-3944: 85-go'd-inception(s)-have-no-d (audit WARN): 85 GO'd inception(s) have NO declared build link — whether they w
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-23T21:33:20Z
+# ============================================================================
+
+task_id: T-3944
+task_name: "85-go'd-inception(s)-have-no-d (audit WARN): 85 GO'd inception(s) have NO declared build link — whether they w"
+workflow_type: build
+enrichment_status: complete  # AC checked + decisions recorded
+
+# Timeline
+created: 2026-12-12T18:45:32Z
+completed: 2026-12-23T21:33:08Z
+duration_days: 11
+updates_count: 3
+first_commit: 2026-12-22T13:24:22+01:00
+last_commit: 2026-12-23T22:33:02+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  per-inception triage of the 85 GO inceptions (57 built, 28 no local build); related_tasks link on the 5 open building tasks (T-2993, T-2534, T-2398, T-1907, T-212); 52 more need closed-record edits (gates T-1984, T-4285) — an operator decision. runme action 2d — the operator applies the 52 GO build links on 50 closed building tasks (one related_tasks: line each, verified on disk, idempotent); 4 fixture cases, suite 585/0; operator choice recorded. the operator's runme action 2d applied the 52 GO build links on 50 closed building tasks (run runme-20261222T141409Z-1789888, 52/52 OK, verified on disk) — one related_tasks: line each, nothing else changed. report section D (how the 52 links were applied, cycle-4 result 28, all in section B); file T-4091 for the 28 operator rulings
+
+# Key outcomes
+outcomes:
+  - '`docs/reports/T-3944-go-build-links.md` classifies all 85 with the evidence rule (a link only where the task itself says it builds the GO) (section A 57, section B 28)'
+  - 'The building tasks for the 57 built inceptions declare the link. Amended 2026-12-23 from "carry `unlocks_inception_decision:` (one edit each, Edit tool)": that form was refused, since it needs decision ids the old inceptions lack and 50 of the builders are closed records (report section C). Done instead as a `related_tasks:` line, which the audit counts: 5 open builders by Edit on 2026-12-13, and the 52 closed ones by the operator''s runme action 2d (run 20261222T141409Z, 52/52 OK, commit cfc0f8f41; report section D)'
+  - 'The 28 without a local build are listed for the operator with what would resolve each; none is linked (section B; cycle 4 flags exactly these 28)'
+  - 'Verification is the next arc-008 cycle''s audit re-run: the count is 28 or lower and every remaining id is in section B (cycle 4, 2026-12-23 20:45Z: "28 GO''d inception(s) have NO declared build link"; all 28 ids found in section B, none missing)'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  - description: 'runme action 2d — the operator applies the 52 GO build links on 50 closed building tasks (one related_tasks: line each, verified on disk, idempotent); 4 fixture cases, suite 585/0; operator choice recorded'
+    source: git-mined
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  - decision: '2026-12-22 — how the 52 closed-record links are applied (operator)'
+    chose: 'the operator applies the links himself through runme action 2d (`runme.sh`, T-3944): one `related_tasks:` line per closed building task from report section A, nothing else, verified on disk. No agent bypass of the closed-record gate.'
+    rationale: 'the operator running the script is the authorisation; the agent never edits a closed record.'
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.tasks/active/T-1907-auto-commit-scope-related-edits-in-doinc.md'
+  - '.tasks/active/T-212-create-homebrew-tap-for-termlink-distrib.md'
+  - '.tasks/active/T-2398-model-b-live-validation-two-armed-scratc.md'
+  - '.tasks/active/T-2534-bind-claim-verbs-to-verified-identity-t-.md'
+  - '.tasks/active/T-2993-reconcile-t-2548-record-discharge-iw-1-t.md'
+  - '.tasks/active/T-3944-85-god-inceptions-have-no-d-audit-warn-8.md'
+  - '.tasks/active/T-4091-28-god-inceptions-with-no-local-build-t-.md'
+  - '.tasks/completed/T-014-rust-project-scaffold--cargo-workspace-a.md'
+  - '.tasks/completed/T-015-session-registration-and-unix-socket-lis.md'
+  - '.tasks/completed/T-016-control-plane-json-rpc-handler-over-unix.md'
+  - '.tasks/completed/T-018-hub-message-routing-between-sessions.md'
+  - '.tasks/completed/T-022-pty-manager--spawn-shell-readwrite-loop-.md'
+  - '.tasks/completed/T-077-socket-credential-auth--peercredentials-.md'
+  - '.tasks/completed/T-080-hub-pidfile--startstopstatus-commands.md'
+  - '.tasks/completed/T-1026-move-hubtcp-write-to-server-layer--fix-h.md'
+  - '.tasks/completed/T-1102-add-termlink-fleet-status--one-screen-op.md'
+  - '.tasks/completed/T-1131-wire-protocolversion-enforcement-at-hub-.md'
+  - '.tasks/completed/T-1134-ship-installsh-at-repo-root--curl-pipe-b.md'
+  - '.tasks/completed/T-1255-implement-t-1253-go-handoversh-push-only.md'
+  - '.tasks/completed/T-150-refactor-cmdspawn--extract-spawn-backend.md'
+  - '.tasks/completed/T-1636-v2-peer-consult-slice-1-termlink-half--.md'
+  - '.tasks/completed/T-1832-listener-heartbeatsh--agent-presence-hea.md'
+  - '.tasks/completed/T-210-fix-aef-references-in-installer-add-post.md'
+  - '.tasks/completed/T-2103-substrate-primitive-9-slice-1--hub-side-.md'
+  - '.tasks/completed/T-211-remove-sudo-from-installsh-add---modify-.md'
+  - '.tasks/completed/T-2230-fix-heartbeat-freeze-on-hub-restart--ter.md'
+  - '.tasks/completed/T-234-termlink-mirror--read-only-terminal-mirr.md'
+  - '.tasks/completed/T-2349-t-2348-go-spikes-a1a2--reviewer-rail-vs-.md'
+  - '.tasks/completed/T-2384-send-side-per-agent-fp-resolution-in-age.md'
+  - '.tasks/completed/T-2394-relay-loop-b1-reply-on-ringing-rail-defa.md'
+  - '.tasks/completed/T-2420-front-door-purpose-truth-readmecargo-sta.md'
+  - '.tasks/completed/T-2426-debris-namespace-lifecycle-defaults--aut.md'
+  - '.tasks/completed/T-2432-identity-keyed-governor-rate-buckets--re.md'
+  - '.tasks/completed/T-2479-loud-consumption-diagnosis-for-unacked-w.md'
+  - '.tasks/completed/T-2480-p3a--arc-closure-capability-live-gate-t-.md'
+  - '.tasks/completed/T-2679-bound-sessioncontextkv--uncapped-hashmap.md'
+  - '.tasks/completed/T-2684-single-entry-point-for-the-source-level-.md'
+  - '.tasks/completed/T-2691-whoami-identity-auto-resolution-silently.md'
+  - '.tasks/completed/T-2695-session-selftest-proves-exec-only-the-ch.md'
+  - '.tasks/completed/T-2699-nothing-detects-an-error-code-that-is-de.md'
+  - '.tasks/completed/T-2703-the-spoke-to-spoke-mesh-invariant-is-gua.md'
+  - '.tasks/completed/T-285-termlink-push--one-command-cross-project.md'
+  - '.tasks/completed/T-288-termlink-vendor--per-project-binary-isol.md'
+  - '.tasks/completed/T-2915-axis-d-duplicated-fix-detection--overlap.md'
+  - '.tasks/completed/T-3147-add-the-absence-assertion-rule-to-the-ta.md'
+  - '.tasks/completed/T-3176-local-implementation-bvp-auto-confirm-sw.md'
+  - '.tasks/completed/T-3897-agent-chat-arc-recentsh-keeps-the-real-s.md'
+  - '.tasks/completed/T-3908-agent-contact--channel-dm-refuse-instead.md'
+  - '.tasks/completed/T-535-document-onedevgithub-mirror-and-release.md'
+  - '.tasks/completed/T-961-completion-gate-verifies-episodic-output.md'
+  - '.tasks/completed/T-964-eventbus-broadcast-channel--add-subscrib.md'
+  - '.tasks/completed/T-973-relax-tier-0-on-inception-decide-when-re.md'
+  - '.tasks/completed/T-981-fix-tier-0-self-approval-bypass--block-f.md'
+  - '.tasks/completed/T-986-build-local-patches-manifest--protect-ve.md'
+  - '.tasks/completed/T-987-hub-multi-dir-session-scan--scan-varlibt.md'
+  - '.tasks/completed/T-988-hub-inbox-mvp--queue-files-at-hub-for-de.md'
+  - '.tasks/completed/T-989-send-file-hub-fallback--route-through-hu.md'
+  - 'docs/reports/T-3944-go-build-links.md'
+  - 'runme.sh'
+  - 'tests/runme-fixtures.sh'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-12-22T13:24:22'
+    action: 'T-3944: per-inception triage of the 85 GO inceptions (57 built, 28 no local build); related_tasks link on the 5 open building tasks (T-2993, T-2534, T-2398, T-1907, T-212); 52 more need closed-record edits (gates T-1984, T-4285) — an operator decision'
+  - time: '2026-12-22T14:26:15'
+    action: 'T-3944: runme action 2d — the operator applies the 52 GO build links on 50 closed building tasks (one related_tasks: line each, verified on disk, idempotent); 4 fixture cases, suite 585/0; operator choice recorded'
+  - time: '2026-12-22T15:14:51'
+    action: 'T-3944: the operator''s runme action 2d applied the 52 GO build links on 50 closed building tasks (run runme-20261222T141409Z-1789888, 52/52 OK, verified on disk) — one related_tasks: line each, nothing else changed'
+  - time: '2026-12-23T22:33:02'
+    action: 'T-3944: report section D (how the 52 links were applied, cycle-4 result 28, all in section B); file T-4091 for the 28 operator rulings'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 4 commit(s), 16007 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: [arc:arc-008, finding:85-go'd-inception(s)-have-no-d]
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 16007
+  commits: 5
+  files_changed: 62
+  lines_added: 882
+  lines_removed: 72
+  footprint_refreshed_at: '2026-12-23T21:33:28Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-3944-85-god-inceptions-have-no-d-audit-warn-8.md
+generated_by: context-agent-hybrid
