@@ -1,0 +1,1310 @@
+# Audit Results - 2026-12-23-2145
+timestamp: 2026-12-23T20:45:35Z
+summary:
+  pass: 509
+  warn: 92
+  fail: 3
+findings:
+  - level: PASS
+    check: "Tasks directory exists"
+  - level: PASS
+    check: "Tasks/active directory exists"
+  - level: PASS
+    check: "Tasks/completed directory exists"
+  - level: PASS
+    check: "Tasks/templates directory exists"
+  - level: PASS
+    check: "Task template exists"
+  - level: PASS
+    check: "No duplicate task IDs — examined 3796 task file(s) across 1 corpus view(s)"
+  - level: PASS
+    check: "All project YAML files parse correctly — examined 23 project YAML file(s)"
+  - level: PASS
+    check: "All arc anchor_task references resolve to existing tasks — examined 9 arc anchor_task reference(s)"
+  - level: WARN
+    check: "All onboarding-seed corpus references resolve to existing maps — NOT EVALUATED: candidate set empty (0 onboarding-seed corpus reference(s))"
+    mitigation: "No 'fw corpus explain <id>' reference was found in lib/seeds/tasks — either the seeds stopped routing to maps, or lib/seeds/tasks is absent"
+  - level: PASS
+    check: "All assessed arcs had task commits within 30 days — examined 7 in-progress arc(s) with constituents"
+  - level: PASS
+    check: "No inline arc:<slug> tag-only scans outside canonical lib (T-1881) — examined 12 source file(s) under lib/ web/ agents/ bin/ tools/"
+  - level: PASS
+    check: "No Python arc-membership derivation outside canonical import (T-3516, OBS-546) — examined 4 Python file(s) under lib/ web/ agents/ bin/ tools/"
+  - level: WARN
+    check: "No PROJECT_ROOT resolution of framework-owned assets (T-2648, OBS-097) — NOT EVALUATED: candidate set empty (0 Python file(s) under web/ + lib/)"
+    mitigation: "The scan walked no .py files under web/ or lib/ — the OBS-097 rail asserted nothing this run"
+  - level: WARN
+    check: "No stale-slice-references (L-417) — NOT EVALUATED: candidate set empty (0 file(s) under web/templates web/blueprints lib)"
+    mitigation: "The scan walked no files — the L-417 rail asserted nothing this run"
+  - level: WARN
+    check: "28 GO'd inception(s) have NO declared build link — whether they were built is UNKNOWN (0 not even mentioned by a later task; 13 mentioned by an open task; 15 mentioned only by closed tasks; of 197 GO-recorded completed inception(s) examined). A mention is not a build (T-3562)."
+    mitigation: "For each: find the task that builds it and declare unlocks_inception_decision: [T-XXXX:<decision-id>] on it, or record that it was never built. The tiers are mentions only; the unmentioned ones are the likeliest abandoned, but a mention proves nothing either way (T-3475 was mentioned and unbuilt). Triage per tier: cat /opt/termlink/.context/audits/go-scope-unpropagated/LATEST.md (origin: T-2078, T-2091, T-3099; tiers T-3469/OBS-535; wording T-3562)"
+  - level: WARN
+    check: "Fabric: 1 orphaned card(s) (file deleted but card remains)"
+    mitigation: "Run: fw fabric drift"
+  - level: PASS
+    check: "Fabric: 934 registered card(s)"
+  - level: PASS
+    check: "Fabric edges: 752/752 cards have edges (0 without edges)"
+  - level: WARN
+    check: "Fabric drift: 11 source file(s) have no fabric card"
+    mitigation: "Run: fw fabric scan"
+  - level: WARN
+    check: "Fabric: 3 card(s) point at files no watch pattern covers"
+    mitigation: "Widen .fabric/watch-patterns.yaml, or remove the cards if they are not components"
+  - level: PASS
+    check: "Cron registry in sync with /etc/cron.d/agentic-audit-termlink"
+  - level: PASS
+    check: "Reviewer-verdict ledger: verdict ledger: 61 row(s), 0 failure(s), 0 acknowledged refusal(s), 0 void/provisional row(s) — exit 0: every row verifies"
+  - level: PASS
+    check: "Codex render greens: 0, backed by a viewing peer: 0 — every counted one backed by a viewing peer (T-5341)"
+  - level: INFO
+    check: "Withdrawals per submitter/day: no local dispatch records (local backend not wired) (T-5329)"
+  - level: PASS
+    check: "Human-AC ticks: no unprovenanced ### Human ticks in commits since detector commit cd75990533"
+  - level: PASS
+    check: "Accepted misses: accepted misses: 0 committed, all backed by .context/reviews/accepted-misses.jsonl; ledger append-only"
+  - level: PASS
+    check: "Outside commits: not configured (no internal-identities.yaml)"
+  - level: PASS
+    check: "No oversized file under .context/working/"
+  - level: PASS
+    check: "Watchtower decisions: 0 Watchtower decision(s) no longer at HEAD (last 60 days)"
+  - level: PASS
+    check: "Index reconcile: no armed stale index entries"
+  - level: WARN
+    check: "Reviewer-closed act-in-the-world criterion under an operator widening: T-3685 AC#1 V-20261117-465699a6: widened by SD-ab145e8e (ruling T-3800): \"[RUBBER-STAMP] Create testdev's token at the terminal\""
+    mitigation: "Inspect: python3 lib/human_ac_ticks.py delegation list — revoke the widening there if the ruling no longer holds"
+  - level: WARN
+    check: "Reviewer-closed act-in-the-world criterion under an operator widening: T-1632 AC#1 V-20261117-946a879a: widened by SD-ab145e8e (ruling T-3800): \"[REVIEW] On next .122 deploy (after T-1166 bake clears), `hub.capabilities` returns `control_plane_version: 3` alongside\""
+    mitigation: "Inspect: python3 lib/human_ac_ticks.py delegation list — revoke the widening there if the ruling no longer holds"
+  - level: WARN
+    check: "Reviewer-closed act-in-the-world criterion under an operator widening: T-2258 AC#1 V-20261117-1f015452: widened by SD-ab145e8e (ruling T-3800): \"[REVIEW] Fixed binary deployed to the `.107` hub and the live repro no longer hangs: `timeout -s KILL 12 termlink channe\""
+    mitigation: "Inspect: python3 lib/human_ac_ticks.py delegation list — revoke the widening there if the ruling no longer holds"
+  - level: PASS
+    check: "Watchtower currency: running pid 83599 is newer than every file under web/"
+  - level: PASS
+    check: "Temp filesystem /tmp is 60% full (under TMP_USE_WARN_PCT=85)"
+  - level: PASS
+    check: "Process placement: no long-lived agent process in a non-lingering session scope"
+  - level: PASS
+    check: "Exec-bit parity: every 100755-indexed script is executable on disk — examined 545 indexed-100755 script(s) (*.sh + bin/fw)"
+  - level: WARN
+    check: "Cron exec-bit: every script cron execs directly is executable — NOT EVALUATED: candidate set empty (0 directly-invoked script(s) in the deployed crontab)"
+    mitigation: "Confirm that 0 directly-invoked script(s) in the deployed crontab is the real corpus state and not a mis-scoped enumeration or a predicate that matches nothing"
+  - level: PASS
+    check: "cron(agent-send-suites-canary): USER-field syntax installed at /etc/cron.d/termlink-agent-send-suites-canary"
+  - level: PASS
+    check: "cron(arc-claim-drift-canary): USER-field syntax installed at /etc/cron.d/termlink-arc-claim-drift-canary"
+  - level: PASS
+    check: "cron(canary-aliveness-sweep): USER-field syntax installed at /etc/cron.d/termlink-canary-aliveness-sweep"
+  - level: PASS
+    check: "cron(canary-escalation): USER-field syntax installed at /etc/cron.d/termlink-canary-escalation"
+  - level: PASS
+    check: "cron(charter-drift-canary): USER-field syntax installed at /etc/cron.d/termlink-charter-drift-canary"
+  - level: PASS
+    check: "cron(dead-letter-canary): USER-field syntax installed at /etc/cron.d/termlink-dead-letter-canary"
+  - level: PASS
+    check: "cron(env-leak-canary): USER-field syntax installed at /etc/cron.d/termlink-env-leak-canary"
+  - level: PASS
+    check: "cron(file-shaped-posts-canary): USER-field syntax installed at /etc/cron.d/termlink-file-shaped-posts-canary"
+  - level: PASS
+    check: "cron(fleet-adoption-snapshot): USER-field syntax installed at /etc/cron.d/termlink-fleet-adoption-snapshot"
+  - level: PASS
+    check: "cron(fleet-binary-canary): USER-field syntax installed at /etc/cron.d/termlink-fleet-binary-canary"
+  - level: PASS
+    check: "cron(fleet-capability-canary): USER-field syntax installed at /etc/cron.d/termlink-fleet-capability-canary"
+  - level: PASS
+    check: "cron(fleet-doorbell-mail-canary): USER-field syntax installed at /etc/cron.d/termlink-fleet-doorbell-mail-canary"
+  - level: PASS
+    check: "cron(fleet-token-remint): USER-field syntax installed at /etc/cron.d/termlink-fleet-token-remint"
+  - level: PASS
+    check: "cron(forever-archival-canary): USER-field syntax installed at /etc/cron.d/termlink-forever-archival-canary"
+  - level: PASS
+    check: "cron(forever-owner-canary): USER-field syntax installed at /etc/cron.d/termlink-forever-owner-canary"
+  - level: PASS
+    check: "cron(framework-pickup-canary): USER-field syntax installed at /etc/cron.d/termlink-framework-pickup-canary"
+  - level: PASS
+    check: "cron(frozen-husk-canary): USER-field syntax installed at /etc/cron.d/termlink-frozen-husk-canary"
+  - level: PASS
+    check: "cron(heartbeat): USER-field syntax installed at /etc/cron.d/termlink-heartbeat"
+  - level: PASS
+    check: "cron(hook-counter-integrity-canary): USER-field syntax installed at /etc/cron.d/termlink-hook-counter-integrity-canary"
+  - level: PASS
+    check: "cron(hub-outage-collector): USER-field syntax installed at /etc/cron.d/termlink-hub-outage-collector"
+  - level: PASS
+    check: "cron(message-canary): USER-field syntax installed at /etc/cron.d/termlink-message-canary"
+  - level: PASS
+    check: "cron(notify-sidecar-canary): USER-field syntax installed at /etc/cron.d/termlink-notify-sidecar-canary"
+  - level: PASS
+    check: "cron(notify-sidecar-supervisor): USER-field syntax installed at /etc/cron.d/termlink-notify-sidecar-supervisor"
+  - level: PASS
+    check: "cron(notify-wake-supervisor): USER-field syntax installed at /etc/cron.d/termlink-notify-wake-supervisor"
+  - level: PASS
+    check: "cron(pool-run): USER-field syntax installed at /etc/cron.d/termlink-pool-run"
+  - level: PASS
+    check: "cron(preflight-doc-set-drift-canary): USER-field syntax installed at /etc/cron.d/termlink-preflight-doc-set-drift-canary"
+  - level: PASS
+    check: "cron(presence-sweep): USER-field syntax installed at /etc/cron.d/termlink-presence-sweep"
+  - level: PASS
+    check: "cron(release-mirror-canary): USER-field syntax installed at /etc/cron.d/termlink-release-mirror-canary"
+  - level: PASS
+    check: "cron(release-publication-canary): USER-field syntax installed at /etc/cron.d/termlink-release-publication-canary"
+  - level: PASS
+    check: "cron(root-mode-canary): USER-field syntax installed at /etc/cron.d/termlink-root-mode-canary"
+  - level: PASS
+    check: "cron(session-control-canary): USER-field syntax installed at /etc/cron.d/termlink-session-control-canary"
+  - level: PASS
+    check: "cron(session-leak-canary): USER-field syntax installed at /etc/cron.d/termlink-session-leak-canary"
+  - level: PASS
+    check: "cron(sidecar-backstop): USER-field syntax installed at /etc/cron.d/termlink-sidecar-backstop"
+  - level: PASS
+    check: "cron(stale-sidecar-code-canary): USER-field syntax installed at /etc/cron.d/termlink-stale-sidecar-code-canary"
+  - level: PASS
+    check: "cron(stale-waker-code-canary): USER-field syntax installed at /etc/cron.d/termlink-stale-waker-code-canary"
+  - level: PASS
+    check: "cron(stuck-claims-canary): USER-field syntax installed at /etc/cron.d/termlink-stuck-claims-canary"
+  - level: PASS
+    check: "cron(substrate-preflight-canary): USER-field syntax installed at /etc/cron.d/termlink-substrate-preflight-canary"
+  - level: PASS
+    check: "cron(substrate-smoke-canary): USER-field syntax installed at /etc/cron.d/termlink-substrate-smoke-canary"
+  - level: PASS
+    check: "cron(target-cache-trim): USER-field syntax installed at /etc/cron.d/termlink-target-cache-trim"
+  - level: PASS
+    check: "cron(task-finalization-canary): USER-field syntax installed at /etc/cron.d/termlink-task-finalization-canary"
+  - level: PASS
+    check: "cron(telemetry-rollup): USER-field syntax installed at /etc/cron.d/termlink-telemetry-rollup"
+  - level: PASS
+    check: "cron(topic-growth-canary): USER-field syntax installed at /etc/cron.d/termlink-topic-growth-canary"
+  - level: PASS
+    check: "cron(unconfirmed-delivery-canary): USER-field syntax installed at /etc/cron.d/termlink-unconfirmed-delivery-canary"
+  - level: PASS
+    check: "cron(vector-index-canary): USER-field syntax installed at /etc/cron.d/termlink-vector-index-canary"
+  - level: PASS
+    check: "cron(waker-liveness-canary): USER-field syntax installed at /etc/cron.d/termlink-waker-liveness-canary"
+  - level: PASS
+    check: "cron(woken-silent-triage): USER-field syntax installed at /etc/cron.d/termlink-woken-silent-triage"
+  - level: PASS
+    check: "cron(zombie-reap): USER-field syntax installed at /etc/cron.d/termlink-zombie-reap"
+  - level: INFO
+    check: "Branch hygiene skipped — no master lineage to judge against (origin/master and master both absent)"
+  - level: PASS
+    check: "Hook threshold: no hooks failing over threshold"
+  - level: INFO
+    check: "Invariant suite (tests/lint) skipped — framework-repo property; PROJECT_ROOT is not the framework repo"
+  - level: INFO
+    check: "Dead-negation lint (tests/) skipped — framework-repo property; PROJECT_ROOT is not the framework repo"
+  - level: WARN
+    check: "Unit suite NOT CHECKED — no report at .context/audits/unit-suite/LATEST.yaml (T-3302)"
+    mitigation: "Run once by hand: agents/audit/unit-suite.sh — or wait for the nightly cron (unit-suite-nightly)"
+  - level: WARN
+    check: "Integration suite NOT CHECKED — no report at .context/audits/integration-suite/LATEST.yaml (T-3302)"
+    mitigation: "Run once by hand: agents/audit/integration-suite.sh — or wait for the nightly cron (integration-suite-nightly)"
+  - level: PASS
+    check: "Cron outputs: every declared output is committed by its job or untracked"
+  - level: WARN
+    check: "Silent-zero store greps: 16 grep(s) can read a reshaped store as empty"
+    mitigation: "Make the pattern indent-tolerant (^[[:space:]]*key:) or parse the YAML; for counts, fail loudly when the store is unreadable instead of '"
+  - level: WARN
+    check: "Sidecar: 2 consult(s) dead-lettered — the retry ladder is exhausted (reason ladder-exhausted)"
+    mitigation: "Run: .agentic-framework/bin/fw sidecar status --json — a dead-letter is terminal; re-sending means a NEW message, and the peer being unreachable that long is the finding"
+  - level: PASS
+    check: "Sidecar watcher live: seq 222107, last tick 17.0s ago, self-probe 11.3ms"
+  - level: PASS
+    check: "No peer mail held unsurfaced past 24h"
+  - level: WARN
+    check: "44 orphan inbox(es) on this hub: unread posts no known agent reads"
+    mitigation: "Mail sent to a nickname? Tell the senders the real circuit. Run: .agentic-framework/bin/fw sidecar orphan-inboxes (T-4418)"
+  - level: PASS
+    check: "BVP drivers: every active free and arc-scoped driver is scorable (handler or scoring: spec)"
+  - level: PASS
+    check: "BVP ranking: 245 of 308 ranked tasks have a cost; 63 unmeasured (1 never-scored, 62 blast-radius-unmeasured)"
+  - level: PASS
+    check: "Arc driver reviewer records: 6 scoped driver(s) on in-progress arcs, every reviewer-approved one carries its verdict"
+  - level: PASS
+    check: "Arc driver sets: 8 arc(s) name a driver set, every one resolves and validates (T-4984)"
+  - level: PASS
+    check: "Delegation surface: reviewer-closeable 0, reviewer-judges 128, agent-self 3, operator-only 3 across 122 active task(s) with open Human criteria"
+  - level: WARN
+    check: "Fabric: 213 under-populated card(s)"
+    mitigation: "Run: .agentic-framework/bin/fw fabric enrich --describe-only (fills purpose/subsystem from each file's own header; names what it refuses). Zero-edge cards want a look, not a re-run: .agentic-framework/bin/fw fabric drift"
+  - level: WARN
+    check: "Fabric: 74 malformed edge(s) (not {target, type})"
+    mitigation: "Run: python3 agents/fabric/lib/edge_shape.py .fabric/components --fix"
+  - level: PASS
+    check: "Design-conformance register: every row has a live or finished-and-built owner"
+  - level: PASS
+    check: "Stale keystones: none captured >3 days"
+  - level: PASS
+    check: "Issue-ledger lag: every linked task's GitHub issue has the stage its state implies"
+  - level: PASS
+    check: "Secret scan: tracked tree clean"
+  - level: PASS
+    check: "Large-file gate: tracked tree clean"
+  - level: PASS
+    check: "All active tasks are valid — examined 515 active task(s)"
+  - level: PASS
+    check: "All active tasks meet quality thresholds — examined 515 active task(s)"
+  - level: WARN
+    check: "2 active task(s) have every Agent AC ticked and no Human AC outstanding, but are still started-work/issues"
+    mitigation: "Candidates for close, not closures — spot-check with 'fw task verify T-XXX' per task, then 'fw task update T-XXX --status work-completed'. Full list: /opt/termlink/.context/audits/unclosed-satisfied/LATEST.md"
+  - level: PASS
+    check: "Git traceability: 99% (10367/10418 commits reference tasks)"
+  - level: WARN
+    check: "Uncommitted changes present"
+    mitigation: "Commit changes with task reference or stash"
+  - level: PASS
+    check: "All commit task refs resolve to actual tasks — examined 10367 task-referencing commit(s) in full history"
+  - level: PASS
+    check: "OneDev → GitHub mirror in sync (origin=github=26a3f0fd)"
+  - level: PASS
+    check: "Vector index — index: vector index opens (550734 chunks)"
+  - level: PASS
+    check: "Vector index — manifest: manifest present"
+  - level: PASS
+    check: "Vector index — import: web.embeddings importable from the reindex path"
+  - level: PASS
+    check: "Vector index — age: vector index 0.5h old (limit 24h)"
+  - level: PASS
+    check: "Vector index — lag: 0 task(s), 0 learning(s) not in the index; 9 source file(s) new or changed since indexed"
+  - level: PASS
+    check: "Vector index — canary: canary FWCANARY-1798057085095330 retrieved as top hit"
+  - level: PASS
+    check: "Vector index — token: canary FWCANARY-1798057085095330 planted in the index"
+  - level: PASS
+    check: "Vector index — cron: index-reindex-hourly scheduled"
+  - level: PASS
+    check: "Vector index — usage: recall: 0 of 0 queries in 7d could not run"
+  - level: PASS
+    check: "Vector index — disk: no orphan index scratch; free space covers the next reindex"
+  - level: PASS
+    check: "Bypass log exists"
+  - level: PASS
+    check: "Gate-bypass log: 1 safety + 0 drift in last 7 days (738 total)"
+  - level: PASS
+    check: "Review-backend registry valid (review-backends.yaml)"
+  - level: INFO
+    check: "Review cost 2026-W50: claude-code (internal) — 182 record(s), cost 3.00"
+  - level: INFO
+    check: "Review cost 2026-W50: codex (internal) — 1 record(s), unmetered"
+  - level: INFO
+    check: "Review cost 2026-W50: mistral-vibe (internal) — 1 record(s), unmetered"
+  - level: INFO
+    check: "Review cost 2026-W50: opencode (internal) — 1 record(s), unmetered"
+  - level: INFO
+    check: "Review cost 2026-W47: claude-code (internal) — 26 record(s), cost 14.00"
+  - level: INFO
+    check: "Review cost 2026-W47: codex (internal) — 5 record(s), cost 6.00"
+  - level: INFO
+    check: "Review cost 2026-W47: opencode (internal) — 20 record(s), cost 4.00"
+  - level: INFO
+    check: "Review cost 2026-W46: claude-code (internal) — 21 record(s), cost 34.00"
+  - level: INFO
+    check: "Review cost 2026-W46: opencode (internal) — 4 record(s), unmetered"
+  - level: INFO
+    check: "Review cost 2026-W45: antigravity (internal) — 1 record(s), cost 2.00"
+  - level: INFO
+    check: "Review cost 2026-W45: claude-code (internal) — 4 record(s), cost 8.00"
+  - level: INFO
+    check: "Review cost 2026-W45: codex (internal) — 1 record(s), cost 2.00"
+  - level: INFO
+    check: "Review cost 2026-W45: opencode (internal) — 1 record(s), cost 2.00"
+  - level: PASS
+    check: "Review cost ledger: 302 record(s), 0 paid — each with an approved proposal"
+  - level: PASS
+    check: "Subscription registry valid (7 id(s), 4 assignment(s))"
+  - level: PASS
+    check: "MCP server 'context7' [.mcp.json, .claude/settings.local.json (enabled), ~/.claude.json]: no egress rule; tools with egress verbs in their names are refused by default — gate: PreToolUse check-mcp-egress"
+  - level: PASS
+    check: "MCP server 'fw' [.mcp.json, .claude/settings.local.json (enabled), ~/.claude.json]: no egress rule; tools with egress verbs in their names are refused by default — gate: PreToolUse check-mcp-egress"
+  - level: PASS
+    check: "MCP server 'playwright' [.mcp.json, .claude/settings.local.json (enabled), ~/.claude.json]: egress-capable *playwright*__browser_file_upload, *playwright*__browser_run_code_unsafe, *playwright*__browser_evaluate — gate: PreToolUse check-mcp-egress"
+  - level: PASS
+    check: "MCP server 'termlink' [.mcp.json, .claude/settings.local.json (enabled), ~/.claude.json]: egress-capable termlink_remote_*, termlink_file_send, termlink_hub_export_secret, termlink_dispatch, termlink_batch_exec, termlink_batch_run, termlink_exec, termlink_inject, termlink_interact, termlink_run, termlink_send, termlink_spawn (+20 more) — gate: PreToolUse check-mcp-egress"
+  - level: PASS
+    check: "MCP egress hook wired (4 registered server(s), 35 egress rule(s)/tool(s) gated)"
+  - level: PASS
+    check: "publishing to Anthropic: blocked (default; 7 deny rules in .claude/settings.json)"
+  - level: PASS
+    check: "Commit-msg hook installed"
+  - level: PASS
+    check: "No Tier 0 violations detected"
+  - level: PASS
+    check: "No Tier 0 approval request pending over 24h"
+  - level: WARN
+    check: "Preserve entry files: agents/context/check-active-task.sh has no operator decision in .framework-extensions.yaml"
+    mitigation: "Operator: fw extension add vendored-override <id> --path agents/context/check-active-task.sh --words \"...\" (then drop the hand-written .fwvendor-preserve.yaml item)"
+  - level: WARN
+    check: "Preserve entry files: agents/context/lib/safe-commands.sh has no operator decision in .framework-extensions.yaml"
+    mitigation: "Operator: fw extension add vendored-override <id> --path agents/context/lib/safe-commands.sh --words \"...\" (then drop the hand-written .fwvendor-preserve.yaml item)"
+  - level: WARN
+    check: "Preserve entry files: agents/handover/handover.sh has no operator decision in .framework-extensions.yaml"
+    mitigation: "Operator: fw extension add vendored-override <id> --path agents/handover/handover.sh --words \"...\" (then drop the hand-written .fwvendor-preserve.yaml item)"
+  - level: WARN
+    check: "Preserve entry files: agents/termlink/bvp-estimator/estimator.py has no operator decision in .framework-extensions.yaml"
+    mitigation: "Operator: fw extension add vendored-override <id> --path agents/termlink/bvp-estimator/estimator.py --words \"...\" (then drop the hand-written .fwvendor-preserve.yaml item)"
+  - level: WARN
+    check: "Preserve entry files: lib/bvp.sh has no operator decision in .framework-extensions.yaml"
+    mitigation: "Operator: fw extension add vendored-override <id> --path lib/bvp.sh --words \"...\" (then drop the hand-written .fwvendor-preserve.yaml item)"
+  - level: WARN
+    check: "Preserve entry files: web/blueprints/discovery.py has no operator decision in .framework-extensions.yaml"
+    mitigation: "Operator: fw extension add vendored-override <id> --path web/blueprints/discovery.py --words \"...\" (then drop the hand-written .fwvendor-preserve.yaml item)"
+  - level: WARN
+    check: "Preserve entry files: lib/sidecar/inject.py has no operator decision in .framework-extensions.yaml"
+    mitigation: "Operator: fw extension add vendored-override <id> --path lib/sidecar/inject.py --words \"...\" (then drop the hand-written .fwvendor-preserve.yaml item)"
+  - level: WARN
+    check: "Preserve entry files: lib/sidecar_cli.py has no operator decision in .framework-extensions.yaml"
+    mitigation: "Operator: fw extension add vendored-override <id> --path lib/sidecar_cli.py --words \"...\" (then drop the hand-written .fwvendor-preserve.yaml item)"
+  - level: WARN
+    check: "Preserve entry files: web/blueprints/triage.py has no operator decision in .framework-extensions.yaml"
+    mitigation: "Operator: fw extension add vendored-override <id> --path web/blueprints/triage.py --words \"...\" (then drop the hand-written .fwvendor-preserve.yaml item)"
+  - level: WARN
+    check: "Preserve entry files: web/templates/triage.html has no operator decision in .framework-extensions.yaml"
+    mitigation: "Operator: fw extension add vendored-override <id> --path web/templates/triage.html --words \"...\" (then drop the hand-written .fwvendor-preserve.yaml item)"
+  - level: WARN
+    check: "Preserve entry files: web/test_triage.py has no operator decision in .framework-extensions.yaml"
+    mitigation: "Operator: fw extension add vendored-override <id> --path web/test_triage.py --words \"...\" (then drop the hand-written .fwvendor-preserve.yaml item)"
+  - level: WARN
+    check: "Preserve entry files: web/blueprints/__init__.py has no operator decision in .framework-extensions.yaml"
+    mitigation: "Operator: fw extension add vendored-override <id> --path web/blueprints/__init__.py --words \"...\" (then drop the hand-written .fwvendor-preserve.yaml item)"
+  - level: WARN
+    check: "Vendored file .agentic-framework/agents/context/check-active-task.sh is locally modified with no operator decision (kept by a hand-written preserve entry)"
+    mitigation: "Operator decides: keep it (fw extension add vendored-override <id> --path agents/context/check-active-task.sh --words \"...\") or restore it (fw upgrade)"
+  - level: WARN
+    check: "Vendored file .agentic-framework/agents/context/lib/safe-commands.sh is locally modified with no operator decision (kept by a hand-written preserve entry)"
+    mitigation: "Operator decides: keep it (fw extension add vendored-override <id> --path agents/context/lib/safe-commands.sh --words \"...\") or restore it (fw upgrade)"
+  - level: WARN
+    check: "Vendored file .agentic-framework/agents/handover/handover.sh is locally modified with no operator decision (kept by a hand-written preserve entry)"
+    mitigation: "Operator decides: keep it (fw extension add vendored-override <id> --path agents/handover/handover.sh --words \"...\") or restore it (fw upgrade)"
+  - level: WARN
+    check: "Vendored file .agentic-framework/agents/termlink/bvp-estimator/estimator.py is locally modified with no operator decision (kept by a hand-written preserve entry)"
+    mitigation: "Operator decides: keep it (fw extension add vendored-override <id> --path agents/termlink/bvp-estimator/estimator.py --words \"...\") or restore it (fw upgrade)"
+  - level: WARN
+    check: "Vendored file .agentic-framework/lib/bvp.sh is locally modified with no operator decision (kept by a hand-written preserve entry)"
+    mitigation: "Operator decides: keep it (fw extension add vendored-override <id> --path lib/bvp.sh --words \"...\") or restore it (fw upgrade)"
+  - level: WARN
+    check: "Vendored file .agentic-framework/lib/sidecar/inject.py is locally modified with no operator decision (kept by a hand-written preserve entry)"
+    mitigation: "Operator decides: keep it (fw extension add vendored-override <id> --path lib/sidecar/inject.py --words \"...\") or restore it (fw upgrade)"
+  - level: WARN
+    check: "Vendored file .agentic-framework/lib/sidecar_cli.py is locally modified with no operator decision (kept by a hand-written preserve entry)"
+    mitigation: "Operator decides: keep it (fw extension add vendored-override <id> --path lib/sidecar_cli.py --words \"...\") or restore it (fw upgrade)"
+  - level: WARN
+    check: "Vendored file .agentic-framework/web/blueprints/__init__.py is locally modified with no operator decision (kept by a hand-written preserve entry)"
+    mitigation: "Operator decides: keep it (fw extension add vendored-override <id> --path web/blueprints/__init__.py --words \"...\") or restore it (fw upgrade)"
+  - level: WARN
+    check: "Vendored file .agentic-framework/web/blueprints/discovery.py is locally modified with no operator decision (kept by a hand-written preserve entry)"
+    mitigation: "Operator decides: keep it (fw extension add vendored-override <id> --path web/blueprints/discovery.py --words \"...\") or restore it (fw upgrade)"
+  - level: PASS
+    check: "Practices documented: 22 practice(s) in practices.yaml"
+  - level: PASS
+    check: "Bugfix-learning coverage: 44% (159/358 bugfixes have learnings)"
+  - level: PASS
+    check: "All completed tasks have episodic summaries — examined 3281 completed task(s)"
+  - level: PASS
+    check: "All episodic summaries have quality content — examined 3281 episodic summary file(s)"
+  - level: PASS
+    check: "No orphaned episodic files — examined 3281 episodic file(s)"
+  - level: WARN
+    check: "43 observation(s) pending for >7 days"
+    mitigation: "Run: fw note triage — promote or dismiss stale items"
+  - level: PASS
+    check: "Gaps register: 38 watching, no triggers fired"
+  - level: PASS
+    check: "Risk register: 5 risk(s), 0 error(s), 0 warning(s)"
+  - level: PASS
+    check: "Handover open questions: none"
+  - level: WARN
+    check: "Learnings ready for promotion — review graduation candidates"
+    mitigation: "Run: fw promote suggest"
+  - level: WARN
+    check: "Inception task T-3320 has no research artifact in docs/reports/"
+    mitigation: "Save research findings: docs/reports/T-3320-*.md"
+  - level: WARN
+    check: "Inception task T-3372 has no research artifact in docs/reports/"
+    mitigation: "Save research findings: docs/reports/T-3372-*.md"
+  - level: WARN
+    check: "C-001: Inception T-2423 (recommendation) has no research artifact in docs/reports/"
+    mitigation: "Create docs/reports/T-2423-*.md — the thinking trail IS the artifact"
+  - level: WARN
+    check: "C-001: Inception T-2862 (recommendation) has no research artifact in docs/reports/"
+    mitigation: "Create docs/reports/T-2862-*.md — the thinking trail IS the artifact"
+  - level: WARN
+    check: "C-001: Inception T-2864 (recommendation) has no research artifact in docs/reports/"
+    mitigation: "Create docs/reports/T-2864-*.md — the thinking trail IS the artifact"
+  - level: WARN
+    check: "C-001: Inception T-2898 (recommendation) has no research artifact in docs/reports/"
+    mitigation: "Create docs/reports/T-2898-*.md — the thinking trail IS the artifact"
+  - level: WARN
+    check: "C-001: Inception T-2907 (recommendation) has no research artifact in docs/reports/"
+    mitigation: "Create docs/reports/T-2907-*.md — the thinking trail IS the artifact"
+  - level: WARN
+    check: "C-001: Inception T-2908 (recommendation) has no research artifact in docs/reports/"
+    mitigation: "Create docs/reports/T-2908-*.md — the thinking trail IS the artifact"
+  - level: WARN
+    check: "C-001: Inception T-2909 (recommendation) has no research artifact in docs/reports/"
+    mitigation: "Create docs/reports/T-2909-*.md — the thinking trail IS the artifact"
+  - level: WARN
+    check: "C-001: Inception T-2918 (recommendation) has no research artifact in docs/reports/"
+    mitigation: "Create docs/reports/T-2918-*.md — the thinking trail IS the artifact"
+  - level: WARN
+    check: "C-001: Inception T-2920 (recommendation) has no research artifact in docs/reports/"
+    mitigation: "Create docs/reports/T-2920-*.md — the thinking trail IS the artifact"
+  - level: WARN
+    check: "C-001: Inception T-2925 (recommendation) has no research artifact in docs/reports/"
+    mitigation: "Create docs/reports/T-2925-*.md — the thinking trail IS the artifact"
+  - level: WARN
+    check: "C-001: Inception T-2930 (recommendation) has no research artifact in docs/reports/"
+    mitigation: "Create docs/reports/T-2930-*.md — the thinking trail IS the artifact"
+  - level: WARN
+    check: "C-001: Inception T-2931 (recommendation) has no research artifact in docs/reports/"
+    mitigation: "Create docs/reports/T-2931-*.md — the thinking trail IS the artifact"
+  - level: WARN
+    check: "C-001: Inception T-2932 (recommendation) has no research artifact in docs/reports/"
+    mitigation: "Create docs/reports/T-2932-*.md — the thinking trail IS the artifact"
+  - level: WARN
+    check: "C-001: Inception T-2934 (recommendation) has no research artifact in docs/reports/"
+    mitigation: "Create docs/reports/T-2934-*.md — the thinking trail IS the artifact"
+  - level: WARN
+    check: "C-001: Inception T-2936 (recommendation) has no research artifact in docs/reports/"
+    mitigation: "Create docs/reports/T-2936-*.md — the thinking trail IS the artifact"
+  - level: WARN
+    check: "C-001: Inception T-2937 (recommendation) has no research artifact in docs/reports/"
+    mitigation: "Create docs/reports/T-2937-*.md — the thinking trail IS the artifact"
+  - level: WARN
+    check: "C-001: Inception T-2944 (recommendation) has no research artifact in docs/reports/"
+    mitigation: "Create docs/reports/T-2944-*.md — the thinking trail IS the artifact"
+  - level: WARN
+    check: "C-001: Inception T-2945 (recommendation) has no research artifact in docs/reports/"
+    mitigation: "Create docs/reports/T-2945-*.md — the thinking trail IS the artifact"
+  - level: WARN
+    check: "C-001: Inception T-2992 (recommendation) has no research artifact in docs/reports/"
+    mitigation: "Create docs/reports/T-2992-*.md — the thinking trail IS the artifact"
+  - level: WARN
+    check: "C-001: Inception T-3321 (recommendation) has no research artifact in docs/reports/"
+    mitigation: "Create docs/reports/T-3321-*.md — the thinking trail IS the artifact"
+  - level: WARN
+    check: "C-001: Inception T-3335 (started-work) has artifact but task doesn't reference it"
+    mitigation: "Add artifact reference to ## Updates section of T-3335"
+  - level: WARN
+    check: "C-001: Inception T-3423 (recommendation) has no research artifact in docs/reports/"
+    mitigation: "Create docs/reports/T-3423-*.md — the thinking trail IS the artifact"
+  - level: WARN
+    check: "C-001: Inception T-3439 (recommendation) has no research artifact in docs/reports/"
+    mitigation: "Create docs/reports/T-3439-*.md — the thinking trail IS the artifact"
+  - level: WARN
+    check: "C-001: Inception T-3534 (recommendation) has no research artifact in docs/reports/"
+    mitigation: "Create docs/reports/T-3534-*.md — the thinking trail IS the artifact"
+  - level: WARN
+    check: "C-001: Inception T-3548 (recommendation) has no research artifact in docs/reports/"
+    mitigation: "Create docs/reports/T-3548-*.md — the thinking trail IS the artifact"
+  - level: WARN
+    check: "C-001: Inception T-3596 (recommendation) has no research artifact in docs/reports/"
+    mitigation: "Create docs/reports/T-3596-*.md — the thinking trail IS the artifact"
+  - level: INFO
+    check: "C-001 population breakdown: 0/10 started-work missing an artefact, 25/38 awaiting-decision missing an artefact"
+  - level: PASS
+    check: "C-002: commit-msg hook has research artifact check"
+  - level: PASS
+    check: "C-002: No research warnings logged (clean or first run)"
+  - level: PASS
+    check: "C-003: Research checkpoint logic present in checkpoint.sh"
+  - level: PASS
+    check: "C-006: All active inceptions have a real Recommendation block — examined 48 active inception(s)"
+  - level: PASS
+    check: "C-006b: No EXPLORING inception is waiting on a recommendation (0 still exploring)"
+  - level: PASS
+    check: "C-006c: No inception is past its revisit date"
+  - level: PASS
+    check: "CTL-001: Focus file has active task (T-4049)"
+  - level: WARN
+    check: "CTL-003: Budget status file stale (8min old)"
+    mitigation: "Check PreToolUse hook wiring for budget-gate.sh"
+  - level: PASS
+    check: "CTL-004: Tool counter at 7 (last commit: 18 minutes ago)"
+  - level: PASS
+    check: "CTL-018: Budget status valid JSON (level: ok)"
+  - level: PASS
+    check: "CTL-008: Task reference traceability 100% (0/20 without T-XXX)"
+  - level: PASS
+    check: "CTL-020: 4 cron audit file(s) in last hour"
+  - level: PASS
+    check: "CTL-002: Tier 0 guard installed and wired in settings.json"
+  - level: PASS
+    check: "CTL-005: Error watchdog installed and wired in settings.json"
+  - level: PASS
+    check: "CTL-006: Handover coverage for compactions (714 handovers, 637 compactions)"
+  - level: PASS
+    check: "CTL-007: Post-compact resume hook configured in settings.json"
+  - level: PASS
+    check: "CTL-009: Inception T-1898 has decision (11 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-1899 has decision (3 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2007 has decision (3 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2026 has decision (14 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2090 has decision (10 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2422 has decision (4 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2486 has decision (4 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2875 has decision (5 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2984 has decision (5 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-3169 has decision (3 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-3330 has decision (8 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-3333 has decision (4 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-3335 has decision (26 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-3385 has decision (6 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-3423 has decision (3 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-3476 has decision (5 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-3477 has decision (13 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-3548 has decision (3 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-3553 has decision (3 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-002 has decision (5 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-003 has decision (3 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-005 has decision (4 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-006 has decision (3 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-008 has decision (5 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-009 has decision (8 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-010 has decision (6 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-011 has decision (3 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-012 has decision (1333 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-066 has decision (5 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-073 has decision (9 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-079 has decision (4 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-094 has decision (9 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-099 has decision (3 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-100 has decision (29 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-101 has decision (41 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-1016 has decision (7 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-102 has decision (36 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-103 has decision (35 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-104 has decision (22 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-105 has decision (45 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-1051 has decision (16 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-106 has decision (52 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-107 has decision (41 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-1070 has decision (8 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-1071 has decision (8 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-1074 has decision (12 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-1112 has decision (6 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-1122 has decision (13 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-114 has decision (22 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-1155 has decision (25 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-1169 has decision (3 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-118 has decision (48 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-119 has decision (40 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-1192 has decision (8 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-1194 has decision (7 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-1207 has decision (5 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-1208 has decision (5 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-1209 has decision (5 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-1210 has decision (3 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-1220 has decision (10 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-1223 has decision (5 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-1229 has decision (17 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-123 has decision (42 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-1230 has decision (15 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-1253 has decision (6 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-1290 has decision (7 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-1297 has decision (8 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-136 has decision (21 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-1384 has decision (7 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-142 has decision (118 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-1425 has decision (15 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-144 has decision (61 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-1444 has decision (6 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-1448 has decision (18 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-1449 has decision (4 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-149 has decision (41 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-155 has decision (22 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-163 has decision (70 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-1635 has decision (7 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-1693 has decision (10 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-1698 has decision (5 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-176 has decision (17 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-179 has decision (36 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-1791 has decision (4 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-1793 has decision (4 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-180 has decision (28 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-1800 has decision (5 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-1830 has decision (14 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-186 has decision (34 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-1884 has decision (6 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-1904 has decision (7 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-1906 has decision (4 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-192 has decision (20 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-196 has decision (36 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-1991 has decision (15 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-1993 has decision (8 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2012 has decision (6 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2019 has decision (17 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2020 has decision (15 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2021 has decision (10 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2022 has decision (13 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2023 has decision (7 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2024 has decision (11 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2025 has decision (10 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2027 has decision (8 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2028 has decision (24 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-205 has decision (38 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-206 has decision (39 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-207 has decision (36 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-208 has decision (27 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2089 has decision (5 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-209 has decision (39 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2144 has decision (3 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2155 has decision (6 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2229 has decision (11 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2250 has decision (14 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2260 has decision (3 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2261 has decision (4 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2276 has decision (5 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2285 has decision (5 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2288 has decision (4 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2291 has decision (8 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2303 has decision (7 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2312 has decision (4 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-232 has decision (37 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2322 has decision (5 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-233 has decision (60 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2331 has decision (5 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2338 has decision (4 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2339 has decision (3 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2348 has decision (3 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-235 has decision (43 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2380 has decision (4 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2393 has decision (3 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2397 has decision (3 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2419 has decision (4 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2425 has decision (5 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-243 has decision (38 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2430 has decision (3 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-245 has decision (24 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2454 has decision (3 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2459 has decision (3 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2468 has decision (22 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-247 has decision (26 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2540 has decision (6 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2546 has decision (5 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2548 has decision (5 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2549 has decision (3 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-258 has decision (34 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-261 has decision (25 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-262 has decision (25 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2678 has decision (10 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2683 has decision (14 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2690 has decision (16 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2694 has decision (8 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2698 has decision (8 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2702 has decision (6 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2753 has decision (5 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-280 has decision (45 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2828 has decision (7 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-283 has decision (117 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2838 has decision (23 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2867 has decision (7 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-287 has decision (98 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2879 has decision (12 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-292 has decision (11 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2971 has decision (6 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2989 has decision (11 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-2995 has decision (9 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-3001 has decision (7 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-3003 has decision (7 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-3004 has decision (7 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-3005 has decision (3 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-3006 has decision (8 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-3007 has decision (6 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-3011 has decision (4 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-3012 has decision (10 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-3048 has decision (4 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-3055 has decision (6 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-3060 has decision (5 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-3075 has decision (11 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-3076 has decision (14 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-3144 has decision (10 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-3166 has decision (7 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-3170 has decision (10 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-3200 has decision (9 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-3284 has decision (7 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-3291 has decision (9 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-3302 has decision (9 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-3304 has decision (10 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-3319 has decision (7 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-3320 has decision (5 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-3372 has decision (7 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-3483 has decision (13 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-3493 has decision (9 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-3524 has decision (10 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-3612 has decision (20 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-3744 has decision (3 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-3759 has decision (7 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-3786 has decision (8 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-3896 has decision (6 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-3903 has decision (8 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-3928 has decision (4 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-534 has decision (4 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-690 has decision (7 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-789 has decision (6 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-908 has decision (9 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-909 has decision (19 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-912 has decision (3 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-921 has decision (9 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-922 has decision (10 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-930 has decision (11 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-936 has decision (4 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-940 has decision (5 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-941 has decision (3 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-945 has decision (7 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-947 has decision (8 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-950 has decision (5 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-952 has decision (5 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-953 has decision (4 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-954 has decision (4 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-955 has decision (3 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-956 has decision (5 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-957 has decision (5 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-958 has decision (3 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-959 has decision (5 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-967 has decision (9 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-968 has decision (3 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-972 has decision (9 commits)"
+  - level: PASS
+    check: "CTL-009: Inception T-984 has decision (4 commits)"
+  - level: PASS
+    check: "CTL-027: Inception T-1898 has Recommendation + Decision sections"
+  - level: PASS
+    check: "CTL-027: Inception T-1899 has Recommendation + Decision sections"
+  - level: PASS
+    check: "CTL-027: Inception T-2007 has Recommendation + Decision sections"
+  - level: PASS
+    check: "CTL-027: Inception T-2026 has Recommendation + Decision sections"
+  - level: PASS
+    check: "CTL-027: Inception T-2090 has Recommendation + Decision sections"
+  - level: PASS
+    check: "CTL-027: Inception T-2422 has Recommendation + Decision sections"
+  - level: PASS
+    check: "CTL-027: Inception T-2423 has Recommendation + Decision sections"
+  - level: PASS
+    check: "CTL-027: Inception T-2486 has Recommendation + Decision sections"
+  - level: PASS
+    check: "CTL-027: Inception T-2725 has Recommendation + Decision sections"
+  - level: PASS
+    check: "CTL-027: Inception T-2862 has Recommendation + Decision sections"
+  - level: PASS
+    check: "CTL-027: Inception T-2864 has Recommendation + Decision sections"
+  - level: PASS
+    check: "CTL-027: Inception T-2875 has Recommendation + Decision sections"
+  - level: PASS
+    check: "CTL-027: Inception T-2898 has Recommendation + Decision sections"
+  - level: PASS
+    check: "CTL-027: Inception T-2907 has Recommendation + Decision sections"
+  - level: PASS
+    check: "CTL-027: Inception T-2908 has Recommendation + Decision sections"
+  - level: PASS
+    check: "CTL-027: Inception T-2909 has Recommendation + Decision sections"
+  - level: PASS
+    check: "CTL-027: Inception T-2918 has Recommendation + Decision sections"
+  - level: PASS
+    check: "CTL-027: Inception T-2920 has Recommendation + Decision sections"
+  - level: PASS
+    check: "CTL-027: Inception T-2925 has Recommendation + Decision sections"
+  - level: PASS
+    check: "CTL-027: Inception T-2930 has Recommendation + Decision sections"
+  - level: PASS
+    check: "CTL-027: Inception T-2931 has Recommendation + Decision sections"
+  - level: PASS
+    check: "CTL-027: Inception T-2932 has Recommendation + Decision sections"
+  - level: PASS
+    check: "CTL-027: Inception T-2934 has Recommendation + Decision sections"
+  - level: PASS
+    check: "CTL-027: Inception T-2936 has Recommendation + Decision sections"
+  - level: PASS
+    check: "CTL-027: Inception T-2937 has Recommendation + Decision sections"
+  - level: PASS
+    check: "CTL-027: Inception T-2944 has Recommendation + Decision sections"
+  - level: PASS
+    check: "CTL-027: Inception T-2945 has Recommendation + Decision sections"
+  - level: PASS
+    check: "CTL-027: Inception T-2984 has Recommendation + Decision sections"
+  - level: PASS
+    check: "CTL-027: Inception T-2992 has Recommendation + Decision sections"
+  - level: PASS
+    check: "CTL-027: Inception T-3169 has Recommendation + Decision sections"
+  - level: PASS
+    check: "CTL-027: Inception T-3321 has Recommendation + Decision sections"
+  - level: PASS
+    check: "CTL-027: Inception T-3330 has Recommendation + Decision sections"
+  - level: PASS
+    check: "CTL-027: Inception T-3333 has Recommendation + Decision sections"
+  - level: PASS
+    check: "CTL-027: Inception T-3335 has Recommendation + Decision sections"
+  - level: PASS
+    check: "CTL-027: Inception T-3385 has Recommendation + Decision sections"
+  - level: PASS
+    check: "CTL-027: Inception T-3423 has Recommendation + Decision sections"
+  - level: PASS
+    check: "CTL-027: Inception T-3439 has Recommendation + Decision sections"
+  - level: PASS
+    check: "CTL-027: Inception T-3455 has Recommendation + Decision sections"
+  - level: PASS
+    check: "CTL-027: Inception T-3476 has Recommendation + Decision sections"
+  - level: PASS
+    check: "CTL-027: Inception T-3477 has Recommendation + Decision sections"
+  - level: PASS
+    check: "CTL-027: Inception T-3534 has Recommendation + Decision sections"
+  - level: PASS
+    check: "CTL-027: Inception T-3548 has Recommendation + Decision sections"
+  - level: PASS
+    check: "CTL-027: Inception T-3553 has Recommendation + Decision sections"
+  - level: PASS
+    check: "CTL-027: Inception T-3596 has Recommendation + Decision sections"
+  - level: PASS
+    check: "CTL-027: Inception T-3745 has Recommendation + Decision sections"
+  - level: PASS
+    check: "CTL-027: Inception T-3746 has Recommendation + Decision sections"
+  - level: PASS
+    check: "CTL-027: Inception T-3747 has Recommendation + Decision sections"
+  - level: PASS
+    check: "CTL-027: Inception T-3748 has Recommendation + Decision sections"
+  - level: PASS
+    check: "CTL-010: Bypass log has 13 entries (post-commit detector working)"
+  - level: PASS
+    check: "CTL-011: pre-push hook installed and executable"
+  - level: PASS
+    check: "CTL-013 coverage: checked 0 of 3281 completed"
+  - level: WARN
+    check: "CTL-013b: review-queue verification re-run: 2 of 3 task(s) red"
+    mitigation: "Run: fw verify-queue --task <id> — repair the line or confirm the regression before the human trips it at close"
+  - level: PASS
+    check: "CTL-019: claude-fw wrapper installed and executable"
+  - level: PASS
+    check: "CTL-025: T-1417 partial-complete with owner:human ✓"
+  - level: PASS
+    check: "CTL-025: T-1419 partial-complete with owner:human ✓"
+  - level: PASS
+    check: "CTL-025: T-1435 partial-complete with owner:human ✓"
+  - level: WARN
+    check: "CTL-025: T-1442 is work-completed in active/ but owner is 'agent' (expected: human)"
+    mitigation: "Run: fw task update T-1442 --owner human"
+  - level: PASS
+    check: "CTL-025: T-1486 partial-complete with owner:human ✓"
+  - level: PASS
+    check: "CTL-025: T-1487 partial-complete with owner:human ✓"
+  - level: PASS
+    check: "CTL-025: T-1489 partial-complete with owner:human ✓"
+  - level: PASS
+    check: "CTL-025: T-1498 partial-complete with owner:human ✓"
+  - level: PASS
+    check: "CTL-025: T-1502 partial-complete with owner:human ✓"
+  - level: PASS
+    check: "CTL-025: T-1529 partial-complete with owner:human ✓"
+  - level: PASS
+    check: "CTL-025: T-1530 partial-complete with owner:human ✓"
+  - level: PASS
+    check: "CTL-025: T-1531 partial-complete with owner:human ✓"
+  - level: PASS
+    check: "CTL-025: T-1532 partial-complete with owner:human ✓"
+  - level: PASS
+    check: "CTL-025: T-1533 partial-complete with owner:human ✓"
+  - level: PASS
+    check: "CTL-025: T-1534 partial-complete with owner:human ✓"
+  - level: PASS
+    check: "CTL-025: T-1535 partial-complete with owner:human ✓"
+  - level: PASS
+    check: "CTL-025: T-1536 partial-complete with owner:human ✓"
+  - level: PASS
+    check: "CTL-025: T-1537 partial-complete with owner:human ✓"
+  - level: PASS
+    check: "CTL-025: T-1557 partial-complete with owner:human ✓"
+  - level: PASS
+    check: "CTL-025: T-1558 partial-complete with owner:human ✓"
+  - level: PASS
+    check: "CTL-025: T-1559 partial-complete with owner:human ✓"
+  - level: PASS
+    check: "CTL-025: T-1570 partial-complete with owner:human ✓"
+  - level: PASS
+    check: "CTL-025: T-1673 partial-complete with owner:human ✓"
+  - level: PASS
+    check: "CTL-025: T-1695 partial-complete with owner:human ✓"
+  - level: WARN
+    check: "CTL-025: T-1722 is work-completed in active/ but owner is 'agent' (expected: human)"
+    mitigation: "Run: fw task update T-1722 --owner human"
+  - level: PASS
+    check: "CTL-025: T-1795 partial-complete with owner:human ✓"
+  - level: PASS
+    check: "CTL-025: T-2014 partial-complete with owner:human ✓"
+  - level: PASS
+    check: "CTL-025: T-2015 partial-complete with owner:human ✓"
+  - level: PASS
+    check: "CTL-025: T-2016 partial-complete with owner:human ✓"
+  - level: PASS
+    check: "CTL-025: T-2209 partial-complete with owner:human ✓"
+  - level: PASS
+    check: "CTL-025: T-2210 partial-complete with owner:human ✓"
+  - level: PASS
+    check: "CTL-025: T-2211 partial-complete with owner:human ✓"
+  - level: PASS
+    check: "CTL-025: T-2297 partial-complete with owner:human ✓"
+  - level: PASS
+    check: "CTL-025: T-2385 partial-complete with owner:human ✓"
+  - level: PASS
+    check: "CTL-025: T-2402 partial-complete with owner:human ✓"
+  - level: PASS
+    check: "CTL-025: T-2409 partial-complete with owner:human ✓"
+  - level: PASS
+    check: "CTL-025: T-2644 partial-complete with owner:human ✓"
+  - level: PASS
+    check: "CTL-025: T-2709 partial-complete with owner:human ✓"
+  - level: PASS
+    check: "CTL-025: T-2711 partial-complete with owner:human ✓"
+  - level: PASS
+    check: "CTL-025: T-2723 partial-complete with owner:human ✓"
+  - level: PASS
+    check: "CTL-025: T-2836 partial-complete with owner:human ✓"
+  - level: PASS
+    check: "CTL-025: T-2839 partial-complete with owner:human ✓"
+  - level: PASS
+    check: "CTL-025: T-2861 partial-complete with owner:human ✓"
+  - level: PASS
+    check: "CTL-025: T-3139 partial-complete with owner:human ✓"
+  - level: PASS
+    check: "CTL-025: T-3337 partial-complete with owner:human ✓"
+  - level: PASS
+    check: "CTL-025: T-3371 partial-complete with owner:human ✓"
+  - level: PASS
+    check: "CTL-025: T-3754 partial-complete with owner:human ✓"
+  - level: PASS
+    check: "CTL-025: T-3879 partial-complete with owner:human ✓"
+  - level: WARN
+    check: "CTL-031: 3 stuck partial-complete task(s) — all ACs ticked, in active/ — run: .agentic-framework/bin/fw task archive-eligible"
+    mitigation: "Sweep with: .agentic-framework/bin/fw task archive-eligible (origin: T-1903, L-403)"
+  - level: PASS
+    check: "CTL-026: Human sovereignty gate present (completion + owner protection)"
+  - level: PASS
+    check: "CTL-028: All completed/ tasks have frontmatter status: work-completed — examined 3281 completed task(s)"
+  - level: FAIL
+    check: "CTL-030: T-3060 is in .tasks/completed/ but stored horizon='now' (expected: null/absent — render derives 'past' from _location, T-2160)"
+    mitigation: "Fix: bin/migrate-horizon-null-completed.sh   (idempotent, only touches completed/ files with non-null horizon)"
+  - level: WARN
+    check: "CTL-029: T-2026 has all Agent ACs ticked but status='started-work' — completable, not closed"
+    mitigation: "Run: .agentic-framework/bin/fw task update T-2026 --status work-completed (or sweep all: .agentic-framework/bin/fw task archive-eligible)"
+  - level: WARN
+    check: "CTL-029: T-3694 has all Agent ACs ticked but status='started-work' — completable, not closed"
+    mitigation: "Run: .agentic-framework/bin/fw task update T-3694 --status work-completed (or sweep all: .agentic-framework/bin/fw task archive-eligible)"
+  - level: WARN
+    check: "CTL-012: Completed task T-1450 has unchecked AC"
+    mitigation: "Review task completion — AC gate may have been bypassed"
+  - level: WARN
+    check: "CTL-012: Completed task T-1497 has unchecked AC"
+    mitigation: "Review task completion — AC gate may have been bypassed"
+  - level: WARN
+    check: "CTL-012: Completed task T-2263 has unchecked AC"
+    mitigation: "Review task completion — AC gate may have been bypassed"
+  - level: WARN
+    check: "CTL-012: Completed task T-2264 has unchecked AC"
+    mitigation: "Review task completion — AC gate may have been bypassed"
+  - level: WARN
+    check: "CTL-012: Completed task T-2881 has unchecked AC"
+    mitigation: "Review task completion — AC gate may have been bypassed"
+  - level: WARN
+    check: "CTL-012: Completed task T-3128 has unchecked AC"
+    mitigation: "Review task completion — AC gate may have been bypassed"
+  - level: WARN
+    check: "CTL-012: Completed task T-3132 has unchecked AC"
+    mitigation: "Review task completion — AC gate may have been bypassed"
+  - level: WARN
+    check: "CTL-012: Completed task T-3130 has unchecked AC"
+    mitigation: "Review task completion — AC gate may have been bypassed"
+  - level: PASS
+    check: "D1: Episodic quality — 0% [TODO] (10/3281)"
+  - level: FAIL
+    check: "D2: Human review queue — 45 task(s) waiting >30d: T-1417(237d) T-1419(237d) T-1435(236d) T-1486(233d) T-1487(233d) T-1489(233d) T-1498(233d) T-1502(232d) T-1529(232d) T-1530(232d) T-1531(232d) T-1532(232d) T-1533(232d) T-1534(232d) T-1535(232d) T-1536(232d) T-1537(232d) T-1557(232d) T-1558(232d) T-1559(232d) T-1570(232d) T-1673(220d) T-1695(193d) T-1795(215d) T-2014(193d) T-2015(60d) T-2016(60d) T-2209(193d) T-2210(193d) T-2211(193d) T-2297(174d) T-2385(167d) T-2402(165d) T-2409(122d) T-2644(85d) T-2709(118d) T-2711(118d) T-2723(130d) T-2836(121d) T-2839(119d) T-2861(115d) T-3139(85d) T-3337(80d) T-3371(63d) T-3754(40d) T-3879(25d)"
+    mitigation: "Review with: fw task verify (lists unchecked Human ACs)"
+  - level: FAIL
+    check: "D8: Handover quality — LATEST.md has 4 [TODO] sections"
+    mitigation: "Fill handover: edit .context/handovers/LATEST.md or run fw handover"
+  - level: PASS
+    check: "D8b: Handover archive — 2/10 recent handovers have [TODO]s"
+  - level: PASS
+    check: "D10: Decision-without-dialogue — none detected"
+  - level: PASS
+    check: "D11: Gap register staleness — all gaps fresh"
+  - level: PASS
+    check: "D4: Audit trend — insufficient history (<3 entries)"
+  - level: WARN
+    check: "D5: Task lifecycle — 42 anomaly(s): T-2486(143d-active) T-2725(130d-active) T-1137(248d-active) T-2875(113d-active) T-2984(94d-active) T-3169(88d-active) T-1885(206d-active) T-2837(121d-active) T-1420(237d-active) T-2026(199d-active) (+32 more)"
+    mitigation: "Review flagged tasks for process issues"
+  - level: WARN
+    check: "D13: Inception limbo — 1 task(s): A=0/B=1 T-2026(B)"
+    mitigation: "Recover both classes with: .agentic-framework/bin/fw inception sweep (T-1514)"
+  - level: PASS
+    check: "D3: Commit velocity — normal (PASS today=24 avg=33 ratio=0.7x)"
+  - level: PASS
+    check: "D7: Commit bunching — detected (INFO 1_bunch(es) 24_commits_24h)"
+  - level: PASS
+    check: "D6: Completion velocity — normal (PASS recent=1.3 earlier=0.0, partial-complete counted=0)"
+  - level: PASS
+    check: "D12: Bypass log — normal (PASS total=0)"
+  - level: PASS
+    check: "D9: Control drift — normal (PASS 10_audits_checked)"
+  - level: PASS
+    check: "D14: Empty inception Recommendation — none (PASS no_empty_recommendations)"
+  - level: WARN
+    check: "D14b: 5 pending inception(s) not decision-ready: T-3330(3) T-3335(1) T-3385(4) T-3476(5) T-3477(10)"
+    mitigation: "Agent work: give every IW a disposition (answered"
+  - level: PASS
+    check: "D15: Inception limbo state — none (PASS no_limbo)"
+  - level: PASS
+    check: "CTL-016: No failure patterns recorded"
+  - level: INFO
+    check: "Orchestrator-arc MCP scan: no baseline on this install yet — drift scan skipped (seed from a framework checkout's .context/audits/ to enable)"
+  - level: INFO
+    check: "framework-mcp scan: status=missing (unexpected)"
+  - level: PASS
+    check: "Workflow dispatcher coverage: all 0 workflows route to a registered dispatcher and pi workflows declare a provider; declarable-but-unroutable: ['Task', 'ollama-direct']"
+  - level: PASS
+    check: "Arc 'arc-008': 61/213 (0.2864) — below threshold 0.80, no closure pressure"
+  - level: WARN
+    check: "Arc 'arc-009': 53/65 tasks completed (0.8154) but arc still in-progress"
+    mitigation: "Capture wire-evidence of the arc's headline_mechanic firing, then: fw arc close arc-009 --demo <path"
+  - level: PASS
+    check: "Arc 'arc-011': 113/178 (0.6348) — below threshold 0.80, no closure pressure"
+  - level: PASS
+    check: "Arc 'arc-012': 11/16 (0.6875) — below threshold 0.80, no closure pressure"
+  - level: WARN
+    check: "Arc 'arc-001': 46/48 tasks completed (0.9583) but arc still in-progress"
+    mitigation: "Capture wire-evidence of the arc's headline_mechanic firing, then: fw arc close arc-001 --demo <path"
+  - level: WARN
+    check: "Arc 'arc-002': 14/14 tasks completed (1.0000) but arc still in-progress"
+    mitigation: "Capture wire-evidence of the arc's headline_mechanic firing, then: fw arc close arc-002 --demo <path"
+  - level: PASS
+    check: "Arc 'arc-007': 3/4 (0.7500) — below threshold 0.80, no closure pressure"
+  - level: PASS
+    check: "Arc 'arc-013': 1/2 (0.5000) — below threshold 0.80, no closure pressure"
+  - level: PASS
+    check: "Every close-ready arc has a close recommendation (T-5517)"
