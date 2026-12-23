@@ -12,10 +12,10 @@ description: >
   check supports acknowledgement, so it cannot return silently. Verification is the
   re-run, not the fixer's word. Findings table: .context/audits/arc-008-2026-12-12-findings.json.
 
-status: captured
+status: started-work
 workflow_type: build
 owner: agent
-horizon: later
+horizon: now
 tags: [arc:arc-008, finding:task-debt]
 components: []
 related_tasks: []
@@ -49,7 +49,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:48:15Z
-last_update: '2026-12-13T13:23:05Z'
+last_update: '2026-12-23T19:09:49Z'
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -90,6 +90,17 @@ bvp_scores_proposed:
       assumptions.); F-RECALL=1 (Accurate task status helps later sessions know 
       what is live; no new retrievable artefact or retrieval improvement.)
     rubric_sha: cd2bc95ac9a3
+  - ts: '2026-12-23T19:09:49Z'
+    estimator: bvp-estimator-v1-heuristic
+    scores:
+      D1: 0
+      D2: 0
+      D3: 0
+      D4: 0
+      F-RECALL: 2
+    rationale: D1=0 (no-signal); D2=0 (no-signal); D3=0 (no-signal); D4=0 
+      (no-signal); F-RECALL=2 (body:lightly-promoted)
+    rubric_sha: e4a00f38e801
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:54Z'
     estimator: bvp-estimator-v1-heuristic
@@ -118,12 +129,19 @@ cost_estimate_proposed:
 
 Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7a): task debt — active tasks with last_update older than 7 days. Cycle 1 reported 341; the cycle-3 doctor reports 123 (the 2026-12-12 cost sweep touched hundreds of task files, which resets last_update without any work happening, so the drop is partly an artefact). `fw task stale` lists them; a stale active task hides whether work is in flight.
 
+**Background / trigger:** arc-008 finding F-C1-138, fw doctor "Task debt". Measured 2026-12-23: 507 of 514 active tasks untouched 7+ days.
+**Problem / hypothesis:** the count mixes very different things (212 parked by design, 48 waiting on a Human tick, 80 claimed in flight but untouched, 164 backlog) and moves with file touches, not progress; touching last_update to lower it would hide the debt.
+**Goal:** say what the number is made of, report the counting point upstream, and get the operator's ruling on the part that needs judgement (the 80 started-work tasks).
+**Expected outcome:** breakdown in `docs/reports/T-4074-task-debt.md`; AEF holds the counting point; the 80 dealt with as the operator rules, each task on its own merits.
+
 ## Acceptance Criteria
 
 ### Agent
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
-- [ ] [First criterion]
-- [ ] [Second criterion]
+- [x] `docs/reports/T-4074-task-debt.md` splits the 507 by status and horizon, from `fw task stale`
+- [x] The counting point (parked and partial-complete tasks counted as debt) reported to AEF (msg 734e20bf); its id recorded here when it answers
+- [ ] The 80 `started-work now` stale tasks handled per the operator's ruling, each on its own evidence; no `last_update` touched without a real change
+- [ ] Verification is the next arc-008 cycle's doctor re-run, read against the breakdown
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -424,3 +442,7 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-4074-task-debt-doctor-warn-task-debt-341-acti.md
 - **Context:** Initial task creation
+
+### 2026-12-23T19:09:46Z — status-update [task-update-agent]
+- **Change:** status: captured → started-work
+- **Change:** horizon: later → now (auto-sync)
