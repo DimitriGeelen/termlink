@@ -3150,3 +3150,38 @@ decisions:
     date: 2026-12-22
     task: T-3010
     rationale: "Auto-captured from task file on completion"
+
+  - id: PD-444
+    decision: "A — go now. runme action 39 switches claude-code to origin reporting for 010-termlink once its lockout guard reads the main holder ready (S1 bound, a checked human prompt within 24 h), reads it back, and switches back off by itself (REVERTED, counted FAILED) if no human-counted prompt arrives within 6 h."
+    scope: project
+    date: 2026-12-23
+    task: T-3694
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-445
+    decision: "B: under the autonomous mandate, the focus anchor outranks the estimator score for the arc-011 one-main"
+    scope: project
+    date: 2026-12-23
+    task: T-3694
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-446
+    decision: "A of the revised brief, i.e. route C in order:"
+    scope: project
+    date: 2026-12-23
+    task: T-3694
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-447
+    decision: "a `main-config:<project>` topic (forever retention, owner and reason named) holding `OriginReporting`"
+    scope: project
+    date: 2026-12-23
+    task: T-3694
+    rationale: "Auto-captured from task file on completion"
+
+  - id: PD-448
+    decision: "for a reporting harness a human prompt does not take a VACANT lease pinned to another session (AL-11"
+    scope: project
+    date: 2026-12-23
+    task: T-3694
+    rationale: "Auto-captured from task file on completion"
