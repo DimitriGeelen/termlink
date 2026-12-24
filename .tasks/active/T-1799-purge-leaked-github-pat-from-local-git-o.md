@@ -17,7 +17,7 @@ tags: []
 components: []
 related_tasks: []
 created: 2026-05-22T07:20:56Z
-last_update: '2026-08-27T21:13:20Z'
+last_update: 2026-12-24T07:32:27Z
 date_finished:
 bvp_scores_proposed:
   - ts: '2026-08-20T15:20:36Z'
@@ -217,6 +217,13 @@ update OneDev's `github-push-token`, then return here.
      - **Why:** [rationale]
      - **Rejected:** [alternatives and why not]
 -->
+
+### 2026-12-24 — the PAT revocation criterion: accept the 2026-05-18 rotation note (operator)
+- **Asked (T-4074, decision 4 of 28):** A check https://github.com/settings/tokens now for the token ending `…7ehL`; B treat the 2026-06-01 note "rotated 2026-05-18" as enough, without looking; C leave it open. Agent recommended A.
+- **Operator, verbatim:** "b"
+- **Chose:** B. The revocation is accepted on the 2026-05-18 rotation record; it was not re-checked on GitHub.
+- **Evidence at the time (2026-12-24):** both token blobs absent (`cat-file -e` 1167a726, 71ab1eed → absent); `.context/approvals/resolved-772d160ab769.yaml` ignored; the OneDev → GitHub mirror is current (github `main` = 2469bf557), so OneDev's present push token is valid. Whether `…7ehL` itself is revoked was not observed.
+- **Rejected:** A (recommended by the agent; the operator chose not to check); C.
 
 ## Decision
 
