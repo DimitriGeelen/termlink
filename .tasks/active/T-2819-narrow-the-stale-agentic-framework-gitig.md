@@ -16,7 +16,7 @@ workflow_type: build
 horizon: now
 owner: human
 created: 2026-08-20
-last_update: '2026-09-27T21:34:06Z'
+last_update: 2026-12-24T23:32:54Z
 tags: [governance, gitignore, vendoring, clean-clone, bvp]
 bvp_scores_proposed:
   - ts: '2026-08-20T15:20:38Z'
@@ -64,6 +64,11 @@ cost_estimate_proposed:
 # T-2819: Narrow the stale `.agentic-framework` gitignore rule
 
 ## Context
+
+**Background / trigger:** 2026-08-20, files in the vendored framework (for example `policy/`) could not be committed, because a stale `.gitignore` rule from the symlink era ignored the whole `.agentic-framework` tree.
+**Problem / hypothesis:** load-bearing vendored files stayed untracked, so a clean clone or a fresh checkout lacked them.
+**Goal:** a narrowed ignore rule that tracks the vendored subset and still ignores caches and the framework's own state, plus a one-time catch-up of what the old rule hid.
+**Expected outcome:** every load-bearing vendored file is tracked, and the tracking-drift check reports no missing file.
 
 `.gitignore:20-21`:
 
@@ -228,6 +233,12 @@ not perform from here.
 - **Change:** owner: claude-code → human
 
 ## Updates
+
+- 2026-12-25 (T-4074, decision 11 check) — evidence for the Human criterion "Run the one-time catch-up in the main checkout":
+  1. `git status --short .agentic-framework/` lists 0 paths other than ignored (`!!`) caches (`__pycache__`, `.pytest_cache`), so nothing load-bearing is untracked.
+  2. `git ls-files .agentic-framework/policy .agentic-framework/lib` → 437 tracked files; `policy/` was last committed by the be.99 re-vendor (87e740297, T-3911). The catch-up was done by the re-vendors that followed this task (be.95, be.99, be.101), which commit the vendored tree.
+  3. `bash scripts/check-framework-tracking-drift.sh` → exit 0 (step 5's expected result).
+  4. Not run: "`fw bvp --quadrant hv-lc` runs from a fresh worktree". Worktrees are banned by the operator (CLAUDE.md, 2026-09-24); the drift check (step 5) is the stand-in.
 
 ### 2026-09-25T00:09:54Z — audit-remediation [T-3104]
 - **Action:** Added the missing ## Updates section flagged by fw audit's task-compliance check (arc-008 T-3104)
