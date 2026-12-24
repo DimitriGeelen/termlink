@@ -18,7 +18,7 @@ related_tasks: []
 #                                 # (check-arc-id) blocks save under agent control if it doesn't resolve.
 #                                 # Empty/missing → unassigned (allowed). See CLAUDE.md §Task System.
 created: 2026-07-31T11:11:06Z
-last_update: '2026-09-27T21:34:04Z'
+last_update: 2026-12-24T22:17:49Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -84,6 +84,11 @@ still reads as a "cross-terminal session comm system". Every cut/build decision
 (P4 surface reduction, P6 build-or-descope) hangs off which one is canonical.
 Deliverable: ONE canonical charter (purpose + non-goals) that both docs point to.
 Reversible doc work; the canonical SENTENCE is human-blessed (sovereignty).
+
+**Background / trigger:** T-2468 P1 (GO): README and ARCHITECTURE described TermLink differently, and every cut or build decision depended on which was canonical.
+**Problem / hypothesis:** without one owned purpose sentence, docs drift apart and scope decisions have no fixed reference.
+**Goal:** one canonical charter (purpose and non-goals) that both docs carry, with the sentence owned by the operator.
+**Expected outcome:** `docs/CHARTER.md` holds the sentence, README and ARCHITECTURE carry identical copies, a drift check proves it, and the operator has adopted the sentence.
 
 ## Acceptance Criteria
 
@@ -289,6 +294,12 @@ bring `README.md` and `docs/ARCHITECTURE.md` into agreement and re-run
      legacy tasks lacking this section. -->
 
 ## Updates
+
+- 2026-12-24 (T-4074, decision 9 check) — evidence for the Human criterion "Bless the canonical purpose sentence":
+  1. The July sentence this task drafted was superseded by the operator's own decision: inception T-3612 ("Re-derive TermLink purpose, intent and direction"), **Decision: GO**, 2026-11-01T16:03:42Z, via Watchtower (5ea76c82e), rationale "Adopt draft v0.9 (`docs/reports/T-3612-round4-draft.md`)"; recorded by the operator in 0f6b8a145.
+  2. T-3642 applied the adopted sentence to `docs/CHARTER.md`, README and ARCHITECTURE (caaee00ee, 2026-11-01). It is the sentence in force: "TermLink makes sure every message reaches the recipient it is meant for: it finds that recipient, wakes it in its terminal when it must, hands the message over, and shows where it is until an agent that can act has it, or it is loudly stuck."
+  3. `bash scripts/check-charter-sentence-drift.sh` today: exit 0, "in-sync — all 3 surfaces carry the identical canonical sentence."
+  So the canonical sentence in force is one the operator adopted by his own GO; no further blessing is pending.
 
 ### 2026-07-31T11:11:06Z — task-created [task-create-agent]
 - **Action:** Created task via task-create agent
