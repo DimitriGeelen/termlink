@@ -6,16 +6,16 @@ description: >
   Inception: Cross-session reach into a running Claude session: is ListAgents/SendMessage
   already the answer, and where does TermLink actually fit
 
-status: started-work
+status: work-completed
 workflow_type: inception
 owner: human
-horizon: now
+horizon: null
 tags: []
 components: []
 related_tasks: []
 created: 2026-09-01T11:56:19Z
-last_update: '2026-09-08T21:28:27Z'
-date_finished:
+last_update: 2026-12-24T14:28:06Z
+date_finished: 2026-12-24T14:28:06Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── Inception scoring exception (T-2186 Slice 2 / T-2188). See 050-Inceptions.md §Scoring Exception. ──
@@ -326,3 +326,41 @@ holding open has resolved, and none of them lead to building anything:
 *"whether `ListAgents` scope is same-machine-only"* — and that question is now
 answered at confidence 3 (IW-1). With it answered, every branch the DEFER was
 holding open has resolved, and none of them lead to building anything:
+
+### 2026-12-24T14:28:06Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+- **Reason:** T-4535 sweep: decision recorded, closing
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-03c93aca
+- **Timestamp:** 2026-12-24T14:28:08Z
+- **Catalogue:** v1.3-seed
+- **Overall:** CONCERN
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** 2
+
+**Verification-level findings:**
+
+  1. **disposition-incomplete** (partial, heuristic) @ ## Open Questions: IW-1
+     - evidence: `IW-1 disposition='answered' but rationale has no evidence citation (T-NNNN, file:line, docs/reports/, G-/L-/D-id, dialogue-log, or commit hash)`
+  2. **disposition-incomplete** (partial, heuristic) @ ## Open Questions: IW-2
+     - evidence: `IW-2 disposition='answered' but rationale has no evidence citation (T-NNNN, file:line, docs/reports/, G-/L-/D-id, dialogue-log, or commit hash)`
+
+## Recommendation Verdict (v1.0)
+
+- **Scan ID:** RC-f3cdaa6c
+- **Timestamp:** 2026-12-24T14:28:09Z
+- **Overall:** CONTRADICTED
+- **Claims:** 7
+
+| Claim | Type | Status |
+|-------|------|--------|
+| `scripts/session-message-selftest.sh` | file | ✓ pass |
+| `T-4074` | task | ✓ pass |
+| `T-5225` | task | ✗ fail — no task file in .tasks/{active,completed}/ |
+| `T-3711` | task | ✓ pass |
+| `T-2879` | task | ✓ pass |
+| `T-2876` | task | ✓ pass |
+| `T-2873` | task | ✓ pass |

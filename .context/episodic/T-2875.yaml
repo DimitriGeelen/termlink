@@ -1,0 +1,86 @@
+# ============================================================================
+# EPISODIC MEMORY - T-2875: Cross-session reach into a running Claude session: is ListAgents/SendMessage already the answer, and where does TermLink actually fit
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-24T14:28:23Z
+# ============================================================================
+
+task_id: T-2875
+task_name: "Cross-session reach into a running Claude session: is ListAgents/SendMessage already the answer, and where does TermLink actually fit"
+workflow_type: inception
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-09-01T11:56:19Z
+completed: 2026-12-24T14:28:06Z
+duration_days: 114
+updates_count: 3
+first_commit: 2026-09-01T14:00:02+02:00
+last_commit: 2026-12-24T15:22:13+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  measure both reach rails — 14 sessions vs 3 listeners; the gap is enrolment, not mechanism. research artifact — delivery proven end-to-end; permission-block is the false negative. inception decision NO-GO — decide chain finished (via Watchtower)
+
+# Key outcomes
+outcomes:
+  - 'Problem statement validated'
+  - 'Assumptions tested'
+  - 'Recommendation written with rationale'
+  - '[REVIEW] Review exploration findings and approve go/no-go decision'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  # No challenges detected in commit messages
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.context/reviews/human-ac-ticks.jsonl'
+  - '.tasks/active/T-2875-cross-session-reach-into-a-running-claud.md'
+  - '.tasks/completed/T-2874-mcp-wiring-settingslocaljson-pins-termli.md'
+  - 'docs/reports/T-2875-cross-session-reach.md'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-09-01T14:00:02'
+    action: 'T-2875: measure both reach rails — 14 sessions vs 3 listeners; the gap is enrolment, not mechanism'
+  - time: '2026-09-01T20:47:17'
+    action: 'T-2875: research artifact — delivery proven end-to-end; permission-block is the false negative'
+  - time: '2026-12-24T15:22:13'
+    action: 'T-2875: inception decision NO-GO — decide chain finished (via Watchtower)'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 3 commit(s), 164311 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 164311
+  commits: 4
+  files_changed: 6
+  lines_added: 498
+  lines_removed: 13
+  footprint_refreshed_at: '2026-12-24T14:29:14Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-2875-cross-session-reach-into-a-running-claud.md
+generated_by: context-agent-hybrid
