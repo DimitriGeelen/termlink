@@ -14,7 +14,7 @@ tags: []
 components: []
 related_tasks: [T-1166, T-1411, T-1413, T-2995]
 created: 2026-04-30T07:07:28Z
-last_update: 2026-12-24T19:03:30Z
+last_update: 2026-12-24T19:09:23Z
 date_finished:
 bvp_scores_proposed:
   - ts: '2026-08-20T15:20:35Z'
@@ -185,6 +185,7 @@ delete any remaining references.
   3. Check `journalctl -u termlink-hub --since "7 days ago" | grep -E '(event.broadcast|inbox.(list|status|clear))'` — should be empty (no rejections firing means no callers retrying)
   **Expected:** All production hubs report retired methods absent from capabilities; no rejection log lines in 7-day window
   **If not:** Bake window incomplete — defer this task; investigate the caller that's still hitting the gate
+  **Reviewer escalation (V-20261224-956405b1, reviewer-judge-t-1415-r5-codex-3ee56177a36a:codex, rung rung-5-panel:codex):** Have an authorized human obtain read-only hub.capabilities and hub.legacy_usage output from .107, .121, and .122, showing retired methods absent, legacy_primitives false, and total_legacy 0 over retained audit logs; production outcomes were not observed in this review.
 
 - [ ] [REVIEW] Confirm bake metric is clean: termlink fleet doctor --legacy-usage --json reports total_legacy 0 for each production hub (.107, .121, .122) over the audit log that hub retains
   **Restated:** 2026-12-24, accepting V-20261224-5cb856bb; was: [REVIEW] Confirm bake metric is clean
@@ -193,6 +194,7 @@ delete any remaining references.
   2. Verify `legacy_attributable == 0` in the JSON output
   **Expected:** All hubs report 0 attributable legacy calls
   **If not:** A caller is still hitting legacy methods (will get -32601 rejections); investigate before deleting code
+  **Reviewer escalation (V-20261224-44391f2b, reviewer-judge-t-1415-r5-codex-3ee56177a36a:codex, rung rung-5-panel:codex):** Have an authorized human run termlink fleet doctor --legacy-usage --json and provide verbatim output covering .107, .121, and .122 with total_legacy 0 and the audit coverage reported by each hub.
 
 ## Verification
 
@@ -728,3 +730,19 @@ left unticked deliberately — they are the human's to sign off, not mine.
 - **Production hubs:** `termlink remote ping` → ring20-management (.122), ring20-dashboard (.121) and greenfield (.132) all answer PONG with hub `0.12.13+740.g529324fa3`; the local .107 hub and CLI are the same build. That build comes from source with the retired handlers deleted (f7b8d057, 2026-05-31) and the flag scrubbed (01931f1f), so for about 7 months these hubs have had no code to serve the retired methods. This is stronger than the criterion's "flag-off for ≥7 days".
 - **Legacy calls:** `/var/lib/termlink/rpc-audit.jsonl` (1,094,807 lines) and `.jsonl.1` (1,161,567 lines) on .107 contain 0 rows naming `event.broadcast`, `inbox.status|list|clear|push` or `file.send`. Limit: together these logs cover about 10 hours (they rotate; T-4088), so this is not a 7-day window; the remote hubs' audit logs were not read.
 - **Delegation scan** (`fw task delegate T-1415 --dry-run`): both criteria are reviewer-judged (act-outcome-observable).
+
+### 2026-12-24T19:08Z — `termlink fleet doctor --legacy-usage --json`, verbatim per hub [agent, T-4074]
+Run from .107 (snapshot `_snapshot_ts_ms` 1798139292457). Per hub: address, hub_version, status, and the `legacy_usage` block's `total_legacy`, `last_legacy_ts_ms`, `audit_present`, `window_seconds`:
+
+| profile | address | hub_version | status | total_legacy | last_legacy_ts_ms | audit_present | window_seconds |
+|---|---|---|---|---|---|---|---|
+| ring20-management | 192.168.10.122:9100 | 0.12.13+740.g529324fa3 | ok | 0 | null | true | 604800 |
+| ring20-dashboard | 192.168.10.121:9100 | 0.12.13+740.g529324fa3 | ok | 0 | null | true | 604800 |
+| workstation-107-public | 192.168.10.107:9100 | 0.12.13+740.g529324fa3 | ok | 0 | null | true | 604800 |
+| local-hub (.107) | 127.0.0.1:9100 | 0.12.13+740.g529324fa3 | ok | 0 | null | true | 604800 |
+| greenfield | 192.168.10.132:9100 | 0.12.13+740.g529324fa3 | ok | 0 | null | true | 604800 |
+| node1-pool | 192.168.10.122:19100 | **0.12.1084** | ok | (absent) | (absent) | (absent) | (absent) |
+
+`by_method` is `{}` and `top_callers` is `[]` on every hub that reported. The raw output is kept at `.context/working/.t1415-legacy.json` (not committed).
+
+**Outside the criteria, stated so it is not hidden:** `node1-pool` (192.168.10.122:19100) is a second hub on .122 running the old build 0.12.1084. It returned no `legacy_usage` block: our token there is `interact` scope, below what the command asks for. It is not one of runme's fleet hubs, and the T-3366 review records it as "unmigrated, with no stated reason". The restated criteria name .107, .121 and .122:9100, which all report 0 above. Whether node1-pool still serves the retired methods was not measured: a `hub.capabilities` call to another host needs the operator's MCP egress approval (T-5394), which was not asked for.
