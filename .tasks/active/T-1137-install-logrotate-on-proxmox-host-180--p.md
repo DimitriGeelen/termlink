@@ -20,7 +20,7 @@ tags: [infrastructure, proxmox, operations]
 components: []
 related_tasks: [T-1064, T-1028, T-1053]
 created: 2026-04-19T08:43:09Z
-last_update: 2026-12-23T23:45:48Z
+last_update: 2026-12-24T00:16:48Z
 date_finished:
 bvp_scores_proposed:
   - ts: '2026-08-20T15:20:35Z'
@@ -103,7 +103,8 @@ See `.context/project/concerns.yaml` entry G-009 for full diagnosis.
   **Expected:** access.log is rotated to access.log.1.gz; new access.log is small/empty
   **If not:** Check `/var/log/pveproxy/` permissions and logrotate version
 
-- [ ] [REVIEW] /var/log on proxmox .180 is not a separate small (zram) volume, the filesystem holding it is below 80 % used, and pveproxy access.log is rotated at least daily with a compressed access.log.1.gz present
+- [ ] [REVIEW] /var/log on proxmox .180 is not a separate small (zram) volume, the filesystem holding it is below 80 % used, and pveproxy access.log is rotated at least daily with at least one compressed rotated copy (access.log.1.gz or access.log.2.gz) present
+  **Restated:** 2026-12-24, accepting V-20261223-89e241ca; was: [REVIEW] /var/log on proxmox .180 is not a separate small (zram) volume, the filesystem holding it is below 80 % used, and pveproxy access.log is rotated at least daily with a compressed access.log.1.gz present
   **Restated:** 2026-12-23, accepting V-20261223-be1092d2; was: [REVIEW] /var/log on proxmox .180 is below 50 % after rotation + daily cron active
   **Steps:**
   1. `ssh root@192.168.10.180 df -h /var/log`
@@ -195,6 +196,12 @@ this project with no entry here, which is itself worth your eye.
 - **Operator, verbatim:** "A"
 - **Chose:** accept V-20261223-be1092d2 (AC 2) and V-20261223-72c48c1d (AC 3), with the wording the reviewer proposed and its 80 % limit. Applied by runme action 32 (`fw reviewer restatement accept`, the operator's act).
 - **Why:** the April wording assumed a 224 MiB zram /var/log and CT 200 on .180; both changed. The independent reviewer re-checked the hosts and found the intent met (root fs 57 %, rotation active; CT 200 up 68 days on proxmox1, hub PASS).
+
+### 2026-12-24 — accept the reviewer's second restatement of AC 2 (operator)
+- **Asked (follow-up to T-4074 decision 3):** A accept "at least one compressed rotated copy (access.log.1.gz or access.log.2.gz)"; B keep access.log.1.gz and change logrotate on .180 (nodelaycompress); C leave AC 2 amber.
+- **Operator, verbatim:** "A"
+- **Chose:** accept V-20261223-89e241ca, applied by runme action 32.
+- **Why:** the reviewer found the nightly run inherits `delaycompress` and the hourly one does not, so which compressed name exists depends on the last run; rotation itself works and no host change is needed.
 
 ## Updates
 
