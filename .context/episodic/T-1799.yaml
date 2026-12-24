@@ -1,0 +1,103 @@
+# ============================================================================
+# EPISODIC MEMORY - T-1799: Purge leaked GitHub PAT from local git object store (replace-refs + dangling blobs) + gitignore approvals
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-24T12:41:09Z
+# ============================================================================
+
+task_id: T-1799
+task_name: "Purge leaked GitHub PAT from local git object store (replace-refs + dangling blobs) + gitignore approvals"
+workflow_type: build
+enrichment_status: complete  # AC checked + decisions recorded
+
+# Timeline
+created: 2026-05-22T07:20:56Z
+completed: 2026-12-24T12:40:59Z
+duration_days: 216
+updates_count: 3
+first_commit: 2026-05-22T09:49:27+02:00
+last_commit: 2026-12-24T13:38:40+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  purge leaked GitHub PAT from local git object store + gitignore approvals. closure-ready — PAT rotated 2026-05-18, object-store re-verified clean. operator ruling B recorded verbatim — PAT revocation accepted on the 2026-05-18 rotation note, not re-checked on GitHub. runme action 44 deletes the leftover refs/replace refs (operator ruling A), verified by count; ruling and four-part context recorded. runme action 2 closes it with the operator's logged --skip-self-deferral (ruling A); action 2 entries may name one allow-listed bypass
+
+# Key outcomes
+outcomes:
+  - '`.context/approvals/` added to `.gitignore` (root) so resolved-*.yaml can never be `git add`-ed again — also `git rm --cached`-ed the 2 previously-tracked (clean) approval files'
+  - 'PAT redacted from every working-tree file (token replaced with `[REDACTED-PAT-T-1799]`); `grep -rF <fragment> . --exclude-dir=.git` returns nothing'
+  - 'All 2745 `refs/replace/*` refs deleted (filter-repo cruft anchoring old objects) — `for-each-ref refs/replace` now 0'
+  - 'Reflogs expired (`--expire=now --expire-unreachable=now --all`) and `git gc --prune=now` run — `.git` 322M → 35M'
+  - 'Object-store scan proves token gone: `cat-file --batch-all-objects` grep returns 0 hits; both known blobs (1167a726, 71ab1eed) `cat-file -e` → absent; `fsck --full` dangling = 0'
+  - 'Reachable-history confirmed clean: `git log --all -S<token>` returns nothing (T-1695 rewrite already true; re-asserted)'
+  - '[REVIEW] Rotate/revoke the compromised PAT on GitHub'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  # No challenges detected in commit messages
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  - decision: '2026-12-24 — the PAT revocation criterion: accept the 2026-05-18 rotation note (operator)'
+    chose: 'B. The revocation is accepted on the 2026-05-18 rotation record; it was not re-checked on GitHub. - **Evidence at the time (2026-12-24):** both token blobs absent (`cat-file -e` 1167a726, 71ab1eed → absent); `.context/approvals/resolved-772d160ab769.yaml` ignored; the OneDev → GitHub mirror is current (github `main` = 2469bf557), so OneDev''s present push token is valid. Whether `…7ehL` itself is revoked was not observed.'
+    alternatives_rejected: ['A (recommended by the agent; the operator chose not to check); C.']
+  - decision: '2026-12-24 — the 690 leftover refs/replace refs (operator)'
+    chose: 'A, runme action 44 (local only: no commit, branch or tag changes, nothing pushed).'
+    rationale: 'they come from the 2026-06-08 filter-repo run and no longer anchor the token blobs, but the task''s own check requires 0; B would weaken a check that already caught this once.'
+  - decision: '2026-12-24 — closing past the self-deferral gate (operator)'
+    chose: 'A. Runme action 2 entry `T-1799|...|--skip-self-deferral` with reason "the clause names T-1695''s history, not a hand-over (AEF T-5827 class)". The case goes to AEF T-5827.'
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.context/approvals/resolved-5b4005bc4c24.yaml'
+  - '.context/approvals/resolved-c1f76e9d85ff.yaml'
+  - '.context/reviews/human-ac-ticks.jsonl'
+  - '.gitignore'
+  - '.tasks/active/T-1799-purge-leaked-github-pat-from-local-git-o.md'
+  - 'runme.sh'
+  - 'tests/runme-fixtures.sh'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-05-22T09:49:27'
+    action: 'T-1799: purge leaked GitHub PAT from local git object store + gitignore approvals'
+  - time: '2026-06-01T01:19:30'
+    action: 'T-1799: closure-ready — PAT rotated 2026-05-18, object-store re-verified clean'
+  - time: '2026-12-24T08:32:27'
+    action: 'T-1799: operator ruling B recorded verbatim — PAT revocation accepted on the 2026-05-18 rotation note, not re-checked on GitHub'
+  - time: '2026-12-24T11:16:30'
+    action: 'T-1799: runme action 44 deletes the leftover refs/replace refs (operator ruling A), verified by count; ruling and four-part context recorded'
+  - time: '2026-12-24T13:38:40'
+    action: 'T-1799: runme action 2 closes it with the operator''s logged --skip-self-deferral (ruling A); action 2 entries may name one allow-listed bypass'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 5 commit(s), 311360 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 311360
+  commits: 6
+  files_changed: 9
+  lines_added: 434
+  lines_removed: 43
+  footprint_refreshed_at: '2026-12-24T12:41:55Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-1799-purge-leaked-github-pat-from-local-git-o.md
+generated_by: context-agent-hybrid

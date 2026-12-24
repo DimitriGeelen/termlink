@@ -9,16 +9,16 @@ description: >
   object store, gitignore approvals, redact working file. PAT itself must be rotated
   by operator.
 
-status: started-work
+status: work-completed
 workflow_type: build
 owner: agent
-horizon: now
+horizon: null
 tags: []
-components: []
+components: [runme.sh, tests/runme-fixtures.sh]
 related_tasks: []
 created: 2026-05-22T07:20:56Z
-last_update: 2026-12-24T12:38:39Z
-date_finished:
+last_update: 2026-12-24T12:40:59Z
+date_finished: 2026-12-24T12:40:59Z
 bvp_scores_proposed:
   - ts: '2026-08-20T15:20:36Z'
     estimator: bvp-estimator-v1-heuristic
@@ -286,3 +286,24 @@ Per the rule "Verify secret purge fully — scan FULL object store (dangling + r
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-1799-purge-leaked-github-pat-from-local-git-o.md
 - **Context:** Initial task creation
+
+### 2026-12-24T12:40:59Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+- **Reason:** operator A 2026-12-24 (T-4074): the clause names T-1695's history, not a hand-over (AEF T-5827 class)
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-c9dfc7aa
+- **Timestamp:** 2026-12-24T12:41:00Z
+- **Catalogue:** v1.3-seed
+- **Overall:** CONCERN
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** 2
+
+**Verification-level findings:**
+
+  1. **empty-output-success** (partial, heuristic) @ Verification:line 10
+     - evidence: `! git cat-file -e 1167a72611f950d11743aeae9b5d5426539d3182 2>/dev/null`
+  2. **empty-output-success** (partial, heuristic) @ Verification:line 11
+     - evidence: `! git cat-file -e 71ab1eed5e934746b3173b4deb289e520d52ade2 2>/dev/null`
