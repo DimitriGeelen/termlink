@@ -14,7 +14,7 @@ tags: []
 components: []
 related_tasks: [T-1166, T-1411, T-1413, T-2995]
 created: 2026-04-30T07:07:28Z
-last_update: 2026-12-24T21:51:59Z
+last_update: 2026-12-24T21:53:55Z
 date_finished:
 bvp_scores_proposed:
   - ts: '2026-08-20T15:20:35Z'
@@ -310,7 +310,7 @@ lists them.
 - **Context:** after the operator's run (action 46 OK), the rung-5 pair split a fourth time: Claude green on both, codex "escalate" with the same sentence each round ("have an authorized human obtain …"), including on output from the operator's own run. The close gate applies only the latest verdict, so the criteria fall to the owner. The operator objected to being asked to review ("WHY ????!!!!! are you askinhg me to revioew"); the agent acknowledged it should have stopped after the second identical escalation.
 - **Asked:** A leave T-1415 open until AEF fixes the codex seat's escalation of evidence it cannot observe; B tick once now.
 - **Operator, verbatim:** "A"
-- **Chose:** A. T-1415 stays open; no operator tick asked. The cleanup itself is done and live. Reported upstream to AEF (reviewer seat defect). Revisit when AEF ships the fix: re-run `fw reviewer judge T-1415`.
+- **Chose:** A. T-1415 stays open; no operator tick asked. The cleanup itself is done and live. Reported upstream to AEF (reviewer seat defect): filed as AEF T-5883 (horizon next; queued behind AEF T-5854 and T-5879). Revisit when AEF T-5883 ships: re-run `fw reviewer judge T-1415`.
 
 <!-- Record decisions ONLY when choosing between alternatives.
      Skip for tasks with no meaningful choices.
