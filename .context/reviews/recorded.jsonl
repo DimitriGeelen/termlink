@@ -69,3 +69,5 @@
 {"ac":2,"outcome":"amber","task":"T-1415","ts":"2026-12-24T14:46:28Z","verdict_id":"V-20261224-5cb856bb"}
 {"ac":1,"outcome":"green","task":"T-1415","ts":"2026-12-24T19:06:12Z","verdict_id":"V-20261224-8edab559"}
 {"ac":2,"outcome":"green","task":"T-1415","ts":"2026-12-24T19:06:20Z","verdict_id":"V-20261224-6195440b"}
+{"ac":1,"outcome":"escalate","task":"T-1415","ts":"2026-12-24T19:07:46Z","verdict_id":"V-20261224-956405b1"}
+{"ac":2,"outcome":"escalate","task":"T-1415","ts":"2026-12-24T19:07:46Z","verdict_id":"V-20261224-44391f2b"}
