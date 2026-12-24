@@ -191,15 +191,15 @@ task rather than being absorbed here.
 
 ### Agent
 <!-- @auto-tick-on-decide -->
-- [ ] Problem statement validated
+- [x] Problem statement validated
 <!-- @auto-tick-on-decide -->
-- [ ] Assumptions tested
+- [x] Assumptions tested
 <!-- @auto-tick-on-decide -->
-- [ ] Recommendation written with rationale
+- [x] Recommendation written with rationale
 
 ### Human
 <!-- @auto-tick-on-decide -->
-- [ ] [REVIEW] Review exploration findings and approve go/no-go decision
+- [x] [REVIEW] Review exploration findings and approve go/no-go decision
   **Steps:**
   1. Run: `fw task review T-XXX` (opens Watchtower with recommendation, assumptions, research artifacts)
   2. Review the Agent Recommendation section and go/no-go criteria evaluation
@@ -302,7 +302,14 @@ inception, one question.
 
 ## Decision
 
-<!-- Filled at completion via: fw inception decide T-XXX go|no-go --rationale "..." -->
+**Decision**: NO-GO
+
+**Rationale**: The DEFER this task filed under is spent. It deferred on one unmeasured question —
+*"whether `ListAgents` scope is same-machine-only"* — and that question is now
+answered at confidence 3 (IW-1). With it answered, every branch the DEFER was
+holding open has resolved, and none of them lead to building anything:
+
+**Date**: 2026-12-24T14:22:10Z
 
 ## Updates
 
@@ -311,3 +318,11 @@ inception, one question.
 
 ### 2026-09-01T11:57:37Z — status-update [task-update-agent]
 - **Change:** status: captured → started-work
+
+### 2026-12-24T14:22:10Z — inception-decision [inception-workflow]
+- **Action:** Recorded inception decision
+- **Decision:** NO-GO
+- **Rationale:** The DEFER this task filed under is spent. It deferred on one unmeasured question —
+*"whether `ListAgents` scope is same-machine-only"* — and that question is now
+answered at confidence 3 (IW-1). With it answered, every branch the DEFER was
+holding open has resolved, and none of them lead to building anything:
