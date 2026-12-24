@@ -49,7 +49,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:48:15Z
-last_update: 2026-12-24T14:36:12Z
+last_update: 2026-12-24T22:58:27Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -464,3 +464,5 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
   5. T-2875: operator "a" (NO-GO, superseded by arc-011; note added); NO-GO on Watchtower (b293ef40f); the close, blocked by the agent's own note wording, finished by runme 3b (run 20261224T142803Z); closed.
   6. T-2984: operator "A" (NO-GO: no consumer; the pickup canary quiet since 2026-11-19); NO-GO on Watchtower (3265317b1); closed.
   7. T-1415: operator "A" (accept both restatements; runme 32), "B" (live hub.capabilities via one-use egress, runme 45, round 2 after the agent's wrong-scope round 1), "B" (bake metric in his own run, runme 46, OK). The codex reviewer seat escalated every round, so the operator ruled "A": leave open until AEF fixes the reviewer; no tick asked. Lesson for the remaining tasks: stop after the second identical escalation and say why, instead of adding rounds.
+  8. T-1430: agent-self criterion, checked: regressed (agent-chat-arc description evicted by retention); root cause filed as T-4092; stays open until it is fixed. No operator decision.
+  9. T-2470: the sentence in force was the operator's own T-3612 GO; the reviewers found the charter's non-goals still pre-T-3612, so the agent applied the adopted six (d823992a7). Two rounds escalated; the operator confirmed the charter (sovereignty over purpose) and ticked; closed (4dd86728c).
