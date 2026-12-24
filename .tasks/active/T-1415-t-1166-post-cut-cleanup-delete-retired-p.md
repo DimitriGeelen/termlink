@@ -14,7 +14,7 @@ tags: []
 components: []
 related_tasks: [T-1166, T-1411, T-1413, T-2995]
 created: 2026-04-30T07:07:28Z
-last_update: 2026-12-24T20:32:03Z
+last_update: 2026-12-24T20:36:43Z
 date_finished:
 bvp_scores_proposed:
   - ts: '2026-08-20T15:20:35Z'
@@ -754,3 +754,26 @@ Run from .107 (snapshot `_snapshot_ts_ms` 1798139292457). Per hub: address, hub_
 `by_method` is `{}` and `top_callers` is `[]` on every hub that reported. The raw output is kept at `.context/working/.t1415-legacy.json` (not committed).
 
 **Outside the criteria, stated so it is not hidden:** `node1-pool` (192.168.10.122:19100) is a second hub on .122 running the old build 0.12.1084. It returned no `legacy_usage` block: our token there is `interact` scope, below what the command asks for. It is not one of runme's fleet hubs, and the T-3366 review records it as "unmigrated, with no stated reason". The restated criteria name .107, .121 and .122:9100, which all report 0 above. Whether node1-pool still serves the retired methods was not measured: a `hub.capabilities` call to another host needs the operator's MCP egress approval (T-5394), which was not asked for.
+
+### 2026-12-24T20:36Z — `hub.capabilities` read live on .121 and .122 (operator ruling B) [agent, T-4074]
+Two one-use egress approvals recorded by the operator's runme action 45 (run 20261224T203514Z: EG-65c1bb67 target 192.168.10.121:9100, EG-f4551ad9 target 192.168.10.122:9100), each spent on one `termlink_remote_call` `hub.capabilities` at scope `execute`. Round 1 (EG-c0bf2d70, EG-4029768a) was spent on calls refused with -32010 because the agent passed scope `observe`; nothing was read then.
+
+Both replies were `"ok": true`, identical apart from `"hub"`, verbatim:
+
+```
+"control_plane_version": 3,
+"features": { "legacy_primitives": false },
+"hub_version": "0.12.13+740.g529324fa3",
+"protocol_version": 1,
+"methods": [ agent.find_idle, artifact.get, artifact.put, channel.claim, channel.claims, channel.claims_summary,
+  channel.create, channel.cv_keys, channel.delete, channel.force_release, channel.list, channel.post,
+  channel.receipts, channel.release, channel.renew, channel.set_retention, channel.subscribe, channel.sweep,
+  channel.transfer_claim, channel.trim, dialog.presence, dispatch.ack, dispatch.allocate, dispatch.answer,
+  dispatch.ask, dispatch.get, dispatch.stats, dispatch.stop, dispatch.transition, event.collect, event.emit_to,
+  event.subscribe, hub.bus_state, hub.capabilities, hub.governor_status, hub.key_card_get, hub.key_card_list,
+  hub.key_card_mode, hub.key_card_put, hub.legacy_usage, hub.version, orchestrator.bypass_invalidate,
+  orchestrator.bypass_status, orchestrator.route, session.deregister_remote, session.discover, session.heartbeat,
+  session.register_remote, session.whoami ]
+```
+
+49 methods on each hub. No `event.broadcast`, `inbox.status`, `inbox.list`, `inbox.clear`, `inbox.push` or `file.*`; `legacy_primitives` is false. With the `fleet doctor --legacy-usage` table above (total_legacy 0 on both), restated AC 1 is measured on .121 and .122 live. .107 runs the same build (source at 529324fa3, router.rs:1494).
