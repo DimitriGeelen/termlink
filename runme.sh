@@ -478,13 +478,9 @@ close_task() {
 # runme-20261027T140637Z) and removed.
 # ---------------------------------------------------------------------------
 # An optional third field names a different approved bypass ("T-ID|reason|--skip-self-deferral").
-# T-1799 (operator "A" 2026-12-24 via T-4074, recorded in T-1799 ## Decisions): every check passes and the
-# operator ticked its Human criterion; the self-deferral gate reads the May criterion's clause "(or is
-# intentionally left for T-1695)" as a hand-over to a finished task. No work is handed over (AEF T-5827 class).
-APPROVED_CLOSES=(
-    "T-2013|T-3592 A6: fix live on .122 and .121; .141 out of scope while it is down (operator ruling 2026-10-27, follow-up T-3607)"
-    "T-1799|operator A 2026-12-24 (T-4074): the clause names T-1695's history, not a hand-over (AEF T-5827 class)|--skip-self-deferral"
-)
+# T-2013 (T-3592 A6) closed earlier and showed "already closed"; T-1799 (operator "A" 2026-12-24 via T-4074,
+# --skip-self-deferral, AEF T-5827 class) closed 2026-12-24, log runme-20261224T124058Z. Both removed.
+APPROVED_CLOSES=()
 if [ -n "${RUNME_TEST_CLOSES+x}" ]; then
     APPROVED_CLOSES=()
     [ -n "$RUNME_TEST_CLOSES" ] && mapfile -t APPROVED_CLOSES <<< "$RUNME_TEST_CLOSES"
