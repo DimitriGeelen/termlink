@@ -49,7 +49,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:48:15Z
-last_update: 2026-12-24T14:29:32Z
+last_update: 2026-12-24T14:36:12Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -462,3 +462,4 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
   3. T-1137: the operator asked why he should tick; the criteria were reviewer-judged, so the independent reviewer judged them. Operator "A" accepted its restatements (runme 32, twice); both criteria green; closed on the ledger's ticks.
   4. T-1799: operator "b" (PAT revocation accepted on the 2026-05-18 rotation note, not re-checked) and "A" (delete the 690 refs/replace refs: runme action 44, run 20261224T114201Z, 0 left); operator ticked the criterion on Watchtower; closed.
   5. T-2875: operator "a" (NO-GO, superseded by arc-011; note added); NO-GO on Watchtower (b293ef40f); the close, blocked by the agent's own note wording, finished by runme 3b (run 20261224T142803Z); closed.
+  6. T-2984: operator "A" (NO-GO: no consumer; the pickup canary quiet since 2026-11-19); NO-GO on Watchtower (3265317b1); closed.
