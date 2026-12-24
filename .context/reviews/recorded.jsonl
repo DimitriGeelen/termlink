@@ -83,3 +83,4 @@
 {"ac":2,"outcome":"green","task":"T-1415","ts":"2026-12-24T21:47:49Z","verdict_id":"V-20261224-af34451f"}
 {"ac":1,"outcome":"escalate","task":"T-1415","ts":"2026-12-24T21:49:10Z","verdict_id":"V-20261224-98774467"}
 {"ac":2,"outcome":"escalate","task":"T-1415","ts":"2026-12-24T21:49:11Z","verdict_id":"V-20261224-270f33fd"}
+{"ac":1,"outcome":"amber","task":"T-2470","ts":"2026-12-24T22:18:59Z","verdict_id":"V-20261224-5b0c9a6c"}
