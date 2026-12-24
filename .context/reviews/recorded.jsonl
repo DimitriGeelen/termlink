@@ -71,3 +71,4 @@
 {"ac":2,"outcome":"green","task":"T-1415","ts":"2026-12-24T19:06:20Z","verdict_id":"V-20261224-6195440b"}
 {"ac":1,"outcome":"escalate","task":"T-1415","ts":"2026-12-24T19:07:46Z","verdict_id":"V-20261224-956405b1"}
 {"ac":2,"outcome":"escalate","task":"T-1415","ts":"2026-12-24T19:07:46Z","verdict_id":"V-20261224-44391f2b"}
+{"ac":1,"outcome":"not-evaluated","task":"T-1415","ts":"2026-12-24T19:10:56Z","verdict_id":"V-20261224-6b927c3f"}
