@@ -708,7 +708,11 @@ fi
 # ---------------------------------------------------------------------------
 # T-3903 = GO (Watchtower 2026-12-04T23:36:57Z, commit 980f59db8; blocked by an unqualified foreign
 #   task id, fixed) closed 2026-12-05 (log runme-20261205T000413Z-2570903, rc=0) and removed.
-FINISH_DECIDED=()
+# T-2875 = NO-GO (Watchtower 2026-12-24, commit b293ef40f); blocked by the self-deferral gate on the agent's
+#   own note sentence naming T-2879/T-4091, which the agent removed (65244cf10).
+FINISH_DECIDED=(
+    "T-2875|Watchtower NO-GO 2026-12-24, commit b293ef40f (T-4074 decision 5)"
+)
 if [ -n "${RUNME_TEST_FINISH_DECIDED+x}" ]; then
     FINISH_DECIDED=()
     [ -n "$RUNME_TEST_FINISH_DECIDED" ] && mapfile -t FINISH_DECIDED <<< "$RUNME_TEST_FINISH_DECIDED"
