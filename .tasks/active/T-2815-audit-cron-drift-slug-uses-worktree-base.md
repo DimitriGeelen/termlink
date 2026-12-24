@@ -17,7 +17,7 @@ workflow_type: build
 horizon: now
 owner: human
 created: 2026-08-20
-last_update: 2026-12-24T23:14:49Z
+last_update: 2026-12-24T23:24:41Z
 tags: [governance, framework-defect, cross-repo, cron, worktree]
 bvp_scores_proposed:
   - ts: '2026-08-20T15:20:37Z'
@@ -191,6 +191,8 @@ returns 0 both when the cron is healthy and when it is entirely dead, and cannot
 them. Rewritten above to grep the specific binary-missing string, which is the signal that
 actually separates the two states. (Same shape as the `-gt`/`-ge` defect in T-2826: a check
 that reports success in both the working and the broken state.)
+  **Reviewer escalation (V-20261224-763cc0c6, reviewer-judge-t-2815-r5-claude-code-d6e7a49db2e1:claude-code, rung rung-5-panel:claude-code):** Needs the operator: this is a cross-project direction call on live automation. (1) Tell the operator that 002 DOES have a main schedule, /etc/cron.d/agentic-audit-002-claude-partner-network (47 jobs); 34 of the stray file's 35 jobs are the same jobs, so they run twice, including n8n_approval_watcher.py every minute. (2) Ask again: leave the file, or ask 002 to retire it. (3) Correct the Found line in the 2026-12-25 decision and send 002 a corrected notice, since message 14a9a406 says "It is your only file in /etc/cron.d" and does not mention the failing line 51 or the duplicate runs. (4) If the ruling stays A, the operator should also restate the Expected clause, because the error still appears every 30 minutes and TermLink will not repair it.
+  **Reviewer escalation (V-20261224-5fa36a70, reviewer-judge-t-2815-r5-antigravity-fc759b352e66:antigravity, rung rung-5-panel:antigravity):** Coordinate with 002-Claude-Partner-Network and record the operator decision on whether to repoint line 51 of `/etc/cron.d/agentic-audit-agent-a1edeca4dc54e9ac7` to a real `fw` binary or delete line 51 only (do not `rm` the whole file while its ~36 other jobs remain live, unless that worktree has since been retired). Apply the decided edit to `/etc/cron.d/agentic-audit-agent-a1edeca4dc54e9ac7` as root (e.g. via `/opt/termlink/runme.sh`), inspect line 51 (or confirm file removal if the worktree is retired), and run Step 3 (`journalctl -t agentic-cron --since "40 min ago" > /tmp/.ac; grep -c 'agentic-framework/bin/fw: No such file' /tmp/.ac`, expecting `0`), which this read-only seat could not execute. Note also that the criterion title still asks to "Decide whether to remove the stray `/etc/cron.d/agentic-audit-agent-a1edeca4dc54e9ac7`" although Step 1 and the 2026-08-22 evidence already superseded removing the whole file in favour of repairing or deleting line 51 alone.
 
 ## Verification
 
@@ -207,6 +209,7 @@ test "$(grep -c worktree .agentic-framework/agents/audit/audit.sh)" = "0"
 - **Asked (T-4074, decision 10 of 28):** A not ours, leave it to project 002 and tell it; B remove it through runme (could switch off a working job of 002's); C leave open.
 - **Operator, verbatim:** "A"
 - **Chose:** A. The file is left in place; project 002 is told it is stray. TermLink's part (diagnosis, upstream report) is done.
+- **Review (2026-12-25):** every reviewer seat refused its own quote of this entry (it quoted without the markdown bold) and escalated; filed by AEF as T-5894. Closing needs the operator's tick, or a re-review once T-5894 lands.
 
 **Filed upstream rather than patched locally.** The vendored `.agentic-framework/` tree is
 a copy of another repo. A local patch would (a) fork the vendored copy, (b) be silently
