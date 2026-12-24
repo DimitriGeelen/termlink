@@ -17,7 +17,7 @@ workflow_type: build
 horizon: now
 owner: human
 created: 2026-08-20
-last_update: '2026-09-27T21:34:06Z'
+last_update: 2026-12-24T23:14:49Z
 tags: [governance, framework-defect, cross-repo, cron, worktree]
 bvp_scores_proposed:
   - ts: '2026-08-20T15:20:37Z'
@@ -79,6 +79,11 @@ cost_estimate_proposed:
 # T-2815: Audit cron-drift slug uses worktree basename
 
 ## Context
+
+**Background / trigger:** 2026-08-20, a push from a worktree was blocked: the audit's cron-drift check named the expected cron unit after the worktree's folder, and its suggested `fw cron install` writes a stray `/etc/cron.d/agentic-audit-<worktree>` file.
+**Problem / hypothesis:** the audit is not worktree-aware, so its FAIL blocks pushes, and its mitigation creates host cron files that run from a worktree.
+**Goal:** root cause to file and line, the fix filed upstream, and the stray file's fate decided.
+**Expected outcome:** AEF holds the fix, and the operator has decided what happens to the stray cron file.
 
 The framework documents git worktrees as the isolation mechanism for parallel agent
 sessions (and this project's background-job guidance *mandates* `EnterWorktree` before
@@ -196,6 +201,12 @@ grep -q 'basename "$PROJECT_ROOT"' .agentic-framework/bin/fw
 test "$(grep -c worktree .agentic-framework/agents/audit/audit.sh)" = "0"
 
 ## Decisions
+
+### 2026-12-25 — the stray cron file is not TermLink's to remove (operator)
+- **Found:** `/etc/cron.d/agentic-audit-agent-a1edeca4dc54e9ac7` (2026-08-04, 10.7 KB) still exists. Its jobs run from `/opt/002-Claude-Partner-Network/.claude/worktrees/agent-a1edeca4dc54e9ac7` (for example `dkim_watcher.sh` every 15 minutes), and 002 has no other file in `/etc/cron.d/`, so it may be that project's only schedule. Its directory is outside this project's boundary, so whether the worktree exists or which jobs fail was not checked.
+- **Asked (T-4074, decision 10 of 28):** A not ours, leave it to project 002 and tell it; B remove it through runme (could switch off a working job of 002's); C leave open.
+- **Operator, verbatim:** "A"
+- **Chose:** A. The file is left in place; project 002 is told it is stray. TermLink's part (diagnosis, upstream report) is done.
 
 **Filed upstream rather than patched locally.** The vendored `.agentic-framework/` tree is
 a copy of another repo. A local patch would (a) fork the vendored copy, (b) be silently
