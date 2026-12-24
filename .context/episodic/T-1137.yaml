@@ -1,0 +1,139 @@
+# ============================================================================
+# EPISODIC MEMORY - T-1137: Install logrotate on proxmox host .180 — prevent /var/log full cascade (G-009)
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-24T00:21:14Z
+# ============================================================================
+
+task_id: T-1137
+task_name: "Install logrotate on proxmox host .180 — prevent /var/log full cascade (G-009)"
+workflow_type: build
+enrichment_status: complete  # AC checked + decisions recorded
+
+# Timeline
+created: 2026-04-19T08:43:09Z
+completed: 2026-12-24T00:20:56Z
+duration_days: 249
+updates_count: 8
+first_commit: 2026-04-24T11:51:51+02:00
+last_commit: 2026-12-24T01:18:06+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  Cross-agent dispatch to ring20-management (.122) via termlink remote inject. Install logrotate on proxmox .180 — /var/log 100%→57%. T-1294 + T-1137: tick T-1294 AC 3 (persistence verified) + T-1137 AC 2/AC 3 re-check evidence. AC 2/AC 3 re-check evidence 2026-12-23 (read-only ssh): /var/log on root fs 57%, rotation running; CT 200 on proxmox1 up 68 days, hub PONG. reviewer verdict. operator ruling A (accept both reviewer restatements, 80 % limit) recorded verbatim; AC 2/3 restated by runme action 32 (run 20261223T234255Z, V-20261223-be1092d2, V-20261223-72c48c1d); four-part context. operator ruling A on the second AC 2 restatement (V-20261223-89e241ca, any compressed rotated copy) recorded verbatim; AC 2 restated by runme action 32
+
+# Key outcomes
+outcomes:
+  - '[REVIEW] logrotate config installed on proxmox .180 for /var/log/pveproxy/access.log'
+  - '[REVIEW] /var/log on proxmox .180 is not a separate small (zram) volume, the filesystem holding it is below 80 % used, and pveproxy access.log is rotated at least daily with at least one compressed rotated copy (access.log.1.gz or access.log.2.gz) present'
+  - '[REVIEW] CT 200 (.122, now on node proxmox1, 192.168.10.81) has been up for more than 24h with no new boots, and `termlink fleet doctor` shows ring20-management [PASS]'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  # No challenges detected in commit messages
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  - decision: '2026-12-24 — accept the reviewer''s restatements of AC 2 and AC 3 (operator)'
+    chose: 'accept V-20261223-be1092d2 (AC 2) and V-20261223-72c48c1d (AC 3), with the wording the reviewer proposed and its 80 % limit. Applied by runme action 32 (`fw reviewer restatement accept`, the operator''s act).'
+    rationale: 'the April wording assumed a 224 MiB zram /var/log and CT 200 on .180; both changed. The independent reviewer re-checked the hosts and found the intent met (root fs 57 %, rotation active; CT 200 up 68 days on proxmox1, hub PASS).'
+  - decision: '2026-12-24 — accept the reviewer''s second restatement of AC 2 (operator)'
+    chose: 'accept V-20261223-89e241ca, applied by runme action 32.'
+    rationale: 'the reviewer found the nightly run inherits `delaycompress` and the hourly one does not, so which compressed name exists depends on the last run; rotation itself works and no host change is needed.'
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.context/audits/cron/LATEST-CRON.yaml'
+  - '.context/handovers/LATEST.md'
+  - '.context/project/learnings.yaml'
+  - '.context/project/metrics-history.yaml'
+  - '.context/reviews/evidence/T-1137/AC2-judge-t-1137-r1-7eb329408e5e.md'
+  - '.context/reviews/evidence/T-1137/AC2-judge-t-1137-r1-8839aaea830b.md'
+  - '.context/reviews/evidence/T-1137/AC2-judge-t-1137-r1-f17684598597.md'
+  - '.context/reviews/evidence/T-1137/AC3-judge-t-1137-r1-7eb329408e5e.md'
+  - '.context/reviews/evidence/T-1137/AC3-judge-t-1137-r1-8839aaea830b.md'
+  - '.context/reviews/evidence/T-1137/AC3-judge-t-1137-r1-f17684598597.md'
+  - '.context/reviews/recorded.jsonl'
+  - '.context/reviews/refusals-interim.jsonl'
+  - '.context/reviews/review-completions.jsonl'
+  - '.context/reviews/review-dispatches.jsonl'
+  - '.context/reviews/review-runs.jsonl'
+  - '.context/reviews/verdicts.jsonl'
+  - '.context/working/.budget-gate-counter'
+  - '.context/working/.budget-status'
+  - '.context/working/.compact-log'
+  - '.context/working/.fleet-failure-state.json'
+  - '.context/working/.last-episodic-gen.log'
+  - '.context/working/.prev-token-reading'
+  - '.context/working/.session-metrics.yaml'
+  - '.context/working/.session-start-ts'
+  - '.context/working/.session-turn-offset'
+  - '.context/working/.stop-counter'
+  - '.context/working/.stop-next-nudge-at'
+  - '.context/working/.tool-counter'
+  - '.context/working/focus.yaml'
+  - '.context/working/stop-guard.log'
+  - '.context/working/subagent-returns.jsonl'
+  - '.tasks/active/T-1137-install-logrotate-on-proxmox-host-180--p.md'
+  - '.tasks/active/T-1294-migrate-ring20-management-hub-runtimedir.md'
+  - '.termlink-task'
+  - 'VERSION'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-04-24T11:51:51'
+    action: 'T-1137: Cross-agent dispatch to ring20-management (.122) via termlink remote inject'
+  - time: '2026-04-26T13:26:53'
+    action: 'T-1137: Install logrotate on proxmox .180 — /var/log 100%→57%'
+  - time: '2026-04-28T10:37:39'
+    action: 'T-1294 + T-1137: tick T-1294 AC 3 (persistence verified) + T-1137 AC 2/AC 3 re-check evidence'
+  - time: '2026-12-23T23:51:45'
+    action: 'T-1137: AC 2/AC 3 re-check evidence 2026-12-23 (read-only ssh): /var/log on root fs 57%, rotation running; CT 200 on proxmox1 up 68 days, hub PONG'
+  - time: '2026-12-23T23:54:10'
+    action: 'T-1137: reviewer verdict'
+  - time: '2026-12-23T23:54:17'
+    action: 'T-1137: reviewer verdict'
+  - time: '2026-12-24T00:45:48'
+    action: 'T-1137: operator ruling A (accept both reviewer restatements, 80 % limit) recorded verbatim; AC 2/3 restated by runme action 32 (run 20261223T234255Z, V-20261223-be1092d2, V-20261223-72c48c1d); four-part context'
+  - time: '2026-12-24T00:47:30'
+    action: 'T-1137: reviewer verdict'
+  - time: '2026-12-24T00:47:40'
+    action: 'T-1137: reviewer verdict'
+  - time: '2026-12-24T01:16:48'
+    action: 'T-1137: operator ruling A on the second AC 2 restatement (V-20261223-89e241ca, any compressed rotated copy) recorded verbatim; AC 2 restated by runme action 32'
+  - time: '2026-12-24T01:17:56'
+    action: 'T-1137: reviewer verdict'
+  - time: '2026-12-24T01:18:06'
+    action: 'T-1137: reviewer verdict'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 12 commit(s), 358057 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: [infrastructure, proxmox, operations]
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 358057
+  commits: 13
+  files_changed: 37
+  lines_added: 556
+  lines_removed: 68
+  footprint_refreshed_at: '2026-12-24T00:21:22Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-1137-install-logrotate-on-proxmox-host-180--p.md
+generated_by: context-agent-hybrid

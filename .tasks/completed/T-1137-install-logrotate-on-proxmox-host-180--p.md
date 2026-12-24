@@ -12,16 +12,16 @@ description: >
   host for /var/log/pveproxy/access.log — rotate daily, keep 3, compressed. Short-term
   mitigation (truncate) is a separate operator action.
 
-status: started-work
+status: work-completed
 workflow_type: build
-owner: human
-horizon: now
+owner: agent
+horizon: null
 tags: [infrastructure, proxmox, operations]
 components: []
 related_tasks: [T-1064, T-1028, T-1053]
 created: 2026-04-19T08:43:09Z
-last_update: 2026-12-24T00:16:48Z
-date_finished:
+last_update: 2026-12-24T00:20:56Z
+date_finished: 2026-12-24T00:20:56Z
 bvp_scores_proposed:
   - ts: '2026-08-20T15:20:35Z'
     estimator: bvp-estimator-v1-heuristic
@@ -103,7 +103,7 @@ See `.context/project/concerns.yaml` entry G-009 for full diagnosis.
   **Expected:** access.log is rotated to access.log.1.gz; new access.log is small/empty
   **If not:** Check `/var/log/pveproxy/` permissions and logrotate version
 
-- [ ] [REVIEW] /var/log on proxmox .180 is not a separate small (zram) volume, the filesystem holding it is below 80 % used, and pveproxy access.log is rotated at least daily with at least one compressed rotated copy (access.log.1.gz or access.log.2.gz) present
+- [x] [REVIEW] /var/log on proxmox .180 is not a separate small (zram) volume, the filesystem holding it is below 80 % used, and pveproxy access.log is rotated at least daily with at least one compressed rotated copy (access.log.1.gz or access.log.2.gz) present
   **Restated:** 2026-12-24, accepting V-20261223-89e241ca; was: [REVIEW] /var/log on proxmox .180 is not a separate small (zram) volume, the filesystem holding it is below 80 % used, and pveproxy access.log is rotated at least daily with a compressed access.log.1.gz present
   **Restated:** 2026-12-23, accepting V-20261223-be1092d2; was: [REVIEW] /var/log on proxmox .180 is below 50 % after rotation + daily cron active
   **Steps:**
@@ -111,8 +111,9 @@ See `.context/project/concerns.yaml` entry G-009 for full diagnosis.
   2. Wait 24h, re-check: `ssh root@192.168.10.180 ls -la /var/log/pveproxy/` — expect access.log.1.gz present
   **Expected:** /var/log < 50 %, one rotated compressed file visible
   **If not:** Check `/etc/cron.daily/logrotate` is enabled, or add a specific cron
+  **Reviewer verdict:** green V-20261224-79c327aa — reviewer-judge-t-1137-r1-f17684598597:reviewer (rung rung-1-same-vendor-independent), digest fdb45740c4fa; dispatch judge-t-1137-r1-f17684598597; evidence: .context/reviews/evidence/T-1137/AC2-judge-t-1137-r1-f17684598597.md; ledger .context/reviews/verdicts.jsonl
 
-- [ ] [REVIEW] CT 200 (.122, now on node proxmox1, 192.168.10.81) has been up for more than 24h with no new boots, and `termlink fleet doctor` shows ring20-management [PASS]
+- [x] [REVIEW] CT 200 (.122, now on node proxmox1, 192.168.10.81) has been up for more than 24h with no new boots, and `termlink fleet doctor` shows ring20-management [PASS]
   **Restated:** 2026-12-23, accepting V-20261223-72c48c1d; was: [REVIEW] CT 200 (.122) stops rebooting
   **Steps:**
   1. After 24h of stable pve host: `ssh root@192.168.10.180 pct status 200`
@@ -120,10 +121,13 @@ See `.context/project/concerns.yaml` entry G-009 for full diagnosis.
   3. `cd /opt/termlink && termlink fleet doctor`
   **Expected:** CT uptime > 24h, no new boots, ring20-management [PASS]
   **If not:** Other resource pressure still present — investigate memory, CPU, or disk on pve host
+  **Reviewer verdict:** green V-20261224-bde05b04 — reviewer-judge-t-1137-r1-f17684598597:reviewer (rung rung-1-same-vendor-independent), digest f88300ca04a5; dispatch judge-t-1137-r1-f17684598597; evidence: .context/reviews/evidence/T-1137/AC3-judge-t-1137-r1-f17684598597.md; ledger .context/reviews/verdicts.jsonl
 
 ## Verification
 
-# No agent-runnable verification — this is entirely host-side operator work.
+# Host-side state, read live (2026-12-24): the hub on CT 200 answers, and .180 keeps a compressed rotated pveproxy log.
+timeout 20 termlink remote ping ring20-management > .context/working/.t1137-ping.out 2>&1 && grep -q '^PONG from hub 192.168.10.122' .context/working/.t1137-ping.out
+timeout 15 ssh -o BatchMode=yes -o ConnectTimeout=5 root@192.168.10.180 'ls /var/log/pveproxy/' > .context/working/.t1137-ls.out 2>&1 && grep -q -E '^access\.log\.[12]\.gz$' .context/working/.t1137-ls.out
 
 ## Recommendation
 
@@ -260,3 +264,16 @@ this project with no entry here, which is itself worth your eye.
   * `termlink remote ping ring20-management` → PONG from 192.168.10.122:9100, 4 sessions, hub 0.12.13+740.g529324fa3.
   * .180 itself: up 68 days.
 - **Reading:** both criteria's protected outcome holds (no full /var/log; CT 200 not rebooting). Their literal Steps assumed the April layout (zram volume, CT 200 on .180), which has since changed. Delegation scan (`fw task delegate T-1137 --dry-run`): both criteria are reviewer-judged.
+
+### 2026-12-24T00:20:56Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-050309e8
+- **Timestamp:** 2026-12-24T00:21:05Z
+- **Catalogue:** v1.3-seed
+- **Overall:** PASS
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** none
