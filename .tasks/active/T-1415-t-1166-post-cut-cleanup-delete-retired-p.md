@@ -14,7 +14,7 @@ tags: []
 components: []
 related_tasks: [T-1166, T-1411, T-1413, T-2995]
 created: 2026-04-30T07:07:28Z
-last_update: 2026-12-24T14:38:31Z
+last_update: 2026-12-24T18:43:48Z
 date_finished:
 bvp_scores_proposed:
   - ts: '2026-08-20T15:20:35Z'
@@ -277,6 +277,12 @@ close hiding a live caller has already happened once here.
 lists them.
 
 ## Decisions
+
+### 2026-12-24 — accept the reviewer's restatements of both [REVIEW] criteria (operator)
+- **Asked (T-4074, decision 7 of 28; the operator asked for more context first, given):** A accept both restatements; B keep the 7-day wording, open until log-proof counters exist (T-4088); C close as dissolved.
+- **Operator, verbatim:** "A"
+- **Chose:** accept V-20261224-0c24a35b (AC 1) and V-20261224-5cb856bb (AC 2), applied by runme action 32.
+- **Why:** the 7-day bake guarded the deletion, which landed 2026-05-31. The audit log rotates at 100 MB and the .107 journal keeps about 4.5 days, so a 7-day figure cannot be measured. The independent reviewer found hub.capabilities clean and total_legacy 0 on .107, .121 and .122.
 
 <!-- Record decisions ONLY when choosing between alternatives.
      Skip for tasks with no meaningful choices.
