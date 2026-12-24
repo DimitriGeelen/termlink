@@ -1,0 +1,112 @@
+# ============================================================================
+# EPISODIC MEMORY - T-2470: Reconcile TermLink purpose into one canonical charter (T-2468 P1)
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-24T22:58:06Z
+# ============================================================================
+
+task_id: T-2470
+task_name: "Reconcile TermLink purpose into one canonical charter (T-2468 P1)"
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-07-31T11:11:06Z
+completed: 2026-12-24T22:57:53Z
+duration_days: 146
+updates_count: 4
+first_commit: 2026-07-31T14:33:34+02:00
+last_commit: 2026-12-24T23:38:31+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  P1 charter — one canonical purpose sentence + non-goals in docs/CHARTER.md; README + ARCHITECTURE.md quote it (sentence pending human blessing). four-part context; evidence that the canonical sentence in force was adopted by the operator's T-3612 GO (2026-11-01) and is in sync on all three docs. reviewer verdict. reviewer verdict (codex seat codex, recorded by the runtime). reviewer verdict (antigravity seat antigravity, recorded by the runtime). charter non-goals brought in line with the operator's adopted T-3612 v0.9 §4 (six, not the five pre-T-3612 ones); stale July-sentence verification replaced by the drift check
+
+# Key outcomes
+outcomes:
+  - 'A single canonical charter block (one-sentence purpose + explicit non-goals +'
+  - 'README and the ARCHITECTURE doc both reference/quote the SAME canonical'
+  - 'A grep check proves the two docs are consistent (same canonical sentence'
+  - '`docs/CHARTER.md` lists the six product non-goals the operator adopted with T-3612 (draft v0.9 §4, as in `.context/project/objectives.yaml` `out_of_scope`), not the five pre-T-3612 ones (found 2026-12-24 by the reviewers: T-3642 applied the sentence and §6.1-§6.3 but left the charter''s non-goals section unchanged)'
+  - '[REVIEW] Bless the canonical purpose sentence'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  # No challenges detected in commit messages
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.context/reviews/applied.jsonl'
+  - '.context/reviews/evidence/T-2470/AC1-judge-t-2470-r1-18f99cdc824d.md'
+  - '.context/reviews/evidence/T-2470/AC1-judge-t-2470-r1-1cfd5e78fabd.md'
+  - '.context/reviews/evidence/T-2470/AC1-judge-t-2470-r1-569404455f87.md'
+  - '.context/reviews/evidence/T-2470/AC1-judge-t-2470-r1-5e8a2452cb69.md'
+  - '.context/reviews/evidence/T-2470/AC1-judge-t-2470-r1-8065ca3b1f03.md'
+  - '.context/reviews/evidence/T-2470/AC1-judge-t-2470-r1-abd583a5f52f.md'
+  - '.context/reviews/recorded.jsonl'
+  - '.context/reviews/refusals-interim.jsonl'
+  - '.context/reviews/review-completions.jsonl'
+  - '.context/reviews/review-dispatches.jsonl'
+  - '.context/reviews/review-runs.jsonl'
+  - '.context/reviews/verdicts.jsonl'
+  - '.tasks/active/T-2470-reconcile-termlink-purpose-into-one-cano.md'
+  - 'README.md'
+  - 'docs/ARCHITECTURE.md'
+  - 'docs/CHARTER.md'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-07-31T14:33:34'
+    action: 'T-2470: P1 charter — one canonical purpose sentence + non-goals in docs/CHARTER.md; README + ARCHITECTURE.md quote it (sentence pending human blessing)'
+  - time: '2026-12-24T23:17:49'
+    action: 'T-2470: four-part context; evidence that the canonical sentence in force was adopted by the operator''s T-3612 GO (2026-11-01) and is in sync on all three docs'
+  - time: '2026-12-24T23:18:59'
+    action: 'T-2470: reviewer verdict'
+  - time: '2026-12-24T23:21:30'
+    action: 'T-2470: reviewer verdict (codex seat codex, recorded by the runtime)'
+  - time: '2026-12-24T23:28:36'
+    action: 'T-2470: reviewer verdict (antigravity seat antigravity, recorded by the runtime)'
+  - time: '2026-12-24T23:31:09'
+    action: 'T-2470: charter non-goals brought in line with the operator''s adopted T-3612 v0.9 §4 (six, not the five pre-T-3612 ones); stale July-sentence verification replaced by the drift check'
+  - time: '2026-12-24T23:33:27'
+    action: 'T-2470: reviewer verdict'
+  - time: '2026-12-24T23:34:23'
+    action: 'T-2470: reviewer verdict (codex seat codex, recorded by the runtime)'
+  - time: '2026-12-24T23:38:31'
+    action: 'T-2470: reviewer verdict (antigravity seat antigravity, recorded by the runtime)'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 9 commit(s), 210946 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 210946
+  commits: 10
+  files_changed: 20
+  lines_added: 703
+  lines_removed: 40
+  footprint_refreshed_at: '2026-12-24T22:58:17Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-2470-reconcile-termlink-purpose-into-one-cano.md
+generated_by: context-agent-hybrid

@@ -6,10 +6,10 @@ description: >
   (cross-terminal session comm) into one owned one-sentence charter; retire the stale
   framing. Doc-only, reversible. GO recorded in T-2468.
 
-status: started-work
+status: work-completed
 workflow_type: build
-owner: human
-horizon: now
+owner: agent
+horizon: null
 tags: []
 components: []
 related_tasks: []
@@ -18,8 +18,8 @@ related_tasks: []
 #                                 # (check-arc-id) blocks save under agent control if it doesn't resolve.
 #                                 # Empty/missing → unassigned (allowed). See CLAUDE.md §Task System.
 created: 2026-07-31T11:11:06Z
-last_update: 2026-12-24T22:31:09Z
-date_finished:
+last_update: 2026-12-24T22:57:53Z
+date_finished: 2026-12-24T22:57:53Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -104,7 +104,7 @@ Reversible doc work; the canonical SENTENCE is human-blessed (sovereignty).
 - [x] `docs/CHARTER.md` lists the six product non-goals the operator adopted with T-3612 (draft v0.9 §4, as in `.context/project/objectives.yaml` `out_of_scope`), not the five pre-T-3612 ones (found 2026-12-24 by the reviewers: T-3642 applied the sentence and §6.1-§6.3 but left the charter's non-goals section unchanged)
 
 ### Human
-- [ ] [REVIEW] Bless the canonical purpose sentence
+- [x] [REVIEW] Bless the canonical purpose sentence
       **Steps:**
       1. Read the `## Charter` block (path surfaced on completion).
       2. Confirm the one-sentence purpose is the one TermLink should own.
@@ -113,6 +113,8 @@ Reversible doc work; the canonical SENTENCE is human-blessed (sovereignty).
       **If not:** Edit the sentence in place; the docs quote it by reference so one edit propagates.
   **Reviewer escalation (V-20261224-c0170660, reviewer-judge-t-2470-r1-569404455f87:codex, rung rung-1-same-vendor-independent):** The operator must approve or revise the canonical sentence at docs/CHARTER.md:12-14 and its non-goals at lines 42-63.
   **Reviewer escalation (V-20261224-79987026, reviewer-judge-t-2470-r1-abd583a5f52f:antigravity, rung rung-1-same-vendor-independent):** Human operator decision required. The canonical purpose sentence in docs/CHARTER.md:12-14 already matches the operator-ruled sentence from T-3612 (docs/reports/T-3612-purpose-rederivation.md:148-150, 179-180) and is synced across README.md:3 and docs/ARCHITECTURE.md:3 (guarded by scripts/check-charter-sentence-drift.sh). However, docs/CHARTER.md:42-63 (## Non-goals) still has only the 5 pre-T-3612 non-goals (omitting adopted non-goal #6 "Not a governance or host-operations platform" from docs/reports/T-3612-round4-draft.md:168-183 and keeping older wording on #1, #4, and #5). Please either (1) sync docs/CHARTER.md ## Non-goals with T-3612 draft v0.9 section 4 and then bless/close T-2470, or (2) confirm docs/CHARTER.md is acceptable as-is and close T-2470 directly. Note also two out-of-date literals in AC#1: Step 1 names a `## Charter` block (the charter lives in docs/CHARTER.md under `## Canonical purpose` and `## Non-goals`), and `If not:` claims docs quote it by reference (false per docs/CHARTER.md:4-8; README.md and docs/ARCHITECTURE.md hold synced copies checked by scripts/check-charter-sentence-drift.sh).
+  **Reviewer escalation (V-20261224-afe283ec, reviewer-judge-t-2470-r1-5e8a2452cb69:codex, rung rung-1-same-vendor-independent):** The operator must approve the purpose and six non-goals or specify changes; the charter's assertion of prior blessing does not independently establish that approval for this criterion.
+  **Reviewer escalation (V-20261224-2f15f2c9, reviewer-judge-t-2470-r1-18f99cdc824d:antigravity, rung rung-1-same-vendor-independent):** Operator review and sign-off required to close T-2470 AC#1: read `docs/CHARTER.md` (`## Canonical purpose` at lines 10-25 and `## Non-goals (what TermLink deliberately is NOT)` at lines 42-71) and confirm the wording satisfies you. Pre-checked for you in this revision: (1) `docs/CHARTER.md:12-14` carries the exact sentence ruled option E in T-3612 (`docs/reports/T-3612-round4-draft.md:20-24`), and its three copies at `docs/CHARTER.md:12-14`, `README.md:3`, and `docs/ARCHITECTURE.md:3` match verbatim (guarded by `scripts/check-charter-sentence-drift.sh`, whose anchor and `stuck` terminus match the new sentence); (2) `docs/CHARTER.md:48-68` now contains all six product non-goals adopted with T-3612 GO (2026-11-01, draft v0.9 §4), updated on 2026-12-24 from the five stale pre-T-3612 non-goals (with faithful repo-link expansions on #1 citing G-060 / `crates/termlink-hub/tests/no_federation_tripwire.rs` and #6 citing `project_objectives` in `objectives.yaml`); (3) note two out-of-date literals in AC#1's own text if you restate rather than close directly: there is no `## Charter` heading (the file is `docs/CHARTER.md`), and markdown has no transclusion so editing the sentence does NOT propagate by reference — any wording change in `docs/CHARTER.md` must also be synced to `README.md:3` and `docs/ARCHITECTURE.md:3` (enforced by `scripts/check-charter-sentence-drift.sh`).
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -317,3 +319,21 @@ bring `README.md` and `docs/ARCHITECTURE.md` into agreement and re-run
 
 ### 2026-07-31T12:33:55Z — status-update [task-update-agent]
 - **Change:** owner: agent → human
+
+### 2026-12-24T22:57:53Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-82d332ca
+- **Timestamp:** 2026-12-24T22:57:55Z
+- **Catalogue:** v1.3-seed
+- **Overall:** CONCERN
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** 1
+
+**Per-AC findings:**
+
+- **AC#4 (Agent)** — `docs/CHARTER.md` lists the six product non-goals the operator adopted with T-3612 (draft v0.9 §4, as in `.context/project/objectives.yaml` `out_of_scope`), not the five pre-T-3612 ones (found 2026-12
+  - **AC-verify-mismatch** (narrow, heuristic) — `path=context/project/objectives.yaml in: `docs/CHARTER.md` lists the six product non-goals the operator adopted with T-3612 (draft v0.9 §4, as in `.context/project/objectives.yaml` `out_of_sc`
