@@ -14,7 +14,7 @@ tags: []
 components: []
 related_tasks: [T-1166, T-1411, T-1413, T-2995]
 created: 2026-04-30T07:07:28Z
-last_update: '2026-09-27T21:34:03Z'
+last_update: 2026-12-24T14:38:31Z
 date_finished:
 bvp_scores_proposed:
   - ts: '2026-08-20T15:20:35Z'
@@ -64,6 +64,11 @@ cost_estimate_proposed:
 # T-1415: T-1166 post-cut cleanup: delete retired primitive handlers + fallback paths
 
 ## Context
+
+**Background / trigger:** T-1166 retired the legacy hub primitives (event.broadcast, inbox.status/list/clear and their client fallbacks) behind a flag; this task deletes the dead code once the cut has baked in production.
+**Problem / hypothesis:** keeping retired handlers and fallback paths after the cut leaves code that can be re-enabled by mistake and must still be maintained.
+**Goal:** the retired handlers, fallbacks and the flag are gone from source, and production hubs show no legacy traffic.
+**Expected outcome:** the source greps return nothing, the builds and tests pass, and every production hub runs code without the retired methods, with no attributable legacy calls.
 
 This is the **delayed source-cleanup follow-up** to T-1166 staged via the
 PL-094 destructive-cut pattern (T-1411 + T-1413). It must NOT run until:
@@ -710,3 +715,8 @@ Three of the four duplicated criteria already resolved in the real AC list above
 **State now: every Agent AC is ticked; the two Human `[REVIEW]` ACs are the only thing
 outstanding**, and the evidence they call for is gathered in the block above them. Both were
 left unticked deliberately — they are the human's to sign off, not mine.
+
+### 2026-12-24 — re-check for the two [REVIEW] criteria (read-only) [agent, T-4074]
+- **Production hubs:** `termlink remote ping` → ring20-management (.122), ring20-dashboard (.121) and greenfield (.132) all answer PONG with hub `0.12.13+740.g529324fa3`; the local .107 hub and CLI are the same build. That build comes from source with the retired handlers deleted (f7b8d057, 2026-05-31) and the flag scrubbed (01931f1f), so for about 7 months these hubs have had no code to serve the retired methods. This is stronger than the criterion's "flag-off for ≥7 days".
+- **Legacy calls:** `/var/lib/termlink/rpc-audit.jsonl` (1,094,807 lines) and `.jsonl.1` (1,161,567 lines) on .107 contain 0 rows naming `event.broadcast`, `inbox.status|list|clear|push` or `file.send`. Limit: together these logs cover about 10 hours (they rotate; T-4088), so this is not a 7-day window; the remote hubs' audit logs were not read.
+- **Delegation scan** (`fw task delegate T-1415 --dry-run`): both criteria are reviewer-judged (act-outcome-observable).
