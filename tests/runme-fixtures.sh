@@ -481,6 +481,22 @@ exit 9
 EOS
 chmod +x "$EG/fw"
 export RUNME_EGRESS_FW="$EG/fw" RUNME_EGRESS_ROWS=""
+# T-4074 action 46: a fake `termlink fleet doctor --legacy-usage --json`; by default the evidence file exists, so it skips.
+LG="$TMP/legacy"; mkdir -p "$LG"; echo '{"taken":1}' > "$LG/taken.json"
+cat > "$LG/tl" <<'EOS'
+#!/usr/bin/env bash
+[ "$1 $2 $3 $4" = "fleet doctor --legacy-usage --json" ] || exit 9
+hub() { printf '{"address":"%s","hub":"h%s","hub_version":"9.9.9","legacy_usage":{"total_legacy":%s,"audit_present":true,"last_legacy_ts_ms":null,"window_seconds":604800}}' "$1" "$2" "$3"; }
+echo "note: a stderr-ish line before the JSON"
+case "${FAKE_LEG_MODE:-}" in
+  nonzero) echo "{\"hubs\":[$(hub 192.168.10.107:9100 1 0),$(hub 192.168.10.121:9100 2 3),$(hub 192.168.10.122:9100 3 0)]}" ;;
+  missing) echo "{\"hubs\":[$(hub 192.168.10.107:9100 1 0),$(hub 192.168.10.121:9100 2 0)]}" ;;
+  garbage) echo "not json" ;;
+  *)       echo "{\"hubs\":[$(hub 192.168.10.107:9100 1 0),$(hub 192.168.10.121:9100 2 0),$(hub 192.168.10.122:9100 3 0)]}" ;;
+esac
+EOS
+chmod +x "$LG/tl"
+export RUNME_LEGACY_TL="$LG/tl" RUNME_LEGACY_OUT="$LG/taken.json"
 # The cases below are written for the T-2258 row; pin it so a newly ruled real row cannot change them (T-4074).
 RUNME_RESTATE_ROWS="$(grep -m1 "^RESTATE_ROWS='V-20261117-f742f766|" "$RUNME" | sed -E "s/^RESTATE_ROWS='//")"
 export RUNME_RESTATE_ROWS
@@ -1365,7 +1381,7 @@ kill "$OTHER" 2>/dev/null; wait "$OTHER" 2>/dev/null
 REAL_RUN=1
 # The summary's already-done count is derived from runme.sh itself, never a literal:
 # a literal went stale when T-3068 added a third crontab and failed on every host.
-EXPECT_N=$(( $(grep -c '^install_crontab ' "$RUNME") + $(printf '%s\n' "$RUNME_TEST_CLOSES" | grep -c '|') + $(printf '%s\n' "$RUNME_TEST_APPROVED_DECISIONS" | grep -c '|')  + 71 ))   # +1 no refs/replace refs left (T-1799 action 44); +3 canary action 43 without the test user: merged charter crontab identical, no separate sentence cron file, test user absent (T-3361); +1 no project declared for P-36a (T-3936 action 17a); +1 no key decision recorded (T-3669 action 4g); +2 main session socket: config key already set + no live main session (T-3882 action 42); +2 Homebrew tap repo + secret already in place (T-3879 action 41); +1 W1 prompt origin waits for 11a (T-3852 action 40); +1 origin reporting off, no go (T-3850 action 39); +1 no W1 units for P-24 (T-3708 action 38); +1 no W1 units for P-12 (T-3700 action 37); +2 no W1 units for P-31 (T-3713 actions 35, 36); +1 no stray key-card store (T-3822 action 34); +1 no revocation ruled on (T-3703 action 33); +1 restatement accepted (T-3814 action 32); +1 per-project tmux switch (T-3806 action 31); +1 T-3800 widening (T-3812 action 30); +1 podman install (T-3811 action 29); +1 aef-meter restart request (T-3789 action 22f); +1 hub link (T-3781 action 22e); +1 vendored framework at be.49 (T-3778 action 11a); +1 stale user termlink moved aside (T-3758 action 22d); +1 local design user token (T-3756 action 22c); +1 release list-only (T-3698 action 4e); +1 testdev long-lived token (T-3685 action 28); +1 docker tcp 2375 closed (T-3664 action 27); +1 drop T-3656 waiting (T-3657 action 26); +1 ntfy cron lines (T-3618 action 25); +3 T-3615 (action 1b background-class resync, action 23 fleet rollup, action 22b fleet token); +2 operator tick records (T-3611: T-3006, T-3200); +1 hub flap ack (T-3587 action 5b); +1 watchtower onto current (T-3568 action 11c); +1 audit crontab sync (T-3554 action 11b); +1 ring20 pack (T-3477 action 22); +1 .122 retention sweeper (T-3311 action 21); +6 driver specs (T-3440 5c: arc-substrate-fitness 3, arc-011 3); +1 W1 drill (T-3426); +1 inbox cap (T-3443); +1 W1 readiness/wait (T-3438); +2 sidecar supervision: settings dir + unit template (T-3435); +1 claude-fw router (T-3421); +1 testdev claude (T-3416); +5 operator tick records (T-3351, T-3393: T-3349, T-3351, T-3388; T-3460: T-3291, T-3302); +1 sidecar sweep cron (T-3370); +1 stray-hub stop (T-3343); +1 reindex schedule (T-3336); +1 termlink install (T-3287); +1 hub unit (T-3299); +1 hub restart (T-3290); +1 fleet hub (T-3290 action 6); +1 zombie reap (T-3297); +1 identity env (T-3303); +1 fedprobe bound (T-2988); +1 sidecar restart (T-3325)
+EXPECT_N=$(( $(grep -c '^install_crontab ' "$RUNME") + $(printf '%s\n' "$RUNME_TEST_CLOSES" | grep -c '|') + $(printf '%s\n' "$RUNME_TEST_APPROVED_DECISIONS" | grep -c '|')  + 72 ))   # +1 legacy-usage evidence already taken (T-1415 action 46); +1 no refs/replace refs left (T-1799 action 44); +3 canary action 43 without the test user: merged charter crontab identical, no separate sentence cron file, test user absent (T-3361); +1 no project declared for P-36a (T-3936 action 17a); +1 no key decision recorded (T-3669 action 4g); +2 main session socket: config key already set + no live main session (T-3882 action 42); +2 Homebrew tap repo + secret already in place (T-3879 action 41); +1 W1 prompt origin waits for 11a (T-3852 action 40); +1 origin reporting off, no go (T-3850 action 39); +1 no W1 units for P-24 (T-3708 action 38); +1 no W1 units for P-12 (T-3700 action 37); +2 no W1 units for P-31 (T-3713 actions 35, 36); +1 no stray key-card store (T-3822 action 34); +1 no revocation ruled on (T-3703 action 33); +1 restatement accepted (T-3814 action 32); +1 per-project tmux switch (T-3806 action 31); +1 T-3800 widening (T-3812 action 30); +1 podman install (T-3811 action 29); +1 aef-meter restart request (T-3789 action 22f); +1 hub link (T-3781 action 22e); +1 vendored framework at be.49 (T-3778 action 11a); +1 stale user termlink moved aside (T-3758 action 22d); +1 local design user token (T-3756 action 22c); +1 release list-only (T-3698 action 4e); +1 testdev long-lived token (T-3685 action 28); +1 docker tcp 2375 closed (T-3664 action 27); +1 drop T-3656 waiting (T-3657 action 26); +1 ntfy cron lines (T-3618 action 25); +3 T-3615 (action 1b background-class resync, action 23 fleet rollup, action 22b fleet token); +2 operator tick records (T-3611: T-3006, T-3200); +1 hub flap ack (T-3587 action 5b); +1 watchtower onto current (T-3568 action 11c); +1 audit crontab sync (T-3554 action 11b); +1 ring20 pack (T-3477 action 22); +1 .122 retention sweeper (T-3311 action 21); +6 driver specs (T-3440 5c: arc-substrate-fitness 3, arc-011 3); +1 W1 drill (T-3426); +1 inbox cap (T-3443); +1 W1 readiness/wait (T-3438); +2 sidecar supervision: settings dir + unit template (T-3435); +1 claude-fw router (T-3421); +1 testdev claude (T-3416); +5 operator tick records (T-3351, T-3393: T-3349, T-3351, T-3388; T-3460: T-3291, T-3302); +1 sidecar sweep cron (T-3370); +1 stray-hub stop (T-3343); +1 reindex schedule (T-3336); +1 termlink install (T-3287); +1 hub unit (T-3299); +1 hub restart (T-3290); +1 fleet hub (T-3290 action 6); +1 zombie reap (T-3297); +1 identity env (T-3303); +1 fedprobe bound (T-2988); +1 sidecar restart (T-3325)
 
 if [ "$REAL_RUN" = "1" ]; then
 # ---------------------------------------------------------------------------
@@ -4388,6 +4404,38 @@ if echo "$x" | grep_all 'skip    mcp__fake_tool for 10.0.0.1:9100: approved and 
     ok "45: a spent approval under the same ruling is a skip (never re-opened)"
 else bad "45 idempotent used" "$x / $(cat "$EG/state")"; fi
 : > "$EG/state"
+
+# ---------------------------------------------------------------------------
+# T-4074 action 46 — the T-1415 bake metric taken in the operator's run.
+# ---------------------------------------------------------------------------
+s46() { echo "$1" | sed -n '/^.*46\. T-1415 bake metric/,/^.*Verification/p'; }
+LO="$LG/out.json"
+rm -f "$LO"; out=$(RUNME_LEGACY_OUT="$LO" run --dry-run); x=$(s46 "$out")
+if echo "$x" | grep_all '\[DRY\]   would run .* fleet doctor --legacy-usage --json' && [ ! -e "$LO" ]; then
+    ok "46: --dry-run names the command and records nothing"
+else bad "46 dry-run" "$x"; fi
+rm -f "$LO"; out=$(RUNME_LEGACY_OUT="$LO" run); x=$(s46 "$out")
+if echo "$x" | grep_all 'OK      .107, .121 and .122 report total_legacy 0' && echo "$x" | grep_all 'hub     192.168.10.122:9100 h3 9.9.9 total_legacy=0 audit_present=True' \
+   && grep -q '"hubs"' "$LO"; then
+    ok "46: all three at 0 => OK, one line per hub in the log, raw JSON kept"
+else bad "46 ok" "$x"; fi
+out=$(RUNME_LEGACY_OUT="$LO" run); x=$(s46 "$out")
+if echo "$x" | grep_all 'skip    legacy-usage evidence already taken'; then
+    ok "46: second run skips (taken once)"
+else bad "46 idempotent" "$x"; fi
+rm -f "$LO"; out=$(FAKE_LEG_MODE=nonzero RUNME_LEGACY_OUT="$LO" run); rc=$?; x=$(s46 "$out")
+if [ "$rc" = 1 ] && echo "$x" | grep_all 'FAILED  legacy-usage check: 192.168.10.121:9100' && [ ! -e "$LO" ]; then
+    ok "46: a non-zero hub is FAILED by name and nothing is recorded"
+else bad "46 nonzero" "rc=$rc: $x"; fi
+rm -f "$LO"; out=$(FAKE_LEG_MODE=missing RUNME_LEGACY_OUT="$LO" run); rc=$?; x=$(s46 "$out")
+if [ "$rc" = 1 ] && echo "$x" | grep_all 'FAILED  legacy-usage check: 192.168.10.122:9100' && echo "$x" | grep_all '192.168.10.122:9100 absent'; then
+    ok "46: a hub absent from the output is FAILED, never OK"
+else bad "46 missing" "rc=$rc: $x"; fi
+rm -f "$LO"; out=$(FAKE_LEG_MODE=garbage RUNME_LEGACY_OUT="$LO" run); rc=$?; x=$(s46 "$out")
+if [ "$rc" = 1 ] && echo "$x" | grep_all 'FAILED  legacy-usage check: could not parse'; then
+    ok "46: unparseable output is FAILED (could not look)"
+else bad "46 garbage" "rc=$rc: $x"; fi
+rm -f "$LO"
 
 # ---------------------------------------------------------------------------
 # T-3703 action 33 — revoke the agent keys the operator ruled on.

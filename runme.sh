@@ -5853,6 +5853,59 @@ egress_approve_rows() {
 head2 "45. One-use MCP egress approvals you ruled on (T-5394; T-1415 ruling B)"
 egress_approve_rows
 
+# ---------------------------------------------------------------------------
+# 46. T-1415 AC 2 evidence from YOUR run: `termlink fleet doctor --legacy-usage --json` (operator ruling B 2026-12-24)
+# The independent reviewer (codex seat) asks for this output obtained by the operator, not by an agent. Read-only.
+# Prints one line per production hub (.107, .121, .122) into this log and keeps the raw JSON at $LEGACY_OUT.
+# OK only when each of the three reports audit_present true and total_legacy 0; FAILED naming any hub that is absent,
+# unaudited or non-zero. Runs once: skip when $LEGACY_OUT exists. Seams: RUNME_LEGACY_TL, RUNME_LEGACY_OUT.
+# ---------------------------------------------------------------------------
+seam LEGACY_TL RUNME_LEGACY_TL "termlink"
+seam LEGACY_OUT RUNME_LEGACY_OUT "$PROJECT_ROOT/.context/working/t1415-legacy-usage-operator.json"
+
+legacy_usage_report() {
+    if [ -s "$LEGACY_OUT" ]; then
+        say "  skip    legacy-usage evidence already taken: $LEGACY_OUT"; SKIPPED=$((SKIPPED+1)); return
+    fi
+    if [ "$DRY_RUN" = "1" ]; then
+        say "  [DRY]   would run $LEGACY_TL fleet doctor --legacy-usage --json and record it at $LEGACY_OUT"; DONE=$((DONE+1)); return
+    fi
+    local raw verdict
+    raw="$(timeout 180 "$LEGACY_TL" fleet doctor --legacy-usage --json 2>/dev/null | sed -n '/^{/,$p')"
+    verdict="$(printf '%s' "$raw" | python3 -c '
+import json, sys
+try:
+    d = json.load(sys.stdin)
+except Exception as e:
+    print("BAD could not parse the output: %s" % e); sys.exit(0)
+want = ["192.168.10.107:9100", "192.168.10.121:9100", "192.168.10.122:9100"]
+by = {h.get("address"): h for h in d.get("hubs", [])}
+bad = []
+for a in want:
+    h = by.get(a)
+    if not h:
+        print("LINE %s absent from the output" % a); bad.append(a); continue
+    lu = h.get("legacy_usage") or {}
+    print("LINE %s %s %s total_legacy=%s audit_present=%s last_legacy_ts_ms=%s window_seconds=%s" % (
+        a, h.get("hub"), h.get("hub_version"), lu.get("total_legacy"), lu.get("audit_present"),
+        lu.get("last_legacy_ts_ms"), lu.get("window_seconds")))
+    if lu.get("total_legacy") != 0 or lu.get("audit_present") is not True:
+        bad.append(a)
+print("BAD " + " ".join(bad) if bad else "GOOD")
+')"
+    printf '%s\n' "$verdict" | sed -n 's/^LINE /  hub     /p' | while IFS= read -r l; do say "$l"; done
+    case "$(printf '%s\n' "$verdict" | tail -1)" in
+        GOOD)
+            printf '%s\n' "$raw" > "$LEGACY_OUT"
+            say "  OK      .107, .121 and .122 report total_legacy 0 with audit present; raw output kept at $LEGACY_OUT"; DONE=$((DONE+1)) ;;
+        *)
+            say "  FAILED  legacy-usage check: $(printf '%s\n' "$verdict" | tail -1 | sed 's/^BAD //') (nothing recorded)"; FAILED=$((FAILED+1)) ;;
+    esac
+}
+
+head2 "46. T-1415 bake metric from your run: fleet doctor --legacy-usage (operator ruling B)"
+legacy_usage_report
+
 
 head2 "Verification"
 if [ "$DRY_RUN" = "1" ]; then

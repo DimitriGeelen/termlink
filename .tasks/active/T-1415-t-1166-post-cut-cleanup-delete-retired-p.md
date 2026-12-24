@@ -14,7 +14,7 @@ tags: []
 components: []
 related_tasks: [T-1166, T-1411, T-1413, T-2995]
 created: 2026-04-30T07:07:28Z
-last_update: 2026-12-24T20:36:43Z
+last_update: 2026-12-24T21:36:44Z
 date_finished:
 bvp_scores_proposed:
   - ts: '2026-08-20T15:20:35Z'
@@ -187,6 +187,7 @@ delete any remaining references.
   **If not:** Bake window incomplete — defer this task; investigate the caller that's still hitting the gate
   **Reviewer escalation (V-20261224-956405b1, reviewer-judge-t-1415-r5-codex-3ee56177a36a:codex, rung rung-5-panel:codex):** Have an authorized human obtain read-only hub.capabilities and hub.legacy_usage output from .107, .121, and .122, showing retired methods absent, legacy_primitives false, and total_legacy 0 over retained audit logs; production outcomes were not observed in this review.
   **Reviewer escalation (V-20261224-e34f0103, reviewer-judge-t-1415-r5-codex-d8d13b020b83:codex, rung rung-5-panel:codex):** A human with authorized access must obtain read-only hub.capabilities and hub.legacy_usage outputs from .107, .121, and .122, showing the retired methods absent, legacy_primitives false, and total_legacy 0 over each retained audit log.
+  **Reviewer escalation (V-20261224-dbb4642b, reviewer-judge-t-1415-r5-codex-0c27dcb6d2b6:codex, rung rung-5-panel:codex):** Have an authorized operator obtain read-only hub.capabilities and hub.legacy_usage output from .107, .121 and .122, including complete methods, legacy_primitives false and total_legacy 0; no deployment or configuration change is needed.
 
 - [ ] [REVIEW] Confirm bake metric is clean: termlink fleet doctor --legacy-usage --json reports total_legacy 0 for each production hub (.107, .121, .122) over the audit log that hub retains
   **Restated:** 2026-12-24, accepting V-20261224-5cb856bb; was: [REVIEW] Confirm bake metric is clean
@@ -197,6 +198,7 @@ delete any remaining references.
   **If not:** A caller is still hitting legacy methods (will get -32601 rejections); investigate before deleting code
   **Reviewer escalation (V-20261224-44391f2b, reviewer-judge-t-1415-r5-codex-3ee56177a36a:codex, rung rung-5-panel:codex):** Have an authorized human run termlink fleet doctor --legacy-usage --json and provide verbatim output covering .107, .121, and .122 with total_legacy 0 and the audit coverage reported by each hub.
   **Reviewer escalation (V-20261224-e2e983a9, reviewer-judge-t-1415-r5-codex-d8d13b020b83:codex, rung rung-5-panel:codex):** A human with authorized access must run termlink fleet doctor --legacy-usage --json read-only and supply output identifying .107, .121, and .122 with total_legacy 0 over their retained audit logs.
+  **Reviewer escalation (V-20261224-5ad1d993, reviewer-judge-t-1415-r5-codex-0c27dcb6d2b6:codex, rung rung-5-panel:codex):** Have an authorized operator run termlink fleet doctor --legacy-usage --json and supply its verbatim output covering .107, .121 and .122, with audit presence and total_legacy for each.
 
 ## Verification
 
@@ -295,6 +297,12 @@ lists them.
 - **Asked:** A tick both on the evidence shown; B approve two one-use egress calls (`hub.capabilities` on .121 and .122) for a live read first; C leave open. Agent recommended A.
 - **Operator, verbatim:** "B"
 - **Chose:** B. Runme action 45 records the two one-use approvals (target `192.168.10.121:9100` and `192.168.10.122:9100`); the agent then makes the two read-only calls, records the replies verbatim and re-runs the reviewers.
+
+### 2026-12-24 — the bake metric taken in the operator's own run (operator)
+- **Context:** with the live capabilities in the record, the Claude seat judged both criteria green; the codex seat escalated both again, asking that "an authorized operator" obtain the outputs, which no agent-run read can satisfy.
+- **Asked:** A tick both on the evidence shown; B a runme action that runs `termlink fleet doctor --legacy-usage --json` in the operator's run and prints it into that run's log; C leave open. Agent recommended A.
+- **Operator, verbatim:** "B"
+- **Chose:** B. Runme action 46 runs it once, prints one line per production hub (.107, .121, .122) and keeps the raw JSON at `.context/working/t1415-legacy-usage-operator.json`; OK only when all three report audit present and total_legacy 0.
 
 <!-- Record decisions ONLY when choosing between alternatives.
      Skip for tasks with no meaningful choices.
