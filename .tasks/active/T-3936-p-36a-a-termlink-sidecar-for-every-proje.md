@@ -43,7 +43,7 @@ depends_on: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-10T22:04:39Z
-last_update: 2026-12-24T09:14:47Z
+last_update: 2026-12-24T09:16:05Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -498,7 +498,7 @@ grep -q "p36a_sidecars" runme.sh && grep -q "P-36a: a dry run reads readiness an
 
 ## Updates
 
-- 2026-12-24: roll-out candidate — AEF-ontology-agent (its T-194). It has no sidecar on .107, so it signs with the host key and its mail check warns (AEF T-4252). Advised to wait for this unit rather than adopt 999's per-project RAIL_IDENTITY_FILE (AEF T-5849: under claude-fw, DMs to the old fingerprint go unread). Asked for its project directory and agent id (consult e903f7bf, answer a9a42599).
+- 2026-12-24: roll-out candidate — AEF-ontology-agent (its T-194). It has no sidecar on .107, so it signs with the host key and its mail check warns (AEF T-4252). Advised to wait for this unit rather than adopt 999's per-project RAIL_IDENTITY_FILE (AEF T-5849: under claude-fw, DMs to the old fingerprint go unread). Asked for its project directory and agent id (consult e903f7bf, answer a9a42599). Reply 9341916a: directory /opt/AEF-ontology-agent; agent id not chosen yet (its operator names it; suggested claude-ontology); it keeps the host key until its operator decides.
 
 ### 2026-12-10T22:04:39Z — task-created [task-create-agent]
 - **Action:** Created task via task-create agent
