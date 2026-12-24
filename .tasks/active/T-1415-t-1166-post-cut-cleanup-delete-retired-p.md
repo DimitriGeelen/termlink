@@ -14,7 +14,7 @@ tags: []
 components: []
 related_tasks: [T-1166, T-1411, T-1413, T-2995]
 created: 2026-04-30T07:07:28Z
-last_update: 2026-12-24T21:36:44Z
+last_update: 2026-12-24T21:44:24Z
 date_finished:
 bvp_scores_proposed:
   - ts: '2026-08-20T15:20:35Z'
@@ -785,3 +785,16 @@ Both replies were `"ok": true`, identical apart from `"hub"`, verbatim:
 ```
 
 49 methods on each hub. No `event.broadcast`, `inbox.status`, `inbox.list`, `inbox.clear`, `inbox.push` or `file.*`; `legacy_primitives` is false. With the `fleet doctor --legacy-usage` table above (total_legacy 0 on both), restated AC 1 is measured on .121 and .122 live. .107 runs the same build (source at 529324fa3, router.rs:1494).
+
+### 2026-12-24T21:43Z — the bake metric taken in the operator's own run (operator ruling B)
+The operator ran `/opt/termlink/runme.sh` from his terminal (pts/30): log `.context/working/runme-logs/runme-20261224T214259Z-1962506.log`, `finished rc=0`. Action 46 ran `termlink fleet doctor --legacy-usage --json` in that run and printed, verbatim:
+
+```
+46. T-1415 bake metric from your run: fleet doctor --legacy-usage (operator ruling B)
+  hub     192.168.10.107:9100 workstation-107-public 0.12.13+740.g529324fa3 total_legacy=0 audit_present=True last_legacy_ts_ms=None window_seconds=604800
+  hub     192.168.10.121:9100 ring20-dashboard 0.12.13+740.g529324fa3 total_legacy=0 audit_present=True last_legacy_ts_ms=None window_seconds=604800
+  hub     192.168.10.122:9100 ring20-management 0.12.13+740.g529324fa3 total_legacy=0 audit_present=True last_legacy_ts_ms=None window_seconds=604800
+  OK      .107, .121 and .122 report total_legacy 0 with audit present; raw output kept at /opt/termlink/.context/working/t1415-legacy-usage-operator.json
+```
+
+The raw JSON from that run (4969 bytes) is at `.context/working/t1415-legacy-usage-operator.json`.
