@@ -17,7 +17,7 @@ workflow_type: build
 horizon: now
 owner: human
 created: 2026-08-20
-last_update: 2026-12-24T23:24:41Z
+last_update: 2026-12-24T23:26:33Z
 tags: [governance, framework-defect, cross-repo, cron, worktree]
 bvp_scores_proposed:
   - ts: '2026-08-20T15:20:37Z'
@@ -209,7 +209,7 @@ test "$(grep -c worktree .agentic-framework/agents/audit/audit.sh)" = "0"
 - **Asked (T-4074, decision 10 of 28):** A not ours, leave it to project 002 and tell it; B remove it through runme (could switch off a working job of 002's); C leave open.
 - **Operator, verbatim:** "A"
 - **Chose:** A. The file is left in place; project 002 is told it is stray. TermLink's part (diagnosis, upstream report) is done.
-- **Review (2026-12-25):** every reviewer seat refused its own quote of this entry (it quoted without the markdown bold) and escalated; filed by AEF as T-5894. Closing needs the operator's tick, or a re-review once T-5894 lands.
+- **Review (2026-12-25):** every reviewer seat refused its own quote of this entry (it quoted without the markdown bold) and escalated; filed by AEF as T-5894. Closing needs the operator's tick, or a re-review once T-5894 lands. Operator, 2026-12-25 (verbatim): "b" — leave open until AEF T-5894 lands, then re-run the reviewer.
 
 **Filed upstream rather than patched locally.** The vendored `.agentic-framework/` tree is
 a copy of another repo. A local patch would (a) fork the vendored copy, (b) be silently
