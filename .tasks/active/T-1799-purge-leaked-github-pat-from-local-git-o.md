@@ -11,13 +11,13 @@ description: >
 
 status: started-work
 workflow_type: build
-owner: human
+owner: agent
 horizon: now
 tags: []
 components: []
 related_tasks: []
 created: 2026-05-22T07:20:56Z
-last_update: 2026-12-24T10:16:30Z
+last_update: 2026-12-24T12:38:39Z
 date_finished:
 bvp_scores_proposed:
   - ts: '2026-08-20T15:20:36Z'
@@ -94,7 +94,7 @@ session logs) and must be rotated by the operator regardless of git cleanup.
 - [x] Reachable-history confirmed clean: `git log --all -S<token>` returns nothing (T-1695 rewrite already true; re-asserted)
 
 ### Human
-- [ ] [REVIEW] Rotate/revoke the compromised PAT on GitHub
+- [x] [REVIEW] Rotate/revoke the compromised PAT on GitHub
   **Steps:**
   1. Go to https://github.com/settings/tokens — find the fine-grained token ending `…7ehL`
   2. Revoke it. If the OneDev→GitHub mirror used it, mint a replacement and update OneDev's `github-push-token` secret
@@ -235,6 +235,12 @@ update OneDev's `github-push-token`, then return here.
 - **Operator, verbatim:** "A"
 - **Chose:** A, runme action 44 (local only: no commit, branch or tag changes, nothing pushed).
 - **Why:** they come from the 2026-06-08 filter-repo run and no longer anchor the token blobs, but the task's own check requires 0; B would weaken a check that already caught this once.
+
+### 2026-12-24 — closing past the self-deferral gate (operator)
+- **Context:** after action 44 (0 refs) and the operator's tick, all four Verification lines PASS, but the self-deferral gate refuses: it reads the Human criterion's May clause "(or is intentionally left for T-1695)" as a hand-over to T-1695, which is work-completed. No work is handed over.
+- **Asked:** A close with a logged operator bypass (`--skip-self-deferral --reason`) through runme action 2, the criterion text unchanged; B reword the clause through the reviewer restatement route; C leave open until AEF fixes the gate.
+- **Operator, verbatim:** "A"
+- **Chose:** A. Runme action 2 entry `T-1799|...|--skip-self-deferral` with reason "the clause names T-1695's history, not a hand-over (AEF T-5827 class)". The case goes to AEF T-5827.
 
 ## Decision
 

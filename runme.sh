@@ -423,7 +423,13 @@ resync_background_class_crontabs
 # Closes a task the operator has ALREADY approved closing, then VERIFIES it
 # landed in completed/ with status work-completed.
 close_task() {
-    local id="$1" reason="$2" done_f act_f
+    # $3 (optional) names the ONE bypass the operator approved; default --skip-acceptance-criteria.
+    # Allow-listed: never --force, never a bypass nobody ruled on (T-4074: T-1799's self-deferral).
+    local id="$1" reason="$2" flag="${3:---skip-acceptance-criteria}" done_f act_f
+    case "$flag" in
+        --skip-acceptance-criteria|--skip-self-deferral) ;;
+        *) say "  FAILED  $id: bypass '$flag' is not on action 2's allow-list (nothing run)"; FAILED=$((FAILED+1)); return ;;
+    esac
     done_f=$(ls "$TASKS_DIR"/completed/"$id"-*.md 2>/dev/null | head -1)
     if [ -n "$done_f" ] && grep -q '^status: work-completed' "$done_f"; then
         say "  skip    already closed: $id"; SKIPPED=$((SKIPPED+1)); return
@@ -433,7 +439,7 @@ close_task() {
         say "  FAILED  $id is in neither active/ nor completed/"; FAILED=$((FAILED+1)); return
     fi
     if [ "$DRY_RUN" = "1" ]; then
-        say "  [DRY]   would close $id (--skip-acceptance-criteria: $reason)"; DONE=$((DONE+1)); return
+        say "  [DRY]   would close $id ($flag: $reason)"; DONE=$((DONE+1)); return
     fi
     : > /tmp/.runme-close-"$id"
     # T-3275: fw refuses captured -> work-completed ("Invalid transition"); a
@@ -442,9 +448,9 @@ close_task() {
     if grep -q '^status: captured' "$act_f"; then
         "$FW" task update "$id" --status started-work >>/tmp/.runme-close-"$id" 2>&1
     fi
-    # Narrow bypass: only the one agent AC the operator approved skipping —
+    # Narrow bypass: only the one gate the operator approved skipping —
     # not the deprecated blanket --force, which would also skip verification.
-    "$FW" task update "$id" --status work-completed --skip-acceptance-criteria --reason "$reason" >>/tmp/.runme-close-"$id" 2>&1
+    "$FW" task update "$id" --status work-completed "$flag" --reason "$reason" >>/tmp/.runme-close-"$id" 2>&1
     done_f=$(ls "$TASKS_DIR"/completed/"$id"-*.md 2>/dev/null | head -1)
     # Verify the result, not fw's exit code: the close must be visible on disk.
     if [ -n "$done_f" ] && grep -q '^status: work-completed' "$done_f"; then
@@ -471,8 +477,13 @@ close_task() {
 # A1 T-1696, A2 T-3052, A3 T-1691, A5 T-1635 closed 2026-10-27 (logs runme-20261027T111448Z,
 # runme-20261027T140637Z) and removed.
 # ---------------------------------------------------------------------------
+# An optional third field names a different approved bypass ("T-ID|reason|--skip-self-deferral").
+# T-1799 (operator "A" 2026-12-24 via T-4074, recorded in T-1799 ## Decisions): every check passes and the
+# operator ticked its Human criterion; the self-deferral gate reads the May criterion's clause "(or is
+# intentionally left for T-1695)" as a hand-over to a finished task. No work is handed over (AEF T-5827 class).
 APPROVED_CLOSES=(
     "T-2013|T-3592 A6: fix live on .122 and .121; .141 out of scope while it is down (operator ruling 2026-10-27, follow-up T-3607)"
+    "T-1799|operator A 2026-12-24 (T-4074): the clause names T-1695's history, not a hand-over (AEF T-5827 class)|--skip-self-deferral"
 )
 if [ -n "${RUNME_TEST_CLOSES+x}" ]; then
     APPROVED_CLOSES=()
@@ -481,7 +492,13 @@ fi
 if [ "${#APPROVED_CLOSES[@]}" -gt 0 ]; then
     head2 "2. Approved closures"
     for entry in "${APPROVED_CLOSES[@]}"; do
-        [ -n "$entry" ] && close_task "${entry%%|*}" "${entry#*|}"
+        [ -n "$entry" ] || continue
+        rest="${entry#*|}"
+        if [[ "$rest" == *"|--"* ]]; then
+            close_task "${entry%%|*}" "${rest%|*}" "${rest##*|}"
+        else
+            close_task "${entry%%|*}" "$rest"
+        fi
     done
 fi
 

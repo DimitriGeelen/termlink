@@ -201,6 +201,7 @@ cat > "$TMP/fake-fw" <<'EOF'
 #!/usr/bin/env bash
 # fake `fw task update <id> --status <s> [...]` enforcing the REAL transition rule:
 # captured -> work-completed is refused ("Invalid transition"), as fw does.
+[ -n "${FAKE_FW_CALLS:-}" ] && echo "$*" >> "$FAKE_FW_CALLS"   # T-4074: which bypass a close passed
 [ "$1 $2" = "task review" ] && exit 0      # T-3285: review marker step (a no-op here)
 if [ "$1" = "watchtower" ]; then            # T-3568 (action 11c): stale iff the marker file exists
     case "$2" in
@@ -4321,6 +4322,24 @@ if [ "$rc" = 1 ] && echo "$x" | grep_all 'FAILED  .*not-a-repo-44 is not a git r
     ok "44: a missing repository is FAILED (could not look), never skip"
 else bad "44 not a repo" "rc=$rc: $x"; fi
 rr_seed 0
+
+# ---------------------------------------------------------------------------
+# T-4074 action 2 — an approved close may name ONE other allow-listed bypass (third field).
+# ---------------------------------------------------------------------------
+FWC="$TMP/fw-calls-2"
+printf -- '---\nid: T-9799\nstatus: started-work\n---\n' > "$TMP/tasks/active/T-9799-fixture.md"
+: > "$FWC"; out=$(FAKE_FW_CALLS="$FWC" RUNME_TEST_CLOSES="T-9799|fixture ruling|--skip-self-deferral" run)
+if echo "$out" | grep_all "OK      closed and verified: T-9799" && grep -q -- 'T-9799 --status work-completed --skip-self-deferral --reason fixture ruling' "$FWC" \
+   && ! grep -q -- '--skip-acceptance-criteria' "$FWC"; then
+    ok "2: a third field passes exactly that bypass (and not the default) and the close is verified"
+else bad "2 named bypass" "$out / $(cat "$FWC")"; fi
+printf -- '---\nid: T-9798\nstatus: started-work\n---\n' > "$TMP/tasks/active/T-9798-fixture.md"
+: > "$FWC"; out=$(FAKE_FW_CALLS="$FWC" RUNME_TEST_CLOSES="T-9798|fixture ruling|--force" run); rc=$?
+if [ "$rc" = 1 ] && echo "$out" | grep_all "FAILED  T-9798: bypass '--force' is not on action 2's allow-list" && ! grep -q 'T-9798' "$FWC" \
+   && [ -e "$TMP/tasks/active/T-9798-fixture.md" ]; then
+    ok "2: a bypass off the allow-list is FAILED and nothing is run"
+else bad "2 allow-list" "rc=$rc: $out / $(cat "$FWC")"; fi
+rm -f "$TMP/tasks/active/T-9798-fixture.md"
 
 # ---------------------------------------------------------------------------
 # T-3703 action 33 — revoke the agent keys the operator ruled on.
