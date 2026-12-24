@@ -5748,6 +5748,42 @@ revocations_apply() {
 head2 "33. Revoke the agent keys you ruled on (T-3703)"
 revocations_apply
 
+# ---------------------------------------------------------------------------
+# 44. Delete the leftover refs/replace refs in this repository (T-1799; operator ruling A 2026-12-24 via T-4074)
+# A filter-repo run on 2026-06-08 left 690 refs/replace/* refs. They no longer anchor the leaked-token blobs (both
+# absent), but T-1799's own check requires 0. Deleting them is local only: no commit, branch or tag changes, and
+# nothing is pushed. Idempotent: 0 refs -> skip. Verified on disk: the count must be 0 afterwards, else FAILED.
+# Seam (fixtures only): RUNME_REPLACE_REPO (the repository to clean).
+# ---------------------------------------------------------------------------
+seam REPLACE_REPO RUNME_REPLACE_REPO "$PROJECT_ROOT"
+
+replace_refs_count() { git -C "$REPLACE_REPO" for-each-ref refs/replace 2>/dev/null | wc -l | tr -d ' '; }
+
+replace_refs_delete() {
+    local n after
+    if ! git -C "$REPLACE_REPO" rev-parse --git-dir >/dev/null 2>&1; then
+        say "  FAILED  $REPLACE_REPO is not a git repository (could not look)"; FAILED=$((FAILED+1)); return
+    fi
+    n="$(replace_refs_count)"
+    if [ "$n" = "0" ]; then
+        say "  skip    no refs/replace refs left in $REPLACE_REPO"; SKIPPED=$((SKIPPED+1)); return
+    fi
+    if [ "$DRY_RUN" = "1" ]; then
+        say "  [DRY]   would delete $n refs/replace refs in $REPLACE_REPO (local only, nothing pushed)"; DONE=$((DONE+1)); return
+    fi
+    git -C "$REPLACE_REPO" for-each-ref --format='delete %(refname)' refs/replace \
+        | git -C "$REPLACE_REPO" update-ref --stdin > /tmp/.runme-replace-out 2>&1
+    after="$(replace_refs_count)"
+    if [ "$after" = "0" ]; then
+        say "  OK      deleted $n refs/replace refs in $REPLACE_REPO; 0 left (T-1799's check now holds)"; DONE=$((DONE+1))
+    else
+        say "  FAILED  $after of $n refs/replace refs still present after the delete: $(tail -1 /tmp/.runme-replace-out)"; FAILED=$((FAILED+1))
+    fi
+}
+
+head2 "44. Delete the leftover refs/replace refs (T-1799; operator ruling A)"
+replace_refs_delete
+
 
 head2 "Verification"
 if [ "$DRY_RUN" = "1" ]; then

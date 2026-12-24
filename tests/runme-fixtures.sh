@@ -451,6 +451,18 @@ printf '  **Restated:** 2026-11-17, accepting %s; was: old\n' "\$4" >> "$RS_TASK
 EOS
 chmod +x "$RS/fw"
 export RUNME_RESTATE_FW="$RS/fw" RUNME_RESTATE_TASKS_DIR="$RS/tasks"
+# T-1799 action 44: a scratch repository; by default it has no refs/replace refs, so ordinary runs skip.
+RR="$TMP/replace-repo"; mkdir -p "$RR"
+git -C "$RR" init -q 2>/dev/null
+git -C "$RR" -c user.name=fx -c user.email=fx@example.invalid commit -q --allow-empty -m one 2>/dev/null
+RR_HEAD="$(git -C "$RR" rev-parse HEAD)"
+rr_seed() {  # rr_seed <n>: exactly n refs/replace refs
+    git -C "$RR" for-each-ref --format='delete %(refname)' refs/replace | git -C "$RR" update-ref --stdin
+    local i; for i in $(seq 1 "${1:-0}"); do
+        git -C "$RR" update-ref "refs/replace/$(printf '%040x' "$i")" "$RR_HEAD"
+    done
+}
+export RUNME_REPLACE_REPO="$RR"
 # The cases below are written for the T-2258 row; pin it so a newly ruled real row cannot change them (T-4074).
 RUNME_RESTATE_ROWS="$(grep -m1 "^RESTATE_ROWS='V-20261117-f742f766|" "$RUNME" | sed -E "s/^RESTATE_ROWS='//")"
 export RUNME_RESTATE_ROWS
@@ -1335,7 +1347,7 @@ kill "$OTHER" 2>/dev/null; wait "$OTHER" 2>/dev/null
 REAL_RUN=1
 # The summary's already-done count is derived from runme.sh itself, never a literal:
 # a literal went stale when T-3068 added a third crontab and failed on every host.
-EXPECT_N=$(( $(grep -c '^install_crontab ' "$RUNME") + $(printf '%s\n' "$RUNME_TEST_CLOSES" | grep -c '|') + $(printf '%s\n' "$RUNME_TEST_APPROVED_DECISIONS" | grep -c '|')  + 70 ))   # +3 canary action 43 without the test user: merged charter crontab identical, no separate sentence cron file, test user absent (T-3361); +1 no project declared for P-36a (T-3936 action 17a); +1 no key decision recorded (T-3669 action 4g); +2 main session socket: config key already set + no live main session (T-3882 action 42); +2 Homebrew tap repo + secret already in place (T-3879 action 41); +1 W1 prompt origin waits for 11a (T-3852 action 40); +1 origin reporting off, no go (T-3850 action 39); +1 no W1 units for P-24 (T-3708 action 38); +1 no W1 units for P-12 (T-3700 action 37); +2 no W1 units for P-31 (T-3713 actions 35, 36); +1 no stray key-card store (T-3822 action 34); +1 no revocation ruled on (T-3703 action 33); +1 restatement accepted (T-3814 action 32); +1 per-project tmux switch (T-3806 action 31); +1 T-3800 widening (T-3812 action 30); +1 podman install (T-3811 action 29); +1 aef-meter restart request (T-3789 action 22f); +1 hub link (T-3781 action 22e); +1 vendored framework at be.49 (T-3778 action 11a); +1 stale user termlink moved aside (T-3758 action 22d); +1 local design user token (T-3756 action 22c); +1 release list-only (T-3698 action 4e); +1 testdev long-lived token (T-3685 action 28); +1 docker tcp 2375 closed (T-3664 action 27); +1 drop T-3656 waiting (T-3657 action 26); +1 ntfy cron lines (T-3618 action 25); +3 T-3615 (action 1b background-class resync, action 23 fleet rollup, action 22b fleet token); +2 operator tick records (T-3611: T-3006, T-3200); +1 hub flap ack (T-3587 action 5b); +1 watchtower onto current (T-3568 action 11c); +1 audit crontab sync (T-3554 action 11b); +1 ring20 pack (T-3477 action 22); +1 .122 retention sweeper (T-3311 action 21); +6 driver specs (T-3440 5c: arc-substrate-fitness 3, arc-011 3); +1 W1 drill (T-3426); +1 inbox cap (T-3443); +1 W1 readiness/wait (T-3438); +2 sidecar supervision: settings dir + unit template (T-3435); +1 claude-fw router (T-3421); +1 testdev claude (T-3416); +5 operator tick records (T-3351, T-3393: T-3349, T-3351, T-3388; T-3460: T-3291, T-3302); +1 sidecar sweep cron (T-3370); +1 stray-hub stop (T-3343); +1 reindex schedule (T-3336); +1 termlink install (T-3287); +1 hub unit (T-3299); +1 hub restart (T-3290); +1 fleet hub (T-3290 action 6); +1 zombie reap (T-3297); +1 identity env (T-3303); +1 fedprobe bound (T-2988); +1 sidecar restart (T-3325)
+EXPECT_N=$(( $(grep -c '^install_crontab ' "$RUNME") + $(printf '%s\n' "$RUNME_TEST_CLOSES" | grep -c '|') + $(printf '%s\n' "$RUNME_TEST_APPROVED_DECISIONS" | grep -c '|')  + 71 ))   # +1 no refs/replace refs left (T-1799 action 44); +3 canary action 43 without the test user: merged charter crontab identical, no separate sentence cron file, test user absent (T-3361); +1 no project declared for P-36a (T-3936 action 17a); +1 no key decision recorded (T-3669 action 4g); +2 main session socket: config key already set + no live main session (T-3882 action 42); +2 Homebrew tap repo + secret already in place (T-3879 action 41); +1 W1 prompt origin waits for 11a (T-3852 action 40); +1 origin reporting off, no go (T-3850 action 39); +1 no W1 units for P-24 (T-3708 action 38); +1 no W1 units for P-12 (T-3700 action 37); +2 no W1 units for P-31 (T-3713 actions 35, 36); +1 no stray key-card store (T-3822 action 34); +1 no revocation ruled on (T-3703 action 33); +1 restatement accepted (T-3814 action 32); +1 per-project tmux switch (T-3806 action 31); +1 T-3800 widening (T-3812 action 30); +1 podman install (T-3811 action 29); +1 aef-meter restart request (T-3789 action 22f); +1 hub link (T-3781 action 22e); +1 vendored framework at be.49 (T-3778 action 11a); +1 stale user termlink moved aside (T-3758 action 22d); +1 local design user token (T-3756 action 22c); +1 release list-only (T-3698 action 4e); +1 testdev long-lived token (T-3685 action 28); +1 docker tcp 2375 closed (T-3664 action 27); +1 drop T-3656 waiting (T-3657 action 26); +1 ntfy cron lines (T-3618 action 25); +3 T-3615 (action 1b background-class resync, action 23 fleet rollup, action 22b fleet token); +2 operator tick records (T-3611: T-3006, T-3200); +1 hub flap ack (T-3587 action 5b); +1 watchtower onto current (T-3568 action 11c); +1 audit crontab sync (T-3554 action 11b); +1 ring20 pack (T-3477 action 22); +1 .122 retention sweeper (T-3311 action 21); +6 driver specs (T-3440 5c: arc-substrate-fitness 3, arc-011 3); +1 W1 drill (T-3426); +1 inbox cap (T-3443); +1 W1 readiness/wait (T-3438); +2 sidecar supervision: settings dir + unit template (T-3435); +1 claude-fw router (T-3421); +1 testdev claude (T-3416); +5 operator tick records (T-3351, T-3393: T-3349, T-3351, T-3388; T-3460: T-3291, T-3302); +1 sidecar sweep cron (T-3370); +1 stray-hub stop (T-3343); +1 reindex schedule (T-3336); +1 termlink install (T-3287); +1 hub unit (T-3299); +1 hub restart (T-3290); +1 fleet hub (T-3290 action 6); +1 zombie reap (T-3297); +1 identity env (T-3303); +1 fedprobe bound (T-2988); +1 sidecar restart (T-3325)
 
 if [ "$REAL_RUN" = "1" ]; then
 # ---------------------------------------------------------------------------
@@ -4286,6 +4298,29 @@ if echo "$x" | grep_all 'skip    T-2258: restatement V-20261117-f742f766 already
     ok "32: second run skips (idempotent)"
 else bad "32 idempotent" "$x"; fi
 rs_seed done
+
+# ---------------------------------------------------------------------------
+# T-1799 action 44 — delete the leftover refs/replace refs (local only), verified by count.
+# ---------------------------------------------------------------------------
+s44() { echo "$1" | sed -n '/^.*44\. Delete the leftover refs\/replace refs/,/^.*Verification/p'; }
+rr_n() { git -C "$RR" for-each-ref refs/replace | wc -l | tr -d ' '; }
+rr_seed 3; out=$(run --dry-run); x=$(s44 "$out")
+if echo "$x" | grep_all '\[DRY\]   would delete 3 refs/replace refs' && [ "$(rr_n)" = 3 ]; then
+    ok "44: --dry-run names the count and deletes nothing"
+else bad "44 dry-run" "$x / n=$(rr_n)"; fi
+rr_seed 3; out=$(run); x=$(s44 "$out")
+if echo "$x" | grep_all 'OK      deleted 3 refs/replace refs' && [ "$(rr_n)" = 0 ] && git -C "$RR" rev-parse -q --verify HEAD >/dev/null; then
+    ok "44: deletes every refs/replace ref, verifies 0 left, HEAD untouched"
+else bad "44 delete" "$x / n=$(rr_n)"; fi
+out=$(run); x=$(s44 "$out")
+if echo "$x" | grep_all 'skip    no refs/replace refs left'; then
+    ok "44: second run skips (idempotent)"
+else bad "44 idempotent" "$x"; fi
+out=$(RUNME_REPLACE_REPO="$TMP/not-a-repo-44" run); rc=$?; x=$(s44 "$out")
+if [ "$rc" = 1 ] && echo "$x" | grep_all 'FAILED  .*not-a-repo-44 is not a git repository'; then
+    ok "44: a missing repository is FAILED (could not look), never skip"
+else bad "44 not a repo" "rc=$rc: $x"; fi
+rr_seed 0
 
 # ---------------------------------------------------------------------------
 # T-3703 action 33 — revoke the agent keys the operator ruled on.

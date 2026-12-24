@@ -17,7 +17,7 @@ tags: []
 components: []
 related_tasks: []
 created: 2026-05-22T07:20:56Z
-last_update: 2026-12-24T07:32:27Z
+last_update: 2026-12-24T10:16:30Z
 date_finished:
 bvp_scores_proposed:
   - ts: '2026-08-20T15:20:36Z'
@@ -77,6 +77,11 @@ blobs containing the live `github_pat_…7ehL`. Plus the untracked working file
 `.context/approvals/resolved-772d160ab769.yaml` carries the raw PAT, and
 `.context/approvals/` is not gitignored. The token is compromised (on disk +
 session logs) and must be rotated by the operator regardless of git cleanup.
+
+**Background / trigger:** 2026-05, a fine-grained GitHub token ending `…7ehL` was pasted into a session during T-1695 and briefly committed; the T-1695 history rewrite left copies reachable through `refs/replace/*` and a working file.
+**Problem / hypothesis:** a leaked credential stays usable until it is revoked, and copies in the git object store or an untracked file can be pushed or read again.
+**Goal:** no copy of the token in this repository, approvals never committable, and the token itself revoked.
+**Expected outcome:** the object store and working tree hold no copy, `.context/approvals/` is ignored, the refs/replace count is 0, and the operator has accepted the token as rotated.
 
 ## Acceptance Criteria
 
@@ -224,6 +229,12 @@ update OneDev's `github-push-token`, then return here.
 - **Chose:** B. The revocation is accepted on the 2026-05-18 rotation record; it was not re-checked on GitHub.
 - **Evidence at the time (2026-12-24):** both token blobs absent (`cat-file -e` 1167a726, 71ab1eed → absent); `.context/approvals/resolved-772d160ab769.yaml` ignored; the OneDev → GitHub mirror is current (github `main` = 2469bf557), so OneDev's present push token is valid. Whether `…7ehL` itself is revoked was not observed.
 - **Rejected:** A (recommended by the agent; the operator chose not to check); C.
+
+### 2026-12-24 — the 690 leftover refs/replace refs (operator)
+- **Asked (follow-up to decision 4):** A delete them through a runme action that verifies the count is 0; B change the Verification line to tolerate them; C leave the task open.
+- **Operator, verbatim:** "A"
+- **Chose:** A, runme action 44 (local only: no commit, branch or tag changes, nothing pushed).
+- **Why:** they come from the 2026-06-08 filter-repo run and no longer anchor the token blobs, but the task's own check requires 0; B would weaken a check that already caught this once.
 
 ## Decision
 
