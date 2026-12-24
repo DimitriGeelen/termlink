@@ -16,7 +16,7 @@ workflow_type: build
 horizon: now
 owner: human
 created: 2026-08-20
-last_update: 2026-12-24T23:32:54Z
+last_update: 2026-12-24T23:40:00Z
 tags: [governance, gitignore, vendoring, clean-clone, bvp]
 bvp_scores_proposed:
   - ts: '2026-08-20T15:20:38Z'
@@ -214,6 +214,11 @@ this host's contents, not an evidence gap.
   which is the one shape of stale test that argues against itself.
 
 ## Decisions
+
+### 2026-12-25 — accept the reviewer's restatement of the catch-up criterion (operator)
+- **Asked (T-4074, decision 11 of 28):** A accept restatement V-20261224-d07c3255 and the two upstream host references as they are (`policy/review-backends.yaml:125` home path and login, `policy/designer-pin.yaml:30` LAN address); B accept, but stop tracking those two files (own task first); C leave open. Agent recommended A.
+- **Operator, verbatim:** "A"
+- **Chose:** A, applied by runme action 32. The two references are upstream AEF text; AEF is asked whether to remove them at the source.
 
 **Re-include the tracked subset, not everything.** Deleting the rule outright would surface
 the framework's own `.context/`, `tests/` and `tools/` — not vendored here — as untracked

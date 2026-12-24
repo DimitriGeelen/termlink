@@ -5666,6 +5666,9 @@ tmux_per_project_on
 #   All three accepted (runs 20261223T234255Z, 20261224T001606Z), T-1137 closed; rows removed.
 #   T-1415: operator "A" 2026-12-24 (T-4074 decision 7) on the brief recommending acceptance of both reviewer
 #   restatements (AC 1 V-20261224-0c24a35b, AC 2 V-20261224-5cb856bb: drop the 7-day duration the logs cannot hold).
+#   Both accepted (run 20261224T190239Z); rows removed.
+#   T-2819: operator "A" 2026-12-25 (T-4074 decision 11) on the brief recommending acceptance of reviewer restatement
+#   V-20261224-d07c3255 (the catch-up is done; "fresh worktree" replaced by "fresh clone"), two upstream host references accepted.
 # Idempotent: a task whose criterion already carries "**Restated:** ... accepting <verdict id>" is skipped. Verified on
 # disk: after accept, that line must be in the task file. Under an agent shell (CLAUDECODE=1 / AI_AGENT) -> FAILED.
 # Seams (fixtures only): RUNME_RESTATE_FW (the fw that answers `reviewer restatement accept`), RUNME_RESTATE_TASKS_DIR,
@@ -5674,8 +5677,7 @@ tmux_per_project_on
 seam RESTATE_FW RUNME_RESTATE_FW "$PROJECT_ROOT/.agentic-framework/bin/fw"
 seam RESTATE_TASKS_DIR RUNME_RESTATE_TASKS_DIR "$PROJECT_ROOT/.tasks"
 RESTATE_ROWS='V-20261117-f742f766|T-2258|operator A 2026-11-17 (T-3814)|[REVIEW] Fixed binary deployed to the `.107` hub and the live repro no longer hangs: `timeout -s KILL 12 termlink channel state framework:pickup --hub 192.168.10.107:9100` returns within the bound, and on a scratch topic of 1500+ posts on that hub a read right after a post, and during landing posts, returns within the bound (no probe post to `framework:pickup`).
-V-20261224-0c24a35b|T-1415|operator A 2026-12-24 (T-4074 decision 7)|[REVIEW] Verify production hubs (.107, .121, .122) run without the retired methods: hub.capabilities on each hub lists no event.broadcast or inbox.status/list/clear and reports legacy_primitives false, and hub.legacy_usage on each hub reports total_legacy 0 over the audit log it retains
-V-20261224-5cb856bb|T-1415|operator A 2026-12-24 (T-4074 decision 7)|[REVIEW] Confirm bake metric is clean: termlink fleet doctor --legacy-usage --json reports total_legacy 0 for each production hub (.107, .121, .122) over the audit log that hub retains'
+V-20261224-d07c3255|T-2819|operator A 2026-12-25 (T-4074 decision 11)|[REVIEW] The vendored framework subset that the stale ignore rule hid is tracked in git: `git status --short .agentic-framework/` in the main checkout lists no untracked load-bearing file, `bash scripts/check-framework-tracking-drift.sh` exits 0 with no dangling references, no secret is among the tracked files, and `.agentic-framework/bin/fw bvp --quadrant hv-lc` runs from a fresh clone.'
 
 restate_done() {  # <verdict> <task>: 0 when the task file records the accepted restatement
     local f; f="$(ls "$RESTATE_TASKS_DIR"/active/"$2"-*.md "$RESTATE_TASKS_DIR"/completed/"$2"-*.md 2>/dev/null | head -1)"
