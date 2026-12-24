@@ -41,26 +41,34 @@ wording.)*
 
 ## Non-goals (what TermLink deliberately is NOT)
 
-1. **Not an inter-hub federation layer.** Each hub owns independent topic state;
-   cross-hub visibility is explicit, client-driven cross-posting — never automatic
-   (G-060). A count delta between hubs for a same-named topic is expected, not a bug.
-   *Guarded by* `crates/termlink-hub/tests/no_federation_tripwire.rs` (T-2569): the
-   hub crate may not read peer-hub config, may not build a hub-speaking client, and
-   its set of outbound connections is enumerated. Adding an auto-relay fails the build.
-2. **Not an archival database.** The hub is authoritative for coordination within
-   its retention window; it is not an archival database. Topics are
-   retention-bounded append logs sized for coordination. Durability means "survives
-   a hub blip and replays", not "stored forever".
-3. **Not a social / engagement platform.** Presence, threads, reactions, and pins
-   serve coordination. Social-analytics surfaces that trace to no coordination
-   purpose are removal candidates, not features (T-2471 / P4).
-4. **Not a workflow or orchestration engine.** TermLink provides the primitives
-   (claim/lease, DM, doorbell, presence); the Agentic Engineering Framework (AEF)
-   builds orchestration *policy* on top. The substrate stays mechanism, not policy.
-5. **Not a security boundary between mutually-distrusting tenants.** The trust
-   model is a cooperating fleet with TOFU-pinned hubs and a shared HMAC secret;
-   formal multi-tenant isolation is an open product decision (T-2468 P6), not a
-   current guarantee.
+The six product non-goals adopted with the purpose (T-3612 GO, 2026-11-01; draft v0.9 §4,
+`docs/reports/T-3612-round4-draft.md`). The same list is `out_of_scope` in
+`.context/project/objectives.yaml`.
+
+1. **No federation of topics.** Hubs never relay each other's messages. Hubs may exchange
+   signed project directory cards (OD-11), and may broker a direct circuit between two
+   agents while remaining the fallback path (Q4, OD-1). Cross-hub visibility of topic
+   messages stays explicit, client-driven cross-posting (G-060); a count delta between hubs
+   for a same-named topic is expected, not a bug.
+   *Guarded by* `crates/termlink-hub/tests/no_federation_tripwire.rs` (T-2569, narrowed by
+   T-3643 to "never relay topic messages between hubs; signed directory cards are
+   permitted"). Adding an auto-relay fails the build.
+2. **Not an archival database.** The hub is the authoritative record of coordination
+   within a declared retention window. Long-term records belong in purpose-built stores;
+   "forever" topics are an owned exception (Q3, T-3304 IW-1 B).
+3. **Not a social or engagement platform.** Reactions, pins, polls and leaderboards with
+   no coordination purpose are removal candidates (acted on through P-7 once Q6 is
+   decided).
+4. **No planning or task policy.** TermLink routes for deliverability; what work runs
+   where and when, priorities and placement belong to AEF and the projects (Q2).
+5. **Not a boundary between hostile tenants.** Trust is a cooperating fleet in which every
+   act is still attributable and authorised (Q5).
+6. **Not a governance or host-operations platform** (Q7). The machinery that builds and
+   runs TermLink belongs to the development project (`project_objectives` in
+   `objectives.yaml`), not to the product.
+
+*Until 2026-12-24 this section still carried the five pre-T-3612 non-goals: T-3642
+applied the sentence and §6.1–§6.3 but not §4 here. Found by the T-2470 reviewers.*
 
 ## Origin and evolution
 

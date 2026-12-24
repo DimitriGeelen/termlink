@@ -18,7 +18,7 @@ related_tasks: []
 #                                 # (check-arc-id) blocks save under agent control if it doesn't resolve.
 #                                 # Empty/missing → unassigned (allowed). See CLAUDE.md §Task System.
 created: 2026-07-31T11:11:06Z
-last_update: 2026-12-24T22:17:49Z
+last_update: 2026-12-24T22:31:09Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -101,6 +101,7 @@ Reversible doc work; the canonical SENTENCE is human-blessed (sovereignty).
       sentence (no contradictory standalone purpose statements remain).
 - [x] A grep check proves the two docs are consistent (same canonical sentence
       string present in both).
+- [x] `docs/CHARTER.md` lists the six product non-goals the operator adopted with T-3612 (draft v0.9 §4, as in `.context/project/objectives.yaml` `out_of_scope`), not the five pre-T-3612 ones (found 2026-12-24 by the reviewers: T-3642 applied the sentence and §6.1-§6.3 but left the charter's non-goals section unchanged)
 
 ### Human
 - [ ] [REVIEW] Bless the canonical purpose sentence
@@ -110,6 +111,8 @@ Reversible doc work; the canonical SENTENCE is human-blessed (sovereignty).
       **Expected:** The sentence captures what TermLink IS (and the non-goals capture
       what it deliberately is NOT) to your satisfaction.
       **If not:** Edit the sentence in place; the docs quote it by reference so one edit propagates.
+  **Reviewer escalation (V-20261224-c0170660, reviewer-judge-t-2470-r1-569404455f87:codex, rung rung-1-same-vendor-independent):** The operator must approve or revise the canonical sentence at docs/CHARTER.md:12-14 and its non-goals at lines 42-63.
+  **Reviewer escalation (V-20261224-79987026, reviewer-judge-t-2470-r1-abd583a5f52f:antigravity, rung rung-1-same-vendor-independent):** Human operator decision required. The canonical purpose sentence in docs/CHARTER.md:12-14 already matches the operator-ruled sentence from T-3612 (docs/reports/T-3612-purpose-rederivation.md:148-150, 179-180) and is synced across README.md:3 and docs/ARCHITECTURE.md:3 (guarded by scripts/check-charter-sentence-drift.sh). However, docs/CHARTER.md:42-63 (## Non-goals) still has only the 5 pre-T-3612 non-goals (omitting adopted non-goal #6 "Not a governance or host-operations platform" from docs/reports/T-3612-round4-draft.md:168-183 and keeping older wording on #1, #4, and #5). Please either (1) sync docs/CHARTER.md ## Non-goals with T-3612 draft v0.9 section 4 and then bless/close T-2470, or (2) confirm docs/CHARTER.md is acceptable as-is and close T-2470 directly. Note also two out-of-date literals in AC#1: Step 1 names a `## Charter` block (the charter lives in docs/CHARTER.md under `## Canonical purpose` and `## Non-goals`), and `If not:` claims docs quote it by reference (false per docs/CHARTER.md:4-8; README.md and docs/ARCHITECTURE.md hold synced copies checked by scripts/check-charter-sentence-drift.sh).
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -174,7 +177,9 @@ Reversible doc work; the canonical SENTENCE is human-blessed (sovereignty).
 # reports a FAIL ("Enforcement baseline CHANGED") that accumulates silently.
 # Origin: T-1849/T-1730/T-1731 each added a legitimate hook without refreshing
 # the baseline — FAIL sat for multiple sessions until T-1886 cleaned up.
-test $(grep -lF "the coordination substrate that lets a fleet of AI agents" README.md docs/ARCHITECTURE.md docs/CHARTER.md | wc -l) -eq 3
+# The July sentence was replaced by the operator's T-3612 GO (2026-11-01); the drift check guards whichever sentence is canonical.
+bash scripts/check-charter-sentence-drift.sh > .context/working/.t2470-drift.out 2>&1 && grep -q 'in-sync' .context/working/.t2470-drift.out
+grep -q '^6\. \*\*Not a governance or host-operations platform\*\*' docs/CHARTER.md
 ! grep -q "Cross-terminal session communication system" README.md docs/ARCHITECTURE.md
 
 ## RCA
