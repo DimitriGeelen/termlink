@@ -14,7 +14,7 @@ tags: []
 components: []
 related_tasks: [T-1166, T-1411, T-1413, T-2995]
 created: 2026-04-30T07:07:28Z
-last_update: 2026-12-24T21:44:24Z
+last_update: 2026-12-24T21:51:59Z
 date_finished:
 bvp_scores_proposed:
   - ts: '2026-08-20T15:20:35Z'
@@ -188,6 +188,7 @@ delete any remaining references.
   **Reviewer escalation (V-20261224-956405b1, reviewer-judge-t-1415-r5-codex-3ee56177a36a:codex, rung rung-5-panel:codex):** Have an authorized human obtain read-only hub.capabilities and hub.legacy_usage output from .107, .121, and .122, showing retired methods absent, legacy_primitives false, and total_legacy 0 over retained audit logs; production outcomes were not observed in this review.
   **Reviewer escalation (V-20261224-e34f0103, reviewer-judge-t-1415-r5-codex-d8d13b020b83:codex, rung rung-5-panel:codex):** A human with authorized access must obtain read-only hub.capabilities and hub.legacy_usage outputs from .107, .121, and .122, showing the retired methods absent, legacy_primitives false, and total_legacy 0 over each retained audit log.
   **Reviewer escalation (V-20261224-dbb4642b, reviewer-judge-t-1415-r5-codex-0c27dcb6d2b6:codex, rung rung-5-panel:codex):** Have an authorized operator obtain read-only hub.capabilities and hub.legacy_usage output from .107, .121 and .122, including complete methods, legacy_primitives false and total_legacy 0; no deployment or configuration change is needed.
+  **Reviewer escalation (V-20261224-98774467, reviewer-judge-t-1415-r5-codex-f88ca04c92d3:codex, rung rung-5-panel:codex):** Have an authorized human obtain read-only hub.capabilities and hub.legacy_usage output from .107, .121, and .122, showing retired methods absent, legacy_primitives false, and total_legacy 0 over each retained audit log.
 
 - [ ] [REVIEW] Confirm bake metric is clean: termlink fleet doctor --legacy-usage --json reports total_legacy 0 for each production hub (.107, .121, .122) over the audit log that hub retains
   **Restated:** 2026-12-24, accepting V-20261224-5cb856bb; was: [REVIEW] Confirm bake metric is clean
@@ -199,6 +200,7 @@ delete any remaining references.
   **Reviewer escalation (V-20261224-44391f2b, reviewer-judge-t-1415-r5-codex-3ee56177a36a:codex, rung rung-5-panel:codex):** Have an authorized human run termlink fleet doctor --legacy-usage --json and provide verbatim output covering .107, .121, and .122 with total_legacy 0 and the audit coverage reported by each hub.
   **Reviewer escalation (V-20261224-e2e983a9, reviewer-judge-t-1415-r5-codex-d8d13b020b83:codex, rung rung-5-panel:codex):** A human with authorized access must run termlink fleet doctor --legacy-usage --json read-only and supply output identifying .107, .121, and .122 with total_legacy 0 over their retained audit logs.
   **Reviewer escalation (V-20261224-5ad1d993, reviewer-judge-t-1415-r5-codex-0c27dcb6d2b6:codex, rung rung-5-panel:codex):** Have an authorized operator run termlink fleet doctor --legacy-usage --json and supply its verbatim output covering .107, .121 and .122, with audit presence and total_legacy for each.
+  **Reviewer escalation (V-20261224-270f33fd, reviewer-judge-t-1415-r5-codex-f88ca04c92d3:codex, rung rung-5-panel:codex):** Have an authorized human run termlink fleet doctor --legacy-usage --json and provide output covering .107, .121, and .122, verifying total_legacy 0 and that the measurement covers each hub's retained audit log.
 
 ## Verification
 
@@ -303,6 +305,12 @@ lists them.
 - **Asked:** A tick both on the evidence shown; B a runme action that runs `termlink fleet doctor --legacy-usage --json` in the operator's run and prints it into that run's log; C leave open. Agent recommended A.
 - **Operator, verbatim:** "B"
 - **Chose:** B. Runme action 46 runs it once, prints one line per production hub (.107, .121, .122) and keeps the raw JSON at `.context/working/t1415-legacy-usage-operator.json`; OK only when all three report audit present and total_legacy 0.
+
+### 2026-12-24 — leave open until AEF fixes the reviewer (operator)
+- **Context:** after the operator's run (action 46 OK), the rung-5 pair split a fourth time: Claude green on both, codex "escalate" with the same sentence each round ("have an authorized human obtain …"), including on output from the operator's own run. The close gate applies only the latest verdict, so the criteria fall to the owner. The operator objected to being asked to review ("WHY ????!!!!! are you askinhg me to revioew"); the agent acknowledged it should have stopped after the second identical escalation.
+- **Asked:** A leave T-1415 open until AEF fixes the codex seat's escalation of evidence it cannot observe; B tick once now.
+- **Operator, verbatim:** "A"
+- **Chose:** A. T-1415 stays open; no operator tick asked. The cleanup itself is done and live. Reported upstream to AEF (reviewer seat defect). Revisit when AEF ships the fix: re-run `fw reviewer judge T-1415`.
 
 <!-- Record decisions ONLY when choosing between alternatives.
      Skip for tasks with no meaningful choices.
