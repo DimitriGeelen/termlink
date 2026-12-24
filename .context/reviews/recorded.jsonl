@@ -81,3 +81,5 @@
 {"ac":2,"outcome":"escalate","task":"T-1415","ts":"2026-12-24T20:43:22Z","verdict_id":"V-20261224-5ad1d993"}
 {"ac":1,"outcome":"green","task":"T-1415","ts":"2026-12-24T21:47:41Z","verdict_id":"V-20261224-7bd69f37"}
 {"ac":2,"outcome":"green","task":"T-1415","ts":"2026-12-24T21:47:49Z","verdict_id":"V-20261224-af34451f"}
+{"ac":1,"outcome":"escalate","task":"T-1415","ts":"2026-12-24T21:49:10Z","verdict_id":"V-20261224-98774467"}
+{"ac":2,"outcome":"escalate","task":"T-1415","ts":"2026-12-24T21:49:11Z","verdict_id":"V-20261224-270f33fd"}
