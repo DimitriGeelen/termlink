@@ -20,7 +20,7 @@ tags: []
 components: []
 related_tasks: []
 created: 2026-05-01T07:02:46Z
-last_update: '2026-09-27T21:34:03Z'
+last_update: 2026-12-24T22:12:38Z
 date_finished:
 bvp_scores_proposed:
   - ts: '2026-08-20T15:20:35Z'
@@ -180,6 +180,8 @@ same 35 characters.
 -->
 
 ## Updates
+
+- 2026-12-24 (T-4074, decision 8 check): **regressed.** `termlink channel info agent-chat-arc` now shows `Description: (none)` (retention messages:1000, posts 1000). The description is a `topic_metadata` post and was evicted by retention, so the ticked Agent criteria "has a description set" / "readable via channel info" no longer hold. The May text is also stale ("Strict-reject … lands in T-1427"; T-1427 is closed). Delegation scan: the Human criterion is agent-self. Root cause filed as T-4092. Not closeable until the description survives retention.
 
 ### 2026-05-01T07:02:46Z — task-created [task-create-agent]
 - **Action:** Created task via task-create agent
