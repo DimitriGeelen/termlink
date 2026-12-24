@@ -5645,13 +5645,20 @@ tmux_per_project_on
 # unruled row). Row: <verdict id>|<task>|<ruling ref>|<criterion wording, at most 400 chars>.
 #   T-2258: operator "A" 2026-11-17 on the brief recommending acceptance (reviewer V-20261117-f742f766 proposed 432
 #   chars, over the 400 limit; the same meaning shortened to 364 chars, the --dry-run preview shown before the ruling).
+#   T-1137: operator "A" 2026-12-24 (T-4074 decision 3) on the brief recommending acceptance of both reviewer
+#   restatements (AC 2 V-20261223-be1092d2 with the reviewer's 80 % limit; AC 3 V-20261223-72c48c1d), verbatim;
+#   then "A" again on the second AC 2 restatement V-20261223-89e241ca (any compressed rotated copy, not only .1.gz).
 # Idempotent: a task whose criterion already carries "**Restated:** ... accepting <verdict id>" is skipped. Verified on
 # disk: after accept, that line must be in the task file. Under an agent shell (CLAUDECODE=1 / AI_AGENT) -> FAILED.
-# Seams (fixtures only): RUNME_RESTATE_FW (the fw that answers `reviewer restatement accept`), RUNME_RESTATE_TASKS_DIR.
+# Seams (fixtures only): RUNME_RESTATE_FW (the fw that answers `reviewer restatement accept`), RUNME_RESTATE_TASKS_DIR,
+# RUNME_RESTATE_ROWS (the rows; without it the fixtures would break each time a real ruling is added, T-4074).
 # ---------------------------------------------------------------------------
 seam RESTATE_FW RUNME_RESTATE_FW "$PROJECT_ROOT/.agentic-framework/bin/fw"
 seam RESTATE_TASKS_DIR RUNME_RESTATE_TASKS_DIR "$PROJECT_ROOT/.tasks"
-RESTATE_ROWS='V-20261117-f742f766|T-2258|operator A 2026-11-17 (T-3814)|[REVIEW] Fixed binary deployed to the `.107` hub and the live repro no longer hangs: `timeout -s KILL 12 termlink channel state framework:pickup --hub 192.168.10.107:9100` returns within the bound, and on a scratch topic of 1500+ posts on that hub a read right after a post, and during landing posts, returns within the bound (no probe post to `framework:pickup`).'
+RESTATE_ROWS='V-20261117-f742f766|T-2258|operator A 2026-11-17 (T-3814)|[REVIEW] Fixed binary deployed to the `.107` hub and the live repro no longer hangs: `timeout -s KILL 12 termlink channel state framework:pickup --hub 192.168.10.107:9100` returns within the bound, and on a scratch topic of 1500+ posts on that hub a read right after a post, and during landing posts, returns within the bound (no probe post to `framework:pickup`).
+V-20261223-be1092d2|T-1137|operator A 2026-12-24 (T-4074)|[REVIEW] /var/log on proxmox .180 is not a separate small (zram) volume, the filesystem holding it is below 80 % used, and pveproxy access.log is rotated at least daily with a compressed access.log.1.gz present
+V-20261223-72c48c1d|T-1137|operator A 2026-12-24 (T-4074)|[REVIEW] CT 200 (.122, now on node proxmox1, 192.168.10.81) has been up for more than 24h with no new boots, and `termlink fleet doctor` shows ring20-management [PASS]
+V-20261223-89e241ca|T-1137|operator A 2026-12-24 (T-4074, 2nd)|[REVIEW] /var/log on proxmox .180 is not a separate small (zram) volume, the filesystem holding it is below 80 % used, and pveproxy access.log is rotated at least daily with at least one compressed rotated copy (access.log.1.gz or access.log.2.gz) present'
 
 restate_done() {  # <verdict> <task>: 0 when the task file records the accepted restatement
     local f; f="$(ls "$RESTATE_TASKS_DIR"/active/"$2"-*.md "$RESTATE_TASKS_DIR"/completed/"$2"-*.md 2>/dev/null | head -1)"
@@ -5681,7 +5688,7 @@ restatements_accept() {
         else
             say "  FAILED  $t: accept $v exited 0 but the task file has no **Restated:** line for it"; FAILED=$((FAILED+1))
         fi
-    done <<< "$RESTATE_ROWS"
+    done <<< "${RUNME_RESTATE_ROWS-$RESTATE_ROWS}"
 }
 
 head2 "32. Accept the reviewer restatements you ruled on (T-3814: T-2258)"

@@ -451,6 +451,9 @@ printf '  **Restated:** 2026-11-17, accepting %s; was: old\n' "\$4" >> "$RS_TASK
 EOS
 chmod +x "$RS/fw"
 export RUNME_RESTATE_FW="$RS/fw" RUNME_RESTATE_TASKS_DIR="$RS/tasks"
+# The cases below are written for the T-2258 row; pin it so a newly ruled real row cannot change them (T-4074).
+RUNME_RESTATE_ROWS="$(grep -m1 "^RESTATE_ROWS='V-20261117-f742f766|" "$RUNME" | sed -E "s/^RESTATE_ROWS='//")"
+export RUNME_RESTATE_ROWS
 # T-3703 action 33: a fake termlink answering `hub revocation show|revoke` from a scratch list of fingerprints.
 # Default: no rows (nothing ruled on), so ordinary runs skip.
 RV="$TMP/revoke"; mkdir -p "$RV"; : > "$RV/list"; : > "$RV/calls"
