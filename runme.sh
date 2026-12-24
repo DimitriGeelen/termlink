@@ -5801,6 +5801,55 @@ replace_refs_delete() {
 head2 "44. Delete the leftover refs/replace refs (T-1799; operator ruling A)"
 replace_refs_delete
 
+# ---------------------------------------------------------------------------
+# 45. One-use MCP egress approvals the operator ruled on (T-5394 gate; first use T-1415, operator ruling B 2026-12-24)
+# `fw egress approve` is the operator's act and refuses an agent shell. Each row allows ONE call of the tool whose
+# input contains the target text. Row: <tool>|<target>|<reason, which names the ruling>. Idempotent: an approval for
+# the same tool and target that is still open, or already used under the same reason, is a skip (a re-run never
+# re-opens a spent approval). Verified on disk: `fw egress list` must show the approval open, else FAILED.
+# Under an agent shell (CLAUDECODE=1 / AI_AGENT) -> FAILED. Seams (fixtures only): RUNME_EGRESS_FW, RUNME_EGRESS_ROWS.
+# ---------------------------------------------------------------------------
+seam EGRESS_FW RUNME_EGRESS_FW "$PROJECT_ROOT/.agentic-framework/bin/fw"
+EGRESS_ROWS_REAL='mcp__termlink__termlink_remote_call|192.168.10.121:9100|T-1415 AC1 (operator B 2026-12-24): read-only hub.capabilities on ring20-dashboard .121
+mcp__termlink__termlink_remote_call|192.168.10.122:9100|T-1415 AC1 (operator B 2026-12-24): read-only hub.capabilities on ring20-management .122'
+
+egress_line() {  # <tool> <target> <status regex> [reason]: 0 when `fw egress list` has such a row
+    "$EGRESS_FW" egress list 2>/dev/null | grep -F -- "$1" | grep -F -- "target=$2 " \
+        | grep -E -- "^[^ ]+  ($3) " | { if [ -n "${4:-}" ]; then grep -F -- "$4"; else cat; fi; } | grep -q .
+}
+
+egress_approve_rows() {
+    local row tool target reason
+    while IFS= read -r row; do
+        [ -n "$row" ] || continue
+        tool="${row%%|*}"; row="${row#*|}"; target="${row%%|*}"; reason="${row#*|}"
+        if egress_line "$tool" "$target" "open"; then
+            say "  skip    $tool for $target: an open approval is already recorded"; SKIPPED=$((SKIPPED+1)); continue
+        fi
+        if egress_line "$tool" "$target" "used" "$reason"; then
+            say "  skip    $tool for $target: approved and already used ($reason)"; SKIPPED=$((SKIPPED+1)); continue
+        fi
+        if [ "$DRY_RUN" = "1" ]; then
+            say "  [DRY]   would approve ONE use of $tool for $target ($reason)"; DONE=$((DONE+1)); continue
+        fi
+        if [ "${CLAUDECODE:-}" = "1" ] || [ -n "${AI_AGENT:-}" ]; then
+            say "  FAILED  $tool for $target: an egress approval is your act and this shell is an agent's; run $PROJECT_ROOT/runme.sh from your own terminal"
+            FAILED=$((FAILED+1)); continue
+        fi
+        if ! "$EGRESS_FW" egress approve "$tool" --target "$target" --reason "$reason" > /tmp/.runme-egress-out 2>&1; then
+            say "  FAILED  $tool for $target: approve refused: $(tail -1 /tmp/.runme-egress-out)"; FAILED=$((FAILED+1)); continue
+        fi
+        if egress_line "$tool" "$target" "open"; then
+            say "  OK      ONE use of $tool approved for $target ($reason)"; DONE=$((DONE+1))
+        else
+            say "  FAILED  $tool for $target: approve exited 0 but fw egress list shows no open approval"; FAILED=$((FAILED+1))
+        fi
+    done <<< "${RUNME_EGRESS_ROWS-$EGRESS_ROWS_REAL}"
+}
+
+head2 "45. One-use MCP egress approvals you ruled on (T-5394; T-1415 ruling B)"
+egress_approve_rows
+
 
 head2 "Verification"
 if [ "$DRY_RUN" = "1" ]; then

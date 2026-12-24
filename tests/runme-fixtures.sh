@@ -464,6 +464,23 @@ rr_seed() {  # rr_seed <n>: exactly n refs/replace refs
     done
 }
 export RUNME_REPLACE_REPO="$RR"
+# T-4074 action 45: a fake `fw egress list|approve` over a state file in the real list format; no rows by default.
+EG="$TMP/egress"; mkdir -p "$EG"; : > "$EG/state"
+cat > "$EG/fw" <<EOS
+#!/usr/bin/env bash
+case "\$1 \$2" in
+  "egress list") [ -s "$EG/state" ] && cat "$EG/state" || echo "no MCP egress approvals recorded"; exit 0 ;;
+  "egress approve")
+    [ "\${FAKE_EG_MODE:-}" = refuse ] && { echo "REFUSED: operator only"; exit 2; }
+    [ "\${FAKE_EG_MODE:-}" = noop ] && exit 0
+    tool="\$3"; shift 3; tgt=""; rsn=""
+    while [ \$# -gt 0 ]; do case "\$1" in --target) tgt="\$2"; shift 2 ;; --reason) rsn="\$2"; shift 2 ;; *) shift ;; esac; done
+    printf 'E-%s  %-8s  %s  target=%s  expires=2099-01-01T00:00:00Z  %s\n' "\$(wc -l < "$EG/state")" open "\$tool" "\$tgt" "\$rsn" >> "$EG/state"; exit 0 ;;
+esac
+exit 9
+EOS
+chmod +x "$EG/fw"
+export RUNME_EGRESS_FW="$EG/fw" RUNME_EGRESS_ROWS=""
 # The cases below are written for the T-2258 row; pin it so a newly ruled real row cannot change them (T-4074).
 RUNME_RESTATE_ROWS="$(grep -m1 "^RESTATE_ROWS='V-20261117-f742f766|" "$RUNME" | sed -E "s/^RESTATE_ROWS='//")"
 export RUNME_RESTATE_ROWS
@@ -4340,6 +4357,37 @@ if [ "$rc" = 1 ] && echo "$out" | grep_all "FAILED  T-9798: bypass '--force' is 
     ok "2: a bypass off the allow-list is FAILED and nothing is run"
 else bad "2 allow-list" "rc=$rc: $out / $(cat "$FWC")"; fi
 rm -f "$TMP/tasks/active/T-9798-fixture.md"
+
+# ---------------------------------------------------------------------------
+# T-4074 action 45 — one-use MCP egress approvals the operator ruled on.
+# ---------------------------------------------------------------------------
+s45() { echo "$1" | sed -n '/^.*45\. One-use MCP egress approvals/,/^.*Verification/p'; }
+EGROW="mcp__fake_tool|10.0.0.1:9100|fixture ruling X"
+: > "$EG/state"; out=$(RUNME_EGRESS_ROWS="$EGROW" run --dry-run); x=$(s45 "$out")
+if echo "$x" | grep_all '\[DRY\]   would approve ONE use of mcp__fake_tool for 10.0.0.1:9100' && [ ! -s "$EG/state" ]; then
+    ok "45: --dry-run names the approval and records nothing"
+else bad "45 dry-run" "$x"; fi
+: > "$EG/state"; out=$(CLAUDECODE=1 RUNME_EGRESS_ROWS="$EGROW" run); rc=$?; x=$(s45 "$out")
+if [ "$rc" = 1 ] && echo "$x" | grep_all "FAILED  mcp__fake_tool for 10.0.0.1:9100: an egress approval is your act" && [ ! -s "$EG/state" ]; then
+    ok "45: under an agent shell => FAILED, nothing approved"
+else bad "45 agent shell" "rc=$rc: $x"; fi
+: > "$EG/state"; out=$(CLAUDECODE= AI_AGENT= FAKE_EG_MODE=noop RUNME_EGRESS_ROWS="$EGROW" run); rc=$?; x=$(s45 "$out")
+if [ "$rc" = 1 ] && echo "$x" | grep_all 'FAILED  mcp__fake_tool for 10.0.0.1:9100: approve exited 0 but fw egress list shows no open approval'; then
+    ok "45: approve exits 0 but nothing recorded => FAILED (verified from the list)"
+else bad "45 noop" "rc=$rc: $x"; fi
+: > "$EG/state"; out=$(CLAUDECODE= AI_AGENT= RUNME_EGRESS_ROWS="$EGROW" run); x=$(s45 "$out")
+if echo "$x" | grep_all 'OK      ONE use of mcp__fake_tool approved for 10.0.0.1:9100' && grep -q -- 'open      mcp__fake_tool  target=10.0.0.1:9100 ' "$EG/state"; then
+    ok "45: approves ONE use bound to the target and verifies it open"
+else bad "45 approve" "$x / $(cat "$EG/state")"; fi
+out=$(CLAUDECODE= AI_AGENT= RUNME_EGRESS_ROWS="$EGROW" run); x=$(s45 "$out")
+if echo "$x" | grep_all 'skip    mcp__fake_tool for 10.0.0.1:9100: an open approval is already recorded' && [ "$(wc -l < "$EG/state")" = 1 ]; then
+    ok "45: an open approval is a skip (no second approval)"
+else bad "45 idempotent open" "$x"; fi
+sed -i 's/  open      /  used      /' "$EG/state"; out=$(CLAUDECODE= AI_AGENT= RUNME_EGRESS_ROWS="$EGROW" run); x=$(s45 "$out")
+if echo "$x" | grep_all 'skip    mcp__fake_tool for 10.0.0.1:9100: approved and already used' && [ "$(wc -l < "$EG/state")" = 1 ]; then
+    ok "45: a spent approval under the same ruling is a skip (never re-opened)"
+else bad "45 idempotent used" "$x / $(cat "$EG/state")"; fi
+: > "$EG/state"
 
 # ---------------------------------------------------------------------------
 # T-3703 action 33 — revoke the agent keys the operator ruled on.

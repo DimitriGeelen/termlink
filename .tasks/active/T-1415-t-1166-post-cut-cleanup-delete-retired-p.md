@@ -14,7 +14,7 @@ tags: []
 components: []
 related_tasks: [T-1166, T-1411, T-1413, T-2995]
 created: 2026-04-30T07:07:28Z
-last_update: 2026-12-24T19:09:23Z
+last_update: 2026-12-24T20:13:22Z
 date_finished:
 bvp_scores_proposed:
   - ts: '2026-08-20T15:20:35Z'
@@ -186,6 +186,7 @@ delete any remaining references.
   **Expected:** All production hubs report retired methods absent from capabilities; no rejection log lines in 7-day window
   **If not:** Bake window incomplete — defer this task; investigate the caller that's still hitting the gate
   **Reviewer escalation (V-20261224-956405b1, reviewer-judge-t-1415-r5-codex-3ee56177a36a:codex, rung rung-5-panel:codex):** Have an authorized human obtain read-only hub.capabilities and hub.legacy_usage output from .107, .121, and .122, showing retired methods absent, legacy_primitives false, and total_legacy 0 over retained audit logs; production outcomes were not observed in this review.
+  **Reviewer escalation (V-20261224-e34f0103, reviewer-judge-t-1415-r5-codex-d8d13b020b83:codex, rung rung-5-panel:codex):** A human with authorized access must obtain read-only hub.capabilities and hub.legacy_usage outputs from .107, .121, and .122, showing the retired methods absent, legacy_primitives false, and total_legacy 0 over each retained audit log.
 
 - [ ] [REVIEW] Confirm bake metric is clean: termlink fleet doctor --legacy-usage --json reports total_legacy 0 for each production hub (.107, .121, .122) over the audit log that hub retains
   **Restated:** 2026-12-24, accepting V-20261224-5cb856bb; was: [REVIEW] Confirm bake metric is clean
@@ -195,6 +196,7 @@ delete any remaining references.
   **Expected:** All hubs report 0 attributable legacy calls
   **If not:** A caller is still hitting legacy methods (will get -32601 rejections); investigate before deleting code
   **Reviewer escalation (V-20261224-44391f2b, reviewer-judge-t-1415-r5-codex-3ee56177a36a:codex, rung rung-5-panel:codex):** Have an authorized human run termlink fleet doctor --legacy-usage --json and provide verbatim output covering .107, .121, and .122 with total_legacy 0 and the audit coverage reported by each hub.
+  **Reviewer escalation (V-20261224-e2e983a9, reviewer-judge-t-1415-r5-codex-d8d13b020b83:codex, rung rung-5-panel:codex):** A human with authorized access must run termlink fleet doctor --legacy-usage --json read-only and supply output identifying .107, .121, and .122 with total_legacy 0 over their retained audit logs.
 
 ## Verification
 
@@ -287,6 +289,12 @@ lists them.
 - **Operator, verbatim:** "A"
 - **Chose:** accept V-20261224-0c24a35b (AC 1) and V-20261224-5cb856bb (AC 2), applied by runme action 32.
 - **Why:** the 7-day bake guarded the deletion, which landed 2026-05-31. The audit log rotates at 100 MB and the .107 journal keeps about 4.5 days, so a 7-day figure cannot be measured. The independent reviewer found hub.capabilities clean and total_legacy 0 on .107, .121 and .122.
+
+### 2026-12-24 — both reviewers escalated; read hub.capabilities live first (operator)
+- **Context:** on the restated criteria the rung-5 pair split. Claude judged AC 2 green; codex escalated both because the figures were agent-produced and `hub.capabilities` had not been read on .121 and .122, and the only route there is the egress-gated MCP call `termlink_remote_call` (T-5394). Source evidence offered: build 529324fa3 has no retired handler and hard-codes `"legacy_primitives": false` (router.rs:1494).
+- **Asked:** A tick both on the evidence shown; B approve two one-use egress calls (`hub.capabilities` on .121 and .122) for a live read first; C leave open. Agent recommended A.
+- **Operator, verbatim:** "B"
+- **Chose:** B. Runme action 45 records the two one-use approvals (target `192.168.10.121:9100` and `192.168.10.122:9100`); the agent then makes the two read-only calls, records the replies verbatim and re-runs the reviewers.
 
 <!-- Record decisions ONLY when choosing between alternatives.
      Skip for tasks with no meaningful choices.
