@@ -5810,8 +5810,11 @@ replace_refs_delete
 # Under an agent shell (CLAUDECODE=1 / AI_AGENT) -> FAILED. Seams (fixtures only): RUNME_EGRESS_FW, RUNME_EGRESS_ROWS.
 # ---------------------------------------------------------------------------
 seam EGRESS_FW RUNME_EGRESS_FW "$PROJECT_ROOT/.agentic-framework/bin/fw"
-EGRESS_ROWS_REAL='mcp__termlink__termlink_remote_call|192.168.10.121:9100|T-1415 AC1 (operator B 2026-12-24): read-only hub.capabilities on ring20-dashboard .121
-mcp__termlink__termlink_remote_call|192.168.10.122:9100|T-1415 AC1 (operator B 2026-12-24): read-only hub.capabilities on ring20-management .122'
+# Round 1 (run 20261224T203002Z): both approvals were spent on calls the hubs refused, because the agent passed
+# scope 'observe' and hub.capabilities requires 'execute' (-32010); nothing was read. Round 2 rows below, distinct
+# reasons so the used round-1 approvals do not make them skip.
+EGRESS_ROWS_REAL='mcp__termlink__termlink_remote_call|192.168.10.121:9100|T-1415 AC1 round 2 (operator B 2026-12-24): hub.capabilities at execute scope on ring20-dashboard .121
+mcp__termlink__termlink_remote_call|192.168.10.122:9100|T-1415 AC1 round 2 (operator B 2026-12-24): hub.capabilities at execute scope on ring20-management .122'
 
 egress_line() {  # <tool> <target> <status regex> [reason]: 0 when `fw egress list` has such a row
     "$EGRESS_FW" egress list 2>/dev/null | grep -F -- "$1" | grep -F -- "target=$2 " \
