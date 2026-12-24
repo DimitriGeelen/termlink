@@ -233,7 +233,7 @@ task rather than being absorbed here.
 
 **Recommendation:** NO-GO on building a new transport — with one follow-up filed.
 
-**Update 2026-12-24 (T-4074, decision 5; operator "a"): superseded by arc-011.** The NO-GO still holds, but one reason below is out of date. `SendMessage` is banned for agent-to-agent mail since 2026-11-17 (operator, T-5225). Reach into a running session is now TermLink's own arc-011 delivery: the sidecar hands a message into the receiving session's conversation, live-proven 2026-11-12 (T-3711, `scripts/session-message-selftest.sh prove`). So this inception builds nothing because arc-011 is the transport, decided separately, not because `SendMessage` works. The enrolment follow-up T-2879 is one of the GO rulings in T-4091.
+**Update 2026-12-24 (T-4074, decision 5; operator "a"): superseded by arc-011.** The NO-GO still holds, but one reason below is out of date. `SendMessage` is banned for agent-to-agent mail since 2026-11-17 (operator, T-5225). Reach into a running session is now TermLink's own arc-011 delivery: the sidecar hands a message into the receiving session's conversation, live-proven 2026-11-12 (T-3711, `scripts/session-message-selftest.sh prove`). So this inception builds nothing because arc-011 is the transport, decided separately, not because `SendMessage` works.
 
 **Rationale:**
 
