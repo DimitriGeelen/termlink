@@ -7,16 +7,16 @@ description: >
   and produce a go/no-go. Evidence: docs/reports/VALUE-REVIEW-repo-2026-09-19-consolidated.md
   C-22.
 
-status: started-work
+status: work-completed
 workflow_type: inception
 owner: human
-horizon: now
+horizon: null
 tags: [value-review, arc:arc-009]
 components: []
 related_tasks: []
 created: 2026-09-19T22:08:13Z
-last_update: '2026-09-22T14:57:32Z'
-date_finished:
+last_update: 2026-12-24T14:35:45Z
+date_finished: 2026-12-24T14:35:45Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── Inception scoring exception (T-2186 Slice 2 / T-2188). See 050-Inceptions.md §Scoring Exception. ──
@@ -174,15 +174,15 @@ extend; producing a dependency-ordered recommendation.
 
 ### Agent
 <!-- @auto-tick-on-decide -->
-- [ ] Problem statement validated
+- [x] Problem statement validated
 <!-- @auto-tick-on-decide -->
-- [ ] Assumptions tested
+- [x] Assumptions tested
 <!-- @auto-tick-on-decide -->
-- [ ] Recommendation written with rationale
+- [x] Recommendation written with rationale
 
 ### Human
 <!-- @auto-tick-on-decide -->
-- [ ] [REVIEW] Review exploration findings and approve go/no-go decision
+- [x] [REVIEW] Review exploration findings and approve go/no-go decision
   **Steps:**
   1. Run: `fw task review T-XXX` (opens Watchtower with recommendation, assumptions, research artifacts)
   2. Review the Agent Recommendation section and go/no-go criteria evaluation
@@ -260,7 +260,29 @@ gap it names is real; the number it cites, and the conclusion drawn from it, are
 
 ## Decision
 
-<!-- Filled at completion via: fw inception decide T-XXX go|no-go --rationale "..." -->
+**Decision**: NO-GO
+
+**Rationale**: The gap is real — `framework:pickup` has no reader, and the G-063
+cost is on record (P-043 stranded 73 days, a bug re-discovered and re-fixed while
+its report sat unread). But three measurements say a consumer is the wrong next
+move:
+
+1. **A consumer already exists**, wired to the file inbox and draining every 60s.
+   The hub topic is simply not one of its sources.
+2. **The genuine inbound backlog is ONE filing**, not eleven. Of 6 filings past the
+   ack point, 5 are ours (4 confirmed against our own commit messages); only
+   `off=131` is a peer's. The canary's firing set is **67% self-echo**, because
+   `metadata.from_project` is not sender-settable (T-3025) so our own filings arrive
+   unattributed and fall through the unknown-attribution arm.
+3. **The existing auto-filer already duplicates** — 9 groups, 11 extra task files
+   across 70 `Pickup:` tasks (16%), at exactly the 60-second drain interval — into a
+   queue holding **150 tasks awaiting human review** and 143 active `owner: human`.
+
+So this is a signal-to-noise problem, not a throughput problem, and the proposed
+remedy would point a second automated filer — a filer with a live duplication
+defect — at the one queue that is already saturated.
+
+**Date**: 2026-12-24T14:35:44Z
 
 ## Updates
 
@@ -272,3 +294,63 @@ gap it names is real; the number it cites, and the conclusion drawn from it, are
 
 ### 2026-09-20T20:15:14Z — status-update [task-update-agent]
 - **Change:** status: captured → started-work
+
+### 2026-12-24T14:35:44Z — inception-decision [inception-workflow]
+- **Action:** Recorded inception decision
+- **Decision:** NO-GO
+- **Rationale:** The gap is real — `framework:pickup` has no reader, and the G-063
+cost is on record (P-043 stranded 73 days, a bug re-discovered and re-fixed while
+its report sat unread). But three measurements say a consumer is the wrong next
+move:
+
+1. **A consumer already exists**, wired to the file inbox and draining every 60s.
+   The hub topic is simply not one of its sources.
+2. **The genuine inbound backlog is ONE filing**, not eleven. Of 6 filings past the
+   ack point, 5 are ours (4 confirmed against our own commit messages); only
+   `off=131` is a peer's. The canary's firing set is **67% self-echo**, because
+   `metadata.from_project` is not sender-settable (T-3025) so our own filings arrive
+   unattributed and fall through the unknown-attribution arm.
+3. **The existing auto-filer already duplicates** — 9 groups, 11 extra task files
+   across 70 `Pickup:` tasks (16%), at exactly the 60-second drain interval — into a
+   queue holding **150 tasks awaiting human review** and 143 active `owner: human`.
+
+So this is a signal-to-noise problem, not a throughput problem, and the proposed
+remedy would point a second automated filer — a filer with a live duplication
+defect — at the one queue that is already saturated.
+
+### 2026-12-24T14:35:45Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+- **Reason:** Inception decision: NO-GO
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-2c29632d
+- **Timestamp:** 2026-12-24T14:35:47Z
+- **Catalogue:** v1.3-seed
+- **Overall:** CONCERN
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** 4
+
+**Verification-level findings:**
+
+  1. **disposition-incomplete** (partial, heuristic) @ ## Open Questions: IW-1
+     - evidence: `IW-1 disposition='answered' but rationale has no evidence citation (T-NNNN, file:line, docs/reports/, G-/L-/D-id, dialogue-log, or commit hash)`
+  2. **disposition-incomplete** (partial, heuristic) @ ## Open Questions: IW-2
+     - evidence: `IW-2 disposition='answered' but rationale has no evidence citation (T-NNNN, file:line, docs/reports/, G-/L-/D-id, dialogue-log, or commit hash)`
+  3. **disposition-incomplete** (partial, heuristic) @ ## Open Questions: IW-3
+     - evidence: `IW-3 disposition='answered' but rationale has no evidence citation (T-NNNN, file:line, docs/reports/, G-/L-/D-id, dialogue-log, or commit hash)`
+  4. **disposition-incomplete** (partial, heuristic) @ ## Open Questions: IW-4
+     - evidence: `IW-4 disposition='answered' but rationale has no evidence citation (T-NNNN, file:line, docs/reports/, G-/L-/D-id, dialogue-log, or commit hash)`
+
+## Recommendation Verdict (v1.0)
+
+- **Scan ID:** RC-c9baa1d5
+- **Timestamp:** 2026-12-24T14:35:47Z
+- **Overall:** CONTRADICTED
+- **Claims:** 2
+
+| Claim | Type | Status |
+|-------|------|--------|
+| `metadata.from_project` | module | ✗ fail — symbol not found in lib/ agents/ bin/ |
+| `T-3025` | task | ✓ pass |
