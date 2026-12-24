@@ -14,7 +14,7 @@ tags: []
 components: []
 related_tasks: [T-1166, T-1411, T-1413, T-2995]
 created: 2026-04-30T07:07:28Z
-last_update: 2026-12-24T18:43:48Z
+last_update: 2026-12-24T19:03:30Z
 date_finished:
 bvp_scores_proposed:
   - ts: '2026-08-20T15:20:35Z'
@@ -177,7 +177,8 @@ delete any remaining references.
 > first criterion. That needs host access this session does not have, and zero
 > attributable calls in 60d is adjacent evidence for it, not the same check.
 
-- [ ] [REVIEW] Verify production hubs have been running flag-off for ≥7 days
+- [ ] [REVIEW] Verify production hubs (.107, .121, .122) run without the retired methods: hub.capabilities on each hub lists no event.broadcast or inbox.status/list/clear and reports legacy_primitives false, and hub.legacy_usage on each hub reports total_legacy 0 over the audit log it retains
+  **Restated:** 2026-12-24, accepting V-20261224-0c24a35b; was: [REVIEW] Verify production hubs have been running flag-off for ≥7 days
   **Steps:**
   1. SSH to each production hub (.107, .121/.143, .122)
   2. Check that the running binary was built with the cut applied: `termlink hub status` should show no `event.broadcast`/`inbox.*` in capabilities `methods`
@@ -185,7 +186,8 @@ delete any remaining references.
   **Expected:** All production hubs report retired methods absent from capabilities; no rejection log lines in 7-day window
   **If not:** Bake window incomplete — defer this task; investigate the caller that's still hitting the gate
 
-- [ ] [REVIEW] Confirm bake metric is clean
+- [ ] [REVIEW] Confirm bake metric is clean: termlink fleet doctor --legacy-usage --json reports total_legacy 0 for each production hub (.107, .121, .122) over the audit log that hub retains
+  **Restated:** 2026-12-24, accepting V-20261224-5cb856bb; was: [REVIEW] Confirm bake metric is clean
   **Steps:**
   1. Run `fw metrics api-usage --last-Nd 7 --json` on each production hub
   2. Verify `legacy_attributable == 0` in the JSON output
