@@ -1,0 +1,159 @@
+$ python3 scripts/independent-review.py --dry-run --task T-1489
+# fw independent-review v0.1
+# DRY-RUN mode | task-filter=T-1489 class-filter=* since=* tick=False
+
+~ T-1489   [REVIEW-CLI             ] PASS-LOOSE    Verify the truncation footer reads naturally
+
+# Summary  (processed=1, skipped-resume=0)
+
+  PASS-LOOSE    1
+
+
+$ python3 scripts/independent-review.py --dry-run --task T-1533
+# fw independent-review v0.1
+# DRY-RUN mode | task-filter=T-1533 class-filter=* since=* tick=False
+
+~ T-1533   [REVIEW-CLI             ] PASS-LOOSE    Verify the verb reads naturally
+
+# Summary  (processed=1, skipped-resume=0)
+
+  PASS-LOOSE    1
+
+
+$ python3 scripts/independent-review.py --dry-run --task T-1534
+# fw independent-review v0.1
+# DRY-RUN mode | task-filter=T-1534 class-filter=* since=* tick=False
+
+~ T-1534   [REVIEW-CLI             ] PASS-LOOSE    Verify the verb reads naturally
+
+# Summary  (processed=1, skipped-resume=0)
+
+  PASS-LOOSE    1
+
+
+$ python3 scripts/independent-review.py --dry-run --task T-2210
+# fw independent-review v0.1
+# DRY-RUN mode | task-filter=T-2210 class-filter=* since=* tick=False
+
+~ T-2210   [REVIEW-CLI             ] PASS-LOOSE    The captured evidence is sufficient to batch-confirm the rub
+
+# Summary  (processed=1, skipped-resume=0)
+
+  PASS-LOOSE    1
+
+
+$ python3 scripts/independent-review.py --dry-run --task T-1885
+# fw independent-review v0.1
+# DRY-RUN mode | task-filter=T-1885 class-filter=* since=* tick=False
+
+~ T-1885   [REVIEW-CLI             ] PASS-LOOSE    Run `fw independent-review --dry-run` and verify the per-tas
+
+# Summary  (processed=1, skipped-resume=0)
+
+  PASS-LOOSE    1
+
+
+$ python3 scripts/independent-review.py --dry-run --class OTHER
+# fw independent-review v0.1
+# DRY-RUN mode | task-filter=* class-filter=OTHER since=* tick=False
+
+· T-1426   [OTHER                  ] SURFACE       Verify the warning is informative without being noisy
+· T-1432   [OTHER                  ] SURFACE       Verify the cut-readiness signal is actionable
+· T-1695   [OTHER                  ] SURFACE       Releases published on GitHub for v0.10.0, v0.11.0, v0.11.1 (
+· T-1795   [OTHER                  ] SURFACE       Live confirm the fix on a populated hub
+· T-2014   [OTHER                  ] SURFACE       Framework-agent prompt is operator-ready: complete enough th
+· T-2015   [OTHER                  ] SURFACE       Framework-agent prompt at `docs/reports/T-2015-fw-upgrade-cl
+· T-2016   [OTHER                  ] SURFACE       Framework-agent prompt at `docs/reports/T-2016-fw-upgrade-re
+· T-2211   [OTHER                  ] SURFACE       The demo is a convincing operator-facing proof of the headli
+· T-2389   [OTHER                  ] SURFACE       Decide when to re-home .107 agents under the T-2388 launcher
+· T-2402   [OTHER                  ] SURFACE       Review exploration findings and approve go/no-go decision
+· T-2409   [OTHER                  ] SURFACE       Decide who completes the ring20 host-side work (the residual
+· T-2550   [OTHER                  ] SURFACE       Decide the fix direction for spawn's default success semanti
+· T-2566   [OTHER                  ] SURFACE       Decision recorded on Q1 (queue / drop / coalesce presence on
+· T-2567   [OTHER                  ] SURFACE       Decide: should `execute_capped` force `exit_code = -1` (or a
+· T-2576   [OTHER                  ] SURFACE       Decide the contract shape: an at-risk signal on `LeasedClaim
+· T-2577   [OTHER                  ] SURFACE       Decide the remedy among (a) sweep-side guard below min live 
+· T-2819   [OTHER                  ] SURFACE       The vendored framework subset that the stale ignore rule hid
+· T-2839   [OTHER                  ] SURFACE       The "every configured hub" ruling is implemented the way you
+· T-2839   [OTHER                  ] SURFACE       Restoring a deleted vendored guard was the right call under 
+· T-2861   [OTHER                  ] SURFACE       The next termlink session is launched under `claude-fw`, so 
+· T-2862   [OTHER                  ] SURFACE       Review exploration findings and approve go/no-go decision
+· T-2864   [OTHER                  ] SURFACE       Review exploration findings and approve go/no-go decision
+· T-2872   [OTHER                  ] SURFACE       Choose how `agent inbox` should stop counting its own receip
+· T-2898   [OTHER                  ] SURFACE       Review exploration findings and approve go/no-go decision
+· T-2907   [OTHER                  ] SURFACE       Review exploration findings and approve go/no-go decision
+· T-2908   [OTHER                  ] SURFACE       Review exploration findings and approve go/no-go decision
+· T-2909   [OTHER                  ] SURFACE       Review exploration findings and approve go/no-go decision
+· T-2918   [OTHER                  ] SURFACE       Review exploration findings and approve go/no-go decision
+· T-2920   [OTHER                  ] SURFACE       Review exploration findings and approve go/no-go decision
+· T-2925   [OTHER                  ] SURFACE       Review exploration findings and approve go/no-go decision
+· T-2930   [OTHER                  ] SURFACE       Review exploration findings and approve go/no-go decision
+· T-2931   [OTHER                  ] SURFACE       Review exploration findings and approve go/no-go decision
+· T-2932   [OTHER                  ] SURFACE       Review exploration findings and approve go/no-go decision
+· T-2934   [OTHER                  ] SURFACE       Review exploration findings and approve go/no-go decision
+· T-2936   [OTHER                  ] SURFACE       Review exploration findings and approve go/no-go decision
+· T-2937   [OTHER                  ] SURFACE       Review exploration findings and approve go/no-go decision
+· T-2940   [OTHER                  ] SURFACE       Review queue triaged to a readable size
+· T-2944   [OTHER                  ] SURFACE       Review exploration findings and approve go/no-go decision
+· T-2945   [OTHER                  ] SURFACE       Review exploration findings and approve go/no-go decision
+· T-2992   [OTHER                  ] SURFACE       Review exploration findings and approve go/no-go decision
+· T-3189   [OTHER                  ] SURFACE       The repopulated cost axis produces a sane ranking
+· T-3321   [OTHER                  ] SURFACE       Review exploration findings and approve go/no-go decision
+· T-3330   [OTHER                  ] SURFACE       Review exploration findings and approve go/no-go decision
+· T-3335   [OTHER                  ] SURFACE       Review exploration findings and approve go/no-go decision
+· T-3350   [OTHER                  ] SURFACE       Rule GP-11 (how the operator is a party to agent conversatio
+· T-3371   [OTHER                  ] SURFACE       The objectives say what termlink is for, in words you would 
+· T-3385   [OTHER                  ] SURFACE       Review exploration findings and approve go/no-go decision
+· T-3423   [OTHER                  ] SURFACE       Review exploration findings and approve go/no-go decision
+· T-3439   [OTHER                  ] SURFACE       Review exploration findings and approve go/no-go decision
+· T-3455   [OTHER                  ] SURFACE       Review exploration findings and approve go/no-go decision
+· T-3476   [OTHER                  ] SURFACE       Review exploration findings and approve go/no-go decision
+· T-3477   [OTHER                  ] SURFACE       Review exploration findings and approve go/no-go decision
+· T-3534   [OTHER                  ] SURFACE       Review exploration findings and approve go/no-go decision
+· T-3548   [OTHER                  ] SURFACE       Review exploration findings and approve go/no-go decision
+· T-3553   [OTHER                  ] SURFACE       Review exploration findings and approve go/no-go decision
+· T-3596   [OTHER                  ] SURFACE       Review exploration findings and approve go/no-go decision
+· T-3654   [OTHER                  ] SURFACE       Review exploration findings and approve go/no-go decision
+· T-3745   [OTHER                  ] SURFACE       Review exploration findings and approve go/no-go decision
+· T-3746   [OTHER                  ] SURFACE       Review exploration findings and approve go/no-go decision
+· T-3747   [OTHER                  ] SURFACE       Review exploration findings and approve go/no-go decision
+· T-3748   [OTHER                  ] SURFACE       Review exploration findings and approve go/no-go decision
+
+# Summary  (processed=61, skipped-resume=0)
+
+  SURFACE       61
+
+
+$ python3 scripts/independent-review.py --dry-run --class OPERATOR-ACTION
+# fw independent-review v0.1
+# DRY-RUN mode | task-filter=* class-filter=OPERATOR-ACTION since=* tick=False
+
+· T-1457   [OPERATOR-ACTION        ] SURFACE       Decide whether .141 needs a peer Claude attached at all, or 
+· T-1695   [OPERATOR-ACTION        ] SURFACE       Re-enable OneDev auto-mirror (optional but recommended)
+· T-1695   [OPERATOR-ACTION        ] SURFACE       Revoke the diagnostic PAT pasted in this session (ends `…7eh
+· T-2297   [OPERATOR-ACTION        ] SURFACE       Live end-to-end after installing the rebuilt hub binary
+· T-2570   [OPERATOR-ACTION        ] SURFACE       Decide whether non-goal #4 warrants any structural guard at 
+· T-2576   [OPERATOR-ACTION        ] SURFACE       Decide whether the renew loop should also proactively surfac
+· T-2709   [OPERATOR-ACTION        ] SURFACE       Confirm the recency window is the right semantic
+· T-2710   [OPERATOR-ACTION        ] SURFACE       Decide whether the remaining 7 canaries get fixture suites n
+· T-2711   [OPERATOR-ACTION        ] SURFACE       Decide whether U-001 is filed to the shared `framework:picku
+· T-2723   [OPERATOR-ACTION        ] SURFACE       Decide whether U-008 is filed to the shared `framework:picku
+· T-2815   [OPERATOR-ACTION        ] SURFACE       Decide whether to remove the stray `/etc/cron.d/agentic-audi
+
+# Summary  (processed=11, skipped-resume=0)
+
+  SURFACE       11
+
+
+$ python3 scripts/independent-review.py --dry-run --class TIME-GATED
+# fw independent-review v0.1
+# DRY-RUN mode | task-filter=* class-filter=TIME-GATED since=* tick=False
+
+· T-1415   [TIME-GATED             ] SURFACE       Verify production hubs (.107, .121, .122) run without the re
+· T-1633   [TIME-GATED             ] SURFACE       On next .122 deploy (post-bake), the warning is visible in h
+
+# Summary  (processed=2, skipped-resume=0)
+
+  SURFACE       2
+
+
