@@ -1,0 +1,143 @@
+# ============================================================================
+# EPISODIC MEMORY - T-2837: Cross-checkout operator actions blocking the t2687 merge
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-25T15:35:19Z
+# ============================================================================
+
+task_id: T-2837
+task_name: "Cross-checkout operator actions blocking the t2687 merge"
+workflow_type: build
+enrichment_status: complete  # AC checked + decisions recorded
+
+# Timeline
+created: 2026-08-23T21:51:44Z
+completed: 2026-12-25T15:34:46Z
+duration_days: 124
+updates_count: 4
+first_commit: 2026-08-23T23:54:17+02:00
+last_commit: 2026-12-25T16:31:09+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  carry the two cross-checkout operator actions as Human ACs so /approvals surfaces them. add P-043 disposal as the third operator AC — all 3 remaining guard FAILs now on /approvals. cite both filings in the vendor-divergence register. commit loose episodics for T-2714/T-2721 so the worktree can be deleted safely. commit trailing session state so the worktree removes cleanly. measure the blocking — 2 fired guards (corpus_*.py dangling, P-043 stranded 78d) are holding 7 task closures; correct AC#1 premise, filed upstream at pickup offset 40. author Recommendation for both operator decisions — unblocks /review handoff emission (gate needs a **Recommendation:** line above any ### subheading). AC#1 evidence — corpus_*.py are vendored and now committed (0bd97f38a); earlier 'never vendored' premise corrected (gitignore allowlist, not absence). the recorded ghosts had already moved — two of three blockers are stale. AC#3 measured — disposing of P-043 unblocks exactly seven finished tasks. reviewer verdict. restatement V-20261225-5f5bcf71 accepted by the operator (runme 32, run 20261225T152627Z)
+
+# Key outcomes
+outcomes:
+  - 'The task states, for each action, why it cannot be done from this worktree rather than merely that it was not done'
+  - 'Each Human AC carries a single-line copy-pasteable command prefixed with `cd <path> &&` per T-609'
+  - 'The task is `owner: human` so it lands in `/approvals` section D (unchecked Human ACs) rather than an agent queue'
+  - '[REVIEWER] The three `corpus_*.py` files are recovered into the vendored framework and committed from `/opt/termlink`  <!-- verified 2026-12-25 by the agent: corpus_spec/lint/explain.py are tracked (git ls-files); bash scripts/check-framework-tracking-drift.sh rc 0. Ticked by the agent because the static scan''s CONCERN (a heuristic on the Human criterion) withheld its auto-tick. -->'
+  - '[REVIEWER] T-2690/91/92 are renumbered on the two sibling branches before any merge  <!-- verified 2026-12-25 by the agent: bash scripts/check-task-id-collisions.sh rc 0, "no colliding IDs, no duplicate files (7 branch(es) scanned against main)"; the sibling worktree no longer exists. -->'
+  - '[REVIEW] P-043 (the T-2018 envelope) is disposed of deliberately — acted on or dropped, not left stranded: it is absent from `.context/pickup/auto-deferred/`, a disposition record in `.context/pickup/processed/` says what was done with it, and `cd /opt/termlink && bash scripts/check-pickup-deferred-freshness.sh` exits 0'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  # No challenges detected in commit messages
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  - decision: '2026-12-25 — Accept the reviewer''s restatement of the P-043 criterion (operator ruling)'
+    chose: 'option A, the operator''s word: "A". Accept restatement V-20261225-5f5bcf71 (reviewer amber: the disposal is done, only the criterion''s Step 1 path and its August "3 firing to 2" count are out of date), through runme action 32, then re-judge. Not taken: B reject and leave open; C close now with the bypasses.'
+    rationale: 'P-043 (the T-2018 envelope) was acted on 2026-08-27 with a disposition record in `.context/pickup/processed/`; `check-pickup-deferred-freshness.sh` exits 0. Accepting also settles, after the fact, that the envelope was handled by an agent task rather than by the operator. - **State of the two [REVIEWER] Agent criteria (2026-12-25):** the corpus files are tracked (`check-framework-tracking-drift.sh` rc 0) and no task ID collides (`check-task-id-collisions.sh` rc 0, 7 branches).'
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.context/audits/2026-08-23.yaml'
+  - '.context/audits/2026-08-24.yaml'
+  - '.context/episodic/T-2714.yaml'
+  - '.context/episodic/T-2715.yaml'
+  - '.context/episodic/T-2721.yaml'
+  - '.context/handovers/LATEST.md'
+  - '.context/handovers/S-2026-0824-1942.md'
+  - '.context/project/metrics-history.yaml'
+  - '.context/reviews/evidence/T-2837/AC1-judge-t-2837-r3-48240013a77b.md'
+  - '.context/reviews/evidence/T-2837/AC1-judge-t-2837-r3-e8e7edee8306.md'
+  - '.context/reviews/recorded.jsonl'
+  - '.context/reviews/refusals-interim.jsonl'
+  - '.context/reviews/restatements.jsonl'
+  - '.context/reviews/review-completions.jsonl'
+  - '.context/reviews/review-dispatches.jsonl'
+  - '.context/reviews/review-runs.jsonl'
+  - '.context/reviews/verdicts.jsonl'
+  - '.context/working/.budget-status'
+  - '.context/working/.compact-log'
+  - '.context/working/.hook-counter'
+  - '.context/working/.loop-detect.json'
+  - '.context/working/.pre-compact.last-run'
+  - '.context/working/.session-metrics.yaml'
+  - '.context/working/.session-start-ts'
+  - '.context/working/.tool-counter'
+  - '.context/working/feedback-stream.yaml'
+  - '.context/working/focus.yaml'
+  - '.context/working/session.yaml'
+  - '.tasks/active/T-1452-revisit-due-scansh-cron--handover-banner.md'
+  - '.tasks/active/T-2723-handover-commit-under-t-1452-collides-wi.md'
+  - '.tasks/active/T-2837-cross-checkout-operator-actions-blocking.md'
+  - '.tasks/completed/T-2714-audit-hook-checks-ignore-corehookspath--.md'
+  - '.tasks/completed/T-2715-ctl-020-cron-audit-check-fires-unconditi.md'
+  - '.tasks/completed/T-2721-apply-worktree-safe-hook-path-resolution.md'
+  - '.termlink-task'
+  - '.vendor-divergence.yaml'
+  - 'VERSION'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-08-23T23:54:17'
+    action: 'T-2837: carry the two cross-checkout operator actions as Human ACs so /approvals surfaces them'
+  - time: '2026-08-24T00:12:11'
+    action: 'T-2837: add P-043 disposal as the third operator AC — all 3 remaining guard FAILs now on /approvals'
+  - time: '2026-08-24T19:25:29'
+    action: 'T-2837: cite both filings in the vendor-divergence register'
+  - time: '2026-08-24T19:37:36'
+    action: 'T-2837: commit loose episodics for T-2714/T-2721 so the worktree can be deleted safely'
+  - time: '2026-08-24T20:07:49'
+    action: 'T-2837: commit trailing session state so the worktree removes cleanly'
+  - time: '2026-08-25T00:02:55'
+    action: 'T-2837: measure the blocking — 2 fired guards (corpus_*.py dangling, P-043 stranded 78d) are holding 7 task closures; correct AC#1 premise, filed upstream at pickup offset 40'
+  - time: '2026-08-25T00:07:20'
+    action: 'T-2837: author Recommendation for both operator decisions — unblocks /review handoff emission (gate needs a **Recommendation:** line above any ### subheading)'
+  - time: '2026-08-25T14:23:24'
+    action: 'T-2837: AC#1 evidence — corpus_*.py are vendored and now committed (0bd97f38a); earlier ''never vendored'' premise corrected (gitignore allowlist, not absence)'
+  - time: '2026-08-26T21:22:24'
+    action: 'T-2837: the recorded ghosts had already moved — two of three blockers are stale'
+  - time: '2026-08-26T21:45:06'
+    action: 'T-2837: AC#3 measured — disposing of P-043 unblocks exactly seven finished tasks'
+  - time: '2026-12-25T14:17:05'
+    action: 'T-2837: reviewer verdict'
+  - time: '2026-12-25T16:27:14'
+    action: 'T-2837: restatement V-20261225-5f5bcf71 accepted by the operator (runme 32, run 20261225T152627Z)'
+  - time: '2026-12-25T16:31:09'
+    action: 'T-2837: reviewer verdict'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 13 commit(s), 178183 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 178183
+  commits: 14
+  files_changed: 41
+  lines_added: 2677
+  lines_removed: 127
+  footprint_refreshed_at: '2026-12-25T15:35:32Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-2837-cross-checkout-operator-actions-blocking.md
+generated_by: context-agent-hybrid
