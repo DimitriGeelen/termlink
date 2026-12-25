@@ -6,19 +6,16 @@ description: >
   fw independent-review v0.1 — local-only orchestrator (REVIEW-CLI + CLI-WATCH + RUBBER-STAMP-RELEASE
   validators + independent-reviewer rail)
 
-status: started-work
+status: work-completed
 workflow_type: build
 owner: human
 horizon: now
 tags: []
-components: [scripts/check-verification-pipefail.sh, 
-      scripts/independent-review.py, scripts/lib/__init__.py, 
-      scripts/lib/review_classifier.py, scripts/lib/review_validators.py, 
-      scripts/T-1884-S2-dryrun.py, scripts/T-1884-S3-cli-watch.py]
+components: [runme.sh, scripts/T-1884-S2-dryrun.py, scripts/T-1884-S3-cli-watch.py, scripts/lib/__init__.py]
 related_tasks: []
 created: 2026-05-30T21:58:06Z
-last_update: 2026-12-25T13:01:30Z
-date_finished:
+last_update: 2026-12-25T13:53:17Z
+date_finished: 2026-12-25T13:03:58Z
 bvp_scores_proposed:
   - ts: '2026-08-20T15:20:36Z'
     estimator: bvp-estimator-v1-heuristic
@@ -236,20 +233,28 @@ assumed. Worth a `revisit_at` if the corpus doubles.
 - **Left under ### Human:** taste: AC#1 (reviewer-judgeable ones are reported, not converted — T-3557; nothing closes without an independent verdict)
 - **Close path:** `.agentic-framework/bin/fw reviewer T-1885` PASS auto-ticks the converted criteria (T-1985); the normal close gates do the rest.
 
+### 2026-12-25T13:03:58Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+- **Reason:** operator A 2026-12-25 (T-4074 decision 14): retired, superseded by the framework reviewer ladder; files deleted
+
 ## Reviewer Verdict (v1.5)
 
-- **Scan ID:** R-95dccfcb
-- **Timestamp:** 2026-10-26T15:36:57Z
+- **Scan ID:** R-fab18f9a
+- **Timestamp:** 2026-12-25T13:04:02Z
 - **Catalogue:** v1.3-seed
 - **Overall:** CONCERN
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
 - **Needs Human:** no
 - **Findings:** 2
 
 **Per-AC findings:**
 
 - **AC#2 (Agent)** — [REVIEWER] Classifier from `scripts/T-1884-S1-classify.py` extracted into a reusable module (or inlined cleanly); same 87.5%+ confidence on the current 72-AC corpus  <!-- verify 2026-06-27: extracted 
-  - **AC-verify-mismatch** (narrow, heuristic) — `path=scripts/lib/review_classifier.py in: [REVIEWER] Classifier from `scripts/T-1884-S1-classify.py` extracted into a reusable module (or inlined cleanly); same 87.5%+ confidence on the curren`
+  - **AC-verify-mismatch** (narrow, heuristic) — `path=scripts/T-1884-S1-classify.py in: [REVIEWER] Classifier from `scripts/T-1884-S1-classify.py` extracted into a reusable module (or inlined cleanly); same 87.5%+ confidence on the curren`
 - **AC#3 (Agent)** — [REVIEWER] CLI-WATCH validator from `scripts/T-1884-S3-cli-watch.py` integrated; produces PASS-ROBUST/PASS-LOOSE/FAIL/INCONCLUSIVE verdict per AC
   - **AC-verify-mismatch** (narrow, heuristic) — `path=scripts/T-1884-S3-cli-watch.py in: [REVIEWER] CLI-WATCH validator from `scripts/T-1884-S3-cli-watch.py` integrated; produces PASS-ROBUST/PASS-LOOSE/FAIL/INCONCLUSIVE verdict per AC`
+
+- **Auto-tick decisions:** 1 [REVIEWER] AC(s)
+  - AC #14: not ticked — overall CONCERN
 ### 2026-08-23T20:42:23Z — status-update [task-update-agent]
 - **Change:** status: started-work → work-completed
