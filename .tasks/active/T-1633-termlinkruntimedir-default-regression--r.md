@@ -18,7 +18,7 @@ tags: [T-1166, runtime-dir, regression, G-009]
 components: []
 related_tasks: [T-1166, T-1310, T-1290, T-1294]
 created: 2026-05-12T21:55:22Z
-last_update: '2026-12-12T18:52:43Z'
+last_update: 2026-12-25T21:00:18Z
 date_finished:
 bvp_scores_proposed:
   - ts: '2026-08-20T15:20:36Z'
@@ -132,7 +132,8 @@ From the operator's view it looks like a binary regression because the symptom c
 - [x] No false positive: warning does NOT fire when `TERMLINK_RUNTIME_DIR` is explicitly set (even to /tmp), or when uid != 0 — three negative tests cover env-set, non-root, and root+non-tmp (4 cases total, all pass)
 
 ### Human
-- [ ] [REVIEW] On next .122 deploy (post-bake), the warning is visible in hub stderr/journal if the operator forgets to set the env.
+- [ ] [REVIEW] The hub binary deployed on .122 contains the volatile-runtime-dir startup warning, .122 hub starts with TERMLINK_RUNTIME_DIR set log no such warning, and the env-unset case is proven by the runtime_dir_warn unit tests rather than by a deliberate misconfiguration of the live hub.
+  **Restated:** 2026-12-25, accepting V-20261225-d92f3e74; was: [REVIEW] On next .122 deploy (post-bake), the warning is visible in hub stderr/journal if the operator forgets to set the env.
   **Steps:**
   1. After deploy + restart, check hub logs: `journalctl -u termlink-hub -n 50 2>/dev/null || tail -50 /var/log/termlink-hub.log`
   2. Look for the warning line containing `TERMLINK_RUNTIME_DIR` and `/var/lib/termlink`
