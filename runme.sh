@@ -5927,6 +5927,55 @@ print("BAD " + " ".join(bad) if bad else "GOOD")
 head2 "46. T-1415 bake metric from your run: fleet doctor --legacy-usage (operator ruling B)"
 legacy_usage_report
 
+# ---------------------------------------------------------------------------
+# 47. Record Human ticks the operator ruled are his (`human_ac_ticks.py ack`, T-3695 provenance ledger)
+# T-2837 (operator ruling A 2026-12-25, T-4074 decision 16): the reviewer's green verdict ticked Human AC 1 at close,
+# but the framework wrote its **Reviewer verdict:** note below a run of '#' template lines, where the tick detector
+# stops reading, so the pre-push audit saw an unprovenanced tick. The operator chose to record the tick as his.
+# Row: <task>|<ac number>|<reason>. Idempotent: skip when the ledger already has an operator-ack row for the task.
+# Verified: `human_ac_ticks.py audit` must no longer name the task, else FAILED. Agent shell -> FAILED.
+# Seams (fixtures only): RUNME_ACK_PY, RUNME_ACK_LEDGER, RUNME_ACK_ROWS.
+# ---------------------------------------------------------------------------
+seam ACK_PY RUNME_ACK_PY "$PROJECT_ROOT/.agentic-framework/lib/human_ac_ticks.py"
+seam ACK_LEDGER RUNME_ACK_LEDGER "$PROJECT_ROOT/.context/reviews/human-ac-ticks.jsonl"
+ACK_ROWS_REAL='T-2837|1|operator A 2026-12-25 (T-4074 decision 16): the reviewer-green tick recorded as the operator'"'"'s'
+
+ack_recorded() {  # <task>: 0 when the ledger holds an operator-ack row for the task
+    [ -f "$ACK_LEDGER" ] && grep -F -- "\"task\": \"$1\"" "$ACK_LEDGER" | grep_all -F -- '"operator-ack"'
+}
+
+human_ac_acks() {
+    local row task ac reason
+    while IFS= read -r row; do
+        [ -n "$row" ] || continue
+        task="${row%%|*}"; row="${row#*|}"; ac="${row%%|*}"; reason="${row#*|}"
+        if ack_recorded "$task"; then
+            say "  skip    $task Human AC $ac: an operator-ack row is already in the ledger"; SKIPPED=$((SKIPPED+1)); continue
+        fi
+        if [ "$DRY_RUN" = "1" ]; then
+            say "  [DRY]   would record $task Human AC $ac as your tick ($reason)"; DONE=$((DONE+1)); continue
+        fi
+        if [ "${CLAUDECODE:-}" = "1" ] || [ -n "${AI_AGENT:-}" ]; then
+            say "  FAILED  $task Human AC $ac: recording a Human tick is your act and this shell is an agent's; run $PROJECT_ROOT/runme.sh from your own terminal"
+            FAILED=$((FAILED+1)); continue
+        fi
+        if ! (cd "$PROJECT_ROOT" && python3 "$ACK_PY" ack "$task" --ac "$ac") > /tmp/.runme-ack-out 2>&1; then
+            say "  FAILED  $task Human AC $ac: ack refused: $(tail -1 /tmp/.runme-ack-out)"; FAILED=$((FAILED+1)); continue
+        fi
+        (cd "$PROJECT_ROOT" && python3 "$ACK_PY" audit) > /tmp/.runme-ack-audit 2>&1
+        if ! ack_recorded "$task"; then
+            say "  FAILED  $task Human AC $ac: ack exited 0 but the ledger has no operator-ack row"; FAILED=$((FAILED+1))
+        elif grep_all -F -- "FAIL $task " /tmp/.runme-ack-audit; then
+            say "  FAILED  $task Human AC $ac: recorded, but the tick audit still names $task (/tmp/.runme-ack-audit)"; FAILED=$((FAILED+1))
+        else
+            say "  OK      $task Human AC $ac recorded as your tick; the tick audit no longer names it ($reason)"; DONE=$((DONE+1))
+        fi
+    done <<< "${RUNME_ACK_ROWS-$ACK_ROWS_REAL}"
+}
+
+head2 "47. Record Human ticks you ruled are yours (T-2837; operator ruling A)"
+human_ac_acks
+
 
 head2 "Verification"
 if [ "$DRY_RUN" = "1" ]; then

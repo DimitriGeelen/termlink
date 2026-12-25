@@ -498,6 +498,25 @@ esac
 EOS
 chmod +x "$LG/tl"
 export RUNME_LEGACY_TL="$LG/tl" RUNME_LEGACY_OUT="$LG/taken.json"
+# T-4074 action 47: a fake human_ac_ticks.py (ack appends a ledger row; audit names tasks listed in $AK/still).
+AK="$TMP/ack"; mkdir -p "$AK"; : > "$AK/ledger.jsonl"; : > "$AK/still"
+cat > "$AK/hat.py" <<EOS
+import os, sys
+cmd = sys.argv[1]
+if cmd == "ack":
+    task = sys.argv[2]
+    if os.environ.get("FAKE_ACK_MODE") == "noop":
+        sys.exit(0)
+    with open("$AK/ledger.jsonl", "a") as f:
+        f.write('{"task": "%s", "via": "operator-ack", "digest": "d"}\n' % task)
+    sys.exit(0)
+if cmd == "audit":
+    for t in open("$AK/still").read().split():
+        print("FAIL %s ticked in abc by AGENT" % t)
+    sys.exit(0)
+sys.exit(9)
+EOS
+export RUNME_ACK_PY="$AK/hat.py" RUNME_ACK_LEDGER="$AK/ledger.jsonl" RUNME_ACK_ROWS=""
 # The cases below are written for the T-2258 row; pin it so a newly ruled real row cannot change them (T-4074).
 RUNME_RESTATE_ROWS="$(grep -m1 "^RESTATE_ROWS='V-20261117-f742f766|" "$RUNME" | sed -E "s/^RESTATE_ROWS='//")"
 export RUNME_RESTATE_ROWS
@@ -4438,6 +4457,37 @@ if echo "$x" | grep_all 'skip    mcp__fake_tool for 10.0.0.1:9100: approved and 
     ok "45: a spent approval under the same ruling is a skip (never re-opened)"
 else bad "45 idempotent used" "$x / $(cat "$EG/state")"; fi
 : > "$EG/state"
+
+# ---------------------------------------------------------------------------
+# T-4074 action 47 — record Human ticks the operator ruled are his (human_ac_ticks.py ack).
+# ---------------------------------------------------------------------------
+s47() { echo "$1" | sed -n '/^.*47\. Record Human ticks/,/^.*Verification/p'; }
+AKROW="T-9747|1|fixture ruling Y"
+: > "$AK/ledger.jsonl"; out=$(RUNME_ACK_ROWS="$AKROW" run --dry-run); x=$(s47 "$out")
+if echo "$x" | grep_all '\[DRY\]   would record T-9747 Human AC 1 as your tick' && [ ! -s "$AK/ledger.jsonl" ]; then
+    ok "47: --dry-run names the ack and records nothing"
+else bad "47 dry-run" "$x"; fi
+: > "$AK/ledger.jsonl"; out=$(CLAUDECODE=1 RUNME_ACK_ROWS="$AKROW" run); rc=$?; x=$(s47 "$out")
+if [ "$rc" = 1 ] && echo "$x" | grep_all "FAILED  T-9747 Human AC 1: recording a Human tick is your act" && [ ! -s "$AK/ledger.jsonl" ]; then
+    ok "47: under an agent shell => FAILED, nothing recorded"
+else bad "47 agent shell" "rc=$rc: $x"; fi
+: > "$AK/ledger.jsonl"; out=$(CLAUDECODE= AI_AGENT= FAKE_ACK_MODE=noop RUNME_ACK_ROWS="$AKROW" run); rc=$?; x=$(s47 "$out")
+if [ "$rc" = 1 ] && echo "$x" | grep_all 'FAILED  T-9747 Human AC 1: ack exited 0 but the ledger has no operator-ack row'; then
+    ok "47: ack exits 0 but writes no row => FAILED (verified from the ledger)"
+else bad "47 noop" "rc=$rc: $x"; fi
+: > "$AK/ledger.jsonl"; echo T-9747 > "$AK/still"; out=$(CLAUDECODE= AI_AGENT= RUNME_ACK_ROWS="$AKROW" run); rc=$?; x=$(s47 "$out")
+if [ "$rc" = 1 ] && echo "$x" | grep_all 'FAILED  T-9747 Human AC 1: recorded, but the tick audit still names T-9747'; then
+    ok "47: recorded but the audit still names the task => FAILED"
+else bad "47 still named" "rc=$rc: $x"; fi
+: > "$AK/ledger.jsonl"; : > "$AK/still"; out=$(CLAUDECODE= AI_AGENT= RUNME_ACK_ROWS="$AKROW" run); x=$(s47 "$out")
+if echo "$x" | grep_all 'OK      T-9747 Human AC 1 recorded as your tick; the tick audit no longer names it' && grep -q '"task": "T-9747"' "$AK/ledger.jsonl"; then
+    ok "47: records the ack and verifies the audit no longer names the task"
+else bad "47 ack" "$x / $(cat "$AK/ledger.jsonl")"; fi
+out=$(CLAUDECODE= AI_AGENT= RUNME_ACK_ROWS="$AKROW" run); x=$(s47 "$out")
+if echo "$x" | grep_all 'skip    T-9747 Human AC 1: an operator-ack row is already in the ledger' && [ "$(wc -l < "$AK/ledger.jsonl")" = 1 ]; then
+    ok "47: a second run skips (one row, never two)"
+else bad "47 idempotent" "$x"; fi
+: > "$AK/ledger.jsonl"
 
 # ---------------------------------------------------------------------------
 # T-4074 action 46 — the T-1415 bake metric taken in the operator's run.
