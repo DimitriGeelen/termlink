@@ -500,7 +500,10 @@ close_task() {
 # partial-complete (1 Human AC the operator's). Removed.
 # T-3654: operator "A" 2026-12-25 (T-4074 decision 17) ran in runme-20261225T174150Z: work-completed, partial-complete;
 # the 7 dormant projects are carried by T-4093. Removed.
-APPROVED_CLOSES=()
+# T-1429: operator "proceed as suggested" 2026-12-25 (T-4074 decision 18): close on what shipped; leftovers to T-4094.
+APPROVED_CLOSES=(
+    "T-1429|operator proceed-as-suggested 2026-12-25 (T-4074 decision 18): Phase 1 and most of Phase 2 shipped; three leftovers carried by T-4094|--skip-sovereignty"
+)
 if [ -n "${RUNME_TEST_CLOSES+x}" ]; then
     APPROVED_CLOSES=()
     [ -n "$RUNME_TEST_CLOSES" ] && mapfile -t APPROVED_CLOSES <<< "$RUNME_TEST_CLOSES"
@@ -5699,6 +5702,12 @@ seam RESTATE_TASKS_DIR RUNME_RESTATE_TASKS_DIR "$PROJECT_ROOT/.tasks"
 RESTATE_ROWS='V-20261117-f742f766|T-2258|operator A 2026-11-17 (T-3814)|[REVIEW] Fixed binary deployed to the `.107` hub and the live repro no longer hangs: `timeout -s KILL 12 termlink channel state framework:pickup --hub 192.168.10.107:9100` returns within the bound, and on a scratch topic of 1500+ posts on that hub a read right after a post, and during landing posts, returns within the bound (no probe post to `framework:pickup`).
 V-20261224-d07c3255|T-2819|operator A 2026-12-25 (T-4074 decision 11)|[REVIEW] The vendored framework subset that the stale ignore rule hid is tracked in git: `git status --short .agentic-framework/` in the main checkout lists no untracked load-bearing file, `bash scripts/check-framework-tracking-drift.sh` exits 0 with no dangling references, no secret is among the tracked files, and `.agentic-framework/bin/fw bvp --quadrant hv-lc` runs from a fresh clone.
 V-20261225-5f5bcf71|T-2837|operator A 2026-12-25 (T-4074 decision 15)|[REVIEW] P-043 (the T-2018 envelope) is disposed of deliberately — acted on or dropped, not left stranded: it is absent from `.context/pickup/auto-deferred/`, a disposition record in `.context/pickup/processed/` says what was done with it, and `cd /opt/termlink && bash scripts/check-pickup-deferred-freshness.sh` exits 0'
+# T-1426 (operator "proceed as suggested" 2026-12-25, T-4074 decision 19). Its text holds single quotes, so it is
+# appended through a quoted heredoc rather than inside the single-quoted string above.
+RESTATE_ROWS+=$'\n'"$(cat <<'ROW'
+V-20261225-2e89cf0f|T-1426|operator proceed-as-suggested 2026-12-25 (T-4074 decision 19)|[REVIEW] Verify the warning is informative without being noisy. Steps: 1. Build: `cargo build --release -p termlink`. 2. Trigger each legacy verb with args that fail fast after the warning, in an empty runtime dir so no live hub is touched, with and without suppression: `export TERMLINK_RUNTIME_DIR=$(mktemp -d); for cmd in "remote push 127.0.0.1:1 x --message x --secret $(printf '0%.0s' {1..64}) --timeout 2" 'event broadcast topic-x --payload notjson' 'event broadcast topic-x --payload notjson --targets nosuch' 'file send target /tmp/nonexistent' 'file receive nosuch-target --timeout 2' 'inbox status' 'inbox list ring20-management-agent' 'inbox clear ring20-management-agent'; do echo "--- $cmd ---"; target/release/termlink $cmd 2>&1 | grep DEPRECATED; echo "suppressed: $(TERMLINK_NO_DEPRECATION_WARN=1 target/release/termlink $cmd 2>&1 | grep -c DEPRECATED)"; done`. 3. Eyeball: each command emits exactly one `[DEPRECATED]` line citing a replacement verb that exists. 4. Suppression check: every `suppressed:` line prints `0`. Expected: seven distinct legacy verbs (event broadcast shown twice, untargeted and targeted) each emit one informative deprecation line; suppression works; no double-warn on retried/inner paths.
+ROW
+)"
 
 restate_done() {  # <verdict> <task>: 0 when the task file records the accepted restatement
     local f; f="$(ls "$RESTATE_TASKS_DIR"/active/"$2"-*.md "$RESTATE_TASKS_DIR"/completed/"$2"-*.md 2>/dev/null | head -1)"

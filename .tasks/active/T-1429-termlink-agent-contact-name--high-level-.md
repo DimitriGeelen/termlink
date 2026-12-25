@@ -92,7 +92,7 @@ cost_estimate_proposed:
 - [x] **Phase-2 partial — `--file <path>` SHIPPED 2026-05-16 via T-1646:** `termlink agent contact <target> --file <path>` reads message body from a UTF-8 file. Mutually exclusive with `--message`. Empty files rejected. Implementation: `pub(crate) fn resolve_contact_message` in agent.rs called from main.rs dispatcher; cli.rs Contact variant changes `message: String` → `Option<String>` and adds `file: Option<std::path::PathBuf>`. 6 new unit tests cover all branches (message-only, file-only, both, neither, empty, missing). Live --dry-run --file --thread --json end-to-end confirms file body flows to dm post correctly.
 - [x] **Phase-2 SHIPPED — `--require-online` + `--online-window-secs` (T-1480) + `--ack-required` + `--ack-timeout-secs` (T-1485):** verified live 2026-05-19 via `target/release/termlink agent contact --help` — all four flags documented with exit-code semantics (exit 9 = peer not online; exit 10 = ack timeout). The original AC named `--ack-wait` but final naming landed on `--ack-timeout-secs` (consistent cadence with `--online-window-secs`). Implementation: `cmd_agent_contact` (agent.rs:744-1050) — pre-flight probe of `agent-chat-arc` within `clamped_window_secs` (clamped [10, 86400]); post-send ack poll within `ack_timeout_secs` (clamped [5, 600]).
 - [x] **Phase-2 SHIPPED — `--target-fp <hex>` cross-host bypass:** verified live via `--help` — when local `session.discover` can't reach a peer on a remote hub, caller passes the peer's identity fingerprint directly. Mutually exclusive with positional `<target>`. Closes the remote-hub gap from the Phase-1-only design. Implementation: agent.rs:746,760,797 — short-circuits the `find_session` path.
-- [ ] **Phase-2 (still deferred):** `name@hub:port` federated name syntax — would require cross-hub `session.discover` via the channel.list/peer-registry overlay. `--target-fp <hex>` is the current workaround when the peer's name isn't locally resolvable.
+- **Moved to T-4094 (operator ruling A, 2026-12-25), no longer a criterion here:** `name@hub:port` federated name syntax — would require cross-hub `session.discover` via the channel.list/peer-registry overlay. `--target-fp <hex>` is the current workaround when the peer's name isn't locally resolvable.
 
 **Discovery + topic resolution (Phase-1):**
 - [x] `<target>` resolves via `manager::find_session` (local-only). Peer's `sender_id` (`identity_fingerprint`) is read directly from `Registration.metadata` — exactly the field T-1436 plumbed in
@@ -103,7 +103,7 @@ cost_estimate_proposed:
 
 **Identity stamping (Phase-1):**
 - [x] T-1427 has not shipped — `metadata.from` is NOT stamped (matches the documented Phase-1 behavior in the verb's --help). Authoritative `sender_id` derived from local identity key is what proves provenance until T-1427 lands
-- [ ] **Phase-2 (deferred, blocked on T-1427):** stamp `metadata.from=<whoami-label>` and rely on hub-side strict-reject
+- **Moved to T-4094 (operator ruling A, 2026-12-25), no longer a criterion here:** stamp `metadata.from=<whoami-label>`; the identity binding it waited for has since landed
 
 **Envelope shape (Phase-1):**
 - [x] Posts via `cmd_channel_post` (called from `cmd_channel_dm`) with `msg_type=chat`. The richer `msg_type=request` shape with `metadata.thread`/`metadata.requires_ack` is Phase-2 (depends on `--ack-required` flag which Phase-1 doesn't ship)
@@ -131,7 +131,7 @@ cost_estimate_proposed:
 
 **Documentation (Phase-1):**
 - [x] Verb's `--help` text references T-1425 RFC, T-1427 (strict-reject futures), T-1436 (identity prereq), and lists Phase-2 shipped flags + remaining `name@hub:port` deferral (cli.rs:3632-3651 updated 2026-05-19 — prior text incorrectly claimed `--ack-required`, `--require-online`, `--file` deferred when all shipped).
-- [ ] **Phase-2 (deferred):** docs/reference/cli.md entry — current scope is in-CLI help only; will land alongside the federated `name@hub:port` syntax (the only remaining Phase-2 work).
+- **Moved to T-4094 (operator ruling A, 2026-12-25), no longer a criterion here:** docs/reference/cli.md entry — current scope is in-CLI help only; will land alongside the federated `name@hub:port` syntax (the only remaining Phase-2 work).
 
 ### Human
 - [ ] [REVIEW] Verify the verb's UX from a vendored-agent perspective
@@ -155,7 +155,8 @@ cost_estimate_proposed:
 
 # Phase-1 verification gates (Phase-2 gates intentionally absent)
 cargo build --release -p termlink 2>&1 | tail -5
-( cargo test --release -p termlink --bin termlink commands::agent::contact_tests 2>&1 ) > /tmp/.v-t-1429-1.out && grep -q "1 passed" /tmp/.v-t-1429-1.out
+# 2026-12-25: exact count "1 passed" replaced by "ok ... 0 failed" — contact_tests grew to 23.
+( cargo test --release -p termlink --bin termlink commands::agent::contact_tests 2>&1 ) > /tmp/.v-t-1429-1.out && grep -qE "test result: ok\. [1-9][0-9]* passed; 0 failed" /tmp/.v-t-1429-1.out
 ( target/release/termlink agent contact --help 2>&1 ) > /tmp/.v-t-1429-2.out && grep -q "T-1425\|RFC" /tmp/.v-t-1429-2.out
 ( target/release/termlink agent contact --help 2>&1 ) > /tmp/.v-t-1429-3.out && grep -q "Phase-1" /tmp/.v-t-1429-3.out
 ( target/release/termlink agent contact --help 2>&1 ) > /tmp/.v-t-1429-4.out && grep -q "T-1427" /tmp/.v-t-1429-4.out
@@ -219,6 +220,10 @@ parse — the AC text needs the same repair as the grep.
 **Nothing was ticked or mutated here.** No live post was sent to any peer.
 
 ## Decisions
+
+### 2026-12-25 — Close on what shipped; the three Phase-2 leftovers move to T-4094 (operator ruling)
+- **Chose:** option A; the operator's words: "proceed as suggested" (suggestion: close on what shipped, move the leftovers to one new low-priority task). The three open Phase-2 items (`name@hub:port`, the `metadata.from` stamp, the docs/reference entry) are carried by T-4094 (agent, horizon later), which names this task. Not taken: B run the live UX check first (would post test messages to ring20-management-agent); C close and drop the three.
+- **Why:** Phase 1 and most of Phase 2 shipped; `--target-fp` already reaches peers on other hubs. The UX criterion's steps post real messages to another agent, which is an act outside the repo; the help text and the contact tests (23 passing, 2026-12-25) stand for it. The close goes through runme action 2 with the sovereignty bypass.
 
 ### 2026-05-01 — Identity-discovery prereq blocks Phase-1 build
 
