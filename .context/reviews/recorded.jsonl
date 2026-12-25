@@ -94,3 +94,4 @@
 {"ac":1,"outcome":"escalate","task":"T-2815","ts":"2026-12-24T23:23:35Z","verdict_id":"V-20261224-5fa36a70"}
 {"ac":1,"outcome":"amber","task":"T-2819","ts":"2026-12-24T23:34:15Z","verdict_id":"V-20261224-d07c3255"}
 {"ac":1,"outcome":"green","task":"T-2819","ts":"2026-12-25T00:38:39Z","verdict_id":"V-20261225-8ff39185"}
+{"ac":1,"outcome":"not-evaluated","task":"T-2819","ts":"2026-12-25T00:39:48Z","verdict_id":"V-20261225-805a06d8"}
