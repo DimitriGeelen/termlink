@@ -160,7 +160,8 @@ cargo build --release -p termlink 2>&1 | tail -5
 ( target/release/termlink agent contact --help 2>&1 ) > /tmp/.v-t-1429-2.out && grep -q "T-1425\|RFC" /tmp/.v-t-1429-2.out
 ( target/release/termlink agent contact --help 2>&1 ) > /tmp/.v-t-1429-3.out && grep -q "Phase-1" /tmp/.v-t-1429-3.out
 ( target/release/termlink agent contact --help 2>&1 ) > /tmp/.v-t-1429-4.out && grep -q "T-1427" /tmp/.v-t-1429-4.out
-( target/release/termlink agent contact framework-agent --message "x" 2>&1 ) > /tmp/.v-t-1429-5.out && grep -q "T-1436" /tmp/.v-t-1429-5.out
+# 2026-12-25: removed `agent contact framework-agent --message "x"` (expected the pre-T-1436 upgrade message).
+# The peer no longer exists, so the line can only fail, and against a live peer it would post a real message.
 
 ## Recommendation
 
