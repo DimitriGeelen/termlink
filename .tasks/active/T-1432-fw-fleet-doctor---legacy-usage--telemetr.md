@@ -109,12 +109,14 @@ cost_estimate_proposed:
 ## Verification
 
 cargo build --release -p termlink 2>&1 | tail -3
-( cargo test --release -p termlink-hub --lib rpc_audit::tests::summarize 2>&1 ) > /tmp/.v-t-1432-1.out && grep -q "test result: ok. 3 passed" /tmp/.v-t-1432-1.out
+# 2026-12-25: count pin "3 passed" relaxed (summarize tests grew to 6); the two JSON lines below read stdout
+# only — a token-scope note on stderr (node1-pool) came first under 2>&1 and broke the parse.
+( cargo test --release -p termlink-hub --lib rpc_audit::tests::summarize 2>&1 ) > /tmp/.v-t-1432-1.out && grep -qE "test result: ok\. [1-9][0-9]* passed; 0 failed" /tmp/.v-t-1432-1.out
 ( target/release/termlink fleet doctor --help 2>&1 ) > /tmp/.v-t-1432-2.out && grep -q "legacy-usage" /tmp/.v-t-1432-2.out
 ( target/release/termlink fleet doctor --help 2>&1 ) > /tmp/.v-t-1432-3.out && grep -q "legacy-window-days" /tmp/.v-t-1432-3.out
-target/release/termlink fleet doctor --legacy-usage --json 2>&1 | python3 -c "import sys, json; d = json.load(sys.stdin); assert 'legacy_summary' in d; assert d['legacy_summary']['verdict'] in ('CUT-READY', 'WAIT', 'UNCERTAIN')"
+target/release/termlink fleet doctor --legacy-usage --json 2>/dev/null | python3 -c "import sys, json; d = json.load(sys.stdin); assert 'legacy_summary' in d; assert d['legacy_summary']['verdict'] in ('CUT-READY', 'WAIT', 'UNCERTAIN')"
 ( target/release/termlink fleet doctor --legacy-usage 2>&1 ) > /tmp/.v-t-1432-4.out && grep -q "T-1166 cut-readiness" /tmp/.v-t-1432-4.out
-( target/release/termlink fleet doctor --legacy-usage --json 2>&1 | head -1 ) > /tmp/.v-t-1432-5.out && grep -q "^{" /tmp/.v-t-1432-5.out
+( target/release/termlink fleet doctor --legacy-usage --json 2>/dev/null | head -1 ) > /tmp/.v-t-1432-5.out && grep -q "^{" /tmp/.v-t-1432-5.out
 
 ## Recommendation
 
@@ -180,6 +182,10 @@ acceptance criterion, not a substitute for it. Nothing here was ticked and no
 mutating command was run.
 
 ## Decisions
+
+### 2026-12-25 — Close: the cut this telemetry informed is done (operator ruling)
+- **Chose:** option A, the operator's word: "A". Close through runme action 2 with the sovereignty bypass. Not taken: B also reject the stale 2026-11-15 restatement (V-20261115-a6e1274b, which asks for a deliberate legacy call the cut has since retired); C keep it open.
+- **Why:** the retirement it was built to inform (T-1166) is work-completed, and the command served the operator's own evidence run on 2026-12-24 (all three hubs total_legacy 0). The stale restatement is left unused in the queue.
 
 <!-- Record decisions ONLY when choosing between alternatives.
      Skip for tasks with no meaningful choices.

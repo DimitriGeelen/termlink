@@ -49,7 +49,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:48:15Z
-last_update: 2026-12-25T19:11:44Z
+last_update: 2026-12-25T19:28:15Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -477,4 +477,5 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
   17. T-3654: a live rollout, 10 projects LIVE; 7 vacant on re-measure (no session running). Operator "A": close via runme action 2; the 7 move to T-4093 (agent, horizon later).
   18. T-1429: Phase 1 and most of Phase 2 shipped; three leftovers. Operator "proceed as suggested" (= A): close via runme action 2 (--skip-sovereignty); leftovers to T-4094 (agent, horizon later). Verification count pin relaxed (contact_tests 1 -> 23).
   19. T-1426: reviewer amber (feature met; two example commands out of date). Operator "proceed as suggested" (= accept): restatement V-20261225-2e89cf0f via runme action 32, then re-judge.
-  Remaining (10), in list order: T-1432, T-1633, T-2550, T-2567, T-2870, T-3330, T-3335, T-3385, T-3476, T-2940. Method for each: run `fw task delegate` and the reviewer first; bring the operator only a decision that is his (go/no-go, scope, an act in the world, sovereignty), never a tick on a reviewer's behalf; stop after a second identical escalation.
+  20. T-1432: the T-1166 cut it informed is done; the command served the operator's 2026-12-24 run. Operator "A": close via runme action 2 (--skip-sovereignty); stale 2026-11-15 restatement left unused. Verification fixed (count pin; stderr note broke the JSON parse).
+  Remaining (9), in list order: T-1633, T-2550, T-2567, T-2870, T-3330, T-3335, T-3385, T-3476, T-2940. Method for each: run `fw task delegate` and the reviewer first; bring the operator only a decision that is his (go/no-go, scope, an act in the world, sovereignty), never a tick on a reviewer's behalf; stop after a second identical escalation.
