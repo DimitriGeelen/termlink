@@ -78,19 +78,19 @@ cost_estimate_proposed:
 -->
 
 - **IW-1: Should the `--i-am-human` sovereignty gate be removed from `fw bvp confirm` (offset 168)?**
-  confidence: 0
-  disposition: answered|deferred|dissolved
-  rationale: <operator ruling required — an agent must not decide to remove the human from a sovereignty gate>
+  confidence: 3
+  disposition: dissolved
+  rationale: the operator ruled on 2026-09-27, going further than 832's proposal (T-3184 description: "Operator ruling 2026-09-27, which goes further than 832's offset 168 proposal"); built and closed. docs/reports/T-3169-pickup-triage.md finding 1.
 
 - **IW-2: What do offsets 180 and 181 from 832-Workflow-designer actually report, and does either need a local task?**
-  confidence: 0
-  disposition: answered|deferred|dissolved
-  rationale: <to fill — read and summarise>
+  confidence: 3
+  disposition: answered
+  rationale: both are addressed "832-Workflow-designer -> AEF", about AEF's BVP model and estimator (180: a declared driver with no scorer is silently weightless; 181: `_template_lines()` strips only default.md). Neither needs a TermLink task. Re-read from the hub 2026-12-25; docs/reports/T-3169-pickup-triage.md findings 2-3.
 
 - **IW-3: Once 168/180/181 are ruled on, is `--ack` honest, and does T-3160 unpark?**
-  confidence: 1
-  disposition: answered|deferred|dissolved
-  rationale: <acking before the ruling would mark an undecided proposal processed — that is why T-3160 is parked and the canary fires on purpose>
+  confidence: 3
+  disposition: answered
+  rationale: the ack is done: T-3160 ("Ack the framework-pickup canary after triaging offsets 171/172") is closed, and the framework-pickup canary is HEALTHY (no firing since 2026-11-19, heartbeat 2026-12-24).
 
 ## Exploration Plan
 
@@ -152,13 +152,16 @@ cost_estimate_proposed:
 
 ## Recommendation
 
-**Recommendation:** DEFER
+**Recommendation:** NO-GO (nothing left to triage)
 
 **Rationale:**
 
-Three filings await operator rulings: offset 168 proposes removing the --i-am-human gate from fw bvp confirm (a sovereignty question an agent must not settle), and offsets 180/181 are newly-discovered untriaged inbound from 832-Workflow-designer. DEFER until each is read and the operator rules.
+Updated 2026-12-25 (T-4074, decision 12). The September DEFER waited for a ruling on offset 168 and a reading of 180/181. The operator ruled on 168 on 2026-09-27, and it was built. Offsets 180 and 181 are 832's reports to AEF about AEF's BVP estimator, not TermLink work. The pickup canary is healthy, and the ack it waited for is done.
 
 **Evidence:**
+- docs/reports/T-3169-pickup-triage.md (filings re-read from the hub on 2026-12-25)
+- Offset 168: operator ruling 2026-09-27, built and closed
+- Offsets 180/181: `metadata.from_project` 832-Workflow-designer, both opening "832-Workflow-designer -> AEF"
 
 <!-- Add evidence bullets as exploration progresses (file paths,
      commit hashes, test results). The filing-time recommendation
@@ -180,6 +183,8 @@ Three filings await operator rulings: offset 168 proposes removing the --i-am-hu
 <!-- Filled at completion via: fw inception decide T-XXX go|no-go --rationale "..." -->
 
 ## Updates
+
+- 2026-12-25: research artifact docs/reports/T-3169-pickup-triage.md; IW-1..3 disposed; recommendation NO-GO.
 
 <!-- Auto-populated by git mining at task completion.
      Manual entries optional during execution. -->
