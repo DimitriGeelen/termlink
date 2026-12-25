@@ -498,10 +498,9 @@ close_task() {
 # bypasses logged; it stays in active/ as partial-complete until the operator ticks its 2 Human ACs. Removed.
 # T-1885: operator "A" 2026-12-25 (T-4074 decision 14) ran in runme-20261225T130357Z: work-completed,
 # partial-complete (1 Human AC the operator's). Removed.
-# T-3654: operator "A" 2026-12-25 (T-4074 decision 17): closed on the 10 LIVE projects; the 7 dormant ones go to T-4093.
-APPROVED_CLOSES=(
-    "T-3654|operator A 2026-12-25 (T-4074 decision 17): P-35 LIVE on the 10 running projects; the 7 dormant ones carried by T-4093|--skip-acceptance-criteria --skip-sovereignty"
-)
+# T-3654: operator "A" 2026-12-25 (T-4074 decision 17) ran in runme-20261225T174150Z: work-completed, partial-complete;
+# the 7 dormant projects are carried by T-4093. Removed.
+APPROVED_CLOSES=()
 if [ -n "${RUNME_TEST_CLOSES+x}" ]; then
     APPROVED_CLOSES=()
     [ -n "$RUNME_TEST_CLOSES" ] && mapfile -t APPROVED_CLOSES <<< "$RUNME_TEST_CLOSES"
