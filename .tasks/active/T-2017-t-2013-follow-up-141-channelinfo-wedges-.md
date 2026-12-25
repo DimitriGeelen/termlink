@@ -277,6 +277,9 @@ Same `cursor=0 limit=1000` call returned 1000 lines / 355890 bytes in 280ms in o
 
 ## Updates
 
+### 2026-12-25 — cited as evidence by T-1420
+- T-1420 (the .141 chat-arc deploy) closes on the operator's ruling "B" (T-4074 decision 13), and its Verification reads this task's record that .141 was later swapped to v0.11.806. No work moves here from T-1420; this line only ties the reference (self-deferral gate, AEF T-5827 class).
+
 ### 2026-06-06T12:20:15Z — task-created [task-create-agent]
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-2017-t-2013-follow-up-141-channelinfo-wedges-.md
