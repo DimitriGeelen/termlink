@@ -17,7 +17,7 @@ components: [scripts/check-verification-pipefail.sh,
       scripts/T-1884-S2-dryrun.py, scripts/T-1884-S3-cli-watch.py]
 related_tasks: []
 created: 2026-05-30T21:58:06Z
-last_update: 2026-10-26T15:36:33Z
+last_update: 2026-12-25T13:01:30Z
 date_finished:
 bvp_scores_proposed:
   - ts: '2026-08-20T15:20:36Z'
@@ -107,14 +107,13 @@ with the MVP scope narrowed to local-only validators. This is the v0.1 build.
 
 ## Verification
 
-# Smoke: verb runs, --help works, dry-run completes without error
-test -x scripts/independent-review.py || test -x .agentic-framework/agents/independent-review/independent-review.sh
-bash -c "(scripts/independent-review.py --help 2>&1 || .agentic-framework/agents/independent-review/independent-review.sh --help 2>&1) | head -5"
-# Dry-run produces non-empty output
-( python3 scripts/independent-review.py --dry-run 2>&1 ) > /tmp/.v-t-1885-1.out && grep -qE 'PASS|FAIL|INCONCLUSIVE' /tmp/.v-t-1885-1.out
-# Classifier preserved (re-run S1, confidence ≥80%)
-( python3 scripts/T-1884-S1-classify.py 2>&1 ) > /tmp/.v-t-1885-2.out && grep -qE 'PASS$|Overall confidence: (8[0-9]|9[0-9]|100)' /tmp/.v-t-1885-2.out
-.agentic-framework/bin/fw reviewer T-1885 > /tmp/.fw-reviewer-T-1885.out 2>&1 && grep -q "Overall:.*PASS" /tmp/.fw-reviewer-T-1885.out
+# Operator ruling A, 2026-12-25: the tool is retired (superseded by the framework's
+# reviewer ladder). The old lines ran its --dry-run, which executes real Steps
+# commands, so they are replaced by checks that the retired files are gone.
+test ! -e scripts/independent-review.py
+test ! -e scripts/lib/review_classifier.py
+test ! -e scripts/lib/review_validators.py
+test ! -e .fabric/components/scripts-independent-review.yaml
 
 ## RCA
 
@@ -192,6 +191,12 @@ if the corpus grows substantially again it should be re-measured rather than
 assumed. Worth a `revisit_at` if the corpus doubles.
 
 ## Decisions
+
+### 2026-12-25 — Retire the tool (operator ruling)
+- **Chose:** option A, the operator's word: "A". Close as superseded by the framework's reviewer ladder (`fw task delegate` + `fw reviewer judge`) and delete `scripts/independent-review.py`, `scripts/lib/review_classifier.py`, `scripts/lib/review_validators.py` and their fabric cards. Options not taken: B fix it per the reviewer's five points; C keep it, made safe, parked.
+- **Why:** nothing calls it (no cron, no script); the reviewer voted red twice (no `fw` verb wired, PASS lines without evidence, no Updates entries); its `--dry-run` executes real Steps commands and overwrote a shared topic description on 2026-12-25. The replacement has been in daily field use for months.
+- **Decommission approval:** this ruling is the explicit operator approval the standing rule requires. The S1-S3 spike scripts under `scripts/` are kept (they do not import the deleted modules).
+- **Close:** the open criteria are moot with the tool gone; the close goes through runme action 2 with the acceptance-criteria and sovereignty bypasses, as part of the same ruling.
 
 <!-- Record decisions ONLY when choosing between alternatives.
      Skip for tasks with no meaningful choices.

@@ -489,7 +489,10 @@ close_task() {
 # --skip-self-deferral, AEF T-5827 class) closed 2026-12-24, log runme-20261224T124058Z. Both removed.
 # T-1420: operator "B" 2026-12-25 (T-4074 decision 13) ran in runme-20261225T124602Z: work-completed with both
 # bypasses logged; it stays in active/ as partial-complete until the operator ticks its 2 Human ACs. Removed.
-APPROVED_CLOSES=()
+# T-1885: operator "A" 2026-12-25 (T-4074 decision 14): tool retired, files deleted; the open criteria are moot.
+APPROVED_CLOSES=(
+    "T-1885|operator A 2026-12-25 (T-4074 decision 14): retired, superseded by the framework reviewer ladder; files deleted|--skip-acceptance-criteria --skip-sovereignty"
+)
 if [ -n "${RUNME_TEST_CLOSES+x}" ]; then
     APPROVED_CLOSES=()
     [ -n "$RUNME_TEST_CLOSES" ] && mapfile -t APPROVED_CLOSES <<< "$RUNME_TEST_CLOSES"
