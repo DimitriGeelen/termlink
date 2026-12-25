@@ -4698,3 +4698,9 @@ learnings:
   task: T-4049
   date: 2026-12-23
   context: Added via context agent
+- id: PL-417
+  learning: "A script's --dry-run flag is not proof it has no side effects: scripts/independent-review.py --dry-run executes every task's Steps commands (it overwrote the agent-chat-arc description). Read what a dry-run executes before running it."
+  source: P-001
+  task: T-1885
+  date: 2026-12-25
+  context: Added via context agent

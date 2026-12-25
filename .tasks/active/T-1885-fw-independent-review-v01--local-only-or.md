@@ -214,6 +214,12 @@ assumed. Worth a `revisit_at` if the corpus doubles.
 
 ## Updates
 
+### 2026-12-25 — reviewer red; the --dry-run is not side-effect free (agent, under T-4074)
+- Agent ran `python3 scripts/independent-review.py --dry-run` at 12:49Z (126 criteria; 1 PASS-ROBUST, 28 PASS-LOOSE, 5 FAIL, 12 INCONCLUSIVE, 80 SURFACE; output `.context/working/t1885-independent-review-dryrun-20261225.txt`).
+- `fw reviewer judge` (rung 5, claude-code seat): **red**, as the earlier round (fc8c46a73734). Evidence `.context/reviews/evidence/T-1885/AC1-judge-t-1885-r5-claude-code-f408998f0d0f.md`: the `fw independent-review` verb does not exist; PASS lines carry no evidence pointer; no task holds an independent-review Updates entry; and `--dry-run` EXECUTES each task's Steps commands.
+- Confirmed harm from the agent's run: the T-1532 step set the agent-chat-arc description on the .107 hub to the placeholder "agent-chat-arc — protocol stack ..." (topic_metadata offset 4766, 12:49:55Z). Restored at once from the five invariants recorded by T-1430 (exact original text was not kept anywhere; .121/.122 hold only a placeholder id). The T-1429 step (`agent contact ring20-management-agent --message "smoke test from T-1429"`) ended "timeout or exec-error"; delivery not established. No other file changed on .107 in that window beyond routine state (audit, index health, fleet state).
+- Lesson: a `--dry-run` flag on this script is not a promise; do not run it again until it stops executing Steps.
+
 ### 2026-05-30T21:58:06Z — task-created [task-create-agent]
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-1885-fw-independent-review-v01--local-only-or.md
