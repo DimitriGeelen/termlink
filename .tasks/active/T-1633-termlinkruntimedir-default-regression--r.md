@@ -139,6 +139,7 @@ From the operator's view it looks like a binary regression because the symptom c
   2. Look for the warning line containing `TERMLINK_RUNTIME_DIR` and `/var/lib/termlink`
   **Expected:** If the operator forgot the env, warning appears. If env is set correctly, NO warning appears.
   **If not:** Capture log output, attach to task.
+  **Reviewer escalation (V-20261225-cbbd09d2, reviewer-judge-t-1633-r5-opencode-fix-16e6f4424554:opencode, rung rung-5-panel:opencode):** Needs the human: parts 1 and 2 can only be observed on .122 itself (its deployed binary and its hub startup log), which takes a login there, and a reviewer seat may not log in. Verified by this seat at revision 4ba0808a: the warning function and text are at crates/termlink-hub/src/server.rs:52-83, it returns without warning when TERMLINK_RUNTIME_DIR is set (lines 62-64), it is called once at startup before the pidfile (line 575), and the runtime_dir_warn module holds warns_when_root_and_tmp_and_env_unset (4098-4112) and silent_when_env_set (4207-4224). Not verified by this seat: that those tests pass (this run is read-only and the export has no target directory, so they were not executed), and anything about .122. Needed, all read-only, on .122: (a) the last hub-start lines from journalctl -u termlink-hub -n 50 (or tail -50 of the hub log), showing no line with TERMLINK_RUNTIME_DIR unset; (b) proof the deployed binary carries the warning, e.g. strings on the deployed termlink binary piped to grep -F 'Hub starting with TERMLINK_RUNTIME_DIR unset'; (c) TERMLINK_RUNTIME_DIR present in the environ of the running hub process under /proc. Also needed: a run of cargo test -p termlink-hub --lib runtime_dir_warn at this revision with its pass count. Attach these as an evidence file under .context/working/judge-evidence/ so a seat can judge them. If a seat is instead meant to observe .122 over termlink remote, that cross-host egress approval is yours to give.
 
 ## Verification
 
@@ -245,6 +246,10 @@ even when the amendment only makes it more accurate. The third option also trade
 small real risk for evidence you may not need.
 
 ## Decisions
+
+### 2026-12-25 — Close on the green seat's evidence (operator ruling)
+- **Chose:** option A; the operator's words: "do as suggested" (A was the recommended option, after a steelman/strawman of both). Close through runme action 2 with the sovereignty bypass. Not taken: B wait for AEF T-5921 (sandboxed seats judging recorded evidence).
+- **Why:** the restated criterion (V-20261225-d92f3e74) was judged green by the claude-code seat on the live host: the running .122 hub binary contains the warning text, the three preserved .122 starts used /var/lib/termlink with no warning, and the env-unset unit test passes. codex (not-evaluated) and opencode (escalate) could not reach .122 and found no recorded evidence; no seat dissented on substance. The operator accepted the single-vendor evidence knowingly; this is the gap AEF T-5921 addresses.
 
 <!-- Record decisions ONLY when choosing between alternatives.
      Skip for tasks with no meaningful choices.
