@@ -173,6 +173,9 @@ default while making the envelope truthful.
 
 ## Verification
 
+# 2026-12-25: the section held only template comments, which the build-task gate (T-4024) refuses.
+cargo test -p termlink --bin termlink default_spawn_does_not_claim_registration > .context/working/.v-t-2550.out 2>&1 && grep -qE "test result: ok\. [1-9][0-9]* passed; 0 failed" .context/working/.v-t-2550.out
+
 # Shell commands that MUST pass before work-completed. One per line.
 # Lines starting with # are comments (skipped). Empty lines ignored.
 # The completion gate runs each command — if any exits non-zero, completion is blocked.
