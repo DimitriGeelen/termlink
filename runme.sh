@@ -445,6 +445,9 @@ close_task() {
     if [ -z "$act_f" ]; then
         say "  FAILED  $id is in neither active/ nor completed/"; FAILED=$((FAILED+1)); return
     fi
+    if grep -q '^status: work-completed' "$act_f"; then
+        say "  skip    already work-completed (partial-complete, Human ACs the operator's): $id"; SKIPPED=$((SKIPPED+1)); return
+    fi
     if [ "$DRY_RUN" = "1" ]; then
         say "  [DRY]   would close $id ($flag: $reason)"; DONE=$((DONE+1)); return
     fi
@@ -462,6 +465,10 @@ close_task() {
     # Verify the result, not fw's exit code: the close must be visible on disk.
     if [ -n "$done_f" ] && grep -q '^status: work-completed' "$done_f"; then
         say "  OK      closed and verified: $id"; DONE=$((DONE+1))
+    elif grep -q '^status: work-completed' "$act_f" 2>/dev/null; then
+        # T-4074 (T-1420, T-1885): the framework keeps a work-completed task with unticked
+        # Human ACs in active/ (partial-complete). That is the correct landing, not a failure.
+        say "  OK      work-completed, partial-complete (Human ACs stay the operator's): $id"; DONE=$((DONE+1))
     else
         say "  FAILED  $id did not land in completed/ as work-completed (fw output: /tmp/.runme-close-$id)"
         FAILED=$((FAILED+1))
@@ -489,10 +496,9 @@ close_task() {
 # --skip-self-deferral, AEF T-5827 class) closed 2026-12-24, log runme-20261224T124058Z. Both removed.
 # T-1420: operator "B" 2026-12-25 (T-4074 decision 13) ran in runme-20261225T124602Z: work-completed with both
 # bypasses logged; it stays in active/ as partial-complete until the operator ticks its 2 Human ACs. Removed.
-# T-1885: operator "A" 2026-12-25 (T-4074 decision 14): tool retired, files deleted; the open criteria are moot.
-APPROVED_CLOSES=(
-    "T-1885|operator A 2026-12-25 (T-4074 decision 14): retired, superseded by the framework reviewer ladder; files deleted|--skip-acceptance-criteria --skip-sovereignty"
-)
+# T-1885: operator "A" 2026-12-25 (T-4074 decision 14) ran in runme-20261225T130357Z: work-completed,
+# partial-complete (1 Human AC the operator's). Removed.
+APPROVED_CLOSES=()
 if [ -n "${RUNME_TEST_CLOSES+x}" ]; then
     APPROVED_CLOSES=()
     [ -n "$RUNME_TEST_CLOSES" ] && mapfile -t APPROVED_CLOSES <<< "$RUNME_TEST_CLOSES"
@@ -5689,7 +5695,8 @@ tmux_per_project_on
 seam RESTATE_FW RUNME_RESTATE_FW "$PROJECT_ROOT/.agentic-framework/bin/fw"
 seam RESTATE_TASKS_DIR RUNME_RESTATE_TASKS_DIR "$PROJECT_ROOT/.tasks"
 RESTATE_ROWS='V-20261117-f742f766|T-2258|operator A 2026-11-17 (T-3814)|[REVIEW] Fixed binary deployed to the `.107` hub and the live repro no longer hangs: `timeout -s KILL 12 termlink channel state framework:pickup --hub 192.168.10.107:9100` returns within the bound, and on a scratch topic of 1500+ posts on that hub a read right after a post, and during landing posts, returns within the bound (no probe post to `framework:pickup`).
-V-20261224-d07c3255|T-2819|operator A 2026-12-25 (T-4074 decision 11)|[REVIEW] The vendored framework subset that the stale ignore rule hid is tracked in git: `git status --short .agentic-framework/` in the main checkout lists no untracked load-bearing file, `bash scripts/check-framework-tracking-drift.sh` exits 0 with no dangling references, no secret is among the tracked files, and `.agentic-framework/bin/fw bvp --quadrant hv-lc` runs from a fresh clone.'
+V-20261224-d07c3255|T-2819|operator A 2026-12-25 (T-4074 decision 11)|[REVIEW] The vendored framework subset that the stale ignore rule hid is tracked in git: `git status --short .agentic-framework/` in the main checkout lists no untracked load-bearing file, `bash scripts/check-framework-tracking-drift.sh` exits 0 with no dangling references, no secret is among the tracked files, and `.agentic-framework/bin/fw bvp --quadrant hv-lc` runs from a fresh clone.
+V-20261225-5f5bcf71|T-2837|operator A 2026-12-25 (T-4074 decision 15)|[REVIEW] P-043 (the T-2018 envelope) is disposed of deliberately — acted on or dropped, not left stranded: it is absent from `.context/pickup/auto-deferred/`, a disposition record in `.context/pickup/processed/` says what was done with it, and `cd /opt/termlink && bash scripts/check-pickup-deferred-freshness.sh` exits 0'
 
 restate_done() {  # <verdict> <task>: 0 when the task file records the accepted restatement
     local f; f="$(ls "$RESTATE_TASKS_DIR"/active/"$2"-*.md "$RESTATE_TASKS_DIR"/completed/"$2"-*.md 2>/dev/null | head -1)"
@@ -5832,7 +5839,7 @@ mcp__termlink__termlink_remote_call|192.168.10.122:9100|T-1415 AC1 round 2 (oper
 
 egress_line() {  # <tool> <target> <status regex> [reason]: 0 when `fw egress list` has such a row
     "$EGRESS_FW" egress list 2>/dev/null | grep -F -- "$1" | grep -F -- "target=$2 " \
-        | grep -E -- "^[^ ]+  ($3) " | { if [ -n "${4:-}" ]; then grep -F -- "$4"; else cat; fi; } | grep -q .
+        | grep -E -- "^[^ ]+  ($3) " | { if [ -n "${4:-}" ]; then grep -F -- "$4"; else cat; fi; } | grep_all .
 }
 
 egress_approve_rows() {

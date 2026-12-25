@@ -304,6 +304,11 @@ classifies guard tasks as bug-class because their titles contain "regression").
 
 ## Decisions
 
+### 2026-12-25 — Accept the reviewer's restatement of the P-043 criterion (operator ruling)
+- **Chose:** option A, the operator's word: "A". Accept restatement V-20261225-5f5bcf71 (reviewer amber: the disposal is done, only the criterion's Step 1 path and its August "3 firing to 2" count are out of date), through runme action 32, then re-judge. Not taken: B reject and leave open; C close now with the bypasses.
+- **Why:** P-043 (the T-2018 envelope) was acted on 2026-08-27 with a disposition record in `.context/pickup/processed/`; `check-pickup-deferred-freshness.sh` exits 0. Accepting also settles, after the fact, that the envelope was handled by an agent task rather than by the operator.
+- **State of the two [REVIEWER] Agent criteria (2026-12-25):** the corpus files are tracked (`check-framework-tracking-drift.sh` rc 0) and no task ID collides (`check-task-id-collisions.sh` rc 0, 7 branches).
+
 <!-- Record decisions ONLY when choosing between alternatives.
      Skip for tasks with no meaningful choices.
      Format:

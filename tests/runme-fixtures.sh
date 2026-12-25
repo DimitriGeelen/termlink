@@ -239,7 +239,8 @@ if [ "$cur" = "captured" ] && [ "$new" = "work-completed" ]; then
     echo "ERROR: Invalid transition 'captured' → 'work-completed'"; exit 1
 fi
 sed -i "s/^status: .*/status: $new/" "$f"
-[ "$new" = "work-completed" ] && mv "$f" "$RUNME_TASKS_DIR/completed/"
+# FAKE_PARTIAL=1: fw's partial-complete landing (work-completed, kept in active/ for Human ACs).
+[ "$new" = "work-completed" ] && [ "${FAKE_PARTIAL:-0}" != 1 ] && mv "$f" "$RUNME_TASKS_DIR/completed/"
 exit 0
 EOF
 printf '#!/usr/bin/env bash\nexit 0\n' > "$TMP/noop-fw"   # claims success, moves nothing
@@ -4387,6 +4388,25 @@ if [ "$rc" = 1 ] && echo "$out" | grep_all "FAILED  T-9796: bypass '--force' is 
     ok "2: one bypass off the allow-list in a list FAILs the row and nothing is run"
 else bad "2 list allow-list" "rc=$rc: $out / $(cat "$FWC")"; fi
 rm -f "$TMP/tasks/active/T-9796-fixture.md"
+# T-4074 (T-1420, T-1885): partial-complete is a correct landing (OK), and a re-run skips it.
+printf -- '---\nid: T-9795\nstatus: started-work\nowner: human\n---\n' > "$TMP/tasks/active/T-9795-fixture.md"
+: > "$FWC"; out=$(FAKE_PARTIAL=1 FAKE_FW_CALLS="$FWC" RUNME_TEST_CLOSES="T-9795|fixture ruling|--skip-acceptance-criteria --skip-sovereignty" run); rc=$?
+if [ "$rc" = 0 ] && echo "$out" | grep_all "OK      work-completed, partial-complete (Human ACs stay the operator's): T-9795" \
+   && grep -q '^status: work-completed' "$TMP/tasks/active/T-9795-fixture.md"; then
+    ok "2: a partial-complete landing (work-completed, kept in active/) is OK, not FAILED"
+else bad "2 partial-complete" "rc=$rc: $out / $(cat "$FWC")"; fi
+: > "$FWC"; out=$(FAKE_PARTIAL=1 FAKE_FW_CALLS="$FWC" RUNME_TEST_CLOSES="T-9795|fixture ruling|--skip-acceptance-criteria --skip-sovereignty" run); rc=$?
+if [ "$rc" = 0 ] && echo "$out" | grep_all "skip    already work-completed (partial-complete, Human ACs the operator's): T-9795" && ! grep -q 'T-9795' "$FWC"; then
+    ok "2: a re-run skips a partial-complete task and calls fw for nothing"
+else bad "2 partial-complete re-run" "rc=$rc: $out / $(cat "$FWC")"; fi
+rm -f "$TMP/tasks/active/T-9795-fixture.md"
+# Control: a fake that claims success and changes nothing is still FAILED.
+printf -- '---\nid: T-9794\nstatus: started-work\n---\n' > "$TMP/tasks/active/T-9794-fixture.md"
+out=$(RUNME_FW="$TMP/noop-fw" RUNME_TEST_CLOSES="T-9794|fixture ruling" run); rc=$?
+if [ "$rc" = 1 ] && echo "$out" | grep_all "FAILED  T-9794 did not land in completed/ as work-completed"; then
+    ok "2: a started-work task that fw left unchanged is still FAILED (control)"
+else bad "2 partial control" "rc=$rc: $out"; fi
+rm -f "$TMP/tasks/active/T-9794-fixture.md"
 
 # ---------------------------------------------------------------------------
 # T-4074 action 45 — one-use MCP egress approvals the operator ruled on.
