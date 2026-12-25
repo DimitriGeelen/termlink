@@ -16,7 +16,7 @@ workflow_type: build
 horizon: now
 owner: human
 created: 2026-08-20
-last_update: 2026-12-24T23:40:00Z
+last_update: 2026-12-25T00:35:21Z
 tags: [governance, gitignore, vendoring, clean-clone, bvp]
 bvp_scores_proposed:
   - ts: '2026-08-20T15:20:38Z'
@@ -164,7 +164,8 @@ reviews the list before committing rather than trusting a blind sweep from here.
 - [x] No tracked file's status changes in this checkout (`git status` stays clean)
 
 ### Human
-- [ ] [REVIEW] Run the one-time catch-up in the main checkout and review before committing.
+- [ ] [REVIEW] The vendored framework subset that the stale ignore rule hid is tracked in git: `git status --short .agentic-framework/` in the main checkout lists no untracked load-bearing file, `bash scripts/check-framework-tracking-drift.sh` exits 0 with no dangling references, no secret is among the tracked files, and `.agentic-framework/bin/fw bvp --quadrant hv-lc` runs from a fresh clone.
+      **Restated:** 2026-12-25, accepting V-20261224-d07c3255; was: [REVIEW] Run the one-time catch-up in the main checkout and review before committing.
       **Steps:**
       1. `cd /opt/termlink && git status --short .agentic-framework/ | head -50`
       2. Read that list — confirm nothing machine-local, host-specific or secret-bearing
