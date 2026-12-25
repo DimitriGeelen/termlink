@@ -20,7 +20,7 @@ related_tasks: []
 #                                 # (check-arc-id) blocks save under agent control if it doesn't resolve.
 #                                 # Empty/missing → unassigned (allowed). See CLAUDE.md §Task System.
 created: 2026-08-23T21:51:44Z
-last_update: 2026-10-26T15:36:38Z
+last_update: 2026-12-25T15:27:14Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -161,7 +161,8 @@ queue, and both items had already been re-derived more than once.
 
 
 
-- [ ] [REVIEW] P-043 is disposed of deliberately — acted on or dropped, not left stranded
+- [ ] [REVIEW] P-043 (the T-2018 envelope) is disposed of deliberately — acted on or dropped, not left stranded: it is absent from `.context/pickup/auto-deferred/`, a disposition record in `.context/pickup/processed/` says what was done with it, and `cd /opt/termlink && bash scripts/check-pickup-deferred-freshness.sh` exits 0
+  **Restated:** 2026-12-25, accepting V-20261225-5f5bcf71; was: [REVIEW] P-043 is disposed of deliberately — acted on or dropped, not left stranded
 
   **Steps:**
   1. `cd /opt/termlink/.claude/worktrees/t2687-pickup-failopen && cat .context/pickup/auto-deferred/P-043-bug-report.yaml`
