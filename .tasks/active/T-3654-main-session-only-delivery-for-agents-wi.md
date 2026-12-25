@@ -6,19 +6,19 @@ description: >
   Inception: Main-session-only delivery for agents with several sessions on one identity
   (ring20 escalation 2026-11-02)
 
-status: started-work
+status: work-completed
 workflow_type: build
 owner: human
 horizon: now
 tags: []
-components: []
+components: [crates/termlink-cli/src/cli.rs, crates/termlink-cli/src/commands/channel.rs, crates/termlink-cli/src/commands/main_lease.rs, crates/termlink-cli/src/commands/mod.rs, crates/termlink-cli/src/main.rs, crates/termlink-cli/tests/main_lease_integration.rs, crates/termlink-mcp/src/tools.rs, crates/termlink-session/src/lib.rs, crates/termlink-session/src/main_lease.rs, crates/termlink-sidecar/src/api.rs, crates/termlink-sidecar/src/daemon.rs, crates/termlink-sidecar/src/hook.rs, crates/termlink-sidecar/src/lease.rs, crates/termlink-sidecar/src/lib.rs, crates/termlink-sidecar/tests/acceptance.rs, crates/termlink-sidecar/tests/fc_matrix.rs, crates/termlink-sidecar/tests/hooks_live.rs, crates/termlink-sidecar/tests/hooks_tests.rs, crates/termlink-sidecar/tests/p7_wiring_tests.rs, crates/termlink-sidecar/tests/supervision_tests.rs, runme.sh, scripts/arc011-w1-provision.sh, tests/runme-fixtures.sh]
 related_tasks: [T-3357, T-3694, T-3695, T-3669]
 plan_unit: P-35
 arc_id: arc-011
 depends_on: [T-3694, T-3695]
 created: 2026-11-02T12:11:07Z
-last_update: 2026-12-10T23:45:04Z
-date_finished:
+last_update: 2026-12-25T17:44:41Z
+date_finished: 2026-12-25T17:41:51Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── Inception scoring exception (T-2186 Slice 2 / T-2188). See 050-Inceptions.md §Scoring Exception. ──
@@ -292,3 +292,22 @@ Shaping in progress. ring20 escalation (msg f873982f): Pen's fax-password reques
 
 ### 2026-11-02T12:44:12Z — status-update [task-update-agent]
 - **Change:** status: captured → started-work
+
+### 2026-12-25T17:41:51Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+- **Reason:** operator A 2026-12-25 (T-4074 decision 17): P-35 LIVE on the 10 running projects; the 7 dormant ones carried by T-4093
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-334057a0
+- **Timestamp:** 2026-12-25T17:43:33Z
+- **Catalogue:** v1.3-seed
+- **Overall:** CONCERN
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** 1
+
+**Per-AC findings:**
+
+- **AC#7 (Agent)** — Plan unit P-35 (08-plan v0.3, G-0 2026-11-12): the lease tightening (P-4, T-3694) and the role-mail withhold (P-5, T-3695) rolled out to each project of docs/reports/T-3654-main-only-rollout.md one at
+  - **ac-evidence-untick** (partial, heuristic) — `artifact=docs/reports/T-3654-main-only-rollout.md; markers=[size=16751B]; ac=Plan unit P-35 (08-plan v0.3, G-0 2026-11-12): the lease tightening (P-4, T-3694) and the role-mail withhold (P-5, T-3695) rolled out to eac`
