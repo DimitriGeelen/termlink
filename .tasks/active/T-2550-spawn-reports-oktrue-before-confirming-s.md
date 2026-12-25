@@ -125,7 +125,8 @@ default while making the envelope truthful.
 - [x] `--wait` path behavior unchanged (still polls `find_session`, still fails loud on timeout)
 - [x] A unit/integration test asserts the default envelope discloses unconfirmed-registration status
 - [x] `cargo test -p termlink` green
-- [ ] The chosen approach matches the human's decision on the Human AC below
+- [x] The chosen approach matches the human's decision on the Human AC below  <!-- 2026-12-25: the operator chose (b) (ruling A, recorded in Decisions); (b) is what is built -->
+
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -168,6 +169,7 @@ default while making the envelope truthful.
      proceed on the chosen approach.
   **Expected:** A direction is chosen; the agent builds (b) unless told otherwise.
   **If not:** Ask the agent to prototype option (b) so you can see the envelope diff.
+  **Reviewer escalation (V-20261225-1f9f26be, reviewer-judge-t-2550-r1-442edce0418b:reviewer, rung rung-1-same-vendor-independent):** Operator decision needed: choose (a), (b) or (c) and record it in ## Decisions; no recorded choice was found. Reviewer recommends (b): already built in the CLI, additive, spawn tests pass. If (b), also say whether it covers MCP termlink_spawn, which still returns ok:true with no registered field when wait=false or the wait times out.
 
 ## Verification
 
@@ -285,6 +287,11 @@ on your choice, so this is a decision gap, not an evidence gap.
   human-readable line; neither is touched.
 
 ## Decisions
+
+### 2026-12-25 — Fix direction: option (b), fast default plus a disclosing field (operator ruling)
+- **Chose:** option A of the brief, the operator's word: "A" = direction (b): keep the fast default and disclose in the envelope whether registration was confirmed (`registered` / note); `--wait` still confirms. Not taken: (a) confirm registration by default (every spawn pays a round-trip); (c) documentation only (the envelope keeps asserting an unchecked registration).
+- **Why:** (b) is honest and non-breaking, and it is already built with a test asserting the disclosure. The reviewer escalated this criterion to the operator (rung 1, verdict escalate, 2026-12-25) because the choice was reserved to him; this is that choice.
+- **Close:** through runme action 2 with the sovereignty bypass; the Human box stays the operator's (partial-complete).
 
 <!-- Record decisions ONLY when choosing between alternatives.
      Skip for tasks with no meaningful choices.
