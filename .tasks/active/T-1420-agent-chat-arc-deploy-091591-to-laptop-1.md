@@ -16,17 +16,17 @@ description: >
   (ring20-dashboard) is covered by T-1418. .107 (this host, 24 sessions)
   is already on 0.9.1542+ (full arc).
 
-status: started-work
+status: work-completed
 workflow_type: build
 owner: human
 horizon: now
 tags: [agent-chat-arc, T-1384, T-1385, channel, multi-agent, fleet-rollout, 
       laptop-141]
-components: [target/release/termlink]
+components: [scripts/vendored-arc-heartbeat.sh]
 related_tasks: [T-1384, T-1385, T-1386, T-1387, T-1418]
 created: 2026-04-30T09:09:16Z
-last_update: 2026-10-26T15:36:31Z
-date_finished:
+last_update: 2026-12-25T13:02:32Z
+date_finished: 2026-12-25T12:46:03Z
 bvp_scores_proposed:
   - ts: '2026-08-20T15:20:35Z'
     estimator: bvp-estimator-v1-heuristic
@@ -486,14 +486,19 @@ Despite PL-145 fix being durable, /tmp/heartbeat.log showed five+ hourly fires q
 - **Left under ### Human:** act-in-the-world: AC#1; unclassified: AC#3 (reviewer-judgeable ones are reported, not converted — T-3557; nothing closes without an independent verdict)
 - **Close path:** `.agentic-framework/bin/fw reviewer T-1420` PASS auto-ticks the converted criteria (T-1985); the normal close gates do the rest.
 
+### 2026-12-25T12:46:03Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+- **Reason:** operator B 2026-12-25 (T-4074 decision 13): closed on the recorded .141 evidence (0.9.1702, 53/53, later v0.11.806); .141 offline
+
 ## Reviewer Verdict (v1.5)
 
-- **Scan ID:** R-1cd9fbac
-- **Timestamp:** 2026-10-26T15:36:55Z
+- **Scan ID:** R-a25e6f7f
+- **Timestamp:** 2026-12-25T12:46:06Z
 - **Catalogue:** v1.3-seed
 - **Overall:** PASS
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
 - **Needs Human:** no
 - **Findings:** none
 
-- **Auto-ticked:** 1 AC(s)
-  - AC #9: 90b7be129518 [[REVIEWER] .141 hub restarted on new binary]
+- **Auto-tick decisions:** 1 [REVIEWER] AC(s)
+  - AC #9: not ticked — no check this scan ran; route to fw reviewer judge (converted by fw task delegate? --reroute-converted first, T-4916)
