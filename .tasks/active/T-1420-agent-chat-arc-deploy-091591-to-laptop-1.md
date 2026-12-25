@@ -219,16 +219,15 @@ termlink remote exec laptop-141 "$SID" \
 
 ## Verification
 
-# Confirms .141 is running 0.9.1591+ (the chat-arc-capable build) and
-# all 53 channel subcommands are exposed. The original staging-side
-# checks (local binary sha pin) were retired — the local binary has
-# been rebuilt many times since the original 484fef88 staging snapshot
-# and the deploy is verifiable end-to-end against the field host.
-test -f target/release/termlink
-( ./target/release/termlink remote exec laptop-141 "$(./target/release/termlink remote list laptop-141 2>/dev/null | tail -n +3 | awk 'NF>0 {print $1}' | head -1)" 'PATH=/home/dimitri/bin:/usr/local/bin:/usr/bin:/bin termlink --version' 2>&1 ) > /tmp/.v-t-1420-1.out && grep -qE "termlink 0\.9\.(15[0-9]{2}|1[6-9][0-9]{2}|[2-9][0-9]{3})" /tmp/.v-t-1420-1.out
-( ./target/release/termlink remote exec laptop-141 "$(./target/release/termlink remote list laptop-141 2>/dev/null | tail -n +3 | awk 'NF>0 {print $1}' | head -1)" 'PATH=/home/dimitri/bin:/usr/local/bin:/usr/bin:/bin termlink channel --help' 2>&1 | grep -cE '^  [a-z]' ) > /tmp/.v-t-1420-2.out && grep -q "^53$" /tmp/.v-t-1420-2.out
-( ./target/release/termlink channel members --hub laptop-141 agent-chat-arc 2>/dev/null ) > /tmp/.v-t-1420-3.out && grep -q "6604a2af482f0cf7" /tmp/.v-t-1420-3.out
-.agentic-framework/bin/fw reviewer T-1420 > /tmp/.fw-reviewer-T-1420.out 2>&1 && grep -q "Overall:.*PASS" /tmp/.fw-reviewer-T-1420.out
+# Operator ruling B, 2026-12-25: close on the RECORDED evidence, because .141 is
+# offline ("No route to host", re-measured 2026-12-25). The earlier live lines
+# dialled .141 over remote exec and could only fail for the host's absence. They
+# are replaced by checks that the evidence the operator closed on is on record:
+# the 2026-05-31 re-smoke (0.9.1702, 53/53 channel subcommands) in this file, and
+# the later swap of .141 to v0.11.806 recorded in the channel.info follow-up task.
+grep -q 'termlink 0.9.1702' .tasks/*/T-1420-agent-chat-arc-deploy-091591-to-laptop-1.md
+grep -q 'Channel subcommand count = 53/53. PASS' .tasks/*/T-1420-agent-chat-arc-deploy-091591-to-laptop-1.md
+grep -q 'v0.11.806' .tasks/*/T-2017-t-2013-follow-up-141-channelinfo-wedges-.md
 
 ## Recommendation
 
@@ -290,6 +289,12 @@ transient laptop still a fleet host we hold tasks open for — is a scope call a
 fleet, not a fact I can read out of the repo.
 
 ## Decisions
+
+### 2026-12-25 — Close on the recorded evidence (operator ruling)
+- **Chose:** option B, the operator's word: "B". Close now on the record, with a logged bypass of the acceptance-criteria gate (runme action 2), instead of parking until .141 returns (A) or closing as superseded (C).
+- **Why:** the deploy was proven on 2026-05-03 and re-smoked on 2026-05-31 (0.9.1702, 53/53, hub up), and .141 was later moved on to v0.11.806. .141 is offline (re-measured 2026-12-25: "No route to host"), so neither the reviewer nor a live check can observe it now.
+- **Verification:** rewritten to check that recorded evidence, as this task's own Recommendation advised (change the block rather than force it). The live lines are kept in git history.
+- **Human criteria:** not ticked by the agent; the close uses the operator-approved `--skip-acceptance-criteria`.
 
 ### 2026-04-30 — Why two methods (build-on-target + binary-push)
 

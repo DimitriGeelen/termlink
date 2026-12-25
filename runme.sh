@@ -480,7 +480,10 @@ close_task() {
 # An optional third field names a different approved bypass ("T-ID|reason|--skip-self-deferral").
 # T-2013 (T-3592 A6) closed earlier and showed "already closed"; T-1799 (operator "A" 2026-12-24 via T-4074,
 # --skip-self-deferral, AEF T-5827 class) closed 2026-12-24, log runme-20261224T124058Z. Both removed.
-APPROVED_CLOSES=()
+# T-1420: operator "B" 2026-12-25 (T-4074 decision 13): close on the recorded .141 evidence; .141 offline.
+APPROVED_CLOSES=(
+    "T-1420|operator B 2026-12-25 (T-4074 decision 13): closed on the recorded .141 evidence (0.9.1702, 53/53, later v0.11.806); .141 offline"
+)
 if [ -n "${RUNME_TEST_CLOSES+x}" ]; then
     APPROVED_CLOSES=()
     [ -n "$RUNME_TEST_CLOSES" ] && mapfile -t APPROVED_CLOSES <<< "$RUNME_TEST_CLOSES"
