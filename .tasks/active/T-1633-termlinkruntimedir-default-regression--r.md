@@ -10,16 +10,16 @@ description: >
   PL-021 territory). Need: search 0.9.1702..0.9.2093 commit range for runtime_dir
   selection logic changes; restore root-uid-0 default OR document the new contract.
 
-status: started-work
+status: work-completed
 workflow_type: build
 owner: human
 horizon: now
 tags: [T-1166, runtime-dir, regression, G-009]
-components: []
+components: [crates/termlink-hub/src/server.rs]
 related_tasks: [T-1166, T-1310, T-1290, T-1294]
 created: 2026-05-12T21:55:22Z
-last_update: 2026-12-25T21:00:18Z
-date_finished:
+last_update: 2026-12-25T21:28:05Z
+date_finished: 2026-12-25T21:26:01Z
 bvp_scores_proposed:
   - ts: '2026-08-20T15:20:36Z'
     estimator: bvp-estimator-v1-heuristic
@@ -323,3 +323,17 @@ The Human REVIEW AC is materially satisfied today:
 
 ### 2026-05-12T22:19:06Z — status-update [task-update-agent]
 - **Change:** status: captured → started-work
+
+### 2026-12-25T21:26:01Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+- **Reason:** operator do-as-suggested (A) 2026-12-25 (T-4074 decision 24): restated criterion green by the claude-code seat on live .122; sandboxed seats could not reach the host
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-5dc451c7
+- **Timestamp:** 2026-12-25T21:26:44Z
+- **Catalogue:** v1.3-seed
+- **Overall:** PASS
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** none
