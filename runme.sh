@@ -500,10 +500,9 @@ close_task() {
 # partial-complete (1 Human AC the operator's). Removed.
 # T-3654: operator "A" 2026-12-25 (T-4074 decision 17) ran in runme-20261225T174150Z: work-completed, partial-complete;
 # the 7 dormant projects are carried by T-4093. Removed.
-# T-1429: operator "proceed as suggested" 2026-12-25 (T-4074 decision 18): close on what shipped; leftovers to T-4094.
-APPROVED_CLOSES=(
-    "T-1429|operator proceed-as-suggested 2026-12-25 (T-4074 decision 18): Phase 1 and most of Phase 2 shipped; three leftovers carried by T-4094|--skip-sovereignty"
-)
+# T-1429: operator "proceed as suggested" 2026-12-25 (T-4074 decision 18) ran in runme-20261225T185522Z:
+# work-completed, partial-complete; leftovers carried by T-4094. Removed.
+APPROVED_CLOSES=()
 if [ -n "${RUNME_TEST_CLOSES+x}" ]; then
     APPROVED_CLOSES=()
     [ -n "$RUNME_TEST_CLOSES" ] && mapfile -t APPROVED_CLOSES <<< "$RUNME_TEST_CLOSES"
