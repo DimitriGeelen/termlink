@@ -16,7 +16,7 @@ workflow_type: build
 horizon: now
 owner: human
 created: 2026-08-20
-last_update: 2026-12-25T00:35:21Z
+last_update: 2026-12-25T01:02:33Z
 tags: [governance, gitignore, vendoring, clean-clone, bvp]
 bvp_scores_proposed:
   - ts: '2026-08-20T15:20:38Z'
@@ -219,7 +219,8 @@ this host's contents, not an evidence gap.
 ### 2026-12-25 — accept the reviewer's restatement of the catch-up criterion (operator)
 - **Asked (T-4074, decision 11 of 28):** A accept restatement V-20261224-d07c3255 and the two upstream host references as they are (`policy/review-backends.yaml:125` home path and login, `policy/designer-pin.yaml:30` LAN address); B accept, but stop tracking those two files (own task first); C leave open. Agent recommended A.
 - **Operator, verbatim:** "A"
-- **Chose:** A, applied by runme action 32. The two references are upstream AEF text; AEF is asked whether to remove them at the source.
+- **Chose:** A, applied by runme action 32. The two references are upstream AEF text; AEF is asked whether to remove them at the source (the LAN address is AEF T-5896; the home path is already gone upstream in be.121).
+- **Review after the restatement (2026-12-25):** run-t-2819-960906f4a3 claude-code green, codex and antigravity not-evaluated; reassigned run run-t-2819-5f649e730a mistral-vibe green; opencode rate-limited with no ledger row. The close gate counted run 1 alone (1 evaluating vendor) and refused. Filed by AEF as T-5899 (cross-run vendor count, exclusion of a seat that voted, no row for a rate-limited seat). Pending the operator's choice: tick now, or leave open until T-5899 lands.
 
 **Re-include the tracked subset, not everything.** Deleting the rule outright would surface
 the framework's own `.context/`, `tests/` and `tools/` — not vendored here — as untracked
