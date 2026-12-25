@@ -13,16 +13,16 @@ description: >
   alongside cmd_agent_ask/listen/negotiate. Provisional pending peer replies on T-1425
   thread (14d amendment window).
 
-status: started-work
+status: work-completed
 workflow_type: build
 owner: human
 horizon: now
 tags: []
-components: []
+components: [crates/termlink-cli/src/cli.rs, crates/termlink-cli/src/commands/agent.rs]
 related_tasks: []
 created: 2026-04-30T21:26:39Z
-last_update: '2026-12-12T18:52:43Z'
-date_finished:
+last_update: 2026-12-25T19:11:39Z
+date_finished: 2026-12-25T18:55:23Z
 bvp_scores_proposed:
   - ts: '2026-08-20T15:20:35Z'
     estimator: bvp-estimator-v1-heuristic
@@ -283,3 +283,22 @@ parse — the AC text needs the same repair as the grep.
   Steps 2-5 (live ack-required / require-online / json post vs named peer) = need reachable peer; mutating, not executed.
   ```
 - **Note:** Human AC remains UNCHECKED — sovereignty; evidence for batch-confirm.
+
+### 2026-12-25T18:55:23Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+- **Reason:** operator proceed-as-suggested 2026-12-25 (T-4074 decision 18): Phase 1 and most of Phase 2 shipped; three leftovers carried by T-4094
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-2ac2ab2e
+- **Timestamp:** 2026-12-25T19:10:47Z
+- **Catalogue:** v1.3-seed
+- **Overall:** CONCERN
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** 1
+
+**Per-AC findings:**
+
+- **AC#7 (Agent)** — DM topic name is computed as `dm:<sorted_a>:<sorted_b>` — implementation delegates to existing `cmd_channel_dm` (commands/channel.rs:482) which uses the existing `dm_topic` helper, satisfying "reuse, 
+  - **AC-verify-mismatch** (narrow, heuristic) — `path=commands/channel.rs in: DM topic name is computed as `dm:<sorted_a>:<sorted_b>` — implementation delegates to existing `cmd_channel_dm` (commands/channel.rs:482) which uses t`
