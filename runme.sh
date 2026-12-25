@@ -425,11 +425,18 @@ resync_background_class_crontabs
 close_task() {
     # $3 (optional) names the ONE bypass the operator approved; default --skip-acceptance-criteria.
     # Allow-listed: never --force, never a bypass nobody ruled on (T-4074: T-1799's self-deferral).
-    local id="$1" reason="$2" flag="${3:---skip-acceptance-criteria}" done_f act_f
-    case "$flag" in
-        --skip-acceptance-criteria|--skip-self-deferral) ;;
-        *) say "  FAILED  $id: bypass '$flag' is not on action 2's allow-list (nothing run)"; FAILED=$((FAILED+1)); return ;;
-    esac
+    # $3 may list several space-separated bypasses; each must be on the allow-list.
+    # --skip-sovereignty is allowed for an operator-owned task the operator ruled closed
+    # (T-4074 decision 13, T-1420: operator "yes" 2026-12-25) — he runs this script himself.
+    local id="$1" reason="$2" flag="${3:---skip-acceptance-criteria}" done_f act_f f
+    local -a flags
+    read -r -a flags <<< "$flag"
+    for f in "${flags[@]}"; do
+        case "$f" in
+            --skip-acceptance-criteria|--skip-self-deferral|--skip-sovereignty) ;;
+            *) say "  FAILED  $id: bypass '$f' is not on action 2's allow-list (nothing run)"; FAILED=$((FAILED+1)); return ;;
+        esac
+    done
     done_f=$(ls "$TASKS_DIR"/completed/"$id"-*.md 2>/dev/null | head -1)
     if [ -n "$done_f" ] && grep -q '^status: work-completed' "$done_f"; then
         say "  skip    already closed: $id"; SKIPPED=$((SKIPPED+1)); return
@@ -450,7 +457,7 @@ close_task() {
     fi
     # Narrow bypass: only the one gate the operator approved skipping —
     # not the deprecated blanket --force, which would also skip verification.
-    "$FW" task update "$id" --status work-completed "$flag" --reason "$reason" >>/tmp/.runme-close-"$id" 2>&1
+    "$FW" task update "$id" --status work-completed "${flags[@]}" --reason "$reason" >>/tmp/.runme-close-"$id" 2>&1
     done_f=$(ls "$TASKS_DIR"/completed/"$id"-*.md 2>/dev/null | head -1)
     # Verify the result, not fw's exit code: the close must be visible on disk.
     if [ -n "$done_f" ] && grep -q '^status: work-completed' "$done_f"; then
@@ -482,7 +489,7 @@ close_task() {
 # --skip-self-deferral, AEF T-5827 class) closed 2026-12-24, log runme-20261224T124058Z. Both removed.
 # T-1420: operator "B" 2026-12-25 (T-4074 decision 13): close on the recorded .141 evidence; .141 offline.
 APPROVED_CLOSES=(
-    "T-1420|operator B 2026-12-25 (T-4074 decision 13): closed on the recorded .141 evidence (0.9.1702, 53/53, later v0.11.806); .141 offline"
+    "T-1420|operator B 2026-12-25 (T-4074 decision 13): closed on the recorded .141 evidence (0.9.1702, 53/53, later v0.11.806); .141 offline|--skip-acceptance-criteria --skip-sovereignty"
 )
 if [ -n "${RUNME_TEST_CLOSES+x}" ]; then
     APPROVED_CLOSES=()

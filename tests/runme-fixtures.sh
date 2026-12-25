@@ -4373,6 +4373,20 @@ if [ "$rc" = 1 ] && echo "$out" | grep_all "FAILED  T-9798: bypass '--force' is 
     ok "2: a bypass off the allow-list is FAILED and nothing is run"
 else bad "2 allow-list" "rc=$rc: $out / $(cat "$FWC")"; fi
 rm -f "$TMP/tasks/active/T-9798-fixture.md"
+# T-4074 decision 13 (T-1420): the third field may list several allow-listed bypasses.
+printf -- '---\nid: T-9797\nstatus: started-work\nowner: human\n---\n' > "$TMP/tasks/active/T-9797-fixture.md"
+: > "$FWC"; out=$(FAKE_FW_CALLS="$FWC" RUNME_TEST_CLOSES="T-9797|fixture ruling|--skip-acceptance-criteria --skip-sovereignty" run)
+if echo "$out" | grep_all "OK      closed and verified: T-9797" \
+   && grep -q -- 'T-9797 --status work-completed --skip-acceptance-criteria --skip-sovereignty --reason fixture ruling' "$FWC"; then
+    ok "2: two allow-listed bypasses on one row are both passed, as separate arguments"
+else bad "2 two bypasses" "$out / $(cat "$FWC")"; fi
+printf -- '---\nid: T-9796\nstatus: started-work\n---\n' > "$TMP/tasks/active/T-9796-fixture.md"
+: > "$FWC"; out=$(FAKE_FW_CALLS="$FWC" RUNME_TEST_CLOSES="T-9796|fixture ruling|--skip-sovereignty --force" run); rc=$?
+if [ "$rc" = 1 ] && echo "$out" | grep_all "FAILED  T-9796: bypass '--force' is not on action 2's allow-list" && ! grep -q 'T-9796' "$FWC" \
+   && [ -e "$TMP/tasks/active/T-9796-fixture.md" ]; then
+    ok "2: one bypass off the allow-list in a list FAILs the row and nothing is run"
+else bad "2 list allow-list" "rc=$rc: $out / $(cat "$FWC")"; fi
+rm -f "$TMP/tasks/active/T-9796-fixture.md"
 
 # ---------------------------------------------------------------------------
 # T-4074 action 45 — one-use MCP egress approvals the operator ruled on.
