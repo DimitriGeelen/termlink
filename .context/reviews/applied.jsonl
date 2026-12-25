@@ -48,3 +48,4 @@
 {"kind":"verdict-apply","open_human_remaining":0,"owner_after":"agent","owner_before":"human","recited":[],"task":"T-2837","ticked":[{"ac":1,"reviewer":"reviewer-judge-t-2837-r3-48240013a77b:reviewer","verdict_id":"V-20261225-e69c1afd"}],"ts":"2026-12-25T15:33:33Z","withdrawn":[]}
 {"ac":1,"kind":"escalate","owner_after":"human","owner_before":"human","task":"T-2550","ts":"2026-12-25T20:46:07Z","verdict_id":"V-20261225-1f9f26be"}
 {"ac":1,"kind":"escalate","owner_after":"human","owner_before":"human","task":"T-2567","ts":"2026-12-25T21:09:00Z","verdict_id":"V-20261225-3774fc74"}
+{"ac":1,"kind":"escalate","owner_after":"human","owner_before":"human","task":"T-1633","ts":"2026-12-25T21:14:16Z","verdict_id":"V-20261225-cbbd09d2"}

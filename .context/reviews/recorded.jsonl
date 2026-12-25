@@ -113,3 +113,4 @@
 {"ac":1,"outcome":"escalate","task":"T-2567","ts":"2026-12-25T21:09:00Z","verdict_id":"V-20261225-3774fc74"}
 {"ac":2,"outcome":"red","task":"T-2567","ts":"2026-12-25T21:09:05Z","verdict_id":"V-20261225-6e4ddc29"}
 {"ac":2,"outcome":"red","task":"T-2567","ts":"2026-12-25T21:11:01Z","verdict_id":"V-20261225-f5fda604"}
+{"ac":1,"outcome":"escalate","task":"T-1633","ts":"2026-12-25T21:14:16Z","verdict_id":"V-20261225-cbbd09d2"}
