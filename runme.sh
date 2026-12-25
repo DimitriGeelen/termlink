@@ -506,10 +506,9 @@ close_task() {
 # partial-complete. Removed.
 # T-2550: operator "A" 2026-12-25 (T-4074 decision 23) ran in runme-20261225T210425Z: work-completed,
 # partial-complete. Removed.
-# T-1633: operator "do as suggested" = A, 2026-12-25 (T-4074 decision 24): close on the claude-code seat's green.
-APPROVED_CLOSES=(
-    "T-1633|operator do-as-suggested (A) 2026-12-25 (T-4074 decision 24): restated criterion green by the claude-code seat on live .122; sandboxed seats could not reach the host|--skip-sovereignty"
-)
+# T-1633: operator "do as suggested" = A, 2026-12-25 (T-4074 decision 24) ran in runme-20261225T212600Z:
+# work-completed, partial-complete. Removed.
+APPROVED_CLOSES=()
 if [ -n "${RUNME_TEST_CLOSES+x}" ]; then
     APPROVED_CLOSES=()
     [ -n "$RUNME_TEST_CLOSES" ] && mapfile -t APPROVED_CLOSES <<< "$RUNME_TEST_CLOSES"
