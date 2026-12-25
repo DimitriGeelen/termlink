@@ -49,7 +49,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:48:15Z
-last_update: 2026-12-25T16:28:02Z
+last_update: 2026-12-25T17:20:02Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -474,4 +474,5 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
   15. T-2837: all three actions done since August (corpus tracked, no ID collision, P-043 acted on by T-2840). Reviewer amber: criterion wording stale. Operator "A": accept restatement V-20261225-5f5bcf71 via runme action 32, then re-judge.
   15a. T-2837 re-judged green and closed (be4c477ef). Pre-push audit FAILed it as an unprovenanced Human tick: the framework wrote the **Reviewer verdict:** note below '#' template lines where the tick detector stops reading (parser mismatch, reported to AEF). Push held with 3 local commits.
   16. Operator "A": record the tick as his via runme action 47 (`human_ac_ticks.py ack T-2837 --ac 1`), knowing the record says he ticked it. Not taken: B allow a closed-record edit and rewrite the local commits; C hold until AEF fixes it.
-  Remaining (13), in list order: T-3654, T-1426, T-1429, T-1432, T-1633, T-2550, T-2567, T-2870, T-3330, T-3335, T-3385, T-3476, T-2940. Method for each: run `fw task delegate` and the reviewer first; bring the operator only a decision that is his (go/no-go, scope, an act in the world, sovereignty), never a tick on a reviewer's behalf; stop after a second identical escalation.
+  17. T-3654: a live rollout, 10 projects LIVE; 7 vacant on re-measure (no session running). Operator "A": close via runme action 2; the 7 move to T-4093 (agent, horizon later).
+  Remaining (12), in list order: T-1426, T-1429, T-1432, T-1633, T-2550, T-2567, T-2870, T-3330, T-3335, T-3385, T-3476, T-2940. Method for each: run `fw task delegate` and the reviewer first; bring the operator only a decision that is his (go/no-go, scope, an act in the world, sovereignty), never a tick on a reviewer's behalf; stop after a second identical escalation.

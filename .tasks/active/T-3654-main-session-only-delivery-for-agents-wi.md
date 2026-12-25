@@ -198,9 +198,10 @@ Depends on: gate G-0 (decision: plan approved 2026-11-12; satisfied)
 # *.go, Cargo.toml, tsconfig.json, or pom.xml in the build task, plan to add the
 # matching build command (dotnet build / go build / cargo check / tsc --noEmit /
 # mvn compile) to that build task's ## Verification — P-011 only runs what you write.
-cargo test -p termlink-session --lib main_lease > .context/working/.t3654-unit.out 2>&1 && grep -q "test result: ok. 10 passed" .context/working/.t3654-unit.out
-cargo test -p termlink-sidecar --lib lease:: > .context/working/.t3654-sidecar.out 2>&1 && grep -q "test result: ok. 2 passed" .context/working/.t3654-sidecar.out
-cargo test -p termlink --test main_lease_integration > .context/working/.t3654-int.out 2>&1 && grep -q "test result: ok. 5 passed" .context/working/.t3654-int.out
+# 2026-12-25: exact pass counts replaced by "ok ... 0 failed" — the suites grew (main_lease 10 -> 39, integration 5 -> 10).
+cargo test -p termlink-session --lib main_lease > .context/working/.t3654-unit.out 2>&1 && grep -qE "test result: ok\. [1-9][0-9]* passed; 0 failed" .context/working/.t3654-unit.out
+cargo test -p termlink-sidecar --lib lease:: > .context/working/.t3654-sidecar.out 2>&1 && grep -qE "test result: ok\. [1-9][0-9]* passed; 0 failed" .context/working/.t3654-sidecar.out
+cargo test -p termlink --test main_lease_integration > .context/working/.t3654-int.out 2>&1 && grep -qE "test result: ok\. [1-9][0-9]* passed; 0 failed" .context/working/.t3654-int.out
 test -f docs/operations/main-lease.md
 
 ## Recommendation
@@ -218,6 +219,10 @@ Shaping in progress. ring20 escalation (msg f873982f): Pen's fax-password reques
      can be revised before fw inception decide. -->
 
 ## Decisions
+
+### 2026-12-25 — Close on the 10 LIVE projects; the 7 dormant ones move to T-4093 (operator ruling)
+- **Chose:** option A, the operator's word: "A". Close T-3654 on the 10 projects that are LIVE with their own reports, through runme action 2 with the acceptance-criteria and sovereignty bypasses. The seven projects that had no session running (re-measured 2026-12-25, all vacant: 003-Vailliant-diagnosis, 1023-portable-encrypted-chromium-vault, fan-dashboard, 0235-voice-features, 0909-aef-greenfield-v22, 0909-boot-into-timeshift-snapshots, ring20-dashboard) are carried by T-4093 (agent-owned, horizon later), which names this task. Not taken: B keep this task open and parked; C close and stop tracking the seven.
+- **Why:** the change is in the shared `termlink` binary everywhere; what is missing is each dormant project's own report, which comes only when it runs a session. The inception-template criterion and the DEFER recommendation were leftovers on a build task, not an open question.
 
 ### 2026-11-12 — plan G-0
 - **Chose:** reuse as proposed in plan 08 v0.3 section 7.2 (approved by the operator 2026-11-12, ruling A, recorded in T-3357): this task's rollout tracker carries plan unit P-35 (one added Agent criterion); P-5 (T-3695) changes its built pull; its AC4 remainder is T-3669 (P-30).
