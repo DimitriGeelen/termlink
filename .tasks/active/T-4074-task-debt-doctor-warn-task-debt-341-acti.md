@@ -49,7 +49,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:48:15Z
-last_update: 2026-12-25T19:54:42Z
+last_update: 2026-12-25T20:45:05Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -479,4 +479,5 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
   19. T-1426: reviewer amber (feature met; two example commands out of date). Operator "proceed as suggested" (= accept): restatement V-20261225-2e89cf0f via runme action 32, then re-judge.
   20. T-1432: the T-1166 cut it informed is done; the command served the operator's 2026-12-24 run. Operator "A": close via runme action 2 (--skip-sovereignty); stale 2026-11-15 restatement left unused. Verification fixed (count pin; stderr note broke the JSON parse).
   21. T-1426 re-judge (restated, 397 chars): rung-5 panel claude-code green, codex/opencode/antigravity not-evaluated (sandboxed, cannot build or run). Rung 5 needs 2 evaluating seats of distinct vendors, so runtime-evidence criteria cannot close there. Measured: 5 of 7 not-evaluated votes in our evidence are "cannot run" (T-1426 x3, T-2819 x2). Operator "A": propose recorded, runtime-fingerprinted command transcripts in judge-evidence to AEF (msg c016a767); no local workaround. T-1426 waits for it, with T-1415/T-2815/T-2819.
-  Remaining (9), in list order: T-1633, T-2550, T-2567, T-2870, T-3330, T-3335, T-3385, T-3476, T-2940. Method for each: run `fw task delegate` and the reviewer first; bring the operator only a decision that is his (go/no-go, scope, an act in the world, sovereignty), never a tick on a reviewer's behalf; stop after a second identical escalation.
+  22. T-1633: operator "external review" = run the reviewer first (the agent had skipped it). Reviewer amber: .122 env-set starts log no warning (observed); env-unset case has no live start, proven only by the 7 runtime_dir_warn tests. Operator "A": accept restatement V-20261225-d92f3e74 via runme 32, then re-judge.
+  Remaining (8), in list order: T-2550, T-2567, T-2870, T-3330, T-3335, T-3385, T-3476, T-2940. Method for each: run `fw task delegate` and the reviewer first; bring the operator only a decision that is his (go/no-go, scope, an act in the world, sovereignty), never a tick on a reviewer's behalf; stop after a second identical escalation.

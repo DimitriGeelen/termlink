@@ -5707,6 +5707,8 @@ V-20261225-5f5bcf71|T-2837|operator A 2026-12-25 (T-4074 decision 15)|[REVIEW] P
 # characters and `restatement accept` refuses over 400 (run 20261225T182012Z), so the row carries a faithful
 # 397-character form of the same check (same seven verbs, one line each, suppression); the full proposal stays
 # in the verdict evidence. Reported to AEF.
+# T-1633 (operator A 2026-12-25, T-4074 decision 22): 288 characters, no single quotes.
+RESTATE_ROWS+=$'\n''V-20261225-d92f3e74|T-1633|operator A 2026-12-25 (T-4074 decision 22)|[REVIEW] The hub binary deployed on .122 contains the volatile-runtime-dir startup warning, .122 hub starts with TERMLINK_RUNTIME_DIR set log no such warning, and the env-unset case is proven by the runtime_dir_warn unit tests rather than by a deliberate misconfiguration of the live hub.'
 RESTATE_ROWS+=$'\n''V-20261225-2e89cf0f|T-1426|operator proceed-as-suggested 2026-12-25 (T-4074 decision 19), shortened to the 400-character limit|[REVIEW] Verify the warning is informative without being noisy: each of the seven legacy verbs (remote push, event broadcast, file send, file receive, inbox status, inbox list, inbox clear), run with arguments that fail fast after the warning in an empty TERMLINK_RUNTIME_DIR, prints exactly one [DEPRECATED] line naming a replacement verb that exists, and none with TERMLINK_NO_DEPRECATION_WARN=1'
 
 restate_done() {  # <verdict> <task>: 0 when the task file records the accepted restatement
