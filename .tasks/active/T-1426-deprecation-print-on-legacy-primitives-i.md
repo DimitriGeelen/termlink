@@ -16,7 +16,7 @@ tags: []
 components: []
 related_tasks: []
 created: 2026-04-30T21:17:59Z
-last_update: '2026-12-12T18:52:43Z'
+last_update: 2026-12-25T19:11:40Z
 date_finished:
 bvp_scores_proposed:
   - ts: '2026-08-20T15:20:35Z'
@@ -102,7 +102,8 @@ cost_estimate_proposed:
 - [x] Manual smoke: `termlink remote push <some-target> --message x 2>/tmp/dep.err >/dev/null; grep -q "DEPRECATED" /tmp/dep.err` returns 0 even when the push itself fails (warning fires before any I/O)
 
 ### Human
-- [ ] [REVIEW] Verify the warning is informative without being noisy
+- [ ] [REVIEW] Verify the warning is informative without being noisy: each of the seven legacy verbs (remote push, event broadcast, file send, file receive, inbox status, inbox list, inbox clear), run with arguments that fail fast after the warning in an empty TERMLINK_RUNTIME_DIR, prints exactly one [DEPRECATED] line naming a replacement verb that exists, and none with TERMLINK_NO_DEPRECATION_WARN=1
+  **Restated:** 2026-12-25, accepting V-20261225-2e89cf0f; was: [REVIEW] Verify the warning is informative without being noisy
   **Steps:**
   1. Build: `cargo build --release -p termlink`
   2. Trigger each legacy command once with bogus args (so it fails fast):
