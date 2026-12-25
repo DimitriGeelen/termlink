@@ -12,16 +12,16 @@ description: >
   event log directly). Watchtower visualization is a nice-to-have follow-up, NOT in
   scope here — table output via doctor is sufficient for cut-readiness decision.
 
-status: started-work
+status: work-completed
 workflow_type: build
 owner: human
 horizon: now
 tags: []
-components: []
+components: [crates/termlink-cli/src/cli.rs, crates/termlink-cli/src/commands/remote.rs, crates/termlink-cli/src/main.rs, crates/termlink-hub/src/router.rs, crates/termlink-hub/src/rpc_audit.rs]
 related_tasks: []
 created: 2026-05-01T07:02:56Z
-last_update: '2026-12-12T18:52:43Z'
-date_finished:
+last_update: 2026-12-25T19:54:36Z
+date_finished: 2026-12-25T19:33:12Z
 bvp_scores_proposed:
   - ts: '2026-08-20T15:20:35Z'
     estimator: bvp-estimator-v1-heuristic
@@ -278,3 +278,26 @@ $ termlink_remote_call(hub=192.168.10.121:9100, method=hub.legacy_usage, scope=e
   Steps 2-4 (deliberate trigger + 7d clean re-check) = operator-env.
   ```
 - **Note:** Human AC remains UNCHECKED — sovereignty; evidence for batch-confirm.
+
+### 2026-12-25T19:33:12Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+- **Reason:** operator A 2026-12-25 (T-4074 decision 20): the retirement this telemetry informed is work-completed; the command served the operator's 2026-12-24 evidence run
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-90050980
+- **Timestamp:** 2026-12-25T19:53:20Z
+- **Catalogue:** v1.3-seed
+- **Overall:** CONCERN
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** yes
+- **Findings:** 1
+
+**Per-AC findings:**
+
+- **AC#7 (Agent)** — Implementation in `crates/termlink-cli/src/commands/remote.rs::cmd_fleet_doctor`; flags wired via `cli.rs::FleetAction::Doctor` + `main.rs` dispatch; hub handler `router.rs::handle_hub_legacy_usage` →
+  - **AC-verify-mismatch** (narrow, heuristic) — `path=crates/termlink-cli/src/commands/remote.rs in: Implementation in `crates/termlink-cli/src/commands/remote.rs::cmd_fleet_doctor`; flags wired via `cli.rs::FleetAction::Doctor` + `main.rs` dispatch; `
+
+- **Layer-1 escalations:** 1
+  1. **cross-project-blast** (medium) — Cross-project or cross-repo change
+     - matched: `fleet doctor`
