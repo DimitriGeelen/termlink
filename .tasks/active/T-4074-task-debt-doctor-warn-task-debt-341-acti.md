@@ -49,7 +49,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:48:15Z
-last_update: 2026-12-25T09:59:45Z
+last_update: 2026-12-25T10:05:26Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -468,3 +468,5 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
   9. T-2470: the sentence in force was the operator's own T-3612 GO; the reviewers found the charter's non-goals still pre-T-3612, so the agent applied the adopted six (d823992a7). Two rounds escalated; the operator confirmed the charter (sovereignty over purpose) and ticked; closed (4dd86728c).
   10. T-2815: operator "A" (the stray /etc/cron.d file is project 002's, left in place; 002 notified, delivery not proven) and "b" (stays open until AEF T-5894, the reviewer's markdown quote matching, lands).
   11. T-2819: the catch-up was done by later re-vendors; operator "A" (accept the restatement; runme 32, run 20261225T003424Z). Rung-5 panel: two greens in separate runs not combined (AEF T-5899); operator "b": stays open until the reviewer fixes reach us.
+  12. T-3169: offset 168 settled by the operator's 2026-09-27 ruling; 180/181 are 832's reports to AEF; research artifact written; NO-GO on Watchtower (086e8ac46); closed.
+  Remaining (16), in list order: T-1420, T-1885, T-2837, T-3654, T-1426, T-1429, T-1432, T-1633, T-2550, T-2567, T-2870, T-3330, T-3335, T-3385, T-3476, T-2940. Method for each: run `fw task delegate` and the reviewer first; bring the operator only a decision that is his (go/no-go, scope, an act in the world, sovereignty), never a tick on a reviewer's behalf; stop after a second identical escalation.
