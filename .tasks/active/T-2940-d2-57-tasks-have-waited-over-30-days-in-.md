@@ -24,7 +24,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-09-09T17:56:23Z
-last_update: 2026-12-26T22:46:51Z
+last_update: 2026-12-26T23:09:12Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -241,6 +241,7 @@ test -f .context/audits/arc-008-cycle1-census.md
 - `fw reviewer judge T-2940` (rung 1): red. `fw audit` 2026-12-26: D2 FAIL, 45 tasks waiting >30d.
 - All 31 tasks the operator ruled "approve" on 2026-12-12 (docs/reports/T-2940-review-queue-groups.md, Rulings table: groups A, B, C, D) are still in active/, work-completed, waiting only on Human ticks; the ruling said "via their Watchtower review pages" and those approvals were not done.
 - Put to the operator: A a runme action that applies the recorded rulings through Watchtower's own tick endpoint as his act, refusing any task not in the table (recommended, next session); B he approves the 31 on Watchtower; C revise rulings first.
+- **Result (2026-12-26/27):** runme 49 ran twice (runs 20261226T165522Z, 20261226T221518Z): 29 of the 31 ruled tasks ticked via Watchtower and closed; T-1695 AC1 ticked (2 boxes stay the operator's); T-1419 excluded (ruled "no longer checkable, superseded"). Four closes first failed on stale checks (T-1435, T-1502, T-1570, T-2709), rewritten to test the deliverable, closed on the second run. `fw audit`: **D2 45 -> 16**. Reviewer (rung 3): **amber** — the remaining 16 still include tasks waiting on agent bug tasks (the 7 group-A exceptions behind T-4080/T-4081) and T-1419; none re-owned or given revisit_at. Next: re-own the agent-waiting ones / set revisit_at (T-1673 on the next release), and bring T-1419 to the operator as a close; then re-judge.
 - **Operator ruling 2026-12-26: "A".** Build a runme action (next session) that, for each of the 31 tasks the 2026-12-12 Rulings table marks approved, ticks its Human boxes through Watchtower's own tick path (so the provenance is via=watchtower / the operator's act) and lets the task finalize; it refuses any task or criterion not covered by the table, is idempotent, verifies each task landed in completed/, and gets hermetic fixture cases. Then re-run the D2 audit section.
 
 ### 2026-09-09T17:56:23Z — task-created [task-create-agent]
