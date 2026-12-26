@@ -559,6 +559,7 @@ case "\$1 \$2" in
     a=\$(basename "\$TERMLINK_SIDECAR_STATUS_SOCKET" .status.sock)
     if [ "\${FAKE_P31_STATUS:-}" = late ] && [ "\$(grep -c '^sidecar status' "\$D/calls")" -le 3 ]; then echo '{"ok":true,"keys":{"encryption":{"state":"unknown"}}}'
     elif [ "\${FAKE_P31_STATUS:-}" = nomatch ]; then echo '{"ok":true,"keys":{"encryption":{"state":"unknown"}}}'
+    elif [ "\${FAKE_P31_STATUS:-}" = big ]; then printf '{"ok":true,"pad":"%s","keys":{"encryption":{"register":"match"}}}\n' "\$(head -c 140000 /dev/zero | tr '\\0' x)"
     elif [ "\${FAKE_P12:-}" = none ]; then echo '{"ok":true,"keys":{"encryption":{"register":"match"}}}'
     else
       f='"state":"fresh","value":{}'; st=fresh; [ "\${FAKE_P24:-}" = stale ] && st=unknown
@@ -4601,6 +4602,12 @@ if echo "$x" | grep_all 'skip    fx-p: key pair, register in config, status matc
    && echo "$y" | grep_all "skip    key-card check already 'log'" && [ "$(grep -c 'key-card put' "$P3/calls")" = 1 ]; then
     ok "35/36: second run skips (idempotent; never moves the check backwards)"
 else bad "35 idem" "$x / $y"; fi
+# T-4074 (2026-12-26 field): testdev-canary-b's status JSON reached 134103 bytes, over the 131072-byte single
+# argument limit, so p31_json (JSON passed as argv) could not start python and E-144 read "not match".
+out=$(FAKE_P31_STATUS=big RUNME_P31_UNITS="$P3U" run); x=$(s35 "$out")
+if echo "$x" | grep_all 'skip    fx-p: key pair, register in config, status match and card already in place'; then
+    ok "35: a status JSON over 128 KiB still reads register=match (p31_json reads stdin, not argv)"
+else bad "35 big status" "$x"; fi
 p3_seed; w1_unit "$P3U" 7041 termlink-new
 printf '{"agent":"fx-p","signing_key":"ed25519-pub:%s","encryption_key":"x25519-pub:00"}' "$(printf '99%.0s' $(seq 32))" > "$P3/card.fx-p"
 out=$(RUNME_P31_UNITS="$P3U" run); rc=$?; x=$(s35 "$out"); y=$(s36 "$out")

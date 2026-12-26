@@ -125,7 +125,9 @@ keep_running_on() {
 }
 status_of() { TERMLINK_SIDECAR_STATUS_SOCKET="$API_RT/sidecar/$1.status.sock" "$BIN" sidecar status --json 2>/dev/null; }
 in_production() {  # <status json> <agent>
-    python3 -c 'import json,sys; d=json.loads(sys.argv[1]); sys.exit(0 if d.get("mode")=="production" and d.get("agent")==sys.argv[2] else 1)' "$1" "$2" 2>/dev/null
+    # JSON on stdin, not argv: one argument is capped at 131072 bytes and a sidecar status JSON passed it
+    # (testdev-canary-b, 134103 bytes, 2026-12-26), which read as "not in production mode".
+    printf '%s' "$1" | python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(0 if d.get("mode")=="production" and d.get("agent")==sys.argv[1] else 1)' "$2" 2>/dev/null
 }
 
 # The project's own part (D-4): never written from here, only read.
@@ -356,9 +358,9 @@ EOF
         # One reader per inbox (R-49): the sidecar checks its inbox's consumer list every 30 s.
         local line="" w=0
         while :; do
-            line=$(python3 -c 'import json,sys
-try: print(((json.loads(sys.argv[1]).get("consumers") or {}).get("consumers")) or "")
-except Exception: print("")' "$(status_of "$a")" 2>/dev/null)
+            line=$(status_of "$a" | python3 -c 'import json,sys
+try: print(((json.load(sys.stdin).get("consumers") or {}).get("consumers")) or "")
+except Exception: print("")' 2>/dev/null)
             case "$line" in "one (proven)"|"inbox consumed by"*|"no reader in the window") break ;; esac
             [ "$w" -ge "$CONS_WAIT" ] && break
             sleep 5; w=$((w + 5))

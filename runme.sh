@@ -1177,7 +1177,7 @@ open(t,"w").write(json.dumps(c,indent=2,sort_keys=True)); os.chmod(t,os.stat(p).
 w1_live_main() {  # <agent>: the pin the running sidecar reports, empty if it cannot be read
     local out
     out="$(TERMLINK_SIDECAR_STATUS_SOCKET="$W1_SOCK_DIR/$1.status.sock" $W1_STATUS_TL sidecar status --json 2>/dev/null)"
-    python3 -c 'import json,sys; v=json.loads(sys.argv[1]); print(((v.get("main") or {}).get("pinned") or "") if v.get("ok") else "")' "$out" 2>/dev/null
+    printf '%s' "$out" | python3 -c 'import json,sys; v=json.load(sys.stdin); print(((v.get("main") or {}).get("pinned") or "") if v.get("ok") else "")' 2>/dev/null
 }
 w1_repin_main() {
     local to="${W1_REPIN_MAIN%%|*}" rec="" unit a cfg cur live bak i got outcome="ok" from="" n=0 nfail=0
@@ -1255,12 +1255,12 @@ w1_instance_of() { local i="${1#termlink-sidecar@}"; echo "${i%.service}"; }
 w1_live_lease() {  # <agent>: "<state>|<project or empty>|<why>"; "unreadable||..." if status cannot be read
     local out
     out="$(TERMLINK_SIDECAR_STATUS_SOCKET="$W1_SOCK_DIR/$1.status.sock" $W1_STATUS_TL sidecar status --json 2>/dev/null)"
-    python3 -c 'import json,sys
-try: v=json.loads(sys.argv[1])
+    printf '%s' "$out" | python3 -c 'import json,sys
+try: v=json.load(sys.stdin)
 except Exception: print("unreadable||status did not answer JSON"); sys.exit()
 if not v.get("ok"): print("unreadable||status not ok"); sys.exit()
 l=(v.get("main") or {}).get("lease") or {}
-print("%s|%s|%s" % (l.get("state") or "absent", l.get("project") or "", l.get("why") or ""))' "$out" 2>/dev/null || echo "unreadable||python3"
+print("%s|%s|%s" % (l.get("state") or "absent", l.get("project") or "", l.get("why") or ""))' 2>/dev/null || echo "unreadable||python3"
 }
 w1_env_has_project() { grep -qx "TERMLINK_MAIN_PROJECT=$W1_MAIN_PROJECT" "$1" && [ "$(grep -c '^TERMLINK_MAIN_PROJECT=' "$1")" = 1 ]; }
 w1_env_write_project() {  # <env file>: same mode, atomic
@@ -1343,13 +1343,13 @@ fwd_flag_of() {  # <env file>: the switch file of that sidecar, empty if the env
 fwd_live() {  # <agent>: "<on|off|absent|unreadable>|<has hold: yes|no>|<lease state>"
     local out
     out="$(TERMLINK_SIDECAR_STATUS_SOCKET="$W1_SOCK_DIR/$1.status.sock" $W1_STATUS_TL sidecar status --json 2>/dev/null)"
-    python3 -c 'import json,sys
-try: v=json.loads(sys.argv[1])
+    printf '%s' "$out" | python3 -c 'import json,sys
+try: v=json.load(sys.stdin)
 except Exception: print("unreadable|no|"); sys.exit()
 if not v.get("ok"): print("unreadable|no|"); sys.exit()
 m=v.get("main") or {}; f=m.get("forward"); l=m.get("lease") or {}
 if not isinstance(f, dict): print("absent|no|%s" % (l.get("state") or "absent")); sys.exit()
-print("%s|%s|%s" % ("on" if f.get("on") is True else "off", "yes" if "holding_for_first_lease_read" in f else "no", l.get("state") or "absent"))' "$out" 2>/dev/null || echo "unreadable|no|"
+print("%s|%s|%s" % ("on" if f.get("on") is True else "off", "yes" if "holding_for_first_lease_read" in f else "no", l.get("state") or "absent"))' 2>/dev/null || echo "unreadable|no|"
 }
 fwd_wait_live() {  # <agent> <on|off>: 0 when status reports it within a few seconds (the flag is read per call)
     local i
@@ -1424,11 +1424,11 @@ seam FWD_ALLOW_ROWS RUNME_FWD_ALLOW_ROWS "claude-termlink|6738c073bbcc587a|T-366
 fwd_held_has() {  # <agent> <key>: 0 listed, 1 not listed, 2 the held list cannot be read
     local out
     out="$($W1_STATUS_TL sidecar admin held --socket "$W1_SOCK_DIR/$1.admin.sock" 2>/dev/null)"
-    python3 -c 'import json,sys
-try: v=json.loads(sys.argv[1])
+    printf '%s' "$out" | python3 -c 'import json,sys
+try: v=json.load(sys.stdin)
 except Exception: sys.exit(2)
 if v.get("ok") is not True or not isinstance(v.get("held"), list): sys.exit(2)
-sys.exit(0 if any(h.get("key")==sys.argv[2] for h in v["held"]) else 1)' "$out" "$2" 2>/dev/null
+sys.exit(0 if any(h.get("key")==sys.argv[1] for h in v["held"]) else 1)' "$2" 2>/dev/null
 }
 fwd_allow_keys() {
     local row a key why rc out
@@ -1525,11 +1525,11 @@ rel_env_write() {  # <env file>: SIDECAR_BIN=current/bin/termlink, same mode, at
 rel_status_binary() {  # <agent>: "<verified>|<record>" from the running sidecar's status
     local out
     out="$(TERMLINK_SIDECAR_STATUS_SOCKET="$W1_SOCK_DIR/$1.status.sock" $W1_STATUS_TL sidecar status --json 2>/dev/null)"
-    python3 -c 'import json,sys
-try: v=json.loads(sys.argv[1])
+    printf '%s' "$out" | python3 -c 'import json,sys
+try: v=json.load(sys.stdin)
 except Exception: print("unreadable|"); sys.exit()
 b=(v.get("binary") or {}) if v.get("ok") else {}
-print("%s|%s" % (b.get("verified") or "unreadable", b.get("record") or ""))' "$out" 2>/dev/null || echo "unreadable|"
+print("%s|%s" % (b.get("verified") or "unreadable", b.get("record") or ""))' 2>/dev/null || echo "unreadable|"
 }
 rel_check_binary() {  # <agent> <tag>: 0 when status `binary` is "yes" against that tag's checksums.txt
     local r i want
@@ -1856,11 +1856,14 @@ seam P31_KEYS_DIR RUNME_P31_KEYS_DIR "/etc/termlink-sidecar/keys"
 
 p31_env_get() { sed -n "s/^$2=//p" "$1" | tail -1; }
 p31_json() {  # <json> <python expression over v>: prints the value or nothing
-    python3 -c 'import json,sys
-try: v=json.loads(sys.argv[1])
+    # The JSON goes on stdin, not argv: one argument is capped at 131072 bytes (MAX_ARG_STRLEN), and a sidecar's
+    # status JSON passed it in the field (testdev-canary-b, 134103 bytes, 2026-12-26), so python never started
+    # and E-144 read "not match" for a sidecar that matched. printf is a builtin, so it has no such limit.
+    printf '%s' "$1" | python3 -c 'import json,sys
+try: v=json.load(sys.stdin)
 except Exception: sys.exit()
-try: print(eval(sys.argv[2]))
-except Exception: pass' "$1" "$2" 2>/dev/null
+try: print(eval(sys.argv[1]))
+except Exception: pass' "$2" 2>/dev/null
 }
 
 p31_credentials() {
@@ -2016,14 +2019,14 @@ elect_flag_of() {  # <env file>: the election switch file of that sidecar
 elect_live() {  # <agent>: "<on|off|absent|unreadable>|<forwarding: on|off>|<lease state>"
     local out
     out="$(TERMLINK_SIDECAR_STATUS_SOCKET="$W1_SOCK_DIR/$1.status.sock" $W1_STATUS_TL sidecar status --json 2>/dev/null)"
-    python3 -c 'import json,sys
-try: v=json.loads(sys.argv[1])
+    printf '%s' "$out" | python3 -c 'import json,sys
+try: v=json.load(sys.stdin)
 except Exception: print("unreadable|off|"); sys.exit()
 if not v.get("ok"): print("unreadable|off|"); sys.exit()
 m=v.get("main") or {}; e=m.get("election"); f=m.get("forward") or {}; l=m.get("lease") or {}
 fw="on" if f.get("on") is True else "off"
 if not isinstance(e, dict) or "last_step" not in e: print("absent|%s|%s" % (fw, l.get("state") or "absent")); sys.exit()
-print("%s|%s|%s" % ("on" if e.get("on") is True else "off", fw, l.get("state") or "absent"))' "$out" 2>/dev/null || echo "unreadable|off|"
+print("%s|%s|%s" % ("on" if e.get("on") is True else "off", fw, l.get("state") or "absent"))' 2>/dev/null || echo "unreadable|off|"
 }
 elect_wait_live() {  # <agent> <on|off>
     local i
@@ -2103,13 +2106,13 @@ ladder_flag_of() {  # <env file>
 ladder_live() {  # <agent>: on | off | absent | unreadable
     local out
     out="$(TERMLINK_SIDECAR_STATUS_SOCKET="$W1_SOCK_DIR/$1.status.sock" $W1_STATUS_TL sidecar status --json 2>/dev/null)"
-    python3 -c 'import json,sys
-try: v=json.loads(sys.argv[1])
+    printf '%s' "$out" | python3 -c 'import json,sys
+try: v=json.load(sys.stdin)
 except Exception: print("unreadable"); sys.exit()
 if not v.get("ok"): print("unreadable"); sys.exit()
 l=v.get("ladder")
 if not isinstance(l, dict) or "on" not in l: print("absent"); sys.exit()
-print("on" if l.get("on") is True else "off")' "$out" 2>/dev/null || echo "unreadable"
+print("on" if l.get("on") is True else "off")' 2>/dev/null || echo "unreadable"
 }
 ladder_wait_live() {  # <agent> <on|off>
     local i

@@ -30,7 +30,8 @@ case "$*" in
     "sidecar hub-id --hub-socket "*) [ -e "$FAKE_NO_HUB" ] && exit 2; echo feedfacefeedface ;;
     "sidecar status --json")
         a=$(basename "$TERMLINK_SIDECAR_STATUS_SOCKET" .status.sock)
-        echo "{\"ok\":true,\"mode\":\"${FAKE_MODE:-production}\",\"agent\":\"$a\"}" ;;
+        pad=""; [ -n "${FAKE_BIG:-}" ] && pad=",\"pad\":\"$(head -c 140000 /dev/zero | tr '\0' x)\""
+        echo "{\"ok\":true,\"mode\":\"${FAKE_MODE:-production}\",\"agent\":\"$a\"$pad}" ;;
     *) exit 9 ;;
 esac
 EOF
@@ -104,6 +105,9 @@ out=$(FAKE_SUP=none bash "$SUT" --apply 2>&1); rc=$?
 check "6b running without the expected supervisor is FAILED" '[ $rc = 1 ] && grep -q "no fresh heartbeat under supervisor systemd" <<< "$out"'
 out=$(FAKE_MODE=estate bash "$SUT" --apply 2>&1); rc=$?
 check "6c a sidecar not in production mode is FAILED" '[ $rc = 1 ] && grep -q "does not answer in production mode" <<< "$out"'
+# T-4074 field 2026-12-26: a status JSON over the 131072-byte argv limit (testdev-canary-b) read as "not production".
+out=$(FAKE_BIG=1 bash "$SUT" --apply 2>&1); rc=$?
+check "6d a status JSON over 128 KiB still reads production mode (JSON on stdin, not argv)" '! grep -q "does not answer in production mode" <<< "$out" && grep -q "running in production mode" <<< "$out"'
 
 # 7 T-3713: once runme action 35 has provisioned an encryption register, a rebuilt config keeps it
 check "7a no encryption register yet: the config names none" \
