@@ -517,6 +517,15 @@ if cmd == "audit":
 sys.exit(9)
 EOS
 export RUNME_ACK_PY="$AK/hat.py" RUNME_ACK_LEDGER="$AK/ledger.jsonl" RUNME_ACK_ROWS=""
+# T-4074 action 48 (T-2870): scratch cron files; the fake lock check is green unless $PC/firing exists.
+PC="$TMP/pc"; mkdir -p "$PC"
+printf '#!/usr/bin/env bash\n[ -e "%s/firing" ] && { echo "check-pickup-cron-lock: FIRING"; echo "  x: pickup line has NO flock"; exit 1; }\necho clean; exit 0\n' "$PC" > "$PC/check.sh"
+pc_seed() {  # <with locked line in audit 0|1>
+    printf '* * * * * root PROJECT_ROOT="/x" "/x/fw" pickup process 2>&1 | logger -t agentic-pickup\n' > "$PC/pickup"
+    : > "$PC/audit"; [ "$1" = 1 ] && printf '* * * * * root cd "/x" && flock -n /var/lock/agentic-pickup-termlink.lock -c %s 2>&1\n' "'fw pickup process'" > "$PC/audit"
+    rm -f "$PC/pickup.bak"*
+}
+export RUNME_PC_FILE="$PC/absent" RUNME_PC_AUDIT="$PC/audit" RUNME_PC_BACKUP="$PC/pickup.bak" RUNME_PC_CHECK="$PC/check.sh" RUNME_PC_RELOAD="true"
 # The cases below are written for the T-2258 row; pin it so a newly ruled real row cannot change them (T-4074).
 RUNME_RESTATE_ROWS="$(grep -m1 "^RESTATE_ROWS='V-20261117-f742f766|" "$RUNME" | sed -E "s/^RESTATE_ROWS='//")"
 export RUNME_RESTATE_ROWS
@@ -1402,7 +1411,7 @@ kill "$OTHER" 2>/dev/null; wait "$OTHER" 2>/dev/null
 REAL_RUN=1
 # The summary's already-done count is derived from runme.sh itself, never a literal:
 # a literal went stale when T-3068 added a third crontab and failed on every host.
-EXPECT_N=$(( $(grep -c '^install_crontab ' "$RUNME") + $(printf '%s\n' "$RUNME_TEST_CLOSES" | grep -c '|') + $(printf '%s\n' "$RUNME_TEST_APPROVED_DECISIONS" | grep -c '|')  + 72 ))   # +1 legacy-usage evidence already taken (T-1415 action 46); +1 no refs/replace refs left (T-1799 action 44); +3 canary action 43 without the test user: merged charter crontab identical, no separate sentence cron file, test user absent (T-3361); +1 no project declared for P-36a (T-3936 action 17a); +1 no key decision recorded (T-3669 action 4g); +2 main session socket: config key already set + no live main session (T-3882 action 42); +2 Homebrew tap repo + secret already in place (T-3879 action 41); +1 W1 prompt origin waits for 11a (T-3852 action 40); +1 origin reporting off, no go (T-3850 action 39); +1 no W1 units for P-24 (T-3708 action 38); +1 no W1 units for P-12 (T-3700 action 37); +2 no W1 units for P-31 (T-3713 actions 35, 36); +1 no stray key-card store (T-3822 action 34); +1 no revocation ruled on (T-3703 action 33); +1 restatement accepted (T-3814 action 32); +1 per-project tmux switch (T-3806 action 31); +1 T-3800 widening (T-3812 action 30); +1 podman install (T-3811 action 29); +1 aef-meter restart request (T-3789 action 22f); +1 hub link (T-3781 action 22e); +1 vendored framework at be.49 (T-3778 action 11a); +1 stale user termlink moved aside (T-3758 action 22d); +1 local design user token (T-3756 action 22c); +1 release list-only (T-3698 action 4e); +1 testdev long-lived token (T-3685 action 28); +1 docker tcp 2375 closed (T-3664 action 27); +1 drop T-3656 waiting (T-3657 action 26); +1 ntfy cron lines (T-3618 action 25); +3 T-3615 (action 1b background-class resync, action 23 fleet rollup, action 22b fleet token); +2 operator tick records (T-3611: T-3006, T-3200); +1 hub flap ack (T-3587 action 5b); +1 watchtower onto current (T-3568 action 11c); +1 audit crontab sync (T-3554 action 11b); +1 ring20 pack (T-3477 action 22); +1 .122 retention sweeper (T-3311 action 21); +6 driver specs (T-3440 5c: arc-substrate-fitness 3, arc-011 3); +1 W1 drill (T-3426); +1 inbox cap (T-3443); +1 W1 readiness/wait (T-3438); +2 sidecar supervision: settings dir + unit template (T-3435); +1 claude-fw router (T-3421); +1 testdev claude (T-3416); +5 operator tick records (T-3351, T-3393: T-3349, T-3351, T-3388; T-3460: T-3291, T-3302); +1 sidecar sweep cron (T-3370); +1 stray-hub stop (T-3343); +1 reindex schedule (T-3336); +1 termlink install (T-3287); +1 hub unit (T-3299); +1 hub restart (T-3290); +1 fleet hub (T-3290 action 6); +1 zombie reap (T-3297); +1 identity env (T-3303); +1 fedprobe bound (T-2988); +1 sidecar restart (T-3325)
+EXPECT_N=$(( $(grep -c '^install_crontab ' "$RUNME") + $(printf '%s\n' "$RUNME_TEST_CLOSES" | grep -c '|') + $(printf '%s\n' "$RUNME_TEST_APPROVED_DECISIONS" | grep -c '|')  + 73 ))   # +1 duplicate pickup cron already gone (T-2870 action 48); +1 legacy-usage evidence already taken (T-1415 action 46); +1 no refs/replace refs left (T-1799 action 44); +3 canary action 43 without the test user: merged charter crontab identical, no separate sentence cron file, test user absent (T-3361); +1 no project declared for P-36a (T-3936 action 17a); +1 no key decision recorded (T-3669 action 4g); +2 main session socket: config key already set + no live main session (T-3882 action 42); +2 Homebrew tap repo + secret already in place (T-3879 action 41); +1 W1 prompt origin waits for 11a (T-3852 action 40); +1 origin reporting off, no go (T-3850 action 39); +1 no W1 units for P-24 (T-3708 action 38); +1 no W1 units for P-12 (T-3700 action 37); +2 no W1 units for P-31 (T-3713 actions 35, 36); +1 no stray key-card store (T-3822 action 34); +1 no revocation ruled on (T-3703 action 33); +1 restatement accepted (T-3814 action 32); +1 per-project tmux switch (T-3806 action 31); +1 T-3800 widening (T-3812 action 30); +1 podman install (T-3811 action 29); +1 aef-meter restart request (T-3789 action 22f); +1 hub link (T-3781 action 22e); +1 vendored framework at be.49 (T-3778 action 11a); +1 stale user termlink moved aside (T-3758 action 22d); +1 local design user token (T-3756 action 22c); +1 release list-only (T-3698 action 4e); +1 testdev long-lived token (T-3685 action 28); +1 docker tcp 2375 closed (T-3664 action 27); +1 drop T-3656 waiting (T-3657 action 26); +1 ntfy cron lines (T-3618 action 25); +3 T-3615 (action 1b background-class resync, action 23 fleet rollup, action 22b fleet token); +2 operator tick records (T-3611: T-3006, T-3200); +1 hub flap ack (T-3587 action 5b); +1 watchtower onto current (T-3568 action 11c); +1 audit crontab sync (T-3554 action 11b); +1 ring20 pack (T-3477 action 22); +1 .122 retention sweeper (T-3311 action 21); +6 driver specs (T-3440 5c: arc-substrate-fitness 3, arc-011 3); +1 W1 drill (T-3426); +1 inbox cap (T-3443); +1 W1 readiness/wait (T-3438); +2 sidecar supervision: settings dir + unit template (T-3435); +1 claude-fw router (T-3421); +1 testdev claude (T-3416); +5 operator tick records (T-3351, T-3393: T-3349, T-3351, T-3388; T-3460: T-3291, T-3302); +1 sidecar sweep cron (T-3370); +1 stray-hub stop (T-3343); +1 reindex schedule (T-3336); +1 termlink install (T-3287); +1 hub unit (T-3299); +1 hub restart (T-3290); +1 fleet hub (T-3290 action 6); +1 zombie reap (T-3297); +1 identity env (T-3303); +1 fedprobe bound (T-2988); +1 sidecar restart (T-3325)
 
 if [ "$REAL_RUN" = "1" ]; then
 # ---------------------------------------------------------------------------
@@ -4489,6 +4498,36 @@ if echo "$x" | grep_all 'skip    T-9747 Human AC 1: an operator-ack row is alrea
     ok "47: a second run skips (one row, never two)"
 else bad "47 idempotent" "$x"; fi
 : > "$AK/ledger.jsonl"
+
+# ---------------------------------------------------------------------------
+# T-4074 action 48 — remove the unlocked duplicate pickup cron (T-2870).
+# ---------------------------------------------------------------------------
+s48() { echo "$1" | sed -n '/^.*48\. Remove the unlocked duplicate pickup cron/,/^.*Verification/p'; }
+pc_seed 1; out=$(RUNME_PC_FILE="$PC/pickup" run --dry-run); x=$(s48 "$out")
+if echo "$x" | grep_all '\[DRY\]   would back up .*/pickup to .*/pickup.bak, remove it' && [ -e "$PC/pickup" ] && [ ! -e "$PC/pickup.bak" ]; then
+    ok "48: --dry-run names the removal and touches nothing"
+else bad "48 dry-run" "$x"; fi
+pc_seed 1; out=$(CLAUDECODE=1 RUNME_PC_FILE="$PC/pickup" run); rc=$?; x=$(s48 "$out")
+if [ "$rc" = 1 ] && echo "$x" | grep_all 'FAILED  removing a system cron file is your act' && [ -e "$PC/pickup" ]; then
+    ok "48: under an agent shell => FAILED, the file stays"
+else bad "48 agent shell" "rc=$rc: $x"; fi
+pc_seed 0; out=$(CLAUDECODE= AI_AGENT= RUNME_PC_FILE="$PC/pickup" run); rc=$?; x=$(s48 "$out")
+if [ "$rc" = 1 ] && echo "$x" | grep_all 'FAILED  the locked every-minute pickup line is not in' && [ -e "$PC/pickup" ] && [ ! -e "$PC/pickup.bak" ]; then
+    ok "48: no locked replacement installed => FAILED and the unlocked file is kept"
+else bad "48 no replacement" "rc=$rc: $x"; fi
+pc_seed 1; touch "$PC/firing"; out=$(CLAUDECODE= AI_AGENT= RUNME_PC_FILE="$PC/pickup" run); rc=$?; x=$(s48 "$out"); rm -f "$PC/firing"
+if [ "$rc" = 1 ] && echo "$x" | grep_all 'FAILED  removed .*/pickup (backup .*/pickup.bak) but the lock check still fires'; then
+    ok "48: removed but the lock check still fires => FAILED (verified, not trusted)"
+else bad "48 still firing" "rc=$rc: $x"; fi
+pc_seed 1; out=$(CLAUDECODE= AI_AGENT= RUNME_PC_FILE="$PC/pickup" run); x=$(s48 "$out")
+if echo "$x" | grep_all 'OK      removed the unlocked .*/pickup (backup .*/pickup.bak); every pickup cron line is now locked' \
+   && [ ! -e "$PC/pickup" ] && grep -q 'pickup process' "$PC/pickup.bak"; then
+    ok "48: backs up, removes, verifies the lock check green"
+else bad "48 remove" "$x"; fi
+out=$(CLAUDECODE= AI_AGENT= RUNME_PC_FILE="$PC/pickup" run); x=$(s48 "$out")
+if echo "$x" | grep_all 'skip    .*/pickup already removed; every pickup cron line is locked'; then
+    ok "48: a second run skips"
+else bad "48 idempotent" "$x"; fi
 
 # ---------------------------------------------------------------------------
 # T-4074 action 46 — the T-1415 bake metric taken in the operator's run.

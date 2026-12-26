@@ -302,6 +302,11 @@ jobs can overlap and mint another byte-identical duplicate pair.
 
 ## Decisions
 
+### 2026-12-26 — Remove the unlocked duplicate pickup cron (operator ruling, decommission approval)
+- **Chose:** option A, the operator's word: "A". runme action 48 backs up `/etc/cron.d/agentic-pickup-termlink` to `/root/agentic-pickup-termlink.bak`, removes it, reloads cron and verifies `scripts/check-pickup-cron-lock.sh` exits 0. It refuses to remove the file unless the locked every-minute line is installed in the audit crontab. Not taken: B wrap the old line in the same lock and keep both; C leave the race.
+- **Why:** the replacement (audit crontab, both pickup lines under `flock -n /var/lock/agentic-pickup-termlink.lock`) has run since 2026-10-23, proven in the field (60 runs in the 30 minutes before this ruling). The April file is the only unlocked copy and the checker reports it FIRING.
+- **Decommission:** this ruling is the explicit operator approval the standing rule requires for switching off a running job; the replacement is proven.
+
 <!-- Record decisions ONLY when choosing between alternatives.
      Skip for tasks with no meaningful choices.
      Format:

@@ -5999,6 +5999,58 @@ human_ac_acks() {
 head2 "47. Record Human ticks you ruled are yours (T-2837; operator ruling A)"
 human_ac_acks
 
+# ---------------------------------------------------------------------------
+# 48. Remove the unlocked duplicate pickup cron (T-2870; operator ruling A 2026-12-26, T-4074 decision 26)
+# Two crons ran `fw pickup process` for this project every minute and raced (duplicate tasks, T-2870). Since
+# 2026-10-23 the audit crontab carries the job wrapped in `flock -n /var/lock/agentic-pickup-termlink.lock`
+# (proven in the field: runs every minute). The April file /etc/cron.d/agentic-pickup-termlink still runs an
+# UNLOCKED copy. This removes that file, after a backup, ONLY when the locked replacement is installed.
+# Idempotent: file absent and the lock check green -> skip. Verified: file gone, backup present, and
+# scripts/check-pickup-cron-lock.sh exits 0; else FAILED. Agent shell -> FAILED.
+# Seams (fixtures only): RUNME_PC_FILE, RUNME_PC_AUDIT, RUNME_PC_BACKUP, RUNME_PC_CHECK, RUNME_PC_RELOAD.
+# ---------------------------------------------------------------------------
+seam PC_FILE RUNME_PC_FILE "/etc/cron.d/agentic-pickup-termlink"
+seam PC_AUDIT RUNME_PC_AUDIT "/etc/cron.d/agentic-audit-termlink"
+seam PC_BACKUP RUNME_PC_BACKUP "/root/agentic-pickup-termlink.bak"
+seam PC_CHECK RUNME_PC_CHECK "$PROJECT_ROOT/scripts/check-pickup-cron-lock.sh"
+seam PC_RELOAD RUNME_PC_RELOAD "systemctl reload cron"
+
+pickup_cron_dedupe() {
+    if [ ! -e "$PC_FILE" ]; then
+        if bash "$PC_CHECK" > /tmp/.runme-pc-check 2>&1; then
+            say "  skip    $PC_FILE already removed; every pickup cron line is locked"; SKIPPED=$((SKIPPED+1))
+        else
+            say "  FAILED  $PC_FILE is gone but the lock check still fires: $(head -2 /tmp/.runme-pc-check | tail -1)"; FAILED=$((FAILED+1))
+        fi
+        return
+    fi
+    if ! grep -F 'pickup process' "$PC_AUDIT" 2>/dev/null | grep -F 'flock -n /var/lock/agentic-pickup-termlink.lock' | grep_all -E '^\* \* \* \* \* '; then
+        say "  FAILED  the locked every-minute pickup line is not in $PC_AUDIT; $PC_FILE is kept (nothing would replace it)"; FAILED=$((FAILED+1)); return
+    fi
+    if [ "$DRY_RUN" = "1" ]; then
+        say "  [DRY]   would back up $PC_FILE to $PC_BACKUP, remove it, reload cron and verify the lock check"; DONE=$((DONE+1)); return
+    fi
+    if [ "${CLAUDECODE:-}" = "1" ] || [ -n "${AI_AGENT:-}" ]; then
+        say "  FAILED  removing a system cron file is your act and this shell is an agent's; run $PROJECT_ROOT/runme.sh from your own terminal"
+        FAILED=$((FAILED+1)); return
+    fi
+    local bak="$PC_BACKUP"
+    [ -e "$bak" ] && ! cmp -s "$PC_FILE" "$bak" && bak="$PC_BACKUP.$(date -u +%Y%m%dT%H%M%SZ)"
+    if ! cp -p "$PC_FILE" "$bak"; then say "  FAILED  could not back up $PC_FILE to $bak; nothing removed"; FAILED=$((FAILED+1)); return; fi
+    rm -f "$PC_FILE"
+    $PC_RELOAD > /tmp/.runme-pc-reload 2>&1 || say "  note    cron reload reported: $(tail -1 /tmp/.runme-pc-reload) (cron re-reads /etc/cron.d each minute anyway)"
+    if [ -e "$PC_FILE" ] || [ ! -s "$bak" ]; then
+        say "  FAILED  $PC_FILE still present or backup $bak missing"; FAILED=$((FAILED+1))
+    elif ! bash "$PC_CHECK" > /tmp/.runme-pc-check 2>&1; then
+        say "  FAILED  removed $PC_FILE (backup $bak) but the lock check still fires: $(head -2 /tmp/.runme-pc-check | tail -1)"; FAILED=$((FAILED+1))
+    else
+        say "  OK      removed the unlocked $PC_FILE (backup $bak); every pickup cron line is now locked"; DONE=$((DONE+1))
+    fi
+}
+
+head2 "48. Remove the unlocked duplicate pickup cron (T-2870; operator ruling A)"
+pickup_cron_dedupe
+
 
 head2 "Verification"
 if [ "$DRY_RUN" = "1" ]; then

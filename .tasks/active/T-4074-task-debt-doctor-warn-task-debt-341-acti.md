@@ -49,7 +49,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:48:15Z
-last_update: 2026-12-26T11:14:53Z
+last_update: 2026-12-26T12:03:17Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -483,4 +483,5 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
   23. T-2550: reviewer escalated (the fix direction was reserved to the operator). Operator "A" = direction (b), already built; agent AC ticked to match; close via runme action 2 (--skip-sovereignty).
   24. T-1633 re-judge: claude-code green on live .122; codex not-evaluated, opencode escalate (cannot reach the host; AEF T-5921 gap). Operator, after a steelman/strawman, "do as suggested" = A: close via runme action 2 (--skip-sovereignty) on the green seat's evidence.
   25. T-2567: reviewer escalated the wire-contract choice; consumer audit voted red, not checkable. Operator "A" (after a full explanation): force exit_code -1 whenever truncated; build task T-4095 carries the caller audit, the change and the test; close via runme action 2 (--skip-sovereignty).
-  Remaining (6), in list order: T-2870, T-3330, T-3335, T-3385, T-3476, T-2940. Method for each: run `fw task delegate` and the reviewer first; bring the operator only a decision that is his (go/no-go, scope, an act in the world, sovereignty), never a tick on a reviewer's behalf; stop after a second identical escalation.
+  26. T-2870: locked replacement in the audit crontab since 2026-10-23 (proven); the April unlocked duplicate still FIRING. Operator "A": remove it via new runme action 48 (backup, guard on the replacement, lock check verified); then the reviewer judges the outcome.
+  Remaining (5), in list order: T-3330, T-3335, T-3385, T-3476, T-2940. Method for each: run `fw task delegate` and the reviewer first; bring the operator only a decision that is his (go/no-go, scope, an act in the world, sovereignty), never a tick on a reviewer's behalf; stop after a second identical escalation.
