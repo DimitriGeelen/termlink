@@ -13,12 +13,12 @@ description: >
   at all, so the audit reports 'Cron registry in sync' while the offending job is
   live and unregistered.
 
-status: started-work
+status: work-completed
 workflow_type: build
-owner: human
-horizon: now
+owner: agent
+horizon: null
 tags: [housekeeping, cron, pickup, duplicate, G-019]
-components: []
+components: [scripts/check-pickup-cron-lock.sh, tests/cron-install-drift-fixtures.sh, tests/pickup-cron-lock-fixtures.sh]
 related_tasks: []
 # arc_id:                         # T-1849: optional — slug (e.g. "arc-grooming") OR arc-NNN (e.g. "arc-005")
 #                                 # When set, must resolve to .context/arcs/<id>.yaml; PreToolUse hook
@@ -31,8 +31,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-08-31T15:27:54Z
-last_update: '2026-12-12T18:52:46Z'
-date_finished:
+last_update: 2026-12-26T12:13:11Z
+date_finished: 2026-12-26T12:13:11Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -177,7 +177,7 @@ survives one. If the marker ordering is worth changing, it is an upstream filing
       (Run 2026-09-07: `0 duplicate groups`; the scan is verification line 3.)
 
 ### Human
-- [ ] [RUBBER-STAMP] Serialise both `fw pickup process` cron lines with `flock`, matching the pattern AEF already uses on this host.
+- [x] [RUBBER-STAMP] Serialise both `fw pickup process` cron lines with `flock`, matching the pattern AEF already uses on this host.
   *(Steps rewritten 2026-09-07: the flock wrapper now lives IN the registry `command:` fields, so
   `fw cron generate` emits both pickup lines pre-wrapped on the shared lock — the stamp is now an
   install, not a hand-edit, and git↔installed stay in sync afterwards instead of tripping
@@ -194,6 +194,7 @@ survives one. If the marker ordering is worth changing, it is an upstream filing
   5. Wait ~3 minutes, then `journalctl -t agentic-cron -n 20 --no-pager | grep -i pickup`
   **Expected:** Step 4 prints a clean verdict (every installed `pickup process` line flocked on one shared path, exit 0). Step 5 shows the drain still running — `flock -n` exits silently when the lock is held, which is the intended skip, not an error.
   **If not:** Restore with `sudo cp /root/agentic-pickup-termlink.bak /etc/cron.d/agentic-pickup-termlink && sudo cp /root/agentic-audit-termlink.bak /etc/cron.d/agentic-audit-termlink`. If cron stops running the job entirely, check the installed lines kept their `root` user field and trailing `| logger` pipe.
+  **Reviewer verdict:** green V-20261226-f02253a1 — reviewer-judge-t-2870-r3-fbe966d1f964:reviewer (rung rung-3-termlink-single-reviewer), digest 45afb9fbf3a5; dispatch judge-t-2870-r3-fbe966d1f964; evidence: .context/reviews/evidence/T-2870/AC1-judge-t-2870-r3-fbe966d1f964.md; ledger .context/reviews/verdicts.jsonl
 
 
 ## Verification
@@ -378,3 +379,17 @@ an intermediate unlocked version would have doubled the race in the meantime. Un
 `check-cron-install-drift.sh` fires UNINSTALLED_JOBS on the drain line (truthful — the work is
 in git and not yet scheduled) and `check-pickup-cron-lock.sh` keeps firing on the two live
 unlocked lines (the correct pre-stamp state).
+
+### 2026-12-26T12:13:11Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+- **Reason:** duplicate unlocked pickup cron removed (runme action 48, operator A); lock check green; reviewer green (rung 3)
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-e89116b0
+- **Timestamp:** 2026-12-26T12:13:20Z
+- **Catalogue:** v1.3-seed
+- **Overall:** PASS
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** none

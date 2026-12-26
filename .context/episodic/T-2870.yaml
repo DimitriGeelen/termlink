@@ -1,0 +1,104 @@
+# ============================================================================
+# EPISODIC MEMORY - T-2870: Two unlocked pickup crons race and create duplicate tasks; neither is in the registry the drift check reads
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-26T12:13:41Z
+# ============================================================================
+
+task_id: T-2870
+task_name: "Two unlocked pickup crons race and create duplicate tasks; neither is in the registry the drift check reads"
+workflow_type: build
+enrichment_status: complete  # AC checked + decisions recorded
+
+# Timeline
+created: 2026-08-31T15:27:54Z
+completed: 2026-12-26T12:13:11Z
+duration_days: 117
+updates_count: 5
+first_commit: 2026-08-31T17:32:01+02:00
+last_commit: 2026-12-26T13:12:29+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  two unlocked pickup crons race and create duplicate tasks. agent ACs shipped — pickup-drain-1m registered, check-pickup-cron-lock.sh (20 fixtures, fires on both live unlocked lines), dup scan 0 groups; task's own verification grep could never match the quoted-path cron lines (fixed). regenerate agentic-audit.crontab from registry (clears ref-scoped cron-drift audit FAIL blocking push; generator folds pickup-drain-1m into audit crontab despite source_file=agentic-pickup-termlink — vendored quirk, noted not patched per G-062). flock lives in the registry now — both pickup lines generate pre-wrapped on the shared lock; Human AC stamp becomes an install (cp + retire legacy file) instead of a hand-edit that would trip JOB_DRIFT forever. reviewer verdict
+
+# Key outcomes
+outcomes:
+  - '`.context/cron-registry.yaml` declares the `agentic-pickup-termlink` crontab and its'
+  - 'A regression check fails if any `fw pickup process` cron line on this host lacks'
+  - 'Duplicate-task scan is repeatable: a normalised content-hash over `.tasks/**` reports'
+  - '[RUBBER-STAMP] Serialise both `fw pickup process` cron lines with `flock`, matching the pattern AEF already uses on this host.'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  - description: 'agent ACs shipped — pickup-drain-1m registered, check-pickup-cron-lock.sh (20 fixtures, fires on both live unlocked lines), dup scan 0 groups; task''s own verification grep could never match the quoted-path cron lines (fixed)'
+    source: git-mined
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  - decision: '2026-12-26 — Remove the unlocked duplicate pickup cron (operator ruling, decommission approval)'
+    chose: 'option A, the operator''s word: "A". runme action 48 backs up `/etc/cron.d/agentic-pickup-termlink` to `/root/agentic-pickup-termlink.bak`, removes it, reloads cron and verifies `scripts/check-pickup-cron-lock.sh` exits 0. It refuses to remove the file unless the locked every-minute line is installed in the audit crontab. Not taken: B wrap the old line in the same lock and keep both; C leave the race.'
+    rationale: 'the replacement (audit crontab, both pickup lines under `flock -n /var/lock/agentic-pickup-termlink.lock`) has run since 2026-10-23, proven in the field (60 runs in the 30 minutes before this ruling). The April file is the only unlocked copy and the checker reports it FIRING.'
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.context/cron-registry.yaml'
+  - '.context/cron/agentic-audit.crontab'
+  - '.context/reviews/evidence/T-2870/AC1-judge-t-2870-r3-fbe966d1f964.md'
+  - '.context/reviews/recorded.jsonl'
+  - '.context/reviews/review-completions.jsonl'
+  - '.context/reviews/review-dispatches.jsonl'
+  - '.context/reviews/review-runs.jsonl'
+  - '.context/reviews/verdicts.jsonl'
+  - '.fabric/components/scripts-check-pickup-cron-lock.yaml'
+  - '.fabric/components/tests-pickup-cron-lock-fixtures.yaml'
+  - '.tasks/active/T-2867-pickup-verification-gates-can-schedule-o.md'
+  - '.tasks/active/T-2870-two-unlocked-pickup-crons-race-and-creat.md'
+  - 'scripts/check-pickup-cron-lock.sh'
+  - 'tests/cron-install-drift-fixtures.sh'
+  - 'tests/pickup-cron-lock-fixtures.sh'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-08-31T17:32:01'
+    action: 'T-2870: two unlocked pickup crons race and create duplicate tasks'
+  - time: '2026-09-07T22:36:30'
+    action: 'T-2870: agent ACs shipped — pickup-drain-1m registered, check-pickup-cron-lock.sh (20 fixtures, fires on both live unlocked lines), dup scan 0 groups; task''s own verification grep could never match the quoted-path cron lines (fixed)'
+  - time: '2026-09-07T22:57:48'
+    action: 'T-2870: regenerate agentic-audit.crontab from registry (clears ref-scoped cron-drift audit FAIL blocking push; generator folds pickup-drain-1m into audit crontab despite source_file=agentic-pickup-termlink — vendored quirk, noted not patched per G-062)'
+  - time: '2026-09-07T23:26:51'
+    action: 'T-2870: flock lives in the registry now — both pickup lines generate pre-wrapped on the shared lock; Human AC stamp becomes an install (cp + retire legacy file) instead of a hand-edit that would trip JOB_DRIFT forever'
+  - time: '2026-12-26T13:12:29'
+    action: 'T-2870: reviewer verdict'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 5 commit(s), 168285 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: [housekeeping, cron, pickup, duplicate, G-019]
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 168285
+  commits: 6
+  files_changed: 17
+  lines_added: 915
+  lines_removed: 31
+  footprint_refreshed_at: '2026-12-26T12:13:55Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-2870-two-unlocked-pickup-crons-race-and-creat.md
+generated_by: context-agent-hybrid
