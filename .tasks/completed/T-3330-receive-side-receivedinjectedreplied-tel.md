@@ -6,16 +6,16 @@ description: >
   Inception: Receive side: received/injected/replied telemetry as API calls, and ship
   all sidecars inside the termlink binary
 
-status: started-work
+status: work-completed
 workflow_type: inception
 owner: human
-horizon: now
+horizon: null
 tags: []
 components: []
 related_tasks: []
 created: 2026-10-02T23:18:52Z
-last_update: '2026-12-12T18:52:47Z'
-date_finished:
+last_update: 2026-12-26T13:11:59Z
+date_finished: 2026-12-26T13:11:59Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── Inception scoring exception (T-2186 Slice 2 / T-2188). See 050-Inceptions.md §Scoring Exception. ──
@@ -133,7 +133,7 @@ cost_estimate_proposed:
 
 ### Human
 <!-- @auto-tick-on-decide -->
-- [ ] [REVIEW] Review exploration findings and approve go/no-go decision
+- [x] [REVIEW] Review exploration findings and approve go/no-go decision
   **Steps:**
   1. Run: `fw task review T-XXX` (opens Watchtower with recommendation, assumptions, research artifacts)
   2. Review the Agent Recommendation section and go/no-go criteria evaluation
@@ -200,7 +200,11 @@ cost_estimate_proposed:
 
 ## Decision
 
-<!-- Filled at completion via: fw inception decide T-XXX go|no-go --rationale "..." -->
+**Decision**: NO-GO
+
+**Rationale**: this inception asked who owns the receive-side stages, how they are recorded, and how sidecars ship. The operator ruled IW-1 on 2026-10-03; the consultation that followed (T-3335) became arc-011's confirmed requirements, and arc-011 has been built: the sidecar is part of the `termlink` binary (`termlink sidecar ...`, systemd units per project and agent), senders receive RECEIVED / HANDED_OVER / REPLIED receipts, and peer mail reaches the main session (T-3711, live-proven 2026-11-12). Nothing is left for a build under this task; a GO would authorise work that already exists. Not checked: whether a daily telemetry digest is offered (part of IW-2).
+
+**Date**: 2026-12-26T13:11:58Z
 
 ## Updates
 
@@ -209,3 +213,41 @@ cost_estimate_proposed:
 
 ### 2026-10-02T23:27:53Z — status-update [task-update-agent]
 - **Change:** status: captured → started-work
+
+### 2026-12-26T13:11:58Z — inception-decision [inception-workflow]
+- **Action:** Recorded inception decision
+- **Decision:** NO-GO
+- **Rationale:** this inception asked who owns the receive-side stages, how they are recorded, and how sidecars ship. The operator ruled IW-1 on 2026-10-03; the consultation that followed (T-3335) became arc-011's confirmed requirements, and arc-011 has been built: the sidecar is part of the `termlink` binary (`termlink sidecar ...`, systemd units per project and agent), senders receive RECEIVED / HANDED_OVER / REPLIED receipts, and peer mail reaches the main session (T-3711, live-proven 2026-11-12). Nothing is left for a build under this task; a GO would authorise work that already exists. Not checked: whether a daily telemetry digest is offered (part of IW-2).
+
+### 2026-12-26T13:11:59Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+- **Reason:** Inception decision: NO-GO
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-59f98849
+- **Timestamp:** 2026-12-26T13:12:01Z
+- **Catalogue:** v1.3-seed
+- **Overall:** CONCERN
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** 1
+
+**Verification-level findings:**
+
+  1. **disposition-incomplete** (partial, heuristic) @ ## Open Questions: IW-3
+     - evidence: `IW-3 disposition='answered' but rationale has no evidence citation (T-NNNN, file:line, docs/reports/, G-/L-/D-id, dialogue-log, or commit hash)`
+
+## Recommendation Verdict (v1.0)
+
+- **Scan ID:** RC-03fbb3f1
+- **Timestamp:** 2026-12-26T13:12:01Z
+- **Overall:** CONFIRMED
+- **Claims:** 4
+
+| Claim | Type | Status |
+|-------|------|--------|
+| `T-3335` | task | ✓ pass |
+| `T-3711` | task | ✓ pass |
+| `T-3325` | task | ✓ pass |
+| `T-3693` | task | ✓ pass |
