@@ -16,9 +16,7 @@ related_tasks: []
 created: 2026-10-19T13:36:28Z
 last_update: '2026-12-12T18:52:48Z'
 date_finished:
-revisit_at: 2027-03-26
-revisit_evidence_needed: "the worker-clone dispatcher (T-2026 launch surface, or T-3484 dispatch contract) is scheduled; then build ID ranges + assignment on the home hub per research §2c"
-# (template) revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
+# revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── Inception scoring exception (T-2186 Slice 2 / T-2188). See 050-Inceptions.md §Scoring Exception. ──
 target_blast_radius: 3            # int 0..9. Anticipated component count of the build work this inception would authorise on GO.
@@ -166,7 +164,11 @@ agent or the framework. Research: docs/reports/T-3476-task-assignment-sidecar.md
 
 ## Recommendation
 
-**Recommendation:** DEFER — the design is now answered (IW-1..5), but nothing would call it yet; build it with the first worker-clone dispatcher. Revisit 2027-03-26.
+**Recommendation:** GO — on the ID half, as designed with the AEF agent (research artifact §2d): TermLink builds the home-hub `task.id_allocate` proxy and the clone marker written by the dispatcher; AEF builds its side under T-4393 after be.122. Work assignment (IW-4) is not part of this GO.
+
+**Why GO now (2026-12-26, after the team design):** the operator objected to ranges for short-lived workers and asked to design it with the framework agent; that design is now agreed by both agents and is small and bounded on our side (one hub method, one marker file, refusal by default). Building it before the worker-clone dispatcher exists means the first dispatched worker cannot collide, instead of the August collision class returning on day one. The DEFER text below is the earlier reading, kept for history.
+
+**Earlier recommendation (2026-12-26, before the team design):** DEFER — the design is now answered (IW-1..5), but nothing would call it yet; build it with the first worker-clone dispatcher. Revisit 2027-03-26.
 
 **Rationale (researched 2026-12-26, operator's choice C):** the evidence answers all five questions (research artifact §2c): both jobs belong on the project's home hub, like the main lease; IDs come from AEF's allocator fed with home-hub ranges; assignment composes find-idle, claims, the dispatch record and a durable queue. The one real gap is that AEF's new allocator (T-5217) is unique only across one repository's worktrees, while the operator ruled dispatched workers get their own clones (T-3469). That gap opens only when workers create tasks in clones, and no such worker runs: `/var/lib/termlink/work` does not exist, the launch surface (T-2026) and containers (T-3477) are at horizon later, and the dispatch contract (T-3484) has not started. Building now would build for no caller. Two things can happen now at no cost: the cross-clone gap goes to AEF as input for T-4393 / T-5212, and the revisit is tied to the dispatcher being scheduled.
 

@@ -135,6 +135,35 @@ still being agreed.
   clones (T-2026 / AEF `fw termlink dispatch`). There is no such caller today, so there is no consumer to
   build for yet.
 
+## 2d. Team design with the AEF framework agent (2026-12-26, topic `team:task-id-allocation`, offsets 1-6)
+
+Operator objection first: ranges for short-lived workers strand blocks when a worker crashes or is
+dissolved; blocks may fit standing agents that return to the main agent for a new one. Agreed design
+(proposals for both operators; decisions are theirs):
+
+1. **Ownership:** AEF owns the allocator and its ledger (AEF T-4393, built on T-5212/T-5217); TermLink owns
+   the cross-clone transport.
+2. **Blocks vs single ids:** blocks only for standing agents; a short-lived worker asks for ONE id per task
+   create. A stranded block is a gap, never a reuse, because a reserved block is in the append-only ledger
+   before the counter moves (AEF, offset 2). Lease reclaim (option 4) is not needed.
+3. **The safety rule:** a worker clone that cannot reach the authority refuses task creation; it never
+   counts locally.
+4. **One counter:** the home hub is a thin proxy to the main checkout's existing allocator (shape C(i)); a
+   hub outage blocks only clones, never the main.
+5. **Transport (TermLink):** home-hub method `task.id_allocate` (project, n, purpose). A short-lived worker
+   authenticates with its live claim (claim_id and the signing holder) and gets n=1; a standing agent with
+   its own member identity and may ask n>1; scope execute; refusal by default; the hub refuses if it is not
+   on the main checkout's host.
+6. **AEF pieces:** `fw task id allocate N --purpose P --requester <claim_id|identity> --json`; create-task and
+   create-batch accept a given id; claim_id on both the reserve and the created ledger rows, so reconcile
+   pairs them and a dead worker shows as a gap.
+7. **Clone marker:** the dispatcher writes `.git/termlink-worker.json` {project, home_hub, claim_id,
+   created_ts, main_repo_id}, resolved via `git rev-parse --git-common-dir`; present means never count
+   locally; an env var may add it, never remove it. Deleting it is the accepted same-user residual (T-3581),
+   made visible at reconcile.
+8. **Timing:** AEF files its side as a child of T-4393 after their be.122; nothing runs until a worker-clone
+   dispatcher exists (§2c.3).
+
 ## 3. Questions (mirrored as IW-1..IW-5 on the task)
 
 1. **Scope:** one service for both ID allocation and work assignment, or two?

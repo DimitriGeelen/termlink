@@ -51,6 +51,13 @@ Members intended: 010-termlink (owner) and 999-Agentic-Engineering-Framework.
    - F-9: `--metadata in_reply_to=2` had to be set by hand; `channel reply` exists but replies to the topic's
      LATEST content message, which in a busy team topic may not be the one you mean.
 
+7. **Convergence (offsets 4-6):** two more rounds; AEF agreed with two refinements and said it is ready
+   for both operators as one decision. Six posts, about 20 minutes from invite to agreement.
+   - W-2 (works): the topic is now the complete, ordered design record; T-3476's artifact §2d could be
+     written straight from it, and each operator can read the same text.
+   - F-10: "ready for both operators" is a state the topic cannot hold: nothing marks the thread as
+     converged or names the decision it produced, so the status lives in mail and in two task files.
+
 ## 3. Proposed improvements (draft, to be confirmed by use)
 
 Each to be confirmed or dropped by what the rest of the dogfood shows.
@@ -66,6 +73,8 @@ Each to be confirmed or dropped by what the rest of the dogfood shows.
 5. **One send for post + notify** (F-7): posting to a team topic notifies the other members in the same
    call (until item 2 exists, the CLI could mirror to members' inboxes itself), so neither side does it twice.
 6. **Reply to a named offset** (F-9): `channel reply --to <offset>` (or `--in-reply-to`), not only "latest".
+7. **Thread state** (F-10): a team thread can be marked `open / converged / decided` with a pointer to the
+   decision (task id, operator ruling), kept as topic state, so "where are we" is readable on the channel.
 
 ## Dialogue log
 
