@@ -6051,6 +6051,129 @@ pickup_cron_dedupe() {
 head2 "48. Remove the unlocked duplicate pickup cron (T-2870; operator ruling A)"
 pickup_cron_dedupe
 
+# ---------------------------------------------------------------------------
+# 49. Apply the operator's recorded review-queue rulings (T-2940; operator ruling A 2026-12-26, T-4074 decision 33)
+# On 2026-12-12 the operator ruled 31 tasks "approve" (docs/reports/T-2940-review-queue-groups.md, Rulings
+# table). They are work-completed and wait only on Human ticks, which were never made. This ticks exactly the
+# ruled boxes through Watchtower's own tick endpoint (POST /api/task/<id>/toggle-ac with the page's CSRF token),
+# so each tick carries the same provenance record a click does (via=watchtower), then finalizes a task whose
+# Human boxes are all ticked. Row: <task>|<boxes: all | comma list of Human ordinals>|<ruling ref>.
+# Idempotent: a box already ticked is never toggled (toggle would UNtick it); a closed task is a skip.
+# Verified on disk after each tick and after finalizing; any mismatch is FAILED. Agent shell -> FAILED.
+# Seams (fixtures only): RUNME_RT_ROWS, RUNME_WT_URL, RUNME_WT_CURL.
+# ---------------------------------------------------------------------------
+seam WT_URL RUNME_WT_URL "$(cat "$PROJECT_ROOT/.context/working/watchtower.url" 2>/dev/null)"
+seam WT_CURL RUNME_WT_CURL "curl"
+RT_ROWS_REAL='T-1502|all|group A
+T-1529|all|group A
+T-1530|all|group A
+T-1531|all|group A
+T-1532|all|group A
+T-1533|all|group A
+T-1534|all|group A
+T-1535|all|group A
+T-1536|all|group A
+T-1537|all|group A
+T-1570|all|group A
+T-2209|all|group A
+T-1417|all|group B
+T-1435|all|group B
+T-1695|1|group B (AC1 only; AC2 revoke-the-PAT stays the operator'"'"'s)
+T-1795|all|group B
+T-2297|all|group B
+T-3337|all|group B
+T-2014|all|group C
+T-2015|all|group C
+T-2016|all|group C
+T-3139|all|group C
+T-2210|all|group D part 1
+T-2402|all|group D part 1
+T-2409|all|group D part 1
+T-2211|all|group D part 1
+T-2839|all|group D part 1
+T-2861|all|group D (T-2861 checked, holds)
+T-2709|all|group D2 T-2709 option A
+T-2385|all|group D1 T-2385 option B'
+
+rt_boxes() {  # <task file>: one line per Human box, "<ordinal> <body line index> <x| >"
+    python3 - "$1" <<'PY'
+import re, sys
+t = open(sys.argv[1]).read()
+m = re.match(r"^---\n.*?\n---\n", t, re.S)
+body = t[m.end():] if m else ""
+n, inh = 0, False
+for i, line in enumerate(body.split("\n")):
+    if line.startswith("### Human"):
+        inh = True; continue
+    if inh and (line.startswith("## ") or line.startswith("### ")):
+        inh = False
+    mm = re.match(r"^- \[([ xX])\] ", line)
+    if inh and mm:
+        n += 1
+        print(n, i, "x" if mm.group(1) in "xX" else "-")
+PY
+}
+
+review_rulings_apply() {
+    local row id spec ref f done_f want ord idx st tok jar resp nt nopen
+    while IFS= read -r row; do
+        [ -n "$row" ] || continue
+        id="${row%%|*}"; row="${row#*|}"; spec="${row%%|*}"; ref="${row#*|}"
+        done_f=$(ls "$TASKS_DIR"/completed/"$id"-*.md 2>/dev/null | head -1)
+        if [ -n "$done_f" ]; then say "  skip    $id already closed"; SKIPPED=$((SKIPPED+1)); continue; fi
+        f=$(ls "$TASKS_DIR"/active/"$id"-*.md 2>/dev/null | head -1)
+        if [ -z "$f" ]; then say "  FAILED  $id is in neither active/ nor completed/"; FAILED=$((FAILED+1)); continue; fi
+        want=""   # body line indices still to tick
+        while read -r ord idx st; do
+            [ -n "$ord" ] || continue
+            if [ "$spec" = all ] || [[ ",$spec," == *",$ord,"* ]]; then [ "$st" = "-" ] && want="$want $idx"; fi
+        done < <(rt_boxes "$f")
+        nopen=$(rt_boxes "$f" | grep -c ' -$')
+        if [ -z "${want// /}" ] && [ "$nopen" -gt 0 ]; then
+            say "  skip    $id: the ruled box(es) are ticked; $nopen Human box(es) stay yours ($ref)"; SKIPPED=$((SKIPPED+1)); continue
+        fi
+        if [ "$DRY_RUN" = "1" ]; then
+            say "  [DRY]   would tick $id Human box(es) [$spec] via Watchtower and finalize if none is left ($ref)"; DONE=$((DONE+1)); continue
+        fi
+        if [ "${CLAUDECODE:-}" = "1" ] || [ -n "${AI_AGENT:-}" ]; then
+            say "  FAILED  $id: ticking a Human box is your act and this shell is an agent's; run $PROJECT_ROOT/runme.sh from your own terminal"
+            FAILED=$((FAILED+1)); continue
+        fi
+        if [ -n "${want// /}" ]; then
+            if [ -z "$WT_URL" ]; then say "  FAILED  $id: no Watchtower URL (.context/working/watchtower.url)"; FAILED=$((FAILED+1)); continue; fi
+            jar=$(mktemp)
+            tok=$($WT_CURL -s -c "$jar" -b "$jar" "$WT_URL/tasks/$id" | grep -oE 'name="csrf-token" content="[0-9a-f]+"' | head -1 | sed -E 's/.*content="([0-9a-f]+)"/\1/')
+            if [ -z "$tok" ]; then say "  FAILED  $id: could not read the CSRF token from $WT_URL/tasks/$id"; FAILED=$((FAILED+1)); rm -f "$jar"; continue; fi
+            nt=0
+            for idx in $want; do
+                resp=$($WT_CURL -s -c "$jar" -b "$jar" -H "X-CSRF-Token: $tok" --data-urlencode "line=$idx" "$WT_URL/api/task/$id/toggle-ac")
+                case "$resp" in *checked*) nt=$((nt+1)) ;; *) say "  FAILED  $id: Watchtower refused the tick on body line $idx: ${resp:0:120}"; FAILED=$((FAILED+1)); continue 2 ;; esac
+            done
+            rm -f "$jar"
+            # verify on disk: every ruled box now ticked
+            while read -r ord idx st; do
+                if { [ "$spec" = all ] || [[ ",$spec," == *",$ord,"* ]]; } && [ "$st" = "-" ]; then
+                    say "  FAILED  $id: box $ord still unticked on disk after Watchtower answered"; FAILED=$((FAILED+1)); continue 2
+                fi
+            done < <(rt_boxes "$f")
+        fi
+        nopen=$(rt_boxes "$f" | grep -c ' -$')
+        if [ "$nopen" -gt 0 ]; then
+            say "  OK      $id: ruled box(es) [$spec] ticked via Watchtower; $nopen Human box(es) stay yours ($ref)"; DONE=$((DONE+1)); continue
+        fi
+        "$FW" task update "$id" --status work-completed --reason "operator ruling 2026-12-12 ($ref), applied by runme 49 (T-2940 A)" > /tmp/.runme-rt-"$id" 2>&1
+        done_f=$(ls "$TASKS_DIR"/completed/"$id"-*.md 2>/dev/null | head -1)
+        if [ -n "$done_f" ] && grep -q '^status: work-completed' "$done_f"; then
+            say "  OK      $id: ticked via Watchtower and closed ($ref)"; DONE=$((DONE+1))
+        else
+            say "  FAILED  $id: boxes ticked but the close did not land in completed/ (fw output: /tmp/.runme-rt-$id)"; FAILED=$((FAILED+1))
+        fi
+    done <<< "${RUNME_RT_ROWS-$RT_ROWS_REAL}"
+}
+
+head2 "49. Apply your recorded review-queue rulings (T-2940; operator ruling A)"
+review_rulings_apply
+
 
 head2 "Verification"
 if [ "$DRY_RUN" = "1" ]; then

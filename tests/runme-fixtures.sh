@@ -526,6 +526,40 @@ pc_seed() {  # <with locked line in audit 0|1>
     rm -f "$PC/pickup.bak"*
 }
 export RUNME_PC_FILE="$PC/absent" RUNME_PC_AUDIT="$PC/audit" RUNME_PC_BACKUP="$PC/pickup.bak" RUNME_PC_CHECK="$PC/check.sh" RUNME_PC_RELOAD="true"
+# T-4074 action 49 (T-2940): a fake Watchtower behind a fake curl. GET prints the page's CSRF meta; POST to
+# /api/task/<id>/toggle-ac toggles that body line of the task file (FAKE_WT=refuse: Error; =notoken: no meta;
+# =noop: answers "checked" but writes nothing).
+WT="$TMP/wt"; mkdir -p "$WT"
+cat > "$WT/curl" <<'EOS'
+#!/usr/bin/env bash
+url=""; line=""; post=0
+while [ $# -gt 0 ]; do case "$1" in
+  --data-urlencode) post=1; line="${2#line=}"; shift 2 ;;
+  -c|-b|-H) shift 2 ;;
+  -s) shift ;;
+  *) url="$1"; shift ;;
+esac; done
+if [ "$post" = 0 ]; then
+  [ "${FAKE_WT:-}" = notoken ] && { echo "<html></html>"; exit 0; }
+  echo '<meta name="csrf-token" content="abc123def456">'; exit 0
+fi
+[ "${FAKE_WT:-}" = refuse ] && { echo '<p>Error: Not an AC checkbox line</p>'; exit 0; }
+id=$(echo "$url" | sed -E 's#.*/api/task/(T-[0-9]+)/toggle-ac#\1#')
+f=$(ls "$RUNME_TASKS_DIR"/active/"$id"-*.md | head -1)
+[ "${FAKE_WT:-}" = noop ] || python3 - "$f" "$line" <<'PY'
+import re, sys
+p, i = sys.argv[1], int(sys.argv[2]); t = open(p).read()
+m = re.match(r"^---\n.*?\n---\n", t, re.S); body = t[m.end():].split("\n")
+body[i] = re.sub(r"^- \[ \]", "- [x]", body[i]); open(p, "w").write(t[:m.end()] + "\n".join(body))
+PY
+echo '<input type="checkbox" checked onchange="x">'
+EOS
+chmod +x "$WT/curl"
+export RUNME_WT_URL="http://fake-wt" RUNME_WT_CURL="$WT/curl" RUNME_RT_ROWS=""
+rt_seed() {  # <id> <n Human boxes>
+    { printf -- '---\nid: %s\nstatus: work-completed\nowner: human\n---\n## Acceptance Criteria\n### Agent\n- [x] done\n### Human\n' "$1"
+      for i in $(seq "$2"); do printf -- '- [ ] [REVIEW] box %s\n' "$i"; done; printf '## Verification\n'; } > "$TMP/tasks/active/$1-fixture.md"
+}
 # The cases below are written for the T-2258 row; pin it so a newly ruled real row cannot change them (T-4074).
 RUNME_RESTATE_ROWS="$(grep -m1 "^RESTATE_ROWS='V-20261117-f742f766|" "$RUNME" | sed -E "s/^RESTATE_ROWS='//")"
 export RUNME_RESTATE_ROWS
@@ -4498,6 +4532,48 @@ if echo "$x" | grep_all 'skip    T-9747 Human AC 1: an operator-ack row is alrea
     ok "47: a second run skips (one row, never two)"
 else bad "47 idempotent" "$x"; fi
 : > "$AK/ledger.jsonl"
+
+# ---------------------------------------------------------------------------
+# T-4074 action 49 — apply the operator's recorded review-queue rulings (T-2940).
+# ---------------------------------------------------------------------------
+s49() { echo "$1" | sed -n '/^.*49\. Apply your recorded review-queue rulings/,/^.*Verification/p'; }
+rt_seed T-9491 1; out=$(RUNME_RT_ROWS="T-9491|all|fx" run --dry-run); x=$(s49 "$out")
+if echo "$x" | grep_all '\[DRY\]   would tick T-9491 Human box(es) \[all\]' && grep -q '^- \[ \] \[REVIEW\] box 1' "$TMP/tasks/active/T-9491-fixture.md"; then
+    ok "49: --dry-run names the ticks and touches nothing"
+else bad "49 dry-run" "$x"; fi
+out=$(CLAUDECODE=1 RUNME_RT_ROWS="T-9491|all|fx" run); rc=$?; x=$(s49 "$out")
+if [ "$rc" = 1 ] && echo "$x" | grep_all 'FAILED  T-9491: ticking a Human box is your act' && grep -q '^- \[ \]' "$TMP/tasks/active/T-9491-fixture.md"; then
+    ok "49: under an agent shell => FAILED, nothing ticked"
+else bad "49 agent shell" "rc=$rc: $x"; fi
+out=$(CLAUDECODE= AI_AGENT= FAKE_WT=notoken RUNME_RT_ROWS="T-9491|all|fx" run); rc=$?; x=$(s49 "$out")
+if [ "$rc" = 1 ] && echo "$x" | grep_all 'FAILED  T-9491: could not read the CSRF token'; then
+    ok "49: no CSRF token on the page => FAILED"
+else bad "49 notoken" "rc=$rc: $x"; fi
+out=$(CLAUDECODE= AI_AGENT= FAKE_WT=refuse RUNME_RT_ROWS="T-9491|all|fx" run); rc=$?; x=$(s49 "$out")
+if [ "$rc" = 1 ] && echo "$x" | grep_all 'FAILED  T-9491: Watchtower refused the tick'; then
+    ok "49: Watchtower refuses the tick => FAILED"
+else bad "49 refuse" "rc=$rc: $x"; fi
+out=$(CLAUDECODE= AI_AGENT= FAKE_WT=noop RUNME_RT_ROWS="T-9491|all|fx" run); rc=$?; x=$(s49 "$out")
+if [ "$rc" = 1 ] && echo "$x" | grep_all 'FAILED  T-9491: box 1 still unticked on disk after Watchtower answered'; then
+    ok "49: Watchtower says checked but the file is unchanged => FAILED (verified on disk)"
+else bad "49 noop" "rc=$rc: $x"; fi
+out=$(CLAUDECODE= AI_AGENT= RUNME_RT_ROWS="T-9491|all|fx" run); x=$(s49 "$out")
+if echo "$x" | grep_all 'OK      T-9491: ticked via Watchtower and closed (fx)' && grep -q '^- \[x\] \[REVIEW\] box 1' "$TMP/tasks/completed/T-9491-fixture.md"; then
+    ok "49: ticks the ruled box via Watchtower, finalizes, verifies completed/"
+else bad "49 tick+close" "$x"; fi
+out=$(CLAUDECODE= AI_AGENT= RUNME_RT_ROWS="T-9491|all|fx" run); x=$(s49 "$out")
+if echo "$x" | grep_all 'skip    T-9491 already closed'; then ok "49: a second run skips a closed task"; else bad "49 idempotent" "$x"; fi
+rt_seed T-9492 3; out=$(CLAUDECODE= AI_AGENT= RUNME_RT_ROWS="T-9492|1|fx part" run); x=$(s49 "$out")
+if echo "$x" | grep_all 'OK      T-9492: ruled box(es) \[1\] ticked via Watchtower; 2 Human box(es) stay yours' \
+   && [ "$(grep -c '^- \[x\] \[REVIEW\]' "$TMP/tasks/active/T-9492-fixture.md")" = 1 ]; then
+    ok "49: a partial ruling ticks only the named box and leaves the rest open"
+else bad "49 partial" "$x"; fi
+out=$(CLAUDECODE= AI_AGENT= RUNME_RT_ROWS="T-9492|1|fx part" run); x=$(s49 "$out")
+if echo "$x" | grep_all 'skip    T-9492: the ruled box(es) are ticked; 2 Human box(es) stay yours' \
+   && [ "$(grep -c '^- \[x\] \[REVIEW\]' "$TMP/tasks/active/T-9492-fixture.md")" = 1 ]; then
+    ok "49: a re-run never toggles a ticked box back (idempotent on a partial ruling)"
+else bad "49 partial idempotent" "$x"; fi
+rm -f "$TMP/tasks/active/T-9492-fixture.md" "$TMP/tasks/completed/T-9491-fixture.md"
 
 # ---------------------------------------------------------------------------
 # T-4074 action 48 — remove the unlocked duplicate pickup cron (T-2870).
