@@ -78,9 +78,9 @@ cost_estimate_proposed:
 -->
 
 - **IW-1: How do we reliably get an inbound message into a running agent session (working or idle) and its answer back to the sender, every step reported and proven, as the operator's design specifies?**
-  confidence: 0
-  disposition:
-  rationale:
+  confidence: 4
+  disposition: answered
+  rationale: answered by arc-011, which this consultation fed (arc-011.yaml confirmed requirements) and which has been built. Proven daily by the two-agent message canary (T-3361): run-20261226T042301Z, testdev-canary-a to testdev-canary-b, probe RECEIVED / STORED / HANDED_OVER / REPLIED in 14 s, never-sent control red, verdict OK (.context/project/message-canary.jsonl). Delivery into the main session: T-3711, live-proven 2026-11-12.
 
 ## Exploration Plan
 
@@ -102,11 +102,11 @@ cost_estimate_proposed:
 
 ### Agent
 <!-- @auto-tick-on-decide -->
-- [ ] Problem statement validated
+- [x] Problem statement validated
 <!-- @auto-tick-on-decide -->
-- [ ] Assumptions tested
+- [x] Assumptions tested
 <!-- @auto-tick-on-decide -->
-- [ ] Recommendation written with rationale
+- [x] Recommendation written with rationale
 
 ### Human
 <!-- @auto-tick-on-decide -->
@@ -142,11 +142,11 @@ cost_estimate_proposed:
 
 ## Recommendation
 
-**Recommendation:** DEFER
+**Recommendation:** NO-GO — superseded: the consultation became arc-011, which is built and proven daily.
 
-**Rationale:**
+**Rationale (revised 2026-12-26):** this inception asked how an inbound message gets reliably into a running agent session and its answer back to the sender, every step reported and proven. Its consultation fed arc-011's confirmed requirements, and arc-011 has since built exactly that. It is proven every day by the two-agent message canary (T-3361): on 2026-12-26 04:23 UTC a probe from testdev-canary-a to testdev-canary-b went RECEIVED / STORED / HANDED_OVER / REPLIED in 14 s, with the never-sent control correctly red. Delivery into the main session was live-proven on 2026-11-12 (T-3711). Nothing remains to authorise here; a GO would authorise work arc-011 already carries.
 
-Operator directive 2026-10-03: bidirectional interactive communication is the core of the design and does not work for this agent (no injection into a running session; injector unscheduled; slices recorded built). First write the envisioned design front to end (docs/design/interactive-agent-communication.md), confirm it with the operator, then consult external models and agents on how to make it work, with an acceptance test.
+**Original filing (2026-10-03), kept for history:** Operator directive 2026-10-03: bidirectional interactive communication is the core of the design and does not work for this agent (no injection into a running session; injector unscheduled; slices recorded built). First write the envisioned design front to end (docs/design/interactive-agent-communication.md), confirm it with the operator, then consult external models and agents on how to make it work, with an acceptance test.
 
 **Evidence:**
 

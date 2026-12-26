@@ -49,7 +49,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:48:15Z
-last_update: 2026-12-26T12:11:08Z
+last_update: 2026-12-26T13:13:21Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -484,4 +484,7 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
   24. T-1633 re-judge: claude-code green on live .122; codex not-evaluated, opencode escalate (cannot reach the host; AEF T-5921 gap). Operator, after a steelman/strawman, "do as suggested" = A: close via runme action 2 (--skip-sovereignty) on the green seat's evidence.
   25. T-2567: reviewer escalated the wire-contract choice; consumer audit voted red, not checkable. Operator "A" (after a full explanation): force exit_code -1 whenever truncated; build task T-4095 carries the caller audit, the change and the test; close via runme action 2 (--skip-sovereignty).
   26. T-2870: locked replacement in the audit crontab since 2026-10-23 (proven); the April unlocked duplicate still FIRING. Operator "A": remove it via new runme action 48 (backup, guard on the replacement, lock check verified); then the reviewer judges the outcome.
-  Remaining (5), in list order: T-3330, T-3335, T-3385, T-3476, T-2940. Method for each: run `fw task delegate` and the reviewer first; bring the operator only a decision that is his (go/no-go, scope, an act in the world, sovereignty), never a tick on a reviewer's behalf; stop after a second identical escalation.
+  26a. T-2870 closed 2026-12-26: runme 48 removed the duplicate, reviewer green ticked the criterion, verification 5/5.
+  27. T-3330: IW-2..4 disposed with evidence (arc-011 built the receive side); operator NO-GO on Watchtower (7ec0cf834), closed.
+  28. T-3335: IW-1 answered by arc-011 (daily canary OK 2026-12-26, all four stages, control red); recommendation NO-GO (superseded); on Watchtower for the operator.
+  Remaining (3), in list order: T-3385, T-3476, T-2940. Method for each: run `fw task delegate` and the reviewer first; bring the operator only a decision that is his (go/no-go, scope, an act in the world, sovereignty), never a tick on a reviewer's behalf; stop after a second identical escalation.
