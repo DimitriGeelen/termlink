@@ -164,7 +164,9 @@ agent or the framework. Research: docs/reports/T-3476-task-assignment-sidecar.md
 
 ## Recommendation
 
-**Recommendation:** GO — on the ID half, as designed with the AEF agent (research artifact §2d): TermLink builds the home-hub `task.id_allocate` proxy and the clone marker written by the dispatcher; AEF builds its side under T-4393 after be.122. Work assignment (IW-4) is not part of this GO.
+**Recommendation:** EXPLORING — on hold (2026-12-26): AEF's operator asks that caller identity come from the five-level circuit model (AEF T-3287/T-3558) instead of the two credentials in §2d, with per-session/agent signing on hub calls as a prerequisite (team topic offsets 7-8). That prerequisite becomes its own decision first; this one returns after it.
+
+**Previous recommendation (superseded by the hold):** GO — on the ID half, as designed with the AEF agent (research artifact §2d): TermLink builds the home-hub `task.id_allocate` proxy and the clone marker written by the dispatcher; AEF builds its side under T-4393 after be.122. Work assignment (IW-4) is not part of this GO.
 
 **Why GO now (2026-12-26, after the team design):** the operator objected to ranges for short-lived workers and asked to design it with the framework agent; that design is now agreed by both agents and is small and bounded on our side (one hub method, one marker file, refusal by default). Building it before the worker-clone dispatcher exists means the first dispatched worker cannot collide, instead of the August collision class returning on day one. The DEFER text below is the earlier reading, kept for history.
 

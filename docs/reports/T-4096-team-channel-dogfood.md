@@ -58,6 +58,13 @@ Members intended: 010-termlink (owner) and 999-Agentic-Engineering-Framework.
    - F-10: "ready for both operators" is a state the topic cannot hold: nothing marks the thread as
      converged or names the decision it produced, so the status lives in mail and in two task files.
 
+8. **An operator steps in (offsets 7-8):** AEF's operator, reading the topic, corrected the agents' design
+   (identity from the circuit model, not two invented credentials). We withdrew our part and agreed to hold.
+   - W-3 (works): a shared record let a third party (another project's operator) review the agents' design
+     before either operator decided, and the correction landed in the same place.
+   - F-11: our own operator can only see that by reading the topic; nothing told him a decision he was
+     about to take had been put on hold. We had to change T-3476 to EXPLORING by hand to stop a premature GO.
+
 ## 3. Proposed improvements (draft, to be confirmed by use)
 
 Each to be confirmed or dropped by what the rest of the dogfood shows.
