@@ -1,0 +1,87 @@
+# ============================================================================
+# EPISODIC MEMORY - T-3335: External consultation: make two-way interactive agent-to-agent communication actually work for running agent sessions (operator's design, front to end)
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-26T13:17:05Z
+# ============================================================================
+
+task_id: T-3335
+task_name: "External consultation: make two-way interactive agent-to-agent communication actually work for running agent sessions (operator's design, front to end)"
+workflow_type: inception
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-10-03T20:15:37Z
+completed: 2026-12-26T13:16:50Z
+duration_days: 84
+updates_count: 3
+first_commit: 2026-10-03T22:17:01+02:00
+last_commit: 2026-12-26T14:16:52+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  the interactive agent-communication design written front to end (arc-011 spec + rulings SQ-1/4/5/8, T-3325 Q1, T-3330 IW-1, operator 2026-10-03), with an honest status section and the open contradictions O1-O6. design — 30-second cron flag tick drives queue/urgent/prompt-free (operator correction); research artifact with dialogue log. inception decision NO-GO (via Watchtower)
+
+# Key outcomes
+outcomes:
+  - 'Problem statement validated'
+  - 'Assumptions tested'
+  - 'Recommendation written with rationale'
+  - '[REVIEW] Review exploration findings and approve go/no-go decision'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  # No challenges detected in commit messages
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.context/reviews/human-ac-ticks.jsonl'
+  - '.tasks/active/T-3335-external-consultation-make-two-way-inter.md'
+  - '.tasks/completed/T-3335-external-consultation-make-two-way-inter.md'
+  - 'docs/design/interactive-agent-communication.md'
+  - 'docs/reports/T-3335-interactive-communication-consult.md'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-10-03T22:17:01'
+    action: 'T-3335: the interactive agent-communication design written front to end (arc-011 spec + rulings SQ-1/4/5/8, T-3325 Q1, T-3330 IW-1, operator 2026-10-03), with an honest status section and the open contradictions O1-O6'
+  - time: '2026-10-03T22:31:17'
+    action: 'T-3335: design — 30-second cron flag tick drives queue/urgent/prompt-free (operator correction); research artifact with dialogue log'
+  - time: '2026-12-26T14:16:52'
+    action: 'T-3335: inception decision NO-GO (via Watchtower)'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 3 commit(s), 120541 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 120541
+  commits: 4
+  files_changed: 6
+  lines_added: 460
+  lines_removed: 11
+  footprint_refreshed_at: '2026-12-26T13:17:10Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-3335-external-consultation-make-two-way-inter.md
+generated_by: context-agent-hybrid
