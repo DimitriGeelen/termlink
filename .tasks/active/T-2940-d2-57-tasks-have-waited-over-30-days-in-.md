@@ -24,7 +24,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-09-09T17:56:23Z
-last_update: 2026-12-26T23:09:12Z
+last_update: 2026-12-26T23:58:57Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -224,6 +224,12 @@ test -f .context/audits/arc-008-cycle1-census.md
      - **Why:** [rationale]
      - **Rejected:** [alternatives and why not]
 -->
+
+### 2026-12-27 — R1: owner of the seven bug-waiting review tasks
+- **Chose:** A — hand T-1486, T-1487, T-1489, T-1498, T-1557, T-1558, T-1559 to the agent. Operator's words: "A".
+- **Why:** all seven are built and wait only on agent bug tasks T-4080 (full-screen redraw) and T-4081 (no presence heartbeats); the remaining visual box is reviewer-judged.
+- **Rejected:** B (keep human, add revisit dates) and C (no change), which leave agent work in the operator's queue.
+- **How:** R-033 protects human ownership, so the agent cannot make the change; runme action 50 runs `fw task update <id> --owner agent --i-am-human` from the operator's terminal.
 
 ## Decision
 

@@ -6174,6 +6174,40 @@ review_rulings_apply() {
 head2 "49. Apply your recorded review-queue rulings (T-2940; operator ruling A)"
 review_rulings_apply
 
+# ---------------------------------------------------------------------------
+# 50. Hand the seven bug-waiting review tasks to the agent (T-2940; operator ruling A 2026-12-27, decision R1)
+# T-1486/1487/1489/1498/1557/1558/1559 are built and wait only on agent bug tasks T-4080 (full-screen
+# redraw) and T-4081 (no presence heartbeats). Human ownership is protected (R-033): only the operator
+# may hand it over, so this runs `fw task update <id> --owner agent --i-am-human` from his terminal.
+# Idempotent: owner already agent (or task closed) -> skip. Verified on disk; agent shell -> FAILED.
+# Seam (fixtures only): RUNME_OH_ROWS.
+# ---------------------------------------------------------------------------
+OH_ROWS_REAL='T-1486 T-1487 T-1489 T-1498 T-1557 T-1558 T-1559'
+
+owner_handover() {
+    local id f
+    for id in ${RUNME_OH_ROWS-$OH_ROWS_REAL}; do
+        if ls "$TASKS_DIR"/completed/"$id"-*.md >/dev/null 2>&1; then say "  skip    $id already closed"; SKIPPED=$((SKIPPED+1)); continue; fi
+        f=$(ls "$TASKS_DIR"/active/"$id"-*.md 2>/dev/null | head -1)
+        if [ -z "$f" ]; then say "  FAILED  $id is in neither active/ nor completed/"; FAILED=$((FAILED+1)); continue; fi
+        if grep -q '^owner: agent' "$f"; then say "  skip    $id already owned by the agent"; SKIPPED=$((SKIPPED+1)); continue; fi
+        if [ "$DRY_RUN" = "1" ]; then say "  [DRY]   would hand $id to the agent (T-2940 R1)"; DONE=$((DONE+1)); continue; fi
+        if [ "${CLAUDECODE:-}" = "1" ] || [ -n "${AI_AGENT:-}" ]; then
+            say "  FAILED  $id: handing over a human-owned task is your act and this shell is an agent's; run $PROJECT_ROOT/runme.sh from your own terminal"
+            FAILED=$((FAILED+1)); continue
+        fi
+        "$FW" task update "$id" --owner agent --i-am-human --reason "operator ruling A 2026-12-27 (T-2940 R1): waits only on agent bug tasks T-4080/T-4081" > /tmp/.runme-oh-"$id" 2>&1
+        if grep -q '^owner: agent' "$f"; then
+            say "  OK      $id handed to the agent"; DONE=$((DONE+1))
+        else
+            say "  FAILED  $id: owner is still not agent on disk (fw output: /tmp/.runme-oh-$id)"; FAILED=$((FAILED+1))
+        fi
+    done
+}
+
+head2 "50. Hand the seven bug-waiting review tasks to the agent (T-2940; your ruling A)"
+owner_handover
+
 
 head2 "Verification"
 if [ "$DRY_RUN" = "1" ]; then

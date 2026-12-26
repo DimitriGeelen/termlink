@@ -556,6 +556,7 @@ echo '<input type="checkbox" checked onchange="x">'
 EOS
 chmod +x "$WT/curl"
 export RUNME_WT_URL="http://fake-wt" RUNME_WT_CURL="$WT/curl" RUNME_RT_ROWS=""
+export RUNME_OH_ROWS=""   # T-2940 action 50: no rows by default, so ordinary runs print nothing
 rt_seed() {  # <id> <n Human boxes>
     { printf -- '---\nid: %s\nstatus: work-completed\nowner: human\n---\n## Acceptance Criteria\n### Agent\n- [x] done\n### Human\n' "$1"
       for i in $(seq "$2"); do printf -- '- [ ] [REVIEW] box %s\n' "$i"; done; printf '## Verification\n'; } > "$TMP/tasks/active/$1-fixture.md"
@@ -4574,6 +4575,35 @@ if echo "$x" | grep_all 'skip    T-9492: the ruled box(es) are ticked; 2 Human b
     ok "49: a re-run never toggles a ticked box back (idempotent on a partial ruling)"
 else bad "49 partial idempotent" "$x"; fi
 rm -f "$TMP/tasks/active/T-9492-fixture.md" "$TMP/tasks/completed/T-9491-fixture.md"
+
+# ---------------------------------------------------------------------------
+# T-2940 action 50 — hand the bug-waiting review tasks to the agent (operator ruling R1 A).
+# ---------------------------------------------------------------------------
+s50() { echo "$1" | sed -n '/^.*50\. Hand the seven bug-waiting review tasks/,/^.*Verification/p'; }
+rt_seed T-9501 1; OHF="$TMP/tasks/active/T-9501-fixture.md"
+out=$(RUNME_OH_ROWS="T-9501" run --dry-run); x=$(s50 "$out")
+if echo "$x" | grep_all '\[DRY\]   would hand T-9501 to the agent' && grep -q '^owner: human' "$OHF"; then
+    ok "50: --dry-run names the hand-over and touches nothing"
+else bad "50 dry-run" "$x"; fi
+out=$(CLAUDECODE=1 RUNME_OH_ROWS="T-9501" run); rc=$?; x=$(s50 "$out")
+if [ "$rc" = 1 ] && echo "$x" | grep_all 'FAILED  T-9501: handing over a human-owned task is your act' && grep -q '^owner: human' "$OHF"; then
+    ok "50: under an agent shell => FAILED, owner unchanged"
+else bad "50 agent shell" "rc=$rc: $x"; fi
+out=$(CLAUDECODE= AI_AGENT= FAKE_HANDBACK_REFUSE=1 RUNME_OH_ROWS="T-9501" run); rc=$?; x=$(s50 "$out")
+if [ "$rc" = 1 ] && echo "$x" | grep_all 'FAILED  T-9501: owner is still not agent on disk'; then
+    ok "50: fw claims success but the owner is unchanged => FAILED (verified on disk)"
+else bad "50 noop" "rc=$rc: $x"; fi
+out=$(CLAUDECODE= AI_AGENT= RUNME_OH_ROWS="T-9501" run); x=$(s50 "$out")
+if echo "$x" | grep_all 'OK      T-9501 handed to the agent' && grep -q '^owner: agent' "$OHF"; then
+    ok "50: hands the task to the agent and verifies the owner on disk"
+else bad "50 hand-over" "$x"; fi
+out=$(CLAUDECODE= AI_AGENT= RUNME_OH_ROWS="T-9501" run); x=$(s50 "$out")
+if echo "$x" | grep_all 'skip    T-9501 already owned by the agent'; then ok "50: a second run skips"; else bad "50 idempotent" "$x"; fi
+out=$(CLAUDECODE= AI_AGENT= RUNME_OH_ROWS="T-9599" run); rc=$?; x=$(s50 "$out")
+if [ "$rc" = 1 ] && echo "$x" | grep_all 'FAILED  T-9599 is in neither active/ nor completed/'; then
+    ok "50: an unknown task => FAILED"
+else bad "50 missing" "rc=$rc: $x"; fi
+rm -f "$OHF"
 
 # ---------------------------------------------------------------------------
 # T-4074 action 48 — remove the unlocked duplicate pickup cron (T-2870).
