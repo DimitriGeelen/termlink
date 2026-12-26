@@ -237,6 +237,11 @@ test -f .context/audits/arc-008-cycle1-census.md
 
 ## Updates
 
+### 2026-12-26 — reviewer red; the 2026-12-12 group rulings were never carried out (agent, under T-4074)
+- `fw reviewer judge T-2940` (rung 1): red. `fw audit` 2026-12-26: D2 FAIL, 45 tasks waiting >30d.
+- All 31 tasks the operator ruled "approve" on 2026-12-12 (docs/reports/T-2940-review-queue-groups.md, Rulings table: groups A, B, C, D) are still in active/, work-completed, waiting only on Human ticks; the ruling said "via their Watchtower review pages" and those approvals were not done.
+- Put to the operator: A a runme action that applies the recorded rulings through Watchtower's own tick endpoint as his act, refusing any task not in the table (recommended, next session); B he approves the 31 on Watchtower; C revise rulings first. Answer pending.
+
 ### 2026-09-09T17:56:23Z — task-created [task-create-agent]
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-2940-d2-57-tasks-have-waited-over-30-days-in-.md
