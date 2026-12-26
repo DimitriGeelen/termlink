@@ -11,10 +11,10 @@ description: >
   builds in the Cloudron estate, designed together with ring20-manager. Source: T-3351
   OQ-14 ruling.
 
-status: started-work
+status: captured
 workflow_type: inception
 owner: human
-horizon: now
+horizon: later
 tags: []
 components: []
 related_tasks: [T-3357, T-3737]
@@ -22,7 +22,7 @@ plan_unit: X-3
 arc_id: arc-011
 depends_on: []
 created: 2026-10-09T23:47:58Z
-last_update: '2026-12-12T18:52:47Z'
+last_update: 2026-12-26T13:39:31Z
 date_finished:
 revisit_at: 2027-03-26
 revisit_evidence_needed: "plan unit P-64 Track K (T-3737) is scheduled; then resume IW-1..4 (operator questions one at a time, ring20-manager consult)"
@@ -221,3 +221,8 @@ questions for ring20-manager and the operator, dialogue log).
 - **Action:** Recorded inception decision
 - **Decision:** DEFER
 - **Rationale:** the arc-011 plan (G-0, 2026-11-12) put the confirmation provider in P-64 Track K, captured at horizon later and waiting on this task. None of IW-1..4 was researched after 2026-10-10, three of them are operator questions, and the interim double approval the operator ruled stays in force meanwhile. Resuming without the plan unit scheduled would produce a design nobody builds yet.
+
+### 2026-12-26T13:39:31Z — status-update [task-update-agent]
+- **Change:** horizon: now → later
+- **Change:** status: started-work → captured (auto-sync)
+- **Reason:** Inception decision: DEFER — parking task
