@@ -1,0 +1,98 @@
+# ============================================================================
+# EPISODIC MEMORY - T-3330: Receive side: received/injected/replied telemetry as API calls, and ship all sidecars inside the termlink binary
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-26T13:12:14Z
+# ============================================================================
+
+task_id: T-3330
+task_name: "Receive side: received/injected/replied telemetry as API calls, and ship all sidecars inside the termlink binary"
+workflow_type: inception
+enrichment_status: complete  # AC checked + decisions recorded
+
+# Timeline
+created: 2026-10-02T23:18:52Z
+completed: 2026-12-26T13:11:59Z
+duration_days: 85
+updates_count: 3
+first_commit: 2026-10-03T01:28:31+02:00
+last_commit: 2026-12-26T14:12:02+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  research artifact (receive side, AEF receiver, packaging) + operator requirements: stage API calls, cross-agent telemetry standard (pull + daily offer), ship sidecars in the package; IW-1..IW-4 declared. external review of IW-1 — Codex, GLM-5.3, qwen3, gemma4 on a neutral brief; comparison table (4/4 C; hub-as-home 3/4; R1 sync callback challenged by Codex+GLM; R6 liveness invariant). inception decision NO-GO (via Watchtower)
+
+# Key outcomes
+outcomes:
+  - 'Problem statement validated'
+  - 'Assumptions tested'
+  - 'Recommendation written with rationale'
+  - '[REVIEW] Review exploration findings and approve go/no-go decision'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  # No challenges detected in commit messages
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  - decision: '2026-10-03 — IW-1: who owns the receive-side stages and the telemetry record (operator ruling)'
+    chose: 'C amended, matched to the operator''s protocol design (research artifact § "Operator''s protocol design"): 1. **Protocol:** sidecar-to-sidecar API calls carry RECEIVED, STORED, INJECTED and ANSWER READY. Push is primary; pull is the fallback on the standard polling ladder (15 s … 1 year, each rung twice; sent to AEF, pickup @309 / inbox @180). 2. **Telemetry:** every such call is a timestamped event. Each sidecar records its own and copies them to the hub in the background (outbox, never in the message path). The hub keeps them for a retention window; any agent can pull; each agent posts a daily digest. 3. **Alarms:** immediate alarms only for messages flagged urgent; how they surface is still to define. Everything else accumulates and escalates when it piles up, like audit warnings; how and where is still to define. 4. **The observability database** and the learning from the data come later, as their own design inception (linked to T-3319). The hub stays the home for now.'
+    rationale: 'it meets the operator''s requirements (every step timestamped and visible to the sender; a standard for all agents; pullable plus a daily offer; reflection) while keeping the hub inside its charter (retention-bounded, not a second bus: cross-host sidecar calls are AEF''s T-3688; TermLink supplies discovery and the telemetry record). External review chose C 4/4.'
+    alternatives_rejected: ['A (per-project ledgers cannot be pulled by other agents); B (discards AEF''s working receiver; a large port before anything improves); D (the silent stall continues). gemma4''s separate observability store is not rejected but deferred, by the operator, to the learning inception. - **Left open:** IW-2 (event record, pull verb, digest), IW-3 (how sidecars ship; whether TermLink''s own receive scripts are replaced by AEF''s sidecar), IW-4 (interim wake path); how urgent alarms and escalations surface; the operator''s "hub agent" idea (proposed as its own inception); sending our design to AEF for overlap feedback (operator, 2026-10-03).']
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.context/reviews/human-ac-ticks.jsonl'
+  - '.tasks/active/T-3330-receive-side-receivedinjectedreplied-tel.md'
+  - '.tasks/completed/T-3330-receive-side-receivedinjectedreplied-tel.md'
+  - 'docs/reports/T-3330-consult/brief.md'
+  - 'docs/reports/T-3330-consult/codex.md'
+  - 'docs/reports/T-3330-consult/codex.raw'
+  - 'docs/reports/T-3330-consult/gemma4.md'
+  - 'docs/reports/T-3330-consult/gemma4.raw'
+  - 'docs/reports/T-3330-consult/glm.md'
+  - 'docs/reports/T-3330-consult/glm.raw'
+  - 'docs/reports/T-3330-consult/qwen.md'
+  - 'docs/reports/T-3330-consult/qwen.raw'
+  - 'docs/reports/T-3330-receive-side.md'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-10-03T01:28:31'
+    action: 'T-3330: research artifact (receive side, AEF receiver, packaging) + operator requirements: stage API calls, cross-agent telemetry standard (pull + daily offer), ship sidecars in the package; IW-1..IW-4 declared'
+  - time: '2026-10-03T01:39:43'
+    action: 'T-3330: external review of IW-1 — Codex, GLM-5.3, qwen3, gemma4 on a neutral brief; comparison table (4/4 C; hub-as-home 3/4; R1 sync callback challenged by Codex+GLM; R6 liveness invariant)'
+  - time: '2026-12-26T14:12:02'
+    action: 'T-3330: inception decision NO-GO (via Watchtower)'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 3 commit(s), 121793 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 121793
+  commits: 4
+  files_changed: 14
+  lines_added: 1271
+  lines_removed: 6
+  footprint_refreshed_at: '2026-12-26T13:12:19Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-3330-receive-side-receivedinjectedreplied-tel.md
+generated_by: context-agent-hybrid
