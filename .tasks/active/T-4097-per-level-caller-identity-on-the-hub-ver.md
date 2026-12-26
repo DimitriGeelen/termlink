@@ -38,7 +38,7 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-26T14:29:32Z
-last_update: 2026-12-26T14:30:06Z
+last_update: 2026-12-26T15:35:12Z
 date_finished: null
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -368,6 +368,12 @@ date_finished: null
      legacy tasks lacking this section. -->
 
 ## Updates
+
+### 2026-12-26 — AEF side filed (team:task-id-allocation offsets 14-17)
+- AEF T-5951 (built, ships in be.122): every dispatched worker signs with its own key, `<dispatch dir>/<name>/<name>.worker-identity.key`, callers cannot override; fingerprints recorded in AEF `.context/dispatch/identities.jsonl`. This is the key our dispatcher certificate (goal b) certifies. AEF's main and sidecars already sign with the project key; only OUR main session is host-shared.
+- AEF T-5952: a supported interface for the hub to read each project's pid. Our stated preference (offset 17): the sidecar publishes pid at registration (so the hub binds pid to the caller's key card), plus a read-only `fw project id --json` for tests.
+- AEF T-5953: allocator entry point for T-3476, after this task's (a)-(b).
+- AEF asks for our log-mode report when (a) runs; AEF callers that would fail are theirs to fix first.
 
 ### 2026-12-26T14:29:32Z — task-created [task-create-agent]
 - **Action:** Created task via task-create agent
