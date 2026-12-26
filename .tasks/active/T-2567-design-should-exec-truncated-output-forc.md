@@ -5,7 +5,7 @@ name: "DESIGN: should exec truncated output force exit_code=-1 (wire-behavior) +
 description: >
   Filed from T-2468 purpose-review round (2026-08-09)
 
-status: started-work
+status: work-completed
 workflow_type: build
 owner: human
 horizon: now
@@ -17,8 +17,8 @@ related_tasks: []
 #                                 # (check-arc-id) blocks save under agent control if it doesn't resolve.
 #                                 # Empty/missing → unassigned (allowed). See CLAUDE.md §Task System.
 created: 2026-08-09T11:23:56Z
-last_update: '2026-12-12T18:52:44Z'
-date_finished:
+last_update: 2026-12-26T10:27:15Z
+date_finished: 2026-12-26T10:24:00Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -338,14 +338,16 @@ build task. `scripts/session-selftest.sh` F3 already covers the prover side.
 - **Left under ### Human:** unclassified: AC#1, AC#2 (reviewer-judgeable ones are reported, not converted — T-3557; nothing closes without an independent verdict)
 - **Close path:** `.agentic-framework/bin/fw reviewer T-2567` PASS auto-ticks the converted criteria (T-1985); the normal close gates do the rest.
 
+### 2026-12-26T10:24:00Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+- **Reason:** operator A 2026-12-25 (T-4074 decision 25): force exit_code -1 whenever truncated; caller audit, code change and test carried by T-4095
+
 ## Reviewer Verdict (v1.5)
 
-- **Scan ID:** R-b10ae0a2
-- **Timestamp:** 2026-10-26T15:36:58Z
+- **Scan ID:** R-d798e99a
+- **Timestamp:** 2026-12-26T10:24:07Z
 - **Catalogue:** v1.3-seed
 - **Overall:** PASS
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
 - **Needs Human:** no
 - **Findings:** none
-
-- **Auto-ticked:** 1 AC(s)
-  - AC #1: 35d9168398bb [[REVIEWER] If "force -1" is chosen, file a build task with the code change + a r]
