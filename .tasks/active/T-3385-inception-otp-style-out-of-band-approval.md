@@ -24,8 +24,8 @@ depends_on: []
 created: 2026-10-09T23:47:58Z
 last_update: '2026-12-12T18:52:47Z'
 date_finished:
-# revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
-# revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
+revisit_at: 2027-03-26
+revisit_evidence_needed: "plan unit P-64 Track K (T-3737) is scheduled; then resume IW-1..4 (operator questions one at a time, ring20-manager consult)"
 # ── Inception scoring exception (T-2186 Slice 2 / T-2188). See 050-Inceptions.md §Scoring Exception. ──
 target_blast_radius: 3            # int 0..9. Anticipated component count of the build work this inception would authorise on GO.
                                   # Substitutes for the absent components: list in the F8 cost formula (040). Required.
@@ -93,23 +93,23 @@ questions for ring20-manager and the operator, dialogue log).
 - **IW-1: Which engine(s) bind the confirmation to the approval digest well enough (TOTP, push with summary,
   WebAuthn/FIDO2, an estate IdP step-up)?**
   confidence: 1
-  disposition:
-  rationale:
+  disposition: deferred
+  rationale: operator DEFER 2026-12-26 (T-4074 decision 29): researched when plan unit P-64 Track K is scheduled; revisit 2027-03-26.
 - **IW-2: What can ring20-manager build on the Cloudron estate, with remote verification so no secret sits on
   agent hosts, and on what timescale?**
   confidence: 0
-  disposition:
-  rationale:
+  disposition: deferred
+  rationale: operator DEFER 2026-12-26; ring20-manager's first answer (2026-10-10) is kept in the research artifact §8.
 - **IW-3: What is the confirmation-provider contract (ask, verify once, status, configuration as a signed policy
   record, audit), and does it stay vendor- and engine-agnostic?**
   confidence: 1
-  disposition:
-  rationale:
+  disposition: deferred
+  rationale: operator DEFER 2026-12-26; the draft contract questions stay in the research artifact §3.
 - **IW-4: Which device(s) does the operator want to confirm on, and must the channel be independent of the estate
   login?** (operator question, asked one at a time later)
   confidence: 0
-  disposition:
-  rationale:
+  disposition: deferred
+  rationale: operator DEFER 2026-12-26; asked one at a time when the work resumes.
 
 ## Exploration Plan
 
@@ -134,11 +134,12 @@ questions for ring20-manager and the operator, dialogue log).
 
 ### Agent
 <!-- @auto-tick-on-decide -->
-- [ ] Problem statement validated
+- [x] Problem statement validated  <!-- the operator's OQ-14 ruling (2026-10-10) states the need -->
+
 <!-- @auto-tick-on-decide -->
 - [ ] Assumptions tested
 <!-- @auto-tick-on-decide -->
-- [ ] Recommendation written with rationale
+- [x] Recommendation written with rationale
 
 ### Human
 <!-- @auto-tick-on-decide -->
@@ -178,9 +179,11 @@ questions for ring20-manager and the operator, dialogue log).
 
 ## Recommendation
 
-**Recommendation:** GO
+**Recommendation:** DEFER — until plan unit P-64 (Track K) is scheduled; revisit 2027-03-26.
 
-**Rationale:** Operator ruled OQ-14 D‴ on 2026-10-10 (T-3351 Decisions): high-impact approvals need an active second out-of-band confirmation and never proceed on silence; the operator wants OTP-style confirmation at high priority, with TermLink owning a pluggable confirmation-provider contract and its configuration (different framework users run different OTP engines) and ring20-manager building the facility for the Cloudron estate in close cooperation. Until it exists the interim is double approval at the terminal, which keeps the terminal (BP-13) as the weak point; this inception closes that and feeds GP-11 and CR-14.
+**Rationale (revised 2026-12-26, operator's choice A):** the arc-011 plan (G-0, 2026-11-12) put the confirmation provider in P-64 Track K, captured at horizon later and waiting on this task. None of IW-1..4 was researched after 2026-10-10, three of them are operator questions, and the interim double approval the operator ruled stays in force meanwhile. Resuming without the plan unit scheduled would produce a design nobody builds yet.
+
+**Original rationale (2026-10-10, kept for history):** Operator ruled OQ-14 D‴ on 2026-10-10 (T-3351 Decisions): high-impact approvals need an active second out-of-band confirmation and never proceed on silence; the operator wants OTP-style confirmation at high priority, with TermLink owning a pluggable confirmation-provider contract and its configuration (different framework users run different OTP engines) and ring20-manager building the facility for the Cloudron estate in close cooperation. Until it exists the interim is double approval at the terminal, which keeps the terminal (BP-13) as the weak point; this inception closes that and feeds GP-11 and CR-14.
 
 ## Decisions
 
