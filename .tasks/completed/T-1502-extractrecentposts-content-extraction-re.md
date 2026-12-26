@@ -18,12 +18,12 @@ description: >
 status: work-completed
 workflow_type: build
 owner: agent
-horizon: now
+horizon: null
 tags: []
 components: []
 related_tasks: []
 created: 2026-05-04T22:02:14Z
-last_update: '2026-12-12T18:52:43Z'
+last_update: 2026-12-26T22:15:52Z
 date_finished: 2026-05-04T22:25:00Z
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:43Z'
@@ -36,6 +36,7 @@ cost_estimate_proposed:
       (no-components-no-fabric-paths-no-derived-UNMEASURED-not-zero); tier=2 
       (workflow:build); effort=8 (lines=181,acs=13)
     rubric_sha: e4a00f38e801
+date_finalised: 2026-12-26T22:15:52Z
 ---
 
 # T-1502: extract_recent_posts content extraction returns empty for chat-arc envelopes

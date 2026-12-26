@@ -1,0 +1,123 @@
+# ============================================================================
+# EPISODIC MEMORY - T-2709: Stuck-claim heuristic is a monotonic latch that never clears
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-26T22:46:01Z
+# ============================================================================
+
+task_id: T-2709
+task_name: "Stuck-claim heuristic is a monotonic latch that never clears"
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-08-14T16:38:41Z
+completed: 2026-12-12T18:52:45Z
+duration_days: 120
+updates_count: 2
+first_commit: 2026-08-14T19:04:15+02:00
+last_commit: 2026-08-14T19:10:02+02:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  stuck-claim heuristic was a monotonic latch — key on expiry recency, not expired_count. don't report 'healthy' when the abandoned-claim arm is inert
+
+# Key outcomes
+outcomes:
+  - 'The latch is proven, not asserted: a test shows a topic with only-expired claims reports `potentially_stuck: true` indefinitely under the old predicate, because the lazy reap in `meta.rs` is scoped `WHERE topic = ?1 AND offset = ?2` and therefore never runs for an offset nobody re-claims'
+  - '`ClaimsSummary` gains a recency marker (`newest_expired_at_ms` — `MAX(claimed_until)` over rows where `claimed_until <= now`), computed in the SAME single SQL aggregate so the read stays one query'
+  - 'The marker is plumbed end-to-end and is not silently dropped at any hop: bus `ClaimsSummary` → hub `channel.rs` JSON → session `claim_client::ClaimsAggregate` → CLI predicate → MCP envelope'
+  - '`is_potentially_stuck` fires on an expired claim ONLY when the expiry is recent (within a stated window), so the flag self-clears; a long-abandoned topic goes quiet'
+  - 'The active-claim half of the predicate (`oldest_active_age_ms > 60_000`) is preserved unchanged — that half was never the defect'
+  - 'Backward compatibility is explicit: a hub predating this change omits the field, and the client treats absent as "no recent expiry" rather than defaulting to stuck (an older hub must not start reporting every topic stuck)'
+  - 'The semantic argument is recorded in-code: an expired lease is the substrate''s OWN documented auto-recovery ("if the holder is dead the lease auto-expires"), so reporting a successfully-expired lease as a current fault contradicts the design it is monitoring'
+  - '`cargo test --workspace` green'
+  - 'The 11 live topics on this host are re-measured after the fix and the new `stuck_count` is reported honestly, whatever it is — measured `stuck_count: 0` (from 11), but see the caveat below: on THIS hub that number comes from the back-compat path, not from the recency window'
+  - 'The half-inert case is not reported as plain "healthy" — a hub that omits `newest_expired_at_ms` cannot fire the abandoned-claim arm at all, so `stuck_count: 0` there means "could not look", and both the CLI (`expired_arm_inert` + stderr note) and the canary (`DEGRADED:` suffix) now say so'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  # No challenges detected in commit messages
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.claude/commands/claims.md'
+  - 'CLAUDE.md'
+  - '.context/audits/2026-08-14.yaml'
+  - '.context/project/learnings.yaml'
+  - '.context/project/metrics-history.yaml'
+  - '.context/working/.budget-status'
+  - '.context/working/.compact-log'
+  - '.context/working/focus.yaml'
+  - '.context/working/.hook-counter'
+  - '.context/working/.loop-detect.json'
+  - '.context/working/.pre-compact.last-run'
+  - '.context/working/.release-mirror-canary.log'
+  - '.context/working/.session-metrics.yaml'
+  - '.context/working/.session-start-ts'
+  - '.context/working/session.yaml'
+  - '.context/working/.tool-counter'
+  - 'crates/termlink-bus/src/claim.rs'
+  - 'crates/termlink-bus/src/lib.rs'
+  - 'crates/termlink-bus/src/meta.rs'
+  - 'crates/termlink-cli/src/commands/channel.rs'
+  - 'crates/termlink-cli/src/commands/substrate.rs'
+  - 'crates/termlink-hub/src/channel.rs'
+  - 'crates/termlink-mcp/src/tools.rs'
+  - 'crates/termlink-protocol/src/control.rs'
+  - 'crates/termlink-session/src/claim_client.rs'
+  - 'docs/operations/substrate-claim-primitive.md'
+  - 'docs/operations/substrate-cron-recipes.md'
+  - '.framework.yaml'
+  - 'scripts/check-stuck-claims-freshness.sh'
+  - '.tasks/active/T-1452-revisit-due-scansh-cron--handover-banner.md'
+  - '.tasks/active/T-2705-vendored-framework-is-internally-inconsi.md'
+  - '.tasks/active/T-2706-stuck-claims-canary-fires-daily-on-11-te.md'
+  - '.tasks/active/T-2709-stuck-claim-heuristic-is-a-monotonic-lat.md'
+  - '.tasks/active/T-2710-canary-test-seams-ship-unexercised--8-of.md'
+  - '.termlink-task'
+  - 'tests/stuck-claims-check-fixtures.sh'
+  - 'VERSION'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-08-14T19:04:15'
+    action: 'T-2709: stuck-claim heuristic was a monotonic latch — key on expiry recency, not expired_count'
+  - time: '2026-08-14T19:10:02'
+    action: 'T-2709: don''t report ''healthy'' when the abandoned-claim arm is inert'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 2 commit(s), 172934 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 172934
+  commits: 3
+  files_changed: 46
+  lines_added: 1957
+  lines_removed: 1526
+  footprint_refreshed_at: '2026-12-26T22:46:54Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-2709-stuck-claim-heuristic-is-a-monotonic-lat.md
+generated_by: context-agent-hybrid

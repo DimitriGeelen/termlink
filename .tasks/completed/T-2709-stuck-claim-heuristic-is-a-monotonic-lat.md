@@ -13,7 +13,7 @@ description: >
 status: work-completed
 workflow_type: build
 owner: agent
-horizon: now
+horizon: null
 tags: []
 components: [crates/termlink-bus/src/claim.rs, crates/termlink-bus/src/lib.rs, 
       crates/termlink-bus/src/meta.rs, crates/termlink-cli/src/cli.rs, 
@@ -36,7 +36,7 @@ related_tasks: []
 #                                 # (check-arc-id) blocks save under agent control if it doesn't resolve.
 #                                 # Empty/missing → unassigned (allowed). See CLAUDE.md §Task System.
 created: 2026-08-14T16:38:41Z
-last_update: '2026-12-12T18:52:45Z'
+last_update: 2026-12-26T22:44:45Z
 date_finished: 2026-08-27T10:01:51Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -81,6 +81,7 @@ cost_estimate_proposed:
     rationale: blast_radius=9 (24-components-cross-cutting); tier=2 
       (workflow:build); effort=8 (lines=404,acs=13)
     rubric_sha: e4a00f38e801
+date_finalised: 2026-12-26T22:44:45Z
 ---
 
 # T-2709: Stuck-claim heuristic is a monotonic latch that never clears

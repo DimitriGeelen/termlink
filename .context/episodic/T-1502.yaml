@@ -1,0 +1,100 @@
+# ============================================================================
+# EPISODIC MEMORY - T-1502: extract_recent_posts content extraction returns empty for chat-arc envelopes
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-26T22:33:34Z
+# ============================================================================
+
+task_id: T-1502
+task_name: "extract_recent_posts content extraction returns empty for chat-arc envelopes"
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-05-04T22:02:14Z
+completed: 2026-12-12T18:52:43Z
+duration_days: 222
+updates_count: 4
+first_commit: 2026-05-05T00:10:39+02:00
+last_commit: 2026-10-27T16:34:54+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  fix extract_recent_posts content extraction — payload_b64 + metadata.thread (work-completed, G-054 workaround). fresh re-smoke evidence — payload_b64 decode + metadata.thread fix verified live 34d after ship (4/4 smokes pass). reviewer verdict
+
+# Key outcomes
+outcomes:
+  - '`extract_recent_posts` decodes `payload_b64` (base64) to UTF-8 BEFORE falling back to `payload.text` / `payload as &str` / `payload.to_string()` chain'
+  - 'Invalid base64 / invalid UTF-8 falls through to existing chain (defensive — never panic)'
+  - 'Thread metadata extraction tries `metadata.thread` AND `metadata._thread` (existing tests use `_thread`; real wire uses `thread`)'
+  - 'All existing extract_recent_posts unit tests still pass (additive — no breaking signature change)'
+  - 'New unit test: payload_b64 envelope renders correctly-decoded content'
+  - 'New unit test: payload_b64 with invalid base64 falls through to fallback (returns empty, no panic)'
+  - 'New unit test: metadata.thread (without underscore) is recognized'
+  - '`cargo build --release -p termlink` clean'
+  - 'Live smoke: `agent timeline --window-secs 86400 --n 5` shows non-empty content for at least one note post (not "(empty)")'
+  - 'Live smoke: `agent timeline --window-secs 86400 --grep T-1500` returns at least one matching post (T-1500 was posted at offset 265 with mention of T-1500)'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  - description: 'fresh re-smoke evidence — payload_b64 decode + metadata.thread fix verified live 34d after ship (4/4 smokes pass)'
+    source: git-mined
+  - description: 'fix extract_recent_posts content extraction — payload_b64 + metadata.thread (work-completed, G-054 workaround)'
+    source: git-mined
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.context/reviews/evidence/T-1502/AC1-judge-t-1502-r1-eeb26d701d75.md'
+  - '.context/reviews/recorded.jsonl'
+  - '.context/reviews/refusals-interim.jsonl'
+  - '.context/reviews/review-completions.jsonl'
+  - '.context/reviews/review-dispatches.jsonl'
+  - '.context/reviews/review-runs.jsonl'
+  - '.context/reviews/verdicts.jsonl'
+  - 'crates/termlink-cli/src/commands/channel.rs'
+  - '.tasks/active/T-1502-extractrecentposts-content-extraction-re.md'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-05-05T00:10:39'
+    action: 'T-1502: fix extract_recent_posts content extraction — payload_b64 + metadata.thread (work-completed, G-054 workaround)'
+  - time: '2026-06-07T12:46:20'
+    action: 'T-1502: fresh re-smoke evidence — payload_b64 decode + metadata.thread fix verified live 34d after ship (4/4 smokes pass)'
+  - time: '2026-10-27T16:34:54'
+    action: 'T-1502: reviewer verdict'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 3 commit(s), 319490 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 319490
+  commits: 4
+  files_changed: 18
+  lines_added: 692
+  lines_removed: 15
+  footprint_refreshed_at: '2026-12-26T22:46:54Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-1502-extractrecentposts-content-extraction-re.md
+generated_by: context-agent-hybrid

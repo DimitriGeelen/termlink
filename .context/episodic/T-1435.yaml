@@ -1,0 +1,87 @@
+# ============================================================================
+# EPISODIC MEMORY - T-1435: Identify + migrate 4919 weekly inbox.status pollers on .107 (T-1166 last-mile)
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-26T22:44:44Z
+# ============================================================================
+
+task_id: T-1435
+task_name: "Identify + migrate 4919 weekly inbox.status pollers on .107 (T-1166 last-mile)"
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-05-01T09:34:49Z
+completed: 2026-12-12T18:52:43Z
+duration_days: 225
+updates_count: 3
+first_commit: 2026-05-01T11:38:18+02:00
+last_commit: 2026-05-01T12:07:39+02:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  scope follow-up — 4919 weekly inbox.status pollers (T-1166 last-mile). T-1435 + T-1430: 4919-caller diagnostic identifies .143; agent-chat-arc self-described
+
+# Key outcomes
+outcomes:
+  - 'Identify the 4919 inbox.status callers — finding (2026-05-01T10:00Z): caller is external client at `peer_ip=192.168.10.143` running pre-T-1235 CLI. Triplet hub.auth→session.list→inbox.status every ~60s, new ephemeral source port each cycle. Direct evidence in `/var/lib/termlink/rpc-audit.jsonl`: 914 inbox.status hits in last 10000 audit lines from .143 alone, against 0 from .141/.122 (post-T-1235 hosts) and 0 from local Watchtower (which uses session.discover, not session.list)'
+  - 'Identify the 197 event.broadcast callers — finding: not in scope of this task. Within last 10000 audit lines, `event.broadcast` hits are not from .143 (which calls only the inbox triplet). Mix of internal `tl-t1407-test` fixtures + a few unknown — legitimate callers post-T-1417 use `channel.post` / `event.emit_to`. Investigate separately if breakdown re-surfaces in next 7d window'
+  - 'Migration is covered by T-1418 (deploy 0.9.1640 → .143 + restart polling agent). T-1235 SDK shim routes `inbox.status` calls through `channel.list` automatically once the binary is upgraded. **No application source change needed on the dashboard repo.** Local Watchtower paths already channel-aware (T-1400)'
+  - 'Verification recipe documented in T-1418 (`fw metrics api-usage --last-Nd 1` after deploy, .143 hits should drop to 0 within ~60s of restart). T-1432''s `fleet doctor --legacy-usage` provides the same signal at the fleet level'
+  - 'Caller attribution — not applicable in scope of this task: .143''s pre-T-1235 CLI does not inject `$TERMLINK_SESSION_ID` into params (that''s the T-1310 codepath, bundled with the 0.9.1640 build). Attribution will appear automatically post-T-1418 deploy'
+  - 'No fix-with-suppression — confirmed. The plan is to UPGRADE the caller, not silence the warning. Same audit-log gate will be re-checked post-deploy'
+  - '[REVIEW] Verification of CUT-READY happens under T-1418, not here'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  # No challenges detected in commit messages
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.tasks/active/T-1418-upgrade-ring20-dashboard-termlink-cli-to.md'
+  - '.tasks/active/T-1429-termlink-agent-contact-name--high-level-.md'
+  - '.tasks/active/T-1430-channel-describe--agent-chat-arc--dm-top.md'
+  - '.tasks/active/T-1435-identify--migrate-4919-weekly-inboxstatu.md'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-05-01T11:38:18'
+    action: 'T-1435: scope follow-up — 4919 weekly inbox.status pollers (T-1166 last-mile)'
+  - time: '2026-05-01T12:07:39'
+    action: 'T-1435 + T-1430: 4919-caller diagnostic identifies .143; agent-chat-arc self-described'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 2 commit(s), 324557 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 324557
+  commits: 3
+  files_changed: 13
+  lines_added: 575
+  lines_removed: 36
+  footprint_refreshed_at: '2026-12-26T22:46:53Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-1435-identify--migrate-4919-weekly-inboxstatu.md
+generated_by: context-agent-hybrid
