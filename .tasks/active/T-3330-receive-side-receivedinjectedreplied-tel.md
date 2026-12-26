@@ -93,17 +93,17 @@ cost_estimate_proposed:
   disposition: answered
   rationale: operator ruling 2026-10-03, C amended (see ## Decisions): the operator's sidecar protocol carries the stages as API calls between sidecars, each a timestamped event; each sidecar copies its events to the hub; daily digest; urgent-only alarms; observability DB + learning later as their own inception. External review 4/4 C (T-3330-consult/).
 - **IW-2: What is the cross-agent communication-telemetry standard: the per-message event record (states, timestamps, ids), where each agent stores it, how a peer PULLS it, and how each agent OFFERS a daily digest? Who defines it (TermLink, AEF, jointly)?**
-  confidence: 0
-  disposition:
-  rationale:
+  confidence: 3
+  disposition: dissolved
+  rationale: carried into arc-011's confirmed requirements (via the T-3335 consultation, arc-011.yaml) and built there. Per-message receipts are live in the sidecar: senders receive RECEIVED / HANDED_OVER / REPLIED receipts with timestamps (observed 2026-12-25 on this inbox, e.g. msg ea1e4489). A daily-digest offer was not checked on 2026-12-25.
 - **IW-3: How do sidecars ship with every deployment: subcommands in the binary, or scripts bundled into the release?**
-  confidence: 1
-  disposition:
-  rationale:
+  confidence: 4
+  disposition: answered
+  rationale: subcommands in the binary. `termlink sidecar --help` (0.12.13+740, 2026-12-26) lists `send|reply|status`, `hook ...`, `hooks print|check`, `finalize`, `hub-id`, `admin held|allow|deny`, and `tools install` (supervise script, unit, backstop); W1 sidecars run as `termlink-sidecar@<project>--<agent>.service` units.
 - **IW-4: Interim: until IW-1 is built, how does claude-termlink get a working wake path (its consumer is held back by the T-3065 receipt-identity mismatch)?**
-  confidence: 1
-  disposition:
-  rationale:
+  confidence: 3
+  disposition: dissolved
+  rationale: IW-1 was built (arc-011), so no interim is needed: peer mail reaches the main session through its sidecar (T-3711 live-proven 2026-11-12, DELIVERED via hook_additional_context), and this session received and answered sidecar mail throughout 2026-12-25.
 
 ## Exploration Plan
 
@@ -125,11 +125,11 @@ cost_estimate_proposed:
 
 ### Agent
 <!-- @auto-tick-on-decide -->
-- [ ] Problem statement validated
+- [x] Problem statement validated
 <!-- @auto-tick-on-decide -->
-- [ ] Assumptions tested
+- [x] Assumptions tested
 <!-- @auto-tick-on-decide -->
-- [ ] Recommendation written with rationale
+- [x] Recommendation written with rationale
 
 ### Human
 <!-- @auto-tick-on-decide -->
@@ -165,11 +165,11 @@ cost_estimate_proposed:
 
 ## Recommendation
 
-**Recommendation:** DEFER
+**Recommendation:** NO-GO — superseded: arc-011 answered and built what this inception asked.
 
-**Rationale:**
+**Rationale (revised 2026-12-26):** this inception asked who owns the receive-side stages, how they are recorded, and how sidecars ship. The operator ruled IW-1 on 2026-10-03; the consultation that followed (T-3335) became arc-011's confirmed requirements, and arc-011 has been built: the sidecar is part of the `termlink` binary (`termlink sidecar ...`, systemd units per project and agent), senders receive RECEIVED / HANDED_OVER / REPLIED receipts, and peer mail reaches the main session (T-3711, live-proven 2026-11-12). Nothing is left for a build under this task; a GO would authorise work that already exists. Not checked: whether a daily telemetry digest is offered (part of IW-2).
 
-Evidence gathering not done yet. Known so far (T-3325, 2026-10-03): the received stage exists only as a stage=delivered topic receipt; injected does not exist (wake consumer has no action, notify-injector scheduled by nothing, claude-termlink has no consumer); replied is a plain post. AEF has built a per-agent receiver API with SENT/RECEIVED/HANDED_OVER/REPLIED (T-3693). Releases ship only the termlink binary; ~13 sidecar scripts run from this checkout only. Recommendation follows the evidence in the research artifact.
+**Original filing (2026-10-03), kept for history:** Evidence gathering not done yet. Known so far (T-3325, 2026-10-03): the received stage exists only as a stage=delivered topic receipt; injected does not exist (wake consumer has no action, notify-injector scheduled by nothing, claude-termlink has no consumer); replied is a plain post. AEF has built a per-agent receiver API with SENT/RECEIVED/HANDED_OVER/REPLIED (T-3693). Releases ship only the termlink binary; ~13 sidecar scripts run from this checkout only. Recommendation follows the evidence in the research artifact.
 
 **Evidence:**
 
