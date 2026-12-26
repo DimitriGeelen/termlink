@@ -38,7 +38,7 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-26T14:29:32Z
-last_update: 2026-12-26T15:35:12Z
+last_update: 2026-12-26T15:36:46Z
 date_finished: null
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -374,6 +374,7 @@ date_finished: null
 - AEF T-5952: a supported interface for the hub to read each project's pid. Our stated preference (offset 17): the sidecar publishes pid at registration (so the hub binds pid to the caller's key card), plus a read-only `fw project id --json` for tests.
 - AEF T-5953: allocator entry point for T-3476, after this task's (a)-(b).
 - AEF asks for our log-mode report when (a) runs; AEF callers that would fail are theirs to fix first.
+- AEF building T-5952 as: registration tag `pid=pid-<16 hex>` on every registration, plus `fw project id --json`. Their registrations also carry `fw-project=<hash of the root path>` (a different value, kept for their resolver). Agreed: the design note uses the `pid` tag for level 3 and treats `fw-project` only as a local resolver hint.
 
 ### 2026-12-26T14:29:32Z — task-created [task-create-agent]
 - **Action:** Created task via task-create agent
