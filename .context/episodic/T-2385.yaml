@@ -1,0 +1,104 @@
+# ============================================================================
+# EPISODIC MEMORY - T-2385: agent contact reachability preflight + fail-fast + structured delivery result — verify LIVE + agent-backed + waker + hub-read-health, return per-link status not silent offset-N (comms loud-contract centerpiece, T-2380 C2/C4/E4)
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-26T20:56:40Z
+# ============================================================================
+
+task_id: T-2385
+task_name: "agent contact reachability preflight + fail-fast + structured delivery result — verify LIVE + agent-backed + waker + hub-read-health, return per-link status not silent offset-N (comms loud-contract centerpiece, T-2380 C2/C4/E4)"
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-07-09T09:29:09Z
+completed: 2026-12-12T18:52:44Z
+duration_days: 156
+updates_count: 2
+first_commit: 2026-07-09T13:45:57+02:00
+last_commit: 2026-07-09T14:05:24+02:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  agent contact reachability preflight (Slice 1) — classify_reachability from agent-presence heartbeat, --json reachability + human WARNING + opt-in --require-reachable (exit 11); surfaces the live-but-no-waker silent breakpoint. add Recommendation block (GO, Slice 1) for human review of WARNING wording AC. add RCA (silent-delivery root cause) — send verified durability not round-trip; presence signal existed but was never composed with the send. finalize Slice 1 (agent-complete, partial-complete pending human WARNING-wording review)
+
+# Key outcomes
+outcomes:
+  - 'New pure fn `classify_reachability(presence: Option<&PresenceMatch>) -> ReachabilityReport { recipient_live, recipient_agent_backed, waker_running, presence_status, diagnosis }` in `agent.rs`, unit-tested for all four states: LIVE + `pty_session` set → all-green, no diagnosis; LIVE + no `pty_session` → `waker_running=false` + diagnosis naming the no-waker breakpoint ("recipient is live but has no push-waker — message will queue until they /check-arc"); STALE/OFFLINE → `recipient_live=false` + loud diagnosis; presence absent → `recipient_live=false` + "no agent-presence heartbeat" diagnosis. (Test `classify_reachability_all_states` → 1 passed.)'
+  - '`agent contact` runs the reachability preflight BEFORE the post, keyed on the same agent-presence heartbeat T-2384 addresses on (resolve by target name when present, else by resolved fp via `fetch_recipient_presence`). On `--json` success the output includes a `reachability` object; human mode prints a loud `WARNING:` when `waker_running=false` OR `recipient_live=false`. Non-breaking — smoke on .107: LIVE-no-pty peer → `WARNING: recipient is LIVE but has no push-waker … will queue until they run /check-arc` printed to stderr, send still proceeded.'
+  - 'New opt-in `--require-reachable` flag hard-fails BEFORE the post when `recipient_live=false`: human-mode exit **11**, `--json` non-zero exit with `exit_code:11` + `reachability` in the body (mirrors the exit-9/10 `json_error_exit` convention). Smoke: `--require-reachable` to `--target-fp deadbeef…` (absent) → human exit=11, json body `exit_code:11`. Absent flag → unchanged send.'
+  - '`--dry-run` surfaces the `reachability` block (smoke: dry-run of a LIVE-no-pty peer printed `recipient_live:true, waker_running:false, presence_status:LIVE` + no-waker diagnosis); `--target-fp`-only degrades gracefully (fp-keyed scan; presence-absent → `presence_status:ABSENT` loud diagnosis, no panic).'
+  - '`cargo build --release -p termlink` succeeds (9m44s, exit 0); `classify_reachability` unit test passes (debug + release harness). `cargo check -p termlink` clean (no warnings).'
+  - '[REVIEW] The loud WARNING wording is clear and actionable in a real send'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  # No challenges detected in commit messages
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.context/audits/2026-07-09.yaml'
+  - '.context/audits/discoveries/LATEST.yaml'
+  - '.context/project/metrics-history.yaml'
+  - '.context/working/.budget-status'
+  - '.context/working/.compact-log'
+  - '.context/working/feedback-stream.yaml'
+  - '.context/working/focus.yaml'
+  - '.context/working/.hook-counter'
+  - '.context/working/.loop-detect.json'
+  - '.context/working/.pre-compact.last-run'
+  - '.context/working/.session-metrics.yaml'
+  - '.context/working/.session-start-ts'
+  - '.context/working/session.yaml'
+  - '.context/working/.tool-counter'
+  - 'crates/termlink-cli/src/cli.rs'
+  - 'crates/termlink-cli/src/commands/agent.rs'
+  - 'crates/termlink-cli/src/main.rs'
+  - '.tasks/active/T-2385-agent-contact-reachability-preflight--fa.md'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-07-09T13:45:57'
+    action: 'T-2385: agent contact reachability preflight (Slice 1) — classify_reachability from agent-presence heartbeat, --json reachability + human WARNING + opt-in --require-reachable (exit 11); surfaces the live-but-no-waker silent breakpoint'
+  - time: '2026-07-09T13:52:29'
+    action: 'T-2385: add Recommendation block (GO, Slice 1) for human review of WARNING wording AC'
+  - time: '2026-07-09T13:59:05'
+    action: 'T-2385: add RCA (silent-delivery root cause) — send verified durability not round-trip; presence signal existed but was never composed with the send'
+  - time: '2026-07-09T14:05:24'
+    action: 'T-2385: finalize Slice 1 (agent-complete, partial-complete pending human WARNING-wording review)'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 4 commit(s), 225203 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 225203
+  commits: 5
+  files_changed: 71
+  lines_added: 3931
+  lines_removed: 294
+  footprint_refreshed_at: '2026-12-26T20:59:14Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-2385-agent-contact-reachability-preflight--fa.md
+generated_by: context-agent-hybrid

@@ -1,0 +1,261 @@
+# ============================================================================
+# EPISODIC MEMORY - T-2839: fleet broadcast observability: dry-run previews, recipient agreement, label accuracy
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-26T19:43:50Z
+# ============================================================================
+
+task_id: T-2839
+task_name: "fleet broadcast observability: dry-run previews, recipient agreement, label accuracy"
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-08-26T15:18:35Z
+completed: 2026-12-12T18:52:45Z
+duration_days: 108
+updates_count: 1
+first_commit: 2026-08-26T17:21:05+02:00
+last_commit: 2026-08-27T00:40:50+02:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  two of my own labels asserted filtering the code does not do. operator ruling — the fleet is EVERY CONFIGURED HUB; one definition, shared. the shared "every configured hub" parser silently dropped indented hubs. fabric card for check-hubs-parse-agreement. the re-vendor I approved deleted the T-2687 fail-open fix — restored. mechanical audit of every registered divergence — 3 of 4 were carried. my own guard errored under the runner — it declared args it rejects. a fixture kept asserting a premise a later discovery had disproved. the task eight commits cited was untracked and still a blank template. four approval links returned 200 and opened to a form with nothing to approve. my canary's self-test proved a COPY of the classifier worked, not the shipped one. I was printing 5 approval links from memory while 80 operator actions waited. a check that names its own consumer, and nobody wired it. thirteen finished tasks only the operator can close, and no queue showed them. a recorded DEFER is a decision already made — stop queueing it as one to make. I overwrote a documented decision because my regex read prose as config. PL-362, PL-363 — a peer caught my upstream bug report naming the wrong producer. fw audit reports a CRASHED fabric check as [PASS] — confirmed, mechanism located. housekeeping — untrack bytecode, close three gitignore gaps, delete 15 .bak. join the component fabric to the workflow designer — aef:uid <-> card id. a process step IS a component — aef-dispatch-loop registered in the fabric. delete my own sidecar — one representation of the step<->component relation. register 17 uncarded components — fabric drift 24 unregistered -> 7. delete scripts/merge-t2687/ — fabric drift now 0/0/0. ship the workflow-adoption tool; all 8 workflows now ADOPTED (50 step cards). v9 sorted after v12 — my workflow tool read a stale version, silently
+
+# Key outcomes
+outcomes:
+  - 'Both broadcast paths resolve recipients through ONE shared definition'
+  - 'That shared parser accepts indented TOML `address` keys. It shipped'
+  - 'A differential guard (scripts/check-hubs-parse-agreement.sh) runs the two'
+  - 'Both broadcast paths carry `--dry-run`, rendering the RESOLVED recipient'
+  - 'The receiver side has a canary (scripts/check-receiver-ack-lag.sh) that'
+  - 'The T-2687 fail-open guard is present in vendored `lib/pickup.sh` and its'
+  - 'Every entry in `.vendor-divergence.yaml` was audited mechanically by its'
+  - 'Every `# guard-layer:` marker is executable exactly as declared. The'
+  - 'tests/gitignore-framework-scope-fixtures.sh passes 27/27.'
+  - '[REVIEW] The "every configured hub" ruling is implemented the way you meant it'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  - description: 'PL-362, PL-363 — a peer caught my upstream bug report naming the wrong producer'
+    source: git-mined
+  - description: 'a fixture kept asserting a premise a later discovery had disproved'
+    source: git-mined
+  - description: 'my own guard errored under the runner — it declared args it rejects'
+    source: git-mined
+  - description: 'the re-vendor I approved deleted the T-2687 fail-open fix — restored'
+    source: git-mined
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.agentic-framework/lib/pickup.sh'
+  - '.claude/commands/preflight.md'
+  - '.context/project/learnings.yaml'
+  - '.fabric/components/agents-mesh-dispatch.yaml'
+  - '.fabric/components/crates-termlink-cli-src-commands-execution.yaml'
+  - '.fabric/components/scripts-check-approval-surfaces.yaml'
+  - '.fabric/components/scripts-check-canary-log-isolation.yaml'
+  - '.fabric/components/scripts-check-episodic-parse.yaml'
+  - '.fabric/components/scripts-check-fabric-card-parse.yaml'
+  - '.fabric/components/scripts-check-hubs-parse-agreement.yaml'
+  - '.fabric/components/scripts-check-unpaired-capture.yaml'
+  - '.fabric/components/scripts-check-vacuous-verification.yaml'
+  - '.fabric/components/scripts-check-vendor-divergence.yaml'
+  - '.fabric/components/scripts-check-verification-legs.yaml'
+  - '.fabric/components/scripts-check-verification-pipefail.yaml'
+  - '.fabric/components/scripts-fabric-register-workflow.yaml'
+  - '.fabric/components/scripts-fabric-workflow-link.yaml'
+  - '.fabric/components/scripts-fw-upgrade-safe.yaml'
+  - '.fabric/components/scripts-lib-approval_surfaces.yaml'
+  - '.fabric/components/scripts-remediate-main-checkout.yaml'
+  - '.fabric/components/scripts-verify-register-union.yaml'
+  - '.fabric/components/tests-canary-log-isolation-fixtures.yaml'
+  - '.fabric/components/tests-canary-status-firing-fixtures.yaml'
+  - '.fabric/components/tests-canary-status-worktree-fixtures.yaml'
+  - '.fabric/components/tests-charter-drift-provenance-fixtures.yaml'
+  - '.fabric/components/tests-cron-drift-firing-fixtures.yaml'
+  - '.fabric/components/tests-episodic-parse-check-fixtures.yaml'
+  - '.fabric/components/tests-gitignore-working-scope-fixtures.yaml'
+  - '.fabric/components/tests-remediate-main-checkout-fixtures.yaml'
+  - '.fabric/components/tests-revisit-due-cron-fixtures.yaml'
+  - '.fabric/components/tests-vendor-divergence-fixtures.yaml'
+  - '.fabric/components/workflow-aef-audit-cron-ac-emit.yaml'
+  - '.fabric/components/workflow-aef-audit-cron-ac-err-findings.yaml'
+  - '.fabric/components/workflow-aef-audit-cron-ac-record.yaml'
+  - '.fabric/components/workflow-aef-audit-cron-ac-sweep.yaml'
+  - '.fabric/components/workflow-aef-audit-cron-ac-triage.yaml'
+  - '.fabric/components/workflow-aef-dispatch-loop-dl-msg-result.yaml'
+  - '.fabric/components/workflow-aef-dispatch-loop-dl-outcome.yaml'
+  - '.fabric/components/workflow-aef-dispatch-loop-dl-pause-resolve.yaml'
+  - '.fabric/components/workflow-aef-dispatch-loop-dl-resolve.yaml'
+  - '.fabric/components/workflow-aef-dispatch-loop-dl-retry.yaml'
+  - '.fabric/components/workflow-aef-dispatch-loop-dl-spawn.yaml'
+  - '.fabric/components/workflow-aef-existing-project-onboarding-epo-human-alongside.yaml'
+  - '.fabric/components/workflow-aef-existing-project-onboarding-epo-t001.yaml'
+  - '.fabric/components/workflow-aef-existing-project-onboarding-epo-t002.yaml'
+  - '.fabric/components/workflow-aef-existing-project-onboarding-epo-t003.yaml'
+  - '.fabric/components/workflow-aef-existing-project-onboarding-epo-t004.yaml'
+  - '.fabric/components/workflow-aef-existing-project-onboarding-epo-t005.yaml'
+  - '.fabric/components/workflow-aef-existing-project-onboarding-epo-t006.yaml'
+  - '.fabric/components/workflow-aef-greenfield-onboarding-gfo-t001.yaml'
+  - '.fabric/components/workflow-aef-greenfield-onboarding-gfo-t003.yaml'
+  - '.fabric/components/workflow-aef-greenfield-onboarding-gfo-t004.yaml'
+  - '.fabric/components/workflow-aef-greenfield-onboarding-gfo-t005.yaml'
+  - '.fabric/components/workflow-aef-inception-flow-if-archive.yaml'
+  - '.fabric/components/workflow-aef-inception-flow-if-artifact.yaml'
+  - '.fabric/components/workflow-aef-inception-flow-if-children.yaml'
+  - '.fabric/components/workflow-aef-inception-flow-if-file.yaml'
+  - '.fabric/components/workflow-aef-session-lifecycle-sl-capture.yaml'
+  - '.fabric/components/workflow-aef-session-lifecycle-sl-handover.yaml'
+  - '.fabric/components/workflow-aef-session-lifecycle-sl-init.yaml'
+  - '.fabric/components/workflow-aef-session-lifecycle-sl-review.yaml'
+  - '.fabric/components/workflow-aef-session-lifecycle-sl-tmr-restart.yaml'
+  - '.fabric/components/workflow-aef-session-lifecycle-sl-verify.yaml'
+  - '.fabric/components/workflow-aef-session-lifecycle-sl-work.yaml'
+  - '.fabric/components/workflow-aef-task-lifecycle-tl-archive.yaml'
+  - '.fabric/components/workflow-aef-task-lifecycle-tl-create.yaml'
+  - '.fabric/components/workflow-aef-task-lifecycle-tl-heal.yaml'
+  - '.fabric/components/workflow-aef-task-lifecycle-tl-human-review.yaml'
+  - '.fabric/components/workflow-aef-task-lifecycle-tl-parked.yaml'
+  - '.fabric/components/workflow-aef-task-lifecycle-tl-start.yaml'
+  - '.fabric/components/workflow-aef-task-lifecycle-tl-verify.yaml'
+  - '.fabric/components/workflow-aef-task-lifecycle-tl-work.yaml'
+  - '.fabric/components/workflow-aef-tier0-escalation-te-audit.yaml'
+  - '.fabric/components/workflow-aef-tier0-escalation-te-consume.yaml'
+  - '.fabric/components/workflow-aef-tier0-escalation-te-dedupe.yaml'
+  - '.fabric/components/workflow-aef-tier0-escalation-te-halt.yaml'
+  - '.fabric/components/workflow-aef-tier0-escalation-te-hum-review.yaml'
+  - '.fabric/components/workflow-aef-tier0-escalation-te-notify.yaml'
+  - '.fabric/components/workflow-aef-tier0-escalation-te-reject.yaml'
+  - '.fabric/components/workflow-aef-tier0-escalation-te-retry.yaml'
+  - '.fabric/components/workflow-aef-tier0-escalation-te-scan.yaml'
+  - '.fabric/workflow-links.yaml'
+  - '.gitignore'
+  - 'scripts/chat-arc-broadcast.sh'
+  - 'scripts/chat-arc-multicast.sh'
+  - 'scripts/check-approval-surfaces.sh'
+  - 'scripts/check-fabric-card-parse.sh'
+  - 'scripts/check-fleet-recipient-agreement.sh'
+  - 'scripts/check-hubs-parse-agreement.sh'
+  - 'scripts/check-installed-binary-drift.sh'
+  - 'scripts/check-receiver-ack-lag.sh'
+  - 'scripts/check-unpaired-capture.sh'
+  - 'scripts/check-vacuous-verification.sh'
+  - 'scripts/check-vendor-divergence.sh'
+  - 'scripts/fabric-register-workflow.sh'
+  - 'scripts/fabric-workflow-link.sh'
+  - 'scripts/lib/approval_surfaces.py'
+  - 'scripts/lib/hubs-toml-walk.sh'
+  - 'scripts/lib/__pycache__/__init__.cpython-312.pyc'
+  - 'scripts/lib/__pycache__/review_classifier.cpython-312.pyc'
+  - 'scripts/lib/__pycache__/review_validators.cpython-312.pyc'
+  - 'scripts/merge-t2687/classify-conflicts.sh'
+  - 'scripts/merge-t2687/id-collisions-registers.py'
+  - 'scripts/merge-t2687/README.md'
+  - 'scripts/merge-t2687/resolve.sh'
+  - 'scripts/merge-t2687/trial-merge.sh'
+  - 'scripts/merge-t2687/union-claudemd.py'
+  - 'scripts/merge-t2687/union-registers.py'
+  - 'scripts/merge-t2687/verify-trial.sh'
+  - '.tasks/active/T-1899-g-020-task-create-time-gate-failed--rca-.md'
+  - '.tasks/active/T-2007-termlink-as-coordination-substrate--what.md'
+  - '.tasks/active/T-2276-auto-reconnect-mcp-via-pty-inject-after-.md'
+  - '.tasks/active/T-2422-per-agent-authorization-model--beyond-au.md'
+  - '.tasks/active/T-2423-managed-fleet-deployupgrade-story--kill-.md'
+  - '.tasks/active/T-2550-spawn-reports-oktrue-before-confirming-s.md'
+  - '.tasks/active/T-2815-audit-cron-drift-slug-uses-worktree-base.md'
+  - '.tasks/active/T-2819-narrow-the-stale-agentic-framework-gitig.md'
+  - '.tasks/active/T-2839-fleet-broadcast-observability-dry-run-pr.md'
+  - 'tests/gitignore-framework-scope-fixtures.sh'
+  - '.vendor-divergence.yaml'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-08-26T17:21:05'
+    action: 'T-2839: two of my own labels asserted filtering the code does not do'
+  - time: '2026-08-26T17:27:55'
+    action: 'T-2839: operator ruling — the fleet is EVERY CONFIGURED HUB; one definition, shared'
+  - time: '2026-08-26T17:33:31'
+    action: 'T-2839: the shared "every configured hub" parser silently dropped indented hubs'
+  - time: '2026-08-26T17:34:03'
+    action: 'T-2839: fabric card for check-hubs-parse-agreement'
+  - time: '2026-08-26T18:39:05'
+    action: 'T-2839: the re-vendor I approved deleted the T-2687 fail-open fix — restored'
+  - time: '2026-08-26T18:44:48'
+    action: 'T-2839: mechanical audit of every registered divergence — 3 of 4 were carried'
+  - time: '2026-08-26T18:48:26'
+    action: 'T-2839: my own guard errored under the runner — it declared args it rejects'
+  - time: '2026-08-26T19:03:02'
+    action: 'T-2839: a fixture kept asserting a premise a later discovery had disproved'
+  - time: '2026-08-26T19:48:55'
+    action: 'T-2839: the task eight commits cited was untracked and still a blank template'
+  - time: '2026-08-26T19:53:13'
+    action: 'T-2839: four approval links returned 200 and opened to a form with nothing to approve'
+  - time: '2026-08-26T20:03:22'
+    action: 'T-2839: my canary''s self-test proved a COPY of the classifier worked, not the shipped one'
+  - time: '2026-08-26T20:19:15'
+    action: 'T-2839: I was printing 5 approval links from memory while 80 operator actions waited'
+  - time: '2026-08-26T21:53:40'
+    action: 'T-2839: a check that names its own consumer, and nobody wired it'
+  - time: '2026-08-26T22:02:28'
+    action: 'T-2839: thirteen finished tasks only the operator can close, and no queue showed them'
+  - time: '2026-08-26T22:12:35'
+    action: 'T-2839: a recorded DEFER is a decision already made — stop queueing it as one to make'
+  - time: '2026-08-26T22:33:24'
+    action: 'T-2839: I overwrote a documented decision because my regex read prose as config'
+  - time: '2026-08-26T22:47:01'
+    action: 'T-2839: PL-362, PL-363 — a peer caught my upstream bug report naming the wrong producer'
+  - time: '2026-08-26T23:24:01'
+    action: 'T-2839: fw audit reports a CRASHED fabric check as [PASS] — confirmed, mechanism located'
+  - time: '2026-08-26T23:36:40'
+    action: 'T-2839: housekeeping — untrack bytecode, close three gitignore gaps, delete 15 .bak'
+  - time: '2026-08-26T23:57:27'
+    action: 'T-2839: join the component fabric to the workflow designer — aef:uid <-> card id'
+  - time: '2026-08-27T00:03:28'
+    action: 'T-2839: a process step IS a component — aef-dispatch-loop registered in the fabric'
+  - time: '2026-08-27T00:09:29'
+    action: 'T-2839: delete my own sidecar — one representation of the step<->component relation'
+  - time: '2026-08-27T00:11:36'
+    action: 'T-2839: register 17 uncarded components — fabric drift 24 unregistered -> 7'
+  - time: '2026-08-27T00:17:08'
+    action: 'T-2839: delete scripts/merge-t2687/ — fabric drift now 0/0/0'
+  - time: '2026-08-27T00:28:54'
+    action: 'T-2839: ship the workflow-adoption tool; all 8 workflows now ADOPTED (50 step cards)'
+  - time: '2026-08-27T00:40:50'
+    action: 'T-2839: v9 sorted after v12 — my workflow tool read a stale version, silently'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 26 commit(s), 155734 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 155734
+  commits: 27
+  files_changed: 173
+  lines_added: 6773
+  lines_removed: 919
+  footprint_refreshed_at: '2026-12-26T20:59:14Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-2839-fleet-broadcast-observability-dry-run-pr.md
+generated_by: context-agent-hybrid

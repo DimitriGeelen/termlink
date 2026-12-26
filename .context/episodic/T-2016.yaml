@@ -1,0 +1,92 @@
+# ============================================================================
+# EPISODIC MEMORY - T-2016: fw upgrade bare-from-consumer replay drops flags — --force-downgrade silently lost during handoff
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-26T19:38:39Z
+# ============================================================================
+
+task_id: T-2016
+task_name: "fw upgrade bare-from-consumer replay drops flags — --force-downgrade silently lost during handoff"
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-06-06T11:17:04Z
+completed: 2026-12-12T18:52:44Z
+duration_days: 189
+updates_count: 3
+first_commit: 2026-06-06T13:19:46+02:00
+last_commit: 2026-10-24T00:07:45+02:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  file fw upgrade replay-arg drop bug + framework-agent prompt artifact. file the upgrade replay-arg drop upstream (offset 28) — three flags dropped, not one. warn before fw upgrade's handoff silently discards operator flags. correct de1157f43 — the --strict scope was already recorded, not new. upstream fix landed (T-4424 declared flag grammar); --force-downgrade forwarded through the handoff replay, undeclared flags refused; agent side complete
+
+# Key outcomes
+outcomes:
+  - 'RCA captured in `## RCA` block below'
+  - 'Framework-agent prompt artifact written to `docs/reports/T-2016-fw-upgrade-replay-arg-drop-framework-prompt.md` for operator copy-paste'
+  - 'After upstream fix lands in vendored `.agentic-framework/lib/upgrade.sh`, re-run `fw upgrade --force-downgrade` and confirm the flag survives through the bare-from-consumer handoff (split-brain refusal no longer fires when --force-downgrade is on) — 2026-10-24: landed upstream as T-4424 (declared flag grammar `_FW_UPGRADE_SWITCH_FLAGS` includes --force-downgrade; `_upgrade_build_replay` forwards every declared flag and REFUSES an undeclared one instead of dropping it). Exercised against the vendored be.14 copy rather than a live downgrade: `_upgrade_build_replay /x/target --force-downgrade --dry-run` -> `[upgrade] [/x/target] [--force-downgrade] [--dry-run]`; `--bogus` -> rc 1 "refusing to guess". A real downgrade was not run: there is no older target to take and it would rewrite the pin'
+  - '[REVIEW] Framework-agent prompt at `docs/reports/T-2016-fw-upgrade-replay-arg-drop-framework-prompt.md` is operator-ready'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  - description: 'upstream fix landed (T-4424 declared flag grammar); --force-downgrade forwarded through the handoff replay, undeclared flags refused; agent side complete'
+    source: git-mined
+  - description: 'file fw upgrade replay-arg drop bug + framework-agent prompt artifact'
+    source: git-mined
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - 'docs/reports/T-2016-fw-upgrade-replay-arg-drop-framework-prompt.md'
+  - 'scripts/fw-upgrade-safe.sh'
+  - '.tasks/active/T-2016-fw-upgrade-bare-from-consumer-replay-dro.md'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-06-06T13:19:46'
+    action: 'T-2016: file fw upgrade replay-arg drop bug + framework-agent prompt artifact'
+  - time: '2026-08-20T20:17:17'
+    action: 'T-2016: file the upgrade replay-arg drop upstream (offset 28) — three flags dropped, not one'
+  - time: '2026-08-26T13:36:18'
+    action: 'T-2016: warn before fw upgrade''s handoff silently discards operator flags'
+  - time: '2026-08-26T13:38:27'
+    action: 'T-2016: correct de1157f43 — the --strict scope was already recorded, not new'
+  - time: '2026-10-24T00:07:45'
+    action: 'T-2016: upstream fix landed (T-4424 declared flag grammar); --force-downgrade forwarded through the handoff replay, undeclared flags refused; agent side complete'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 6 commit(s), 272615 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 272615
+  commits: 7
+  files_changed: 57
+  lines_added: 3906
+  lines_removed: 110
+  footprint_refreshed_at: '2026-12-26T20:59:13Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-2016-fw-upgrade-bare-from-consumer-replay-dro.md
+generated_by: context-agent-hybrid

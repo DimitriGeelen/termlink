@@ -1,0 +1,93 @@
+# ============================================================================
+# EPISODIC MEMORY - T-2861: Continuous loop disarmed: termlink sessions launch unsupervised, and fw doctor's claude-fw remediation would break the T-2854 router
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-26T19:43:55Z
+# ============================================================================
+
+task_id: T-2861
+task_name: "Continuous loop disarmed: termlink sessions launch unsupervised, and fw doctor's claude-fw remediation would break the T-2854 router"
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-08-30T18:36:31Z
+completed: 2026-12-12T18:52:45Z
+duration_days: 104
+updates_count: 1
+first_commit: 2026-08-30T20:43:13+02:00
+last_commit: 2026-08-30T20:43:13+02:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  diagnose the disarmed continuous-run loop; file the fw doctor router false-positive upstream
+
+# Key outcomes
+outcomes:
+  - 'Root cause established from artefact evidence, not inference: the unconsumed `.restart-requested` plus the absence of any claude-fw process rooted at /opt/termlink proves the sessions run unsupervised'
+  - '`fw doctor`''s claude-fw drift WARN confirmed to be a permanent false positive on a correct post-T-2854 install (router vs wrapper), with both file identities and byte sizes recorded'
+  - 'The WARN''s printed remediation confirmed harmful — shown to delete the T-2854 router and reinstate the pinned on-PATH copy that T-2854 existed to remove'
+  - 'The stale inert `.restart-requested` from session S-2026-0827-2142 cleared, so it cannot later be misread as a live signal'
+  - 'Both defects filed upstream to `framework:pickup` over termlink (vendored — G-062 forbids a local patch), with file:line citations'
+  - 'The operator action that actually arms the loop routed to the approvals route, with the review page fetched and confirmed to render before the link is printed'
+  - '[REVIEW] The next termlink session is launched under `claude-fw`, so the continuous-run loop can actually fire'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  # No challenges detected in commit messages
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.context/working/.budget-status'
+  - '.context/working/.compact-log'
+  - '.context/working/feedback-stream.yaml'
+  - '.context/working/focus.yaml'
+  - '.context/working/.hook-counter'
+  - '.context/working/.loop-detect.json'
+  - '.context/working/.pre-compact.last-run'
+  - '.context/working/.session-metrics.yaml'
+  - '.context/working/.session-start-ts'
+  - '.context/working/session.yaml'
+  - '.context/working/.tool-counter'
+  - '.tasks/active/T-2861-continuous-loop-disarmed-termlink-sessio.md'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-08-30T20:43:13'
+    action: 'T-2861: diagnose the disarmed continuous-run loop; file the fw doctor router false-positive upstream'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 1 commit(s), 149776 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 149776
+  commits: 2
+  files_changed: 65
+  lines_added: 3726
+  lines_removed: 129
+  footprint_refreshed_at: '2026-12-26T20:59:14Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-2861-continuous-loop-disarmed-termlink-sessio.md
+generated_by: context-agent-hybrid

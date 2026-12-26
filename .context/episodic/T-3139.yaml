@@ -1,0 +1,89 @@
+# ============================================================================
+# EPISODIC MEMORY - T-3139: Tier-0 block never registers a pending approval — the human is told to approve something that was never queued
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-26T19:38:51Z
+# ============================================================================
+
+task_id: T-3139
+task_name: "Tier-0 block never registers a pending approval — the human is told to approve something that was never queued"
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-09-25T09:52:54Z
+completed: 2026-09-29T16:28:26Z
+duration_days: 4
+updates_count: 2
+first_commit: 2026-09-25T11:53:19+02:00
+last_commit: 2026-09-29T18:28:26+02:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  Tier-0 block never queues the approval it tells the human to grant. file the Tier-0 defects upstream, ship local detection, no local shim. partial-complete — Recommendation GO (filing at framework:pickup 154+155 read back), P-011 3/3; human route-confirm AC pending
+
+# Key outcomes
+outcomes:
+  - 'Both defects are filed upstream at `framework:pickup` with the measured evidence, and the post is verified present by reading the topic back — not by the post''s own return code (T-2876)'
+  - 'A local guard detects the stale-`PENDING` latch (defect 2), carries `# guard-layer: source`, and is discovered by `run-guard-layer.sh --list` — detection that survives a re-vendor, since the writer is vendored and must not be patched (G-062)'
+  - 'The guard is **load-bearing**: it fires against the stale state captured today (same hash in `.tier0-approval.pending` and `.tier0-approval`) and is clean once the pending record is cleared'
+  - 'Fixtures cover the firing case, the clean case, and fail-closed on an unreadable/absent state dir'
+  - 'Whether this is a regression against T-608 or was never covered by it is checked and recorded — not assumed either way'
+  - '[REVIEW] Confirm the upstream filing is the right route, or direct a different one'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  # No challenges detected in commit messages
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.context/episodic/T-2753.yaml'
+  - 'scripts/check-tier0-approval-latch.sh'
+  - '.tasks/active/T-3139-tier-0-block-never-registers-a-pending-a.md'
+  - '.tasks/completed/T-2753-hubstoml-has-three-independent-parsers-w.md'
+  - 'tests/tier0-approval-latch-fixtures.sh'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-09-25T11:53:19'
+    action: 'T-3139: Tier-0 block never queues the approval it tells the human to grant'
+  - time: '2026-09-25T12:01:31'
+    action: 'T-3139: file the Tier-0 defects upstream, ship local detection, no local shim'
+  - time: '2026-09-29T18:28:26'
+    action: 'T-3139: partial-complete — Recommendation GO (filing at framework:pickup 154+155 read back), P-011 3/3; human route-confirm AC pending'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 3 commit(s), 6155 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 6155
+  commits: 4
+  files_changed: 58
+  lines_added: 3882
+  lines_removed: 254
+  footprint_refreshed_at: '2026-12-26T20:59:15Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-3139-tier-0-block-never-registers-a-pending-a.md
+generated_by: context-agent-hybrid

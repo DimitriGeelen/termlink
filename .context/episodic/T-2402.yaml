@@ -1,0 +1,83 @@
+# ============================================================================
+# EPISODIC MEMORY - T-2402: Woken-but-silent: make a rung-yet-unanswered agent loud + self-healing
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-26T19:43:36Z
+# ============================================================================
+
+task_id: T-2402
+task_name: "Woken-but-silent: make a rung-yet-unanswered agent loud + self-healing"
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-07-11T07:37:06Z
+completed: 2026-12-12T18:52:44Z
+duration_days: 154
+updates_count: 0
+first_commit: 2026-07-11T10:57:06+02:00
+last_commit: 2026-07-11T14:08:28+02:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  promote inception -> build with 3 deterministic-attention stage ACs (idle-gated injection / escalating re-ring / wake-protocol obligation); T-2401 verified live via wfd no-flag relaunch (off=9 auto-post). remove vestigial inception ACs after build promotion (P-010 hygiene); three stage ACs are authoritative. fill vestigial inception Recommendation (GO — 3 deterministic-attention stages shipped+verified) to satisfy completion gate
+
+# Key outcomes
+outcomes:
+  - '**Stage 3 — idle-gated injection.** `scripts/be-reachable-pushwaker.sh` (and/or the inject step in `agent-send.sh`) rings the PTY only when it is at a READY prompt; if the REPL is busy (mid-turn, resume-picker, tool-call) it defers and re-injects (bounded retry + backoff) until the input is accepted — instead of injecting blind. Verify: an injection issued while the REPL is busy is NOT swallowed (integration test or documented manual test showing the doorbell lands after the REPL returns to idle). Detection mechanism (PTY-state probe) documented. **DONE 2026-07-11:** blind inject at rail-loop replaced by `pushwaker_ring_when_ready` (probe→defer→inject-at-idle, rc=3 loud give-up, never blind). Pure `pushwaker_pty_state` (7 unit fixtures) + hermetic BUSY→READY integration test (`test-pushwaker-ready-loop.sh`: inject fires only after READY, 0 blind injects) + live-probe validated vs wfd/aef/claude-master. Mechanism doc: `docs/operations/pushwaker-idle-gating.md`. Commits 340a03df + integration test.'
+  - '**Stage 5 — escalating re-ring, no silent stop.** The send/receipt loop re-rings on a schedule until a receipt is observed; after N attempts it ESCALATES to a loud, operator-visible signal (a `*-canary.log` entry AND/OR a registered `awaiting-ack` obligation) instead of exiting silently at `--max-rings`. Verify: against a deliberately non-responding recipient, the loop produces a surfaced artifact (canary log line or awaiting-ack row visible to `/canaries` or `channel awaiting-ack`) rather than a silent non-zero exit. **DONE 2026-07-11:** `escalate_woken_but_silent` in `agent-send.sh` appends a framed entry to `.context/working/.woken-but-silent-canary.log` (auto-discovered by `/canaries`) on BOTH give-up paths — also fixed a latent bug where the fallback path falsely claimed T-2295 tracked it (no `--await-ack` obligation was ever registered). test-agent-send.sh Path B2 asserts the ESCALATED line + well-formed log entry against a non-responding recipient (live hub). Doc: `docs/operations/woken-but-silent-escalation.md`. Commit 07bf6b0c.'
+  - '**Stage 6 — wake-protocol obligation.** The `/check-arc respond` skill mandates that a woken agent drains ALL unread topics, posts a receipt per topic, and for each either replies OR posts an explicit "acknowledged, no action needed" — so silence always means a bug (caught by stage 5), never a valid unlogged choice. Verify: the skill text encodes the always-ack + reply-or-explicit-defer obligation (grep-able), AND the T-2295 unconfirmed-delivery canary is confirmed to fire on a woken-but-silent thread (i.e. `/check-arc respond` registers or leaves an awaiting-ack obligation the canary reads). **DONE 2026-07-11:** Step 6b of `.claude/commands/check-arc.md` now opens with an explicit "wake-protocol obligation" block (drain ALL unread + receipt per topic + reply-OR-explicit-defer; "Silence is never a valid choice"), and the omit-`--reply` bullet was reframed from a silent-ack loophole into a mandatory disposition ladder (working-on-it / no-action / blocked-declared). Grep-able (4 matches). **Substitution noted honestly:** the surfaced artifact is the Stage-5 sender-side woken-but-silent canary (a sibling of T-2295, same empty=healthy /canaries convention) rather than a receiver-registered `--await-ack` sqlite row — because `agent-send.sh` runs its own receipt loop, not `channel post --await-ack`, and no standalone awaiting-ack registration verb exists. The AC''s INTENT (a woken-but-silent thread leaves a firing, operator-visible artifact) is met and proven by test-agent-send.sh Path B2.'
+  - '[REVIEW] Review exploration findings and approve go/no-go decision'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  # No challenges detected in commit messages
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.tasks/active/T-2402-woken-but-silent-make-a-rung-yet-unanswe.md'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-07-11T10:57:06'
+    action: 'T-2402: promote inception -> build with 3 deterministic-attention stage ACs (idle-gated injection / escalating re-ring / wake-protocol obligation); T-2401 verified live via wfd no-flag relaunch (off=9 auto-post)'
+  - time: '2026-07-11T11:16:24'
+    action: 'T-2402: remove vestigial inception ACs after build promotion (P-010 hygiene); three stage ACs are authoritative'
+  - time: '2026-07-11T14:08:28'
+    action: 'T-2402: fill vestigial inception Recommendation (GO — 3 deterministic-attention stages shipped+verified) to satisfy completion gate'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 3 commit(s), 222435 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 222435
+  commits: 4
+  files_changed: 54
+  lines_added: 3480
+  lines_removed: 121
+  footprint_refreshed_at: '2026-12-26T20:59:14Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-2402-woken-but-silent-make-a-rung-yet-unanswe.md
+generated_by: context-agent-hybrid

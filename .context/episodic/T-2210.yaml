@@ -1,0 +1,143 @@
+# ============================================================================
+# EPISODIC MEMORY - T-2210: G-008 backlog: gather fresh evidence for partial-complete Human ACs
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-26T19:38:56Z
+# ============================================================================
+
+task_id: T-2210
+task_name: "G-008 backlog: gather fresh evidence for partial-complete Human ACs"
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-06-13T12:37:56Z
+completed: 2026-12-12T18:52:44Z
+duration_days: 182
+updates_count: 2
+first_commit: 2026-06-13T15:47:18+02:00
+last_commit: 2026-06-13T15:54:50+02:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  G-008 backlog — fresh evidence for 34 agent-chat-arc verb tasks. G-008 backlog batch-2 — fresh evidence for 14 heterogeneous tasks. add Recommendation block (T-679) before partial-complete. closure tail — partial-complete state + episodic
+
+# Key outcomes
+outcomes:
+  - 'Triage script buckets every partial-complete task (active/ with status=work-completed OR owner=human) by Human-AC marker type ([REVIEW]/[RUBBER-STAMP]/[REVIEWER]/none) and local-verifiability; table written to report'
+  - 'For the locally-verifiable cluster, the Human-AC Steps are re-run and fresh command output captured per task'
+  - 'Each processed task receives a timestamped "G-008 fresh evidence" entry in its `## Updates` (no `### Human` AC is ever ticked — sovereignty)'
+  - 'Master evidence report written to `docs/reports/T-2210-human-review-evidence.md` and the user notified (in-session response; no user PTY session for `termlink inject` in this bg job)'
+  - '[REVIEW] The captured evidence is sufficient to batch-confirm the rubber-stampable ACs'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  # No challenges detected in commit messages
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.context/project/metrics-history.yaml'
+  - '.context/working/focus.yaml'
+  - 'docs/reports/T-2210-evidence/batch2-a.md'
+  - 'docs/reports/T-2210-evidence/batch2-b.md'
+  - 'docs/reports/T-2210-evidence/cluster-A-presence.md'
+  - 'docs/reports/T-2210-evidence/cluster-B-recent.md'
+  - 'docs/reports/T-2210-evidence/cluster-C-edit.md'
+  - 'docs/reports/T-2210-evidence/cluster-D-watch.md'
+  - 'docs/reports/T-2210-human-review-evidence.md'
+  - '.tasks/active/T-1415-t-1166-post-cut-cleanup-delete-retired-p.md'
+  - '.tasks/active/T-1417-migrate-eventbroadcast---targets-fanout-.md'
+  - '.tasks/active/T-1419-api-usage---json-add-lastseeniso-per-leg.md'
+  - '.tasks/active/T-1426-deprecation-print-on-legacy-primitives-i.md'
+  - '.tasks/active/T-1429-termlink-agent-contact-name--high-level-.md'
+  - '.tasks/active/T-1430-channel-describe--agent-chat-arc--dm-top.md'
+  - '.tasks/active/T-1432-fw-fleet-doctor---legacy-usage--telemetr.md'
+  - '.tasks/active/T-1435-identify--migrate-4919-weekly-inboxstatu.md'
+  - '.tasks/active/T-1442-populate-modelused-and-fallbackused-in-d.md'
+  - '.tasks/active/T-1453-fw-task-revisit-due-cli-verb-t-1449-phas.md'
+  - '.tasks/active/T-1482-agent-presence--fleet-wide-peer-activity.md'
+  - '.tasks/active/T-1483-agent-who---target-name--local-resolved-.md'
+  - '.tasks/active/T-1484-agent-presence---filter-project-name--pr.md'
+  - '.tasks/active/T-1485-agent-contact---ack-required--synchronou.md'
+  - '.tasks/active/T-1486-agent-presence---watch--live-operator-da.md'
+  - '.tasks/active/T-1487-agent-ping-target--operator-facing-prese.md'
+  - '.tasks/active/T-1488-agent-who---thread-t-xxx--thread-scoped-.md'
+  - '.tasks/active/T-1489-agent-presence---top-n--limit-to-n-busie.md'
+  - '.tasks/active/T-1490-agent-presence---thread-t-xxx--fleet-wid.md'
+  - '.tasks/active/T-1491-agent-presence---by-project--fleet-activ.md'
+  - '.tasks/active/T-1492-agent-recent-peer--show-last-n-posts-fro.md'
+  - '.tasks/active/T-1493-agent-on-thread-t-xxx--chronological-log.md'
+  - '.tasks/active/T-1494-agent-on-thread---watch--live-thread-fol.md'
+  - '.tasks/active/T-1495-agent-overview--single-shot-fleet-digest.md'
+  - '.tasks/active/T-1496-agent-overview---watch--live-fleet-dashb.md'
+  - '.tasks/active/T-1498-agent-recent---watch--live-single-peer-s.md'
+  - '.tasks/active/T-1499-agent-recent--on-thread---msg-type--sign.md'
+  - '.tasks/active/T-1500-agent-timeline--fleet-wide-chronological.md'
+  - '.tasks/active/T-1501-agent-recent--on-thread--timeline---grep.md'
+  - '.tasks/active/T-1502-extractrecentposts-content-extraction-re.md'
+  - '.tasks/active/T-1506-agent-recent--timeline--on-thread-expose.md'
+  - '.tasks/active/T-1529-agent-forward-offset---to-topic--re-publ.md'
+  - '.tasks/active/T-1530-agent-edit-offset-text--edit-a-chat-arc-.md'
+  - '.tasks/active/T-1531-agent-redact-offset--retract-a-chat-arc-.md'
+  - '.tasks/active/T-1532-agent-describe-text--set-chat-arc-topic-.md'
+  - '.tasks/active/T-1533-agent-threads--list-all-thread-roots-on-.md'
+  - '.tasks/active/T-1534-agent-redactions--list-all-retracted-pos.md'
+  - '.tasks/active/T-1535-agent-pin-history--pinunpin-event-log-on.md'
+  - '.tasks/active/T-1536-agent-edits-of-offset--edit-history-of-a.md'
+  - '.tasks/active/T-1537-agent-relations-offset--all-relations-of.md'
+  - '.tasks/active/T-1557-agent-typers---watch--live-typing-presen.md'
+  - '.tasks/active/T-1558-agent-inbox---watch--live-cross-topic-un.md'
+  - '.tasks/active/T-1559-agent-dmsunread---watch--complete-the-pe.md'
+  - '.tasks/active/T-1570-termlinkagentpoll-family--mcp-tools-for-.md'
+  - '.tasks/active/T-1632-bump-defaultprotocolversion-to-3-t-1166-.md'
+  - '.tasks/active/T-1795-fix-agent-on-thread-returns-empty--fetch.md'
+  - '.tasks/active/T-2013-fix-channelsubscribe--channelreceipts-to.md'
+  - '.tasks/active/T-2090-typed-agent-launch-surface--substrate-pr.md'
+  - '.tasks/active/T-2210-g-008-backlog-gather-fresh-evidence-for-.md'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-06-13T15:47:18'
+    action: 'T-2210: G-008 backlog — fresh evidence for 34 agent-chat-arc verb tasks'
+  - time: '2026-06-13T15:53:52'
+    action: 'T-2210: G-008 backlog batch-2 — fresh evidence for 14 heterogeneous tasks'
+  - time: '2026-06-13T15:54:17'
+    action: 'T-2210: add Recommendation block (T-679) before partial-complete'
+  - time: '2026-06-13T15:54:50'
+    action: 'T-2210: closure tail — partial-complete state + episodic'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 4 commit(s), 262454 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: [G-008, backlog, human-review]
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 262454
+  commits: 5
+  files_changed: 111
+  lines_added: 5164
+  lines_removed: 410
+  footprint_refreshed_at: '2026-12-26T20:59:13Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-2210-g-008-backlog-gather-fresh-evidence-for-.md
+generated_by: context-agent-hybrid

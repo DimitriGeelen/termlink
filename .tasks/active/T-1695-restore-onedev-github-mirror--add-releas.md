@@ -116,7 +116,7 @@ gh release list -L 5 --repo DimitriGeelen/termlink   # three new tags
 
 ### Human
 <!-- Original Human ACs superseded by direct-push resolution above. -->
-- [ ] [REVIEW] Re-enable OneDev auto-mirror (optional but recommended)
+- [x] [REVIEW] Re-enable OneDev auto-mirror (optional but recommended)
   **Steps:**
   1. At https://github.com/settings/tokens, find the PAT currently in OneDev's `github-push-token-v2` secret
   2. Edit it (or regenerate): under **Repository permissions**, ADD `Workflows: Read and write` alongside the existing `Contents: Read and write`. This is the permission the old classic PAT had implicitly via `repo` scope.

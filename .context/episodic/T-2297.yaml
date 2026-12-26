@@ -1,0 +1,96 @@
+# ============================================================================
+# EPISODIC MEMORY - T-2297: V2b: hub-stamped observed source address
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-26T19:38:14Z
+# ============================================================================
+
+task_id: T-2297
+task_name: "V2b: hub-stamped observed source address"
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-06-27T17:52:01Z
+completed: 2026-12-12T18:52:44Z
+duration_days: 168
+updates_count: 4
+first_commit: 2026-07-02T09:40:50+02:00
+last_commit: 2026-07-06T12:11:38+02:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  scope V2b build-ready — hub-attested observed_addr, code path mapped, real ACs + attestation-invariant helper. hub-attested observed_addr — thread peer_addr through route->channel post, pure attestation helper (3/3 unit tests), read-side prefers observed over self-report (WIP: cfg(test) cleanup + read-side re-check pending). record WIP status — AC1 proven (3/3 helper tests), AC2-4 pending final compile-check + cfg(test) cleanup + close (budget gate hit critical). close V2b — handle_channel_post_with cfg(test), full build+read-side check green, AC2-4 ticked (arc-003 last task). add GO Recommendation advisory for human reviewer. capture Human RUBBER-STAMP evidence — observed_addr attested live (.122->.107 TCP post stamped 192.168.10.122:45408); operator verifies+closes
+
+# Key outcomes
+outcomes:
+  - 'A pure, unit-tested helper enforces the attestation invariant on envelope metadata: `observed_addr` is set to the hub-observed TCP `peer_addr` when present; any client-supplied `observed_addr` is OVERWRITTEN (TCP) or STRIPPED (Unix/`None`). Unit test covers all three cases (attested-overwrite, forged-value-overwritten, strip-when-none) — **`apply_observed_addr` (channel.rs); `cargo test -p termlink-hub observed_addr` = 3/3 pass** (commit fcf18a44).'
+  - '`peer_addr` is threaded from the accept site through `router::route` → `handle_channel_post(_with)`, the helper is applied before the envelope is stored, and the workspace compiles (`cargo build`) — threading DONE; `handle_channel_post_with` marked `#[cfg(test)]` (production Unix path goes through `_with_peer(None)`), dead-code warning cleared; **full-workspace `cargo build` = exit 0**.'
+  - 'Read side prefers the attested address: `PresenceMatch` carries `observed_addr` (parsed from `metadata.observed_addr`), and `agent resolve` resolves host as `observed_addr ?? self-reported addr ?? profile address` (fleet_presence.rs + agent.rs `hub = observed_addr.or(addr).or(profile)`, JSON+human output carry `observed_addr`); **`cargo check -p termlink-session -p termlink` = exit 0** (CLI package is `termlink`).'
+  - 'Backward-compatible: envelopes with no `observed_addr` (Unix posts, old clients) behave exactly as before — metadata is unsigned; strip-on-`None` proven by unit test (`observed_addr_stripped_when_not_attestable`); confirmed on final workspace build.'
+  - '[RUBBER-STAMP] Live end-to-end after installing the rebuilt hub binary'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  # No challenges detected in commit messages
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - 'crates/termlink-cli/src/commands/agent.rs'
+  - 'crates/termlink-hub/src/channel.rs'
+  - 'crates/termlink-hub/src/router.rs'
+  - 'crates/termlink-hub/src/server.rs'
+  - 'crates/termlink-session/src/fleet_presence.rs'
+  - '.tasks/active/T-2297-v2b-hub-stamped-observed-source-address.md'
+  - '.tasks/completed/T-2370-upgrade-ring20-management-122-hub-binary.md'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-07-02T09:40:50'
+    action: 'T-2297: scope V2b build-ready — hub-attested observed_addr, code path mapped, real ACs + attestation-invariant helper'
+  - time: '2026-07-02T09:46:32'
+    action: 'T-2297: hub-attested observed_addr — thread peer_addr through route->channel post, pure attestation helper (3/3 unit tests), read-side prefers observed over self-report (WIP: cfg(test) cleanup + read-side re-check pending)'
+  - time: '2026-07-02T09:48:53'
+    action: 'T-2297: record WIP status — AC1 proven (3/3 helper tests), AC2-4 pending final compile-check + cfg(test) cleanup + close (budget gate hit critical)'
+  - time: '2026-07-02T10:14:11'
+    action: 'T-2297: close V2b — handle_channel_post_with cfg(test), full build+read-side check green, AC2-4 ticked (arc-003 last task)'
+  - time: '2026-07-02T10:14:59'
+    action: 'T-2297: add GO Recommendation advisory for human reviewer'
+  - time: '2026-07-06T12:11:38'
+    action: 'T-2297: capture Human RUBBER-STAMP evidence — observed_addr attested live (.122->.107 TCP post stamped 192.168.10.122:45408); operator verifies+closes'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 6 commit(s), 241980 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: [arc:reliable-comms]
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 241980
+  commits: 7
+  files_changed: 60
+  lines_added: 3532
+  lines_removed: 134
+  footprint_refreshed_at: '2026-12-26T20:59:13Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-2297-v2b-hub-stamped-observed-source-address.md
+generated_by: context-agent-hybrid

@@ -1,0 +1,162 @@
+# ============================================================================
+# EPISODIC MEMORY - T-2409: Fleet doorbell completion — cross-hub reach to ring20 hubs (.122/.121)
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-26T19:43:40Z
+# ============================================================================
+
+task_id: T-2409
+task_name: "Fleet doorbell completion — cross-hub reach to ring20 hubs (.122/.121)"
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-07-12T13:09:27Z
+completed: 2026-12-12T18:52:44Z
+duration_days: 153
+updates_count: 7
+first_commit: 2026-07-12T15:22:53+02:00
+last_commit: 2026-07-21T10:12:36+02:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  fleet-doorbell cross-hub reach — verify .107->ring20 SEND works, root-cause .122 discovery bloat (pre-T-2107 heartbeat, no stable cv_key), file request on ring20 hub; honest incident record (sweep saturated .122 hub ~20s, self-recovered); agent ACs done, ring20 host-work is operator decision. ring20 residual executed — .122 discovery root-cause FIXED+proven (cv_key heartbeat → cross-hub read 73ms, was timeout; no sweep), full reachable toolkit staged, persistent ring20-concierge launched+armed+discoverable; 1 step short (claude first-run onboarding accept) — completion steps recorded. land T-2411 finalization (doorbell RESPOND identity fix — verification gate passed, whole-fleet proof); episodic + completed-move. land T-2412 finalization (doorbell confirmation-hardening — reply-match + grace poll, verification gate passed); episodic + completed-move. register G-084 (framework blind to capability-staleness on version-floor-exempt hubs) + file T-2415 detection task; .121 proven doorbell-incapable via cv_keys probe. record whole-fleet doorbell result — DELIVERED proven end-to-end, .121 root-caused doorbell-incapable (G-084/T-2415). G-084 prevention shipped (T-2415 capability canary live-fires on .121); gap stays watching until .121 mitigated — needs foothold. note unlanded CLAUDE.md capability-canary doc for next session (budget-gated); canary itself live+tested+cron-wired. land CLAUDE.md fleet-capability canary doc (T-2415/G-084) — 3 fleet-fitness axes documented. finalize T-2416 (G-085 woken-but-silent self-healer) — work-completed + episodic; 5/5 false-residue cleared, canary green, daily cron self-heals. finalize T-2417 (MCP file_send transfer_id collision fix) — work-completed + episodic. fleet doorbell complete — .121 hub upgraded to serve cv_index (0.11.806->0.11.588). finalize T-2418 (G-009 vendored port) — episodic + PL learning + AEF loop closed on rail. .121 doorbell discovery fixed — presence bloat swept (63,809 pruned, messages:1000), cv_key wired into .121 heartbeat, on-host sweep cron installed. .121 dashboard app flapping fixed — orphaned reload=True dev instance replaced with systemd unit (no reload); dash=down churn loop closed. T-2424 closed — GAP-2 field application complete (.107 debris swept)
+
+# Key outcomes
+outcomes:
+  - '**Remote-exec foothold assessed.** `termlink remote list 192.168.10.122:9100` → TWO ready'
+  - '**Cross-hub SEND path verified — WORKS.** From .107: `channel post scratch:t2409-reachtest'
+  - '**Discovery-blocking bloat assessed — root cause found, sweep alone won''t fix it, and a'
+  - '**Precise actionable request filed for host-side gaps.** Posted the full request to'
+  - '[REVIEW] Decide who completes the ring20 host-side work (the residual for "whole fleet").'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  - description: '.121 dashboard app flapping fixed — orphaned reload=True dev instance replaced with systemd unit (no reload); dash=down churn loop closed'
+    source: git-mined
+  - description: '.121 doorbell discovery fixed — presence bloat swept (63,809 pruned, messages:1000), cv_key wired into .121 heartbeat, on-host sweep cron installed'
+    source: git-mined
+  - description: 'finalize T-2417 (MCP file_send transfer_id collision fix) — work-completed + episodic'
+    source: git-mined
+  - description: 'land T-2411 finalization (doorbell RESPOND identity fix — verification gate passed, whole-fleet proof); episodic + completed-move'
+    source: git-mined
+  - description: 'ring20 residual executed — .122 discovery root-cause FIXED+proven (cv_key heartbeat → cross-hub read 73ms, was timeout; no sweep), full reachable toolkit staged, persistent ring20-concierge launched+armed+discoverable; 1 step short (claude first-run onboarding accept) — completion steps recorded'
+    source: git-mined
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - 'CLAUDE.md'
+  - '.context/audits/2026-07-12.yaml'
+  - '.context/audits/2026-07-17.yaml'
+  - '.context/audits/2026-07-18.yaml'
+  - '.context/audits/2026-07-19.yaml'
+  - '.context/audits/2026-07-20.yaml'
+  - '.context/audits/discoveries/LATEST.yaml'
+  - '.context/audits/orchestrator-LATEST.yaml'
+  - '.context/episodic/T-2412.yaml'
+  - '.context/episodic/T-2413.yaml'
+  - '.context/episodic/T-2414.yaml'
+  - '.context/episodic/T-2415.yaml'
+  - '.context/episodic/T-2416.yaml'
+  - '.context/episodic/T-2417.yaml'
+  - '.context/episodic/T-2424.yaml'
+  - '.context/project/concerns.yaml'
+  - '.context/project/learnings.yaml'
+  - '.context/project/metrics-history.yaml'
+  - '.context/working/.approval-notified'
+  - '.context/working/.budget-status'
+  - '.context/working/feedback-stream.yaml'
+  - '.context/working/focus.yaml'
+  - '.context/working/.hook-counter'
+  - '.context/working/.loop-detect.json'
+  - '.context/working/.session-metrics.yaml'
+  - '.context/working/.session-start-ts'
+  - '.context/working/session.yaml'
+  - '.context/working/.tool-counter'
+  - '.tasks/active/T-1452-revisit-due-scansh-cron--handover-banner.md'
+  - '.tasks/active/T-2409-fleet-doorbell-completion--cross-hub-rea.md'
+  - '.tasks/active/T-2415-fleet-binary-canary-blind-to-capability-.md'
+  - '.tasks/completed/T-2410-idle-gate-agent-send-doorbell-ring-sende.md'
+  - '.tasks/completed/T-2411-bind-per-agent-identity-into-reachable-c.md'
+  - '.tasks/completed/T-2412-harden-doorbell-consumption-confirmation.md'
+  - '.tasks/completed/T-2413-wake-confirm-misses-msgtypeturn-replies-.md'
+  - '.tasks/completed/T-2414-doorbell-confirmation-window-too-tight-f.md'
+  - '.tasks/completed/T-2415-fleet-binary-canary-blind-to-capability-.md'
+  - '.tasks/completed/T-2416-woken-but-silent-canary-never-self-heals.md'
+  - '.tasks/completed/T-2417-mcp-filesend-transferid-collides-within-.md'
+  - '.tasks/completed/T-2418-port-g-009-ac-comment-sed-fix-to-vendore.md'
+  - '.tasks/completed/T-2424-test-debris-sweep-on-107--channeldelete-.md'
+  - '.termlink-task'
+  - 'tests/agent-send-grace-window.sh'
+  - 'VERSION'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-07-12T15:22:53'
+    action: 'T-2409: fleet-doorbell cross-hub reach — verify .107->ring20 SEND works, root-cause .122 discovery bloat (pre-T-2107 heartbeat, no stable cv_key), file request on ring20 hub; honest incident record (sweep saturated .122 hub ~20s, self-recovered); agent ACs done, ring20 host-work is operator decision'
+  - time: '2026-07-12T19:51:16'
+    action: 'T-2409: ring20 residual executed — .122 discovery root-cause FIXED+proven (cv_key heartbeat → cross-hub read 73ms, was timeout; no sweep), full reachable toolkit staged, persistent ring20-concierge launched+armed+discoverable; 1 step short (claude first-run onboarding accept) — completion steps recorded'
+  - time: '2026-07-12T21:57:17'
+    action: 'T-2409: land T-2411 finalization (doorbell RESPOND identity fix — verification gate passed, whole-fleet proof); episodic + completed-move'
+  - time: '2026-07-12T23:11:49'
+    action: 'T-2409: land T-2412 finalization (doorbell confirmation-hardening — reply-match + grace poll, verification gate passed); episodic + completed-move'
+  - time: '2026-07-17T13:16:38'
+    action: 'T-2409: register G-084 (framework blind to capability-staleness on version-floor-exempt hubs) + file T-2415 detection task; .121 proven doorbell-incapable via cv_keys probe'
+  - time: '2026-07-17T13:17:01'
+    action: 'T-2409: record whole-fleet doorbell result — DELIVERED proven end-to-end, .121 root-caused doorbell-incapable (G-084/T-2415)'
+  - time: '2026-07-18T09:38:20'
+    action: 'T-2409: G-084 prevention shipped (T-2415 capability canary live-fires on .121); gap stays watching until .121 mitigated — needs foothold'
+  - time: '2026-07-18T09:40:25'
+    action: 'T-2409: note unlanded CLAUDE.md capability-canary doc for next session (budget-gated); canary itself live+tested+cron-wired'
+  - time: '2026-07-18T09:48:27'
+    action: 'T-2409: land CLAUDE.md fleet-capability canary doc (T-2415/G-084) — 3 fleet-fitness axes documented'
+  - time: '2026-07-18T10:12:11'
+    action: 'T-2409: finalize T-2416 (G-085 woken-but-silent self-healer) — work-completed + episodic; 5/5 false-residue cleared, canary green, daily cron self-heals'
+  - time: '2026-07-19T14:49:38'
+    action: 'T-2409: finalize T-2417 (MCP file_send transfer_id collision fix) — work-completed + episodic'
+  - time: '2026-07-19T20:32:46'
+    action: 'T-2409: fleet doorbell complete — .121 hub upgraded to serve cv_index (0.11.806->0.11.588)'
+  - time: '2026-07-19T22:15:35'
+    action: 'T-2409: finalize T-2418 (G-009 vendored port) — episodic + PL learning + AEF loop closed on rail'
+  - time: '2026-07-19T23:58:42'
+    action: 'T-2409: .121 doorbell discovery fixed — presence bloat swept (63,809 pruned, messages:1000), cv_key wired into .121 heartbeat, on-host sweep cron installed'
+  - time: '2026-07-20T00:13:20'
+    action: 'T-2409: .121 dashboard app flapping fixed — orphaned reload=True dev instance replaced with systemd unit (no reload); dash=down churn loop closed'
+  - time: '2026-07-21T10:12:36'
+    action: 'T-2409: T-2424 closed — GAP-2 field application complete (.107 debris swept)'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 16 commit(s), 220663 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 220663
+  commits: 17
+  files_changed: 100
+  lines_added: 11783
+  lines_removed: 6817
+  footprint_refreshed_at: '2026-12-26T20:59:14Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-2409-fleet-doorbell-completion--cross-hub-rea.md
+generated_by: context-agent-hybrid

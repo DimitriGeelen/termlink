@@ -1,0 +1,94 @@
+# ============================================================================
+# EPISODIC MEMORY - T-2209: Daily-verb skill wrappers for the 5 substrate history/retrospective verbs
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-26T19:32:51Z
+# ============================================================================
+
+task_id: T-2209
+task_name: "Daily-verb skill wrappers for the 5 substrate history/retrospective verbs"
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-06-13T10:34:40Z
+completed: 2026-12-12T18:52:44Z
+duration_days: 182
+updates_count: 2
+first_commit: 2026-06-13T12:41:00+02:00
+last_commit: 2026-06-13T12:46:35+02:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  skill wrappers for 5 substrate history verbs (claims/find-idle/queue/governor/substrate). add Recommendation block (GO) for human review gate. skill wrappers for 5 substrate history verbs (claims/find-idle/queue/governor/substrate) + task
+
+# Key outcomes
+outcomes:
+  - '`.claude/commands/claims-history.md` exists, wraps `termlink channel claims-history`, documents `--since`/`--topic`/`--log`/`--json`, and follows the base-verb skill structure (pre-flight, parse, run, render, empty-result hint, rules, related).'
+  - '`.claude/commands/find-idle-history.md` exists, wraps `termlink agent find-idle-history` (`--since`/`--agent-id`/`--log`/`--json`).'
+  - '`.claude/commands/queue-history.md` exists, wraps `termlink channel queue-history` (`--since`/`--kind`/`--log`/`--json`).'
+  - '`.claude/commands/governor-history.md` exists, wraps `termlink fleet governor-history` (`--since`/`--hub`/`--log`/`--json`).'
+  - '`.claude/commands/substrate-history.md` exists, wraps `termlink substrate history` (`--since`/`--field`/`--log`/`--json`).'
+  - 'Each skill cross-references its base-verb sibling skill and its CLI/MCP task IDs in a `## Related` section.'
+  - 'Each skill''s documented command string matches the verb''s real `--help` flags (no invented flags) — verified against the live binary. Smoke-tested 2026-06-13: all five verbs exit 0 and emit the documented missing-log hint, matching each skill''s Step 5.'
+  - '[REVIEW] The five history skills read naturally and are discoverable alongside their base-verb siblings.'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  # No challenges detected in commit messages
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.claude/commands/claims-history.md'
+  - '.claude/commands/find-idle-history.md'
+  - '.claude/commands/governor-history.md'
+  - '.claude/commands/queue-history.md'
+  - '.claude/commands/substrate-history.md'
+  - '.context/working/focus.yaml'
+  - '.tasks/active/T-2209-daily-verb-skill-wrappers-for-the-5-subs.md'
+  - '.termlink-task'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-06-13T12:41:00'
+    action: 'T-2209: skill wrappers for 5 substrate history verbs (claims/find-idle/queue/governor/substrate)'
+  - time: '2026-06-13T12:41:37'
+    action: 'T-2209: add Recommendation block (GO) for human review gate'
+  - time: '2026-06-13T12:46:35'
+    action: 'T-2209: skill wrappers for 5 substrate history verbs (claims/find-idle/queue/governor/substrate) + task'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 3 commit(s), 262578 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: [substrate, skill, observability]
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 262578
+  commits: 4
+  files_changed: 61
+  lines_added: 5400
+  lines_removed: 105
+  footprint_refreshed_at: '2026-12-26T20:59:13Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-2209-daily-verb-skill-wrappers-for-the-5-subs.md
+generated_by: context-agent-hybrid

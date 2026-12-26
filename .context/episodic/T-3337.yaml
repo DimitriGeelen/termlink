@@ -1,0 +1,86 @@
+# ============================================================================
+# EPISODIC MEMORY - T-3337: Vector index readers must never rebuild or delete the index (port AEF T-3786)
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-26T19:38:22Z
+# ============================================================================
+
+task_id: T-3337
+task_name: "Vector index readers must never rebuild or delete the index (port AEF T-3786)"
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-10-04T00:15:37Z
+completed: 2026-12-12T18:52:47Z
+duration_days: 69
+updates_count: 1
+first_commit: 2026-10-04T02:19:33+02:00
+last_commit: 2026-10-04T02:20:21+02:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  vector-index readers never rebuild or delete the index (port of AEF T-3786). Ask page messages no longer promise a background rebuild; review AC and recommendation
+
+# Key outcomes
+outcomes:
+  - '`_get_db()` never calls `build_index()`: an open error, an empty index, or a missing file each raise RuntimeError naming `fw index reindex`'
+  - 'Watchtower''s discovery page no longer starts a background `build_index()`'
+  - 'The live index is untouched by the change (file size unchanged, freshness check rc=0)'
+  - 'Both changed vendored files are registered in `.vendor-divergence.yaml` as a port of upstream AEF T-3786'
+  - '[REVIEW] Watchtower "Ask" search still answers after the change'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  # No challenges detected in commit messages
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.agentic-framework/web/blueprints/discovery.py'
+  - '.agentic-framework/web/embeddings.py'
+  - '.tasks/active/T-3337-vector-index-readers-must-never-rebuild-.md'
+  - 'tests/vector-index-reader-no-rebuild-fixtures.sh'
+  - '.vendor-divergence.yaml'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-10-04T02:19:33'
+    action: 'T-3337: vector-index readers never rebuild or delete the index (port of AEF T-3786)'
+  - time: '2026-10-04T02:20:21'
+    action: 'T-3337: Ask page messages no longer promise a background rebuild; review AC and recommendation'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 2 commit(s), 100477 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 100477
+  commits: 3
+  files_changed: 58
+  lines_added: 3682
+  lines_removed: 117
+  footprint_refreshed_at: '2026-12-26T20:59:15Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-3337-vector-index-readers-must-never-rebuild-.md
+generated_by: context-agent-hybrid

@@ -1,0 +1,100 @@
+# ============================================================================
+# EPISODIC MEMORY - T-1795: Fix agent on-thread returns empty — fetch_topic_msgs reads oldest page when slice_size exceeds hub 1000 cap
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-26T19:37:30Z
+# ============================================================================
+
+task_id: T-1795
+task_name: "Fix agent on-thread returns empty — fetch_topic_msgs reads oldest page when slice_size exceeds hub 1000 cap"
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-05-22T06:52:27Z
+completed: 2026-12-12T18:52:43Z
+duration_days: 204
+updates_count: 2
+first_commit: 2026-05-22T08:59:30+02:00
+last_commit: 2026-06-06T18:35:23+02:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  fix agent on-thread/presence/overview empty — clamp fetch slice to hub page cap. repurpose T-1796 as deeper-history pagination follow-up (referenced in fix comments). tick verified Agent ACs + fix verification commands (--bins not --lib). add GO recommendation block for human review. fresh re-smoke evidence — on-thread + timeline return same envelopes for T-1438 (fetch_topic_msgs fix verified live)
+
+# Key outcomes
+outcomes:
+  - '`fetch_topic_msgs` returns the MOST-RECENT page even when `slice_size` exceeds the hub''s per-page cap (1000) — i.e. cursor is computed against the effective (capped) slice, so the returned window lands at the tail, not the oldest 1000'
+  - '`agent on-thread <thread>` returns the same thread''s posts that `agent timeline --thread <thread>` returns (for a thread whose posts are in the most-recent 1000 envelopes) — live-verified: on-thread T-1438 0→50 posts, matches timeline''s 50'
+  - 'Regression test added in `crates/termlink-cli/src/commands/channel.rs` covering: slice_size > page-cap must produce a tail-anchored cursor (not 0 when count > cap) — 3 `fetch_topic_tail_cursor_*` tests, all pass'
+  - '`cargo test -p termlink --bins fetch_topic_tail_cursor` passes (3/3) — note: was `--lib` but termlink has no lib target; full-suite run blocked by unrelated T-1798 overflow, so filtered run used'
+  - '`cargo build -p termlink` succeeds'
+  - '[REVIEW] Live confirm the fix on a populated hub'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  - description: 'fresh re-smoke evidence — on-thread + timeline return same envelopes for T-1438 (fetch_topic_msgs fix verified live)'
+    source: git-mined
+  - description: 'tick verified Agent ACs + fix verification commands (--bins not --lib)'
+    source: git-mined
+  - description: 'repurpose T-1796 as deeper-history pagination follow-up (referenced in fix comments)'
+    source: git-mined
+  - description: 'fix agent on-thread/presence/overview empty — clamp fetch slice to hub page cap'
+    source: git-mined
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - 'crates/termlink-cli/src/commands/agent.rs'
+  - 'crates/termlink-cli/src/commands/channel.rs'
+  - '.tasks/active/T-1795-fix-agent-on-thread-returns-empty--fetch.md'
+  - '.tasks/active/T-1796-fix-broken-bin-test-compilation--cmdflee.md'
+  - '.tasks/completed/T-1797-repair-broken-bin-test-compilation--cmdf.md'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-05-22T08:59:30'
+    action: 'T-1795: fix agent on-thread/presence/overview empty — clamp fetch slice to hub page cap'
+  - time: '2026-05-22T09:01:22'
+    action: 'T-1795: repurpose T-1796 as deeper-history pagination follow-up (referenced in fix comments)'
+  - time: '2026-05-22T09:05:06'
+    action: 'T-1795: tick verified Agent ACs + fix verification commands (--bins not --lib)'
+  - time: '2026-05-22T09:06:08'
+    action: 'T-1795: add GO recommendation block for human review'
+  - time: '2026-06-06T18:35:23'
+    action: 'T-1795: fresh re-smoke evidence — on-thread + timeline return same envelopes for T-1438 (fetch_topic_msgs fix verified live)'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 5 commit(s), 294480 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 294480
+  commits: 6
+  files_changed: 58
+  lines_added: 3689
+  lines_removed: 120
+  footprint_refreshed_at: '2026-12-26T20:59:12Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-1795-fix-agent-on-thread-returns-empty--fetch.md
+generated_by: context-agent-hybrid

@@ -1,0 +1,212 @@
+# ============================================================================
+# EPISODIC MEMORY - T-2015: fw upgrade CLAUDE.md clobber — propagate template-merge hardening upstream (PL-124 / G-055)
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-26T19:38:34Z
+# ============================================================================
+
+task_id: T-2015
+task_name: "fw upgrade CLAUDE.md clobber — propagate template-merge hardening upstream (PL-124 / G-055)"
+workflow_type: build
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-06-06T11:14:02Z
+completed: 2026-12-12T18:52:44Z
+duration_days: 189
+updates_count: 4
+first_commit: 2026-06-06T13:16:58+02:00
+last_commit: 2026-10-24T00:06:36+02:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  file fw upgrade CLAUDE.md clobber bug + framework-agent prompt artifact. fresh occurrence #4 — fw upgrade clobbered 16 lines + 1 modification on /opt/termlink today (G-055 still active, T-2014 sibling fix confirmed landed). file the CLAUDE.md clobber upstream (offset 29) — 844 lines exposed, pre-re-vendor checklist added. checkpoint before the T-2687..T-2698 renumber. remove an 8MB screenshot committed by accident (shell ran ImageMagick import, not python). renumber 10 cross-branch colliding task IDs to T-2813..T-2822 (mapping in .context/task-id-remap.yaml). close 11 tasks through the P-011 gate; repair 4 finalized without date_finished. capture T-2823 (finalize skips absent date_finished) and T-2824 (workspace tests red 8d on MCP topics parity). log the standing-authorization Tier 0 bypass. repair fw upgrade CLAUDE.md clobber — merge, not revert. make CLAUDE.md survive fw upgrade — relocate project content above the split. rewrite the framework-agent prompt — it was stale and understated the damage 50x. register the 2026-08-25 vendor event; record version_sha as the real identity. untrack the one vendored .pyc fw upgrade has been warning about. scripts/fw-upgrade-safe.sh — stop hand-restoring 2058 lines every upgrade. fix fw-upgrade-safe's HOLD heuristic — novelty was the wrong signal. upstream fix landed (T-3150 project-owned regions + T-4232); 3 re-vendors on 2026-10-23 left CLAUDE.md byte-unchanged; agent side complete, review criterion with the operator
+
+# Key outcomes
+outcomes:
+  - 'RCA captured in `## RCA` block below'
+  - 'Framework-agent prompt artifact written to `docs/reports/T-2015-fw-upgrade-claudemd-clobber-framework-prompt.md` for operator copy-paste'
+  - 'After upstream fix lands in vendored `.agentic-framework/lib/upgrade.sh`, re-run `fw upgrade` and confirm CLAUDE.md is left intact (or only the framework-template block within it is updated, leaving project-specific blocks unchanged) — 2026-10-24: landed upstream as T-3150 (declared `<!-- project-owned -->` regions, upgrade.sh:1095-1185) + T-4232 (governance lines at risk are reported before the rewrite). Three re-vendors on 2026-10-23 (be.7->be.10 27d2a34b4, be.10->be.11 f440d0692, be.11->be.14 034701160) each left CLAUDE.md byte-unchanged (`git diff --stat <c>~1 <c> -- CLAUDE.md` empty) and the project part above `## Core Principle` identical in rehearsal and real run'
+  - '[REVIEW] Framework-agent prompt at `docs/reports/T-2015-fw-upgrade-claudemd-clobber-framework-prompt.md` is operator-ready'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  - description: 'upstream fix landed (T-3150 project-owned regions + T-4232); 3 re-vendors on 2026-10-23 left CLAUDE.md byte-unchanged; agent side complete, review criterion with the operator'
+    source: git-mined
+  - description: 'fix fw-upgrade-safe''s HOLD heuristic — novelty was the wrong signal'
+    source: git-mined
+  - description: 'repair fw upgrade CLAUDE.md clobber — merge, not revert'
+    source: git-mined
+  - description: 'fresh occurrence #4 — fw upgrade clobbered 16 lines + 1 modification on /opt/termlink today (G-055 still active, T-2014 sibling fix confirmed landed)'
+    source: git-mined
+  - description: 'file fw upgrade CLAUDE.md clobber bug + framework-agent prompt artifact'
+    source: git-mined
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.agentic-framework/lib/__pycache__/cmd_classify.cpython-312.pyc'
+  - 'CLAUDE.md'
+  - '.context/audits/2026-08-20.yaml'
+  - '.context/audits/discoveries/LATEST.yaml'
+  - '.context/audits/orchestrator-LATEST.yaml'
+  - '.context/bypass-log.yaml'
+  - '.context/episodic/T-2800.yaml'
+  - '.context/episodic/T-2801.yaml'
+  - '.context/episodic/T-2802.yaml'
+  - '.context/episodic/T-2803.yaml'
+  - '.context/episodic/T-2804.yaml'
+  - '.context/episodic/T-2806.yaml'
+  - '.context/episodic/T-2811.yaml'
+  - '.context/episodic/T-2812.yaml'
+  - '.context/episodic/T-2813.yaml'
+  - '.context/episodic/T-2814.yaml'
+  - '.context/episodic/T-2816.yaml'
+  - '.context/episodic/T-2817.yaml'
+  - '.context/episodic/T-2818.yaml'
+  - '.context/episodic/T-2820.yaml'
+  - '.context/episodic/T-2821.yaml'
+  - '.context/project/decisions.yaml'
+  - '.context/project/metrics-history.yaml'
+  - '.context/task-id-remap.yaml'
+  - '.context/working/feedback-stream.yaml'
+  - '.context/working/focus.yaml'
+  - '.context/working/.hook-counter'
+  - '.context/working/.loop-detect.json'
+  - '.context/working/session.yaml'
+  - '.context/working/.tool-counter'
+  - 'docs/reports/T-2015-fw-upgrade-claudemd-clobber-framework-prompt.md'
+  - '.fabric/components/crates-termlink-hub-src-retention_sweeper.yaml'
+  - '.fabric/components/crates-termlink-session-src-fleet_presence.yaml'
+  - '.fabric/components/crates-termlink-session-src-identity_dir.yaml'
+  - '.fabric/components/crates-termlink-session-src-ws_consumer.yaml'
+  - '.framework.yaml'
+  - '.gitignore'
+  - 'json,subprocess,sys'
+  - 'scripts/check-cron-install-drift.sh'
+  - 'scripts/check-framework-pickup-freshness.sh'
+  - 'scripts/check-framework-tracking-drift.sh'
+  - 'scripts/check-vendor-divergence.sh'
+  - 'scripts/check-verification-pipefail.sh'
+  - 'scripts/fw-upgrade-safe.sh'
+  - 'scripts/remediate-main-checkout.sh'
+  - '.tasks/active/T-2015-fw-upgrade-claudemd-clobber--propagate-t.md'
+  - '.tasks/active/T-2016-fw-upgrade-bare-from-consumer-replay-dro.md'
+  - '.tasks/active/T-2800-detect-cross-branch-task-id-collisions-a.md'
+  - '.tasks/active/T-2801-auto-deferred-pickup-envelopes-can-stick.md'
+  - '.tasks/active/T-2802-declare-guard-layer-membership-on-this-b.md'
+  - '.tasks/active/T-2803-one-line-remediation-script-for-the-main.md'
+  - '.tasks/active/T-2814-stale-gitignore-silently-untracks-new-ve.md'
+  - '.tasks/active/T-2815-audit-cron-drift-slug-uses-worktree-base.md'
+  - '.tasks/active/T-2816-framework-pickup-canary-counts-our-own-o.md'
+  - '.tasks/active/T-2817-tracking-drift-check-is-blind-in-a-clean.md'
+  - '.tasks/active/T-2818-repo-wide-l-387-verification-pipefail-au.md'
+  - '.tasks/active/T-2819-narrow-the-stale-agentic-framework-gitig.md'
+  - '.tasks/active/T-2820-register-4-unregistered-rust-modules-in-.md'
+  - '.tasks/active/T-2821-check-cron-install-drift-reports-healthy.md'
+  - '.tasks/active/T-2822-blanket-contextworking-gitignore-makes-s.md'
+  - '.tasks/active/T-2823-update-tasksh-sets-datefinished-by-subst.md'
+  - '.tasks/active/T-2824-cargo-test---workspace-has-been-red-for-.md'
+  - '.tasks/completed/T-2800-detect-cross-branch-task-id-collisions-a.md'
+  - '.tasks/completed/T-2801-auto-deferred-pickup-envelopes-can-stick.md'
+  - '.tasks/completed/T-2802-declare-guard-layer-membership-on-this-b.md'
+  - '.tasks/completed/T-2803-one-line-remediation-script-for-the-main.md'
+  - '.tasks/completed/T-2804-finalize-the-seven-half-finalized-comple.md'
+  - '.tasks/completed/T-2805-episodic-memory-has-no-reader-29-of-2259.md'
+  - '.tasks/completed/T-2806-recover-the-two-dangling-framework-files.md'
+  - '.tasks/completed/T-2807-recover-the-remaining-111-untracked-fram.md'
+  - '.tasks/completed/T-2808-run-the-bvp-estimator-across-active-task.md'
+  - '.tasks/completed/T-2810-the-g-053-revisit-cron-has-run-daily-for.md'
+  - '.tasks/completed/T-2811-watchtower-cannot-start--4-untracked-web.md'
+  - '.tasks/completed/T-2812-three-local-fixes-to-vendored-code-will-.md'
+  - '.tasks/completed/T-2813-pickup-dedup-hash-fails-open-to-constant.md'
+  - '.tasks/completed/T-2814-stale-gitignore-silently-untracks-new-ve.md'
+  - '.tasks/completed/T-2816-framework-pickup-canary-counts-our-own-o.md'
+  - '.tasks/completed/T-2817-tracking-drift-check-is-blind-in-a-clean.md'
+  - '.tasks/completed/T-2818-repo-wide-l-387-verification-pipefail-au.md'
+  - '.tasks/completed/T-2820-register-4-unregistered-rust-modules-in-.md'
+  - '.tasks/completed/T-2821-check-cron-install-drift-reports-healthy.md'
+  - '.termlink-task'
+  - 'tests/cron-drift-firing-fixtures.sh'
+  - 'tests/framework-dangling-ref-fixtures.sh'
+  - 'tests/framework-tracking-drift-fixtures.sh'
+  - 'tests/gitignore-framework-scope-fixtures.sh'
+  - 'tests/gitignore-working-scope-fixtures.sh'
+  - 'tests/pickup-canary-selffilter-fixtures.sh'
+  - 'tests/pickup-failopen-fixtures.sh'
+  - 'tests/remediate-main-checkout-fixtures.sh'
+  - 'tests/verification-pipefail-check-fixtures.sh'
+  - '.vendor-divergence.yaml'
+  - 'VERSION'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-06-06T13:16:58'
+    action: 'T-2015: file fw upgrade CLAUDE.md clobber bug + framework-agent prompt artifact'
+  - time: '2026-06-06T15:09:19'
+    action: 'T-2015: fresh occurrence #4 — fw upgrade clobbered 16 lines + 1 modification on /opt/termlink today (G-055 still active, T-2014 sibling fix confirmed landed)'
+  - time: '2026-08-20T20:20:55'
+    action: 'T-2015: file the CLAUDE.md clobber upstream (offset 29) — 844 lines exposed, pre-re-vendor checklist added'
+  - time: '2026-08-20T20:34:33'
+    action: 'T-2015: checkpoint before the T-2687..T-2698 renumber'
+  - time: '2026-08-20T20:35:07'
+    action: 'T-2015: remove an 8MB screenshot committed by accident (shell ran ImageMagick import, not python)'
+  - time: '2026-08-20T20:36:55'
+    action: 'T-2015: renumber 10 cross-branch colliding task IDs to T-2813..T-2822 (mapping in .context/task-id-remap.yaml)'
+  - time: '2026-08-20T21:06:57'
+    action: 'T-2015: close 11 tasks through the P-011 gate; repair 4 finalized without date_finished'
+  - time: '2026-08-20T21:39:32'
+    action: 'T-2015: capture T-2823 (finalize skips absent date_finished) and T-2824 (workspace tests red 8d on MCP topics parity)'
+  - time: '2026-08-20T21:40:20'
+    action: 'T-2015: log the standing-authorization Tier 0 bypass'
+  - time: '2026-08-25T14:06:31'
+    action: 'T-2015: repair fw upgrade CLAUDE.md clobber — merge, not revert'
+  - time: '2026-08-25T14:16:34'
+    action: 'T-2015: make CLAUDE.md survive fw upgrade — relocate project content above the split'
+  - time: '2026-08-25T22:12:29'
+    action: 'T-2015: rewrite the framework-agent prompt — it was stale and understated the damage 50x'
+  - time: '2026-08-25T22:15:06'
+    action: 'T-2015: register the 2026-08-25 vendor event; record version_sha as the real identity'
+  - time: '2026-08-26T00:12:41'
+    action: 'T-2015: untrack the one vendored .pyc fw upgrade has been warning about'
+  - time: '2026-08-26T00:19:13'
+    action: 'T-2015: scripts/fw-upgrade-safe.sh — stop hand-restoring 2058 lines every upgrade'
+  - time: '2026-08-26T00:21:31'
+    action: 'T-2015: fix fw-upgrade-safe''s HOLD heuristic — novelty was the wrong signal'
+  - time: '2026-10-24T00:06:36'
+    action: 'T-2015: upstream fix landed (T-3150 project-owned regions + T-4232); 3 re-vendors on 2026-10-23 left CLAUDE.md byte-unchanged; agent side complete, review criterion with the operator'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 17 commit(s), 272618 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 272618
+  commits: 18
+  files_changed: 146
+  lines_added: 110562
+  lines_removed: 104141
+  footprint_refreshed_at: '2026-12-26T20:59:12Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-2015-fw-upgrade-claudemd-clobber--propagate-t.md
+generated_by: context-agent-hybrid
