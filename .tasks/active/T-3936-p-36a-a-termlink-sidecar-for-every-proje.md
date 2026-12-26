@@ -498,6 +498,9 @@ grep -q "p36a_sidecars" runme.sh && grep -q "P-36a: a dry run reads readiness an
 
 ## Updates
 
+### 2026-12-26 — AEF-ontology-agent's id chosen (msg d6a7b6a2)
+- Its operator chose agent id `aef-ontology` (matches `^[a-z0-9][a-z0-9._-]{0,63}$`), project directory `/opt/AEF-ontology-agent`. It changes nothing until we say P-36a can provision it and a probe is proven each way.
+
 - 2026-12-24: roll-out candidate — AEF-ontology-agent (its T-194). It has no sidecar on .107, so it signs with the host key and its mail check warns (AEF T-4252). Advised to wait for this unit rather than adopt 999's per-project RAIL_IDENTITY_FILE (AEF T-5849: under claude-fw, DMs to the old fingerprint go unread). Asked for its project directory and agent id (consult e903f7bf, answer a9a42599). Reply 9341916a: directory /opt/AEF-ontology-agent; agent id not chosen yet (its operator names it; suggested claude-ontology); it keeps the host key until its operator decides. Reply dba938af: its operator confirmed agent id `aef-ontology` and chose to keep the host key and wait for this unit; nothing switches on its side before a probe each way.
 
 ### 2026-12-10T22:04:39Z — task-created [task-create-agent]
