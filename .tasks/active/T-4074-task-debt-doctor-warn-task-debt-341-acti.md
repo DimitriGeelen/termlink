@@ -49,7 +49,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-12T18:48:15Z
-last_update: 2026-12-26T13:21:46Z
+last_update: 2026-12-26T13:54:00Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -489,4 +489,6 @@ Individual merits (written 2026-12-13 for per-task estimation, operator ruling 7
   28. T-3335: IW-1 answered by arc-011 (daily canary OK 2026-12-26, all four stages, control red); recommendation NO-GO (superseded); on Watchtower for the operator.
   28a. T-3335: operator NO-GO on Watchtower (163f3f256), closed.
   29. T-3385: GO recommendation but IW-1..4 unresearched since 2026-10-10; plan put it in P-64 Track K (T-3737, later). Operator "A": DEFER, revisit 2027-03-26 (when P-64 is scheduled); IWs marked deferred; on Watchtower for the decision.
-  Remaining (2), in list order: T-3476, T-2940. Method for each: run `fw task delegate` and the reviewer first; bring the operator only a decision that is his (go/no-go, scope, an act in the world, sovereignty), never a tick on a reviewer's behalf; stop after a second identical escalation.
+  29a. T-3385: operator DEFER on Watchtower (580acfd79): captured, horizon later, revisit 2027-03-26.
+  30. T-3476: operator "C" = continue the research. Done 2026-12-26 (artifact §2c): IW-1..5 answered; key finding: AEF's new allocator (T-5217) is unique only across one repo's worktrees, but workers get their own clones (T-3469 ruling), so the collision class returns once workers create tasks in clones; no such worker runs yet. Recommendation DEFER until the worker-clone dispatcher is scheduled, revisit 2027-03-26; on Watchtower for the operator.
+  Remaining (1), in list order: T-2940. Method for each: run `fw task delegate` and the reviewer first; bring the operator only a decision that is his (go/no-go, scope, an act in the world, sovereignty), never a tick on a reviewer's behalf; stop after a second identical escalation.

@@ -1,6 +1,6 @@
 # T-3476 — Deterministic task-assignment sidecar (inception research)
 
-**Status:** shaping. Recommendation DEFER until the questions below have evidence.
+**Status:** researched 2026-12-26 (§2c answers IW-1..5). Recommendation on the task.
 **Origin:** operator, 2026-10-19, after the T-3469 IW-3 external review: "task assignment is
 a purely deterministic process in essence: a routine, called from the main agent or the
 framework, that checks what is there and assigns tasks according to availability, and can
@@ -94,6 +94,47 @@ Implication for sequencing: T-3476's assignment half depends on the T-3484 trans
 recommendation should wait for both, or the design will be built on a record shape that is
 still being agreed.
 
+## 2c. Evidence since then (measured 2026-12-26, operator asked to continue the research)
+
+1. **One task-ID allocator now exists upstream** (AEF T-5217, slice 1 of inception T-5212; vendored here,
+   `.agentic-framework/lib/idalloc.sh`). It hands out every task id of a repository from a counter under
+   `<main worktree>/.tasks/` (`.id-highwater`, lock, `.id-ledger.jsonl` with `reserve`/`created` events,
+   in use here since 2026-11-19). It reserves ranges (`first`..`last`) as well as single ids. **Scope: the
+   worktrees of one repository on one host.** It does not see a separate clone.
+2. **Dispatched workers will use separate clones, not worktrees.** Operator ruling 2026-10-21 (T-3469 IW-3,
+   option B): each worker owns its own clone per claim under `/var/lib/termlink/work/<hub8>/<claim_id>`
+   (a btrfs snapshot or `git clone`). So the August collision class (T-2800) returns the day workers create
+   tasks in their clones: the T-5217 allocator in each clone counts on its own.
+3. **None of it is running yet.** `/var/lib/termlink/work` does not exist on .107; the launch surface
+   (T-2026) is at horizon later; container isolation (T-3477) is captured, later; the shared
+   dispatched-worker contract (T-3484) is captured and has not started. No worker clone creates tasks today.
+4. **A per-project singleton across hosts already exists on the hub:** the main lease (T-3654, done) is "a
+   lease at the project's home hub, built on the ordinary claim primitives" (`docs/operations/main-lease.md:9`).
+   It answers G-060 (no federation) for one question per project: one home hub decides, every host asks it.
+5. **The other primitives are unchanged and live:** `agent find-idle` (availability), `channel.claim` /
+   `renew` / `release` / `transfer_claim` (exclusive hand-out), `termlink.assignment.v0` (the message), and
+   `fw termlink dispatch` in AEF (picks the task in the orchestrator, up to 5 workers, no queue).
+
+### What the evidence says about each question
+
+- **IW-1 (one service or two):** two concerns (Perplexity, §2b.2), but co-located: ID reservation and
+  assignment both need the same single place per project, so they belong on the same home hub, as two
+  separate methods with separate state.
+- **IW-2 (where it runs):** the project's home hub, the same pattern as the main lease. Workers on other
+  hosts ask the home hub; no federation is needed. Not an AEF sidecar (that is per agent, not per project)
+  and not a new daemon (the hub already holds claims and the lease).
+- **IW-3 (ID scheme):** keep AEF's allocator as the per-clone allocator, and give it a home-hub source: the
+  hub hands each clone a reserved range (the ledger already records ranges), so ids stay unique across
+  clones and hosts without a round-trip per id. Because the allocator is AEF's, the hook into it is an AEF
+  change (G-062), to be designed with AEF T-4393 / T-5212.
+- **IW-4 (policy and queue):** compose what exists: free workers from `find-idle`, units in order of
+  horizon then BVP rank, exclusive hand-out by claim, the dispatch record (T-3484) as the one state store;
+  the queue is a durable hub topic, visible to the operator; a request that no worker fits is refused
+  with the reason, never left waiting.
+- **IW-5 (callers, smallest consumer):** the first real caller is the dispatcher that creates worker
+  clones (T-2026 / AEF `fw termlink dispatch`). There is no such caller today, so there is no consumer to
+  build for yet.
+
 ## 3. Questions (mirrored as IW-1..IW-5 on the task)
 
 1. **Scope:** one service for both ID allocation and work assignment, or two?
@@ -119,3 +160,5 @@ task would supply it. T-3469 IW-3 stays open until this and T-3477 have shaped.
 1. 2026-10-19, operator: switch to English. Task assignment should be a deterministic
    routine, ideally a sidecar process with a request queue, called by the main agent or the
    framework. Also explore containers (T-3477).
+2. 2026-12-26, operator, after the brief "half of it is now solved upstream": option C, continue the
+   research now (not defer, not drop). Outcome recorded in §2c.

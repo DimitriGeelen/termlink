@@ -16,7 +16,9 @@ related_tasks: []
 created: 2026-10-19T13:36:28Z
 last_update: '2026-12-12T18:52:48Z'
 date_finished:
-# revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
+revisit_at: 2027-03-26
+revisit_evidence_needed: "the worker-clone dispatcher (T-2026 launch surface, or T-3484 dispatch contract) is scheduled; then build ID ranges + assignment on the home hub per research §2c"
+# (template) revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── Inception scoring exception (T-2186 Slice 2 / T-2188). See 050-Inceptions.md §Scoring Exception. ──
 target_blast_radius: 3            # int 0..9. Anticipated component count of the build work this inception would authorise on GO.
@@ -83,25 +85,25 @@ agent or the framework. Research: docs/reports/T-3476-task-assignment-sidecar.md
 -->
 
 - **IW-1: One service for both task-ID allocation and work assignment, or two?**
-  confidence: 1
-  disposition:
-  rationale:
+  confidence: 3
+  disposition: answered
+  rationale: two concerns, one place: separate methods and state, both on the project's home hub, because both need one decider per project (research artifact §2c, §2b.2).
 - **IW-2: Where does it run: in the hub, as an AEF sidecar API, or as its own daemon; and with non-federated hubs (G-060), who is the single assigner across hosts?**
-  confidence: 0
-  disposition:
-  rationale:
+  confidence: 3
+  disposition: answered
+  rationale: the project's home hub, the pattern the main lease already uses (T-3654; docs/operations/main-lease.md:9): one home hub decides, hosts ask it, no federation needed. Not an AEF sidecar (per agent, not per project), not a new daemon.
 - **IW-3: ID allocation scheme: hub counter per project, reserved ranges per worker, or claim-scoped namespace; and how does it reach vendored AEF (upstream, G-062)?**
-  confidence: 1
-  disposition:
-  rationale:
+  confidence: 3
+  disposition: answered
+  rationale: AEF's allocator (T-5217, lib/idalloc.sh) is unique only across one repo's worktrees on one host; the operator ruled workers get separate clones (T-3469 IW-3, 2026-10-21), which it cannot see. Scheme: the home hub hands each clone a reserved range (the ledger already records ranges); the hook into the allocator is an AEF change, to design with AEF T-4393 / T-5212.
 - **IW-4: Assignment policy and queue: FIFO plus capability/availability matching; how priority (horizon, BVP) enters; durable and operator-visible; loud refusal when nothing fits?**
-  confidence: 1
-  disposition:
-  rationale:
+  confidence: 2
+  disposition: answered
+  rationale: compose what exists: find-idle for availability, units ordered by horizon then BVP rank, claims for exclusive hand-out, the dispatch record (T-3484) as the one state store, a durable hub topic as the operator-visible queue, and an explicit refusal with the reason when no worker fits (artifact §2c).
 - **IW-5: Who calls it (orchestrator agent, fw task create, Watchtower, 055 cockpit), and what is the smallest real consumer?**
-  confidence: 0
-  disposition:
-  rationale:
+  confidence: 3
+  disposition: answered
+  rationale: the first real caller is the dispatcher that creates worker clones (T-2026 / AEF fw termlink dispatch). None runs today: /var/lib/termlink/work does not exist on .107, T-2026 and T-3477 are at horizon later, T-3484 has not started.
 
 ## Exploration Plan
 
@@ -123,11 +125,12 @@ agent or the framework. Research: docs/reports/T-3476-task-assignment-sidecar.md
 
 ### Agent
 <!-- @auto-tick-on-decide -->
-- [ ] Problem statement validated
+- [x] Problem statement validated
 <!-- @auto-tick-on-decide -->
-- [ ] Assumptions tested
+- [x] Assumptions tested  <!-- 2026-12-26: allocator scope read from lib/idalloc.sh; clone ruling from T-3469; no worker clones on .107 -->
+
 <!-- @auto-tick-on-decide -->
-- [ ] Recommendation written with rationale
+- [x] Recommendation written with rationale
 
 ### Human
 <!-- @auto-tick-on-decide -->
@@ -163,11 +166,11 @@ agent or the framework. Research: docs/reports/T-3476-task-assignment-sidecar.md
 
 ## Recommendation
 
-**Recommendation:** DEFER
+**Recommendation:** DEFER — the design is now answered (IW-1..5), but nothing would call it yet; build it with the first worker-clone dispatcher. Revisit 2027-03-26.
 
-**Rationale:**
+**Rationale (researched 2026-12-26, operator's choice C):** the evidence answers all five questions (research artifact §2c): both jobs belong on the project's home hub, like the main lease; IDs come from AEF's allocator fed with home-hub ranges; assignment composes find-idle, claims, the dispatch record and a durable queue. The one real gap is that AEF's new allocator (T-5217) is unique only across one repository's worktrees, while the operator ruled dispatched workers get their own clones (T-3469). That gap opens only when workers create tasks in clones, and no such worker runs: `/var/lib/termlink/work` does not exist, the launch surface (T-2026) and containers (T-3477) are at horizon later, and the dispatch contract (T-3484) has not started. Building now would build for no caller. Two things can happen now at no cost: the cross-clone gap goes to AEF as input for T-4393 / T-5212, and the revisit is tied to the dispatcher being scheduled.
 
-Shaping in progress. Five external reviewers on T-3469 (2026-10-19) agreed parallel clones re-create the 12-ID task collision (T-2800) unless allocation is central; operator proposes a deterministic sidecar routine that allocates IDs and assigns work by availability with a request queue. Evidence still to gather: existing pieces (claims, find-idle, T-2838 assignment schema, AEF T-3310 election, filed-upstream allocation fix) and where the routine should live.
+**Original filing (2026-10-19), kept for history:** Shaping in progress. Five external reviewers on T-3469 (2026-10-19) agreed parallel clones re-create the 12-ID task collision (T-2800) unless allocation is central; operator proposes a deterministic sidecar routine that allocates IDs and assigns work by availability with a request queue. Evidence still to gather: existing pieces (claims, find-idle, T-2838 assignment schema, AEF T-3310 election, filed-upstream allocation fix) and where the routine should live.
 
 **Evidence:**
 
