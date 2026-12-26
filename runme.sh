@@ -508,7 +508,10 @@ close_task() {
 # partial-complete. Removed.
 # T-1633: operator "do as suggested" = A, 2026-12-25 (T-4074 decision 24) ran in runme-20261225T212600Z:
 # work-completed, partial-complete. Removed.
-APPROVED_CLOSES=()
+# T-2567: operator "A" 2026-12-25 (T-4074 decision 25): force -1 when truncated; built by T-4095.
+APPROVED_CLOSES=(
+    "T-2567|operator A 2026-12-25 (T-4074 decision 25): force exit_code -1 whenever truncated; caller audit, code change and test carried by T-4095|--skip-sovereignty"
+)
 if [ -n "${RUNME_TEST_CLOSES+x}" ]; then
     APPROVED_CLOSES=()
     [ -n "$RUNME_TEST_CLOSES" ] && mapfile -t APPROVED_CLOSES <<< "$RUNME_TEST_CLOSES"

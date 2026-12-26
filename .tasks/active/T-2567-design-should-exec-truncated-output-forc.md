@@ -115,7 +115,8 @@ task is the WIRE-BEHAVIOUR question the prover work deferred.
 ## Acceptance Criteria
 
 ### Agent
-- [ ] [REVIEWER] If "force -1" is chosen, file a build task with the code change + a regression
+- [x] [REVIEWER] If "force -1" is chosen, file a build task with the code change + a regression  <!-- 2026-12-25: "force -1" chosen by the operator; build task T-4095 filed (code change, regression test, caller audit) -->
+
       test; if "keep + document", ensure the truncated-field contract is documented
       at every consumer surface.
 
@@ -125,6 +126,7 @@ task is the WIRE-BEHAVIOUR question the prover work deferred.
       whenever `truncated == true`, so exit-code-only consumers cannot mistake a
       truncated capture for success? Trade-off: it changes wire behaviour for any
       caller that currently reads the real code alongside `truncated`.
+  **Reviewer escalation (V-20261225-3774fc74, reviewer-judge-t-2567-r3-b877d9cf321d:reviewer, rung rung-3-termlink-single-reviewer):** Operator decision needed: force -1, distinct sentinel, or keep and document. It changes the published command.execute wire contract for consumers nobody has enumerated. Technical opinion: force -1; truncated:true with ok:true and exit_code:0 was reproduced. Forcing -1 alone does not fix MCP termlink_batch_exec and termlink_remote_exec, which report ok:true whatever the exit code; include them in the build task. Record the choice under Decisions.
 - [ ] [REVIEW] Consumer-contract audit: enumerate every `exec` / `termlink_run` / `batch_run`
       caller and confirm each checks `truncated` alongside `exit_code` (or would be
       protected by the forced -1). List the unprotected callers.
@@ -192,7 +194,9 @@ task is the WIRE-BEHAVIOUR question the prover work deferred.
 # reports a FAIL ("Enforcement baseline CHANGED") that accumulates silently.
 # Origin: T-1849/T-1730/T-1731 each added a legitimate hook without refreshing
 # the baseline — FAIL sat for multiple sessions until T-1886 cleaned up.
-.agentic-framework/bin/fw reviewer T-2567 > /tmp/.fw-reviewer-T-2567.out 2>&1 && grep -q "Overall:.*PASS" /tmp/.fw-reviewer-T-2567.out
+# 2026-12-25: the static `fw reviewer` scan line was replaced; this task's result is the operator's decision and
+# the build task that carries it, so the check is that the build task exists and names this task.
+grep -q 'T-2567' .tasks/*/T-4095-exec-force-exitcode-1-whenever-output-is.md
 
 ## RCA
 
@@ -291,6 +295,12 @@ regression test asserting `truncated → exit_code == -1`, plus the third AC's
 build task. `scripts/session-selftest.sh` F3 already covers the prover side.
 
 ## Decisions
+
+### 2026-12-25 — Force exit_code -1 whenever output is truncated (operator ruling)
+- **Chose:** option A, the operator's word: "A" (after a full explanation of the race, the fix and the alternatives). `execute_capped` reports `exit_code: -1` whenever `truncated` is true; `truncated` stays on the wire. Not taken: B keep the child's code and document "check truncated" (the race stays); C a distinct sentinel such as -2 (a new value every caller must learn).
+- **Why:** it removes a timing race in which the same event reports -1 or 0; -1 already means "did not finish normally" on this path; callers that check only exit_code become safe, and careful callers keep `truncated`.
+- **Carried by T-4095** (agent, horizon next), which names this task: the caller audit (this task's second Human criterion), the code change, the regression test and the docs. The audit comes first so no caller is surprised.
+- **Close:** through runme action 2 with the sovereignty bypass; the two Human boxes stay the operator's (partial-complete).
 
 <!-- Record decisions ONLY when choosing between alternatives.
      Skip for tasks with no meaningful choices.
