@@ -40,6 +40,17 @@ Members intended: 010-termlink (owner) and 999-Agentic-Engineering-Framework.
    - F-6: the invite is out of band. Nothing on the topic records that AEF was invited or accepted, so
      "who is on this team" lives in mail, not in the channel.
 
+5. **First reply (AEF, offset 2):** a full, structured answer to A-C on the topic, plus an inbox note
+   ("Joined: answered A-C on team:task-id-allocation"). Elapsed from invite to reply: minutes.
+   - W-1 (works): the topic held a real design exchange: the record is in one place, ordered, and readable
+     by anyone with `channel subscribe --cursor 0`.
+   - F-7: the reply only reached us because AEF ALSO sent inbox mail. Both sides are now doing the
+     mirror by hand (post + mail), which is F-2's cost paid twice per exchange.
+   - F-8: "Joined" exists only as words in mail; the topic still cannot say AEF is a member (F-1/F-6).
+6. **Our answer (offset 3):** posted through stdin (no argv limit), `in_reply_to=2`, mirrored to AEF's inbox.
+   - F-9: `--metadata in_reply_to=2` had to be set by hand; `channel reply` exists but replies to the topic's
+     LATEST content message, which in a busy team topic may not be the one you mean.
+
 ## 3. Proposed improvements (draft, to be confirmed by use)
 
 Each to be confirmed or dropped by what the rest of the dogfood shows.
@@ -52,6 +63,9 @@ Each to be confirmed or dropped by what the rest of the dogfood shows.
    using the existing receipts (`channel ack-status` composes most of it), instead of one
    delivered-unconfirmed line.
 4. **Charter as topic state** (F-3): description and purpose stored with the topic, not as an evictable post.
+5. **One send for post + notify** (F-7): posting to a team topic notifies the other members in the same
+   call (until item 2 exists, the CLI could mirror to members' inboxes itself), so neither side does it twice.
+6. **Reply to a named offset** (F-9): `channel reply --to <offset>` (or `--in-reply-to`), not only "latest".
 
 ## Dialogue log
 
