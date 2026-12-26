@@ -137,13 +137,13 @@ questions for ring20-manager and the operator, dialogue log).
 - [x] Problem statement validated  <!-- the operator's OQ-14 ruling (2026-10-10) states the need -->
 
 <!-- @auto-tick-on-decide -->
-- [ ] Assumptions tested
+- [x] Assumptions tested
 <!-- @auto-tick-on-decide -->
 - [x] Recommendation written with rationale
 
 ### Human
 <!-- @auto-tick-on-decide -->
-- [ ] [REVIEW] Review exploration findings and approve go/no-go decision
+- [x] [REVIEW] Review exploration findings and approve go/no-go decision
   **Steps:**
   1. Run: `fw task review T-XXX` (opens Watchtower with recommendation, assumptions, research artifacts)
   2. Review the Agent Recommendation section and go/no-go criteria evaluation
@@ -203,7 +203,11 @@ questions for ring20-manager and the operator, dialogue log).
 
 ## Decision
 
-<!-- Filled at completion via: fw inception decide T-XXX go|no-go --rationale "..." -->
+**Decision**: DEFER
+
+**Rationale**: the arc-011 plan (G-0, 2026-11-12) put the confirmation provider in P-64 Track K, captured at horizon later and waiting on this task. None of IW-1..4 was researched after 2026-10-10, three of them are operator questions, and the interim double approval the operator ruled stays in force meanwhile. Resuming without the plan unit scheduled would produce a design nobody builds yet.
+
+**Date**: 2026-12-26T13:39:30Z
 
 ## Updates
 
@@ -212,3 +216,8 @@ questions for ring20-manager and the operator, dialogue log).
 
 ### 2026-10-10T18:17:33Z — status-update [task-update-agent]
 - **Change:** status: captured → started-work
+
+### 2026-12-26T13:39:30Z — inception-decision [inception-workflow]
+- **Action:** Recorded inception decision
+- **Decision:** DEFER
+- **Rationale:** the arc-011 plan (G-0, 2026-11-12) put the confirmation provider in P-64 Track K, captured at horizon later and waiting on this task. None of IW-1..4 was researched after 2026-10-10, three of them are operator questions, and the interim double approval the operator ruled stays in force meanwhile. Resuming without the plan unit scheduled would produce a design nobody builds yet.
