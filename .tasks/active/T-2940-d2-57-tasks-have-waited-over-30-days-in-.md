@@ -24,7 +24,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-09-09T17:56:23Z
-last_update: '2026-12-13T13:23:17Z'
+last_update: 2026-12-26T15:50:35Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -240,7 +240,8 @@ test -f .context/audits/arc-008-cycle1-census.md
 ### 2026-12-26 — reviewer red; the 2026-12-12 group rulings were never carried out (agent, under T-4074)
 - `fw reviewer judge T-2940` (rung 1): red. `fw audit` 2026-12-26: D2 FAIL, 45 tasks waiting >30d.
 - All 31 tasks the operator ruled "approve" on 2026-12-12 (docs/reports/T-2940-review-queue-groups.md, Rulings table: groups A, B, C, D) are still in active/, work-completed, waiting only on Human ticks; the ruling said "via their Watchtower review pages" and those approvals were not done.
-- Put to the operator: A a runme action that applies the recorded rulings through Watchtower's own tick endpoint as his act, refusing any task not in the table (recommended, next session); B he approves the 31 on Watchtower; C revise rulings first. Answer pending.
+- Put to the operator: A a runme action that applies the recorded rulings through Watchtower's own tick endpoint as his act, refusing any task not in the table (recommended, next session); B he approves the 31 on Watchtower; C revise rulings first.
+- **Operator ruling 2026-12-26: "A".** Build a runme action (next session) that, for each of the 31 tasks the 2026-12-12 Rulings table marks approved, ticks its Human boxes through Watchtower's own tick path (so the provenance is via=watchtower / the operator's act) and lets the task finalize; it refuses any task or criterion not covered by the table, is idempotent, verifies each task landed in completed/, and gets hermetic fixture cases. Then re-run the D2 audit section.
 
 ### 2026-09-09T17:56:23Z — task-created [task-create-agent]
 - **Action:** Created task via task-create agent
