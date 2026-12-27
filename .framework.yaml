@@ -32,3 +32,5 @@ SIDECAR_W1_PROMPT_ORIGIN: 1
 TERMLINK_SIDECAR_SOCKET: /var/lib/termlink/sidecar/claude-termlink.send.sock
 version_tag: v1.8.16-be.123
 ESTATE: ring20
+RAIL_IDENTITY_FILE: /root/.termlink/identities/claude-termlink.key
+SIDECAR_RAIL_IDENTITY: 1

@@ -44,7 +44,7 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-26T14:29:32Z
-last_update: 2026-12-27T16:12:25Z
+last_update: 2026-12-27T16:16:06Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -374,6 +374,12 @@ bvp_scores_proposed:
      - **Why:** [rationale]
      - **Rejected:** [alternatives and why not]
 -->
+
+### 2026-12-27 — ID-1: the main session's own identity (AC5)
+- **Found:** `RAIL_IDENTITY_FILE` unset, so `claude-fw` registers `claude-master-*` with the host key (pid 5187 env: no identity selector); design note §3.
+- **Chose:** A — `RAIL_IDENTITY_FILE=/root/.termlink/identities/claude-termlink.key` (fingerprint 6738c073bbcc587a, the key this session's posts already sign with) and `SIDECAR_RAIL_IDENTITY=1`; host-rail transition stays on (`SIDECAR_HOST_DM_TRANSITION` default 1). Operator's words: "A".
+- **Rejected:** B (a new project-only key: one more fingerprint for peers), C (defer: the caller check would record the host key as the main session).
+- **How:** neither key is operator-reserved in `lib/config.sh`, so the agent set them with `fw config set` and committed; effective at the next `claude-fw --termlink` start and sidecar start. Peers told the new fingerprint.
 
 ## Decision
 
