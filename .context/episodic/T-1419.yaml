@@ -1,0 +1,86 @@
+# ============================================================================
+# EPISODIC MEMORY - T-1419: api-usage --json: add last_seen_iso per legacy caller (post-deploy freshness)
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-27T08:41:30Z
+# ============================================================================
+
+task_id: T-1419
+task_name: "api-usage --json: add last_seen_iso per legacy caller (post-deploy freshness)"
+workflow_type: build
+enrichment_status: complete  # AC checked + decisions recorded
+
+# Timeline
+created: 2026-04-30T08:32:26Z
+completed: 2026-12-12T18:52:43Z
+duration_days: 226
+updates_count: 4
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  Extend fw metrics api-usage --json to surface last_seen_iso (and last_seen_ts_ms) per row in the three legacy_callers* arrays. Today the output gives counts but no freshness signal — operators verifying a post-deploy migration (T-1418, future hub rebuilds) can't distinguish "still calling" from "stale rolling-window residue." Tracking max(ts) per attribution key adds the missing signal in two additive JSON fields.
+
+# Key outcomes
+outcomes:
+  - '`stats_for_window` now tracks `max(ts)` per (method, from), (method, peer_pid), (method, peer_ip) — three new dicts populated in the same pass that updates the existing Counters.'
+  - 'Return tuple grows from 7 to 10 elements; both call sites (`--cut-ready` short-circuit and `--json` paths) updated to either ignore the new fields or pass them to the builders.'
+  - '`build_legacy_callers`, `build_legacy_callers_by_pid`, `build_legacy_callers_by_ip` accept the matching last_seen dict and emit two new fields per row: `last_seen_ts_ms` (int) and `last_seen_iso` (UTC string with "Z" suffix).'
+  - 'No fields removed/renamed in JSON output (additive only); cut-ready gate output shape unchanged.'
+  - 'Smoke test: `bash -c ''.agentic-framework/bin/fw metrics api-usage --last-Nd 7 --json || true''` parses and contains `last_seen_iso` for every row that has a count.'
+  - '`last_seen_iso` for the .143 inbox.status entry is within last 24h (current observed last_seen verifies live polling) — confirmed end-to-end against live audit log.'
+  - 'Mirrored to upstream `/opt/999-Agentic-Engineering-Framework/agents/metrics/api-usage.sh` per channel-1 protocol.'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  # No challenges detected in commit messages
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  - decision: '2026-04-30 — Why both ts_ms and ISO'
+    chose: 'Emit both `last_seen_ts_ms` (int) and `last_seen_iso` (string)'
+    rationale: 'ISO is human-readable and UI-friendly; raw ms is sort-friendly and arithmetic-safe (no parsing needed for "calls since X" comparisons). Cost is two fields instead of one — trivial.'
+    alternatives_rejected: ['ISO-only — forces consumers to re-parse a string for math. Rejected ts_ms-only — humans can''t read it.']
+  - decision: '2026-04-30 — Why not breaking change to default human output'
+    chose: 'Add freshness only to `--json` path; human output unchanged'
+    rationale: 'Human output is multi-line, formatting is fragile, and the primary consumers of freshness are operator scripts and the watchtower page (both already use `--json`). Touching human output risks breaking unrelated agent-readable scrapes.'
+    alternatives_rejected: ['Add a "Last seen" column to human output — out of scope; small follow-up if anyone actually wants it.']
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  # No artifacts found in git
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  # No git timeline available
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 1 commit(s), 326060 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: [T-1166, observability, metrics, post-deploy-verification]
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 326060
+  commits: 2
+  files_changed: 5
+  lines_added: 125
+  lines_removed: 3
+  footprint_refreshed_at: '2026-12-27T08:42:36Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-1419-api-usage---json-add-lastseeniso-per-leg.md
+generated_by: context-agent-hybrid
