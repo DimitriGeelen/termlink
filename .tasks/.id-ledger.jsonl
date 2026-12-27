@@ -547,3 +547,7 @@
 {"event":"created","id":4098,"ts":"2026-12-26T16:11:41Z"}
 {"event":"reserve","first":4099,"last":4099,"n":1,"purpose":"create-task","ts":"2026-12-27T09:15:00Z","pid":403832,"view":"/opt/termlink/.tasks"}
 {"event":"created","id":4099,"ts":"2026-12-27T09:15:00Z"}
+{"event":"reserve","first":4100,"last":4100,"n":1,"purpose":"create-task","ts":"2026-12-27T15:02:56Z","pid":2772606,"view":"/opt/termlink/.tasks"}
+{"event":"created","id":4100,"ts":"2026-12-27T15:02:56Z"}
+{"event":"reserve","first":4101,"last":4101,"n":1,"purpose":"create-task","ts":"2026-12-27T15:47:58Z","pid":845877,"view":"/opt/termlink/.tasks"}
+{"event":"created","id":4101,"ts":"2026-12-27T15:47:58Z"}

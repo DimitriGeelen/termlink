@@ -2798,3 +2798,115 @@ concerns:
   exists_anyway: false
   mitigation_task: T-3938
   created: 2026-12-12
+- id: R-006
+  type: risk
+  title: "Caller check switched to enforce too early refuses a legitimate caller (T-4097 risk 1)"
+  description: "Enforce before the log-mode soak report covers every real caller stops claims, posts or registrations."
+  status: watching
+  likelihood: 2
+  impact: 4
+  score: 8
+  ranking: medium
+  actors:
+  - actor: own-agent-unintentional
+    how: an agent sets caller-check enforce before the soak report
+    likelihood: 2
+    impact: 4
+    mitigated_likelihood: 1
+    mitigated_impact: 4
+  - actor: human-unintentional
+    how: enforce approved on a report that missed a rarely-run caller
+    likelihood: 2
+    impact: 3
+    mitigated_likelihood: 1
+    mitigated_impact: 3
+  introduced_by: T-4097
+  exists_anyway: false
+  mitigation_task: T-4101
+  created: 2026-12-27
+- id: R-007
+  type: risk
+  title: "A per-agent private key is copied and used to sign as that agent (T-4097 risk 2)"
+  description: "The hub starts to trust agent keys for every write; a key read by the wrong process signs as that agent."
+  status: watching
+  likelihood: 2
+  impact: 4
+  score: 8
+  ranking: medium
+  actors:
+  - actor: own-agent-unintentional
+    how: a script picks another agent's identity file and signs with it
+    likelihood: 2
+    impact: 3
+    mitigated_likelihood: 1
+    mitigated_impact: 3
+  - actor: intruder
+    how: root on the host reads every key (exists anyway, root also reads hub.secret)
+    likelihood: 2
+    impact: 4
+    mitigated_likelihood: 2
+    mitigated_impact: 3
+  introduced_by: T-4097
+  exists_anyway: true
+  mitigation_task: T-4101
+  created: 2026-12-27
+- id: R-008
+  type: risk
+  title: "A worker certificate keeps working after the worker's claim ends (T-4097 risk 3)"
+  description: "A dispatcher-certified ephemeral worker key verifies after its claim is released or expired."
+  status: watching
+  likelihood: 2
+  impact: 3
+  score: 6
+  ranking: medium
+  actors:
+  - actor: own-agent-unintentional
+    how: a long expiry lets a crashed worker's process keep calling
+    likelihood: 2
+    impact: 3
+    mitigated_likelihood: 1
+    mitigated_impact: 3
+  introduced_by: T-4097
+  exists_anyway: false
+  mitigation_task: T-4101
+  created: 2026-12-27
+- id: R-009
+  type: risk
+  title: "A captured signed hub call is replayed (T-4097 risk 4)"
+  description: "The new signed call envelope is resent on the same hub or another hub."
+  status: watching
+  likelihood: 2
+  impact: 3
+  score: 6
+  ranking: medium
+  actors:
+  - actor: intruder
+    how: replays a captured call against another hub
+    likelihood: 2
+    impact: 3
+    mitigated_likelihood: 1
+    mitigated_impact: 3
+  introduced_by: T-4097
+  exists_anyway: false
+  mitigation_task: T-4101
+  created: 2026-12-27
+- id: R-010
+  type: risk
+  title: "Moving the main session off the host key misses dm mail on the old rails (T-4097 risk 5)"
+  description: "The registration fingerprint changes, so peers' mail on rails keyed by the host fingerprint is not read."
+  status: watching
+  likelihood: 3
+  impact: 3
+  score: 9
+  ranking: medium
+  actors:
+  - actor: own-agent-unintentional
+    how: the switch lands without reading the legacy host rail
+    likelihood: 3
+    impact: 3
+    mitigated_likelihood: 1
+    mitigated_impact: 3
+  introduced_by: T-4097
+  exists_anyway: false
+  mitigation_task: T-4101
+  created: 2026-12-27

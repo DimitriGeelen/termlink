@@ -44,7 +44,7 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-26T14:29:32Z
-last_update: 2026-12-27T12:38:13Z
+last_update: 2026-12-27T15:49:48Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -86,7 +86,7 @@ bvp_scores_proposed:
 ### Agent
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
 - [ ] Design note `docs/reports/T-4097-circuit-identity-design.md`: which hub methods are state-changing; how a call carries the caller's level-4/5 signature; how the hub resolves the key card for a caller from another host (no federation, G-060); the V9 address mapping for today's fingerprints, `dm:` topics and project names (project id `pid-<16 hex>` in slot 3)
-- [ ] Risk matrix `docs/reports/T-4097-risk-matrix.md` (template `.agentic-framework/.tasks/templates/risk-matrix.md`), any actor at 6+ entered in `concerns.yaml`
+- [x] Risk matrix `docs/reports/T-4097-risk-matrix.md` (template `.agentic-framework/.tasks/templates/risk-matrix.md`), any actor at 6+ entered in `concerns.yaml`
 - [ ] Log mode: every state-changing hub method checks the caller's signature against its key card and records pass/fail per caller, refusing nothing; a measured report shows which real callers would fail
 - [ ] Dispatched-worker identity: an ephemeral level-5 key certified by the dispatcher for the claim's lease, verified by the hub as a chain (worker key, dispatcher card, live claim); test with a fixture worker
 - [ ] This project's main session signs with its own identity, not the host-shared key (the `fw sidecar alerts` WARN clears)
