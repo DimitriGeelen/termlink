@@ -38,7 +38,7 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-27T09:15:00Z
-last_update: 2026-12-27T13:43:35Z
+last_update: 2026-12-27T13:45:02Z
 date_finished: null
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -75,7 +75,7 @@ T-4097 needs AEF T-5951 (per-worker keys) and T-5952 (pid tag); our reports T-59
 - [x] runme 11a retargeted: AEFU_TAG v1.8.16-be.122, a marker absent at be.101 and present at be.122, AEFU_TASK T-4099, AEFU_MERGES T-4099; fixtures pass
 - [ ] After the operator's run: vendored VERSION names 8ca6dbf37, runme log rc=0, `fw doctor` no new FAIL
 - [ ] Field report sent to AEF (T-5951 worker whoami differs from project key; T-5952 pid tag + `fw project id --json`; T-5908; T-5910) and AEF-ontology-agent told the re-vendor landed
-- [ ] The four subscription review seats the re-vendor dropped (codex, antigravity, opencode, mistral-vibe) are declared again in `.context/estate/review-backends.yaml` under estate `ring20` (operator RS-1 A), committed; `fw review estate-status` passes with 4 entries and `kind-vendors` lists openai, google, zai, mistral
+- [x] The four subscription review seats the re-vendor dropped (codex, antigravity, opencode, mistral-vibe) are declared again in `.context/estate/review-backends.yaml` under estate `ring20` (operator RS-1 A), committed; `fw review estate-status` passes with 4 entries and `kind-vendors` lists openai, google, zai, mistral
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -131,6 +131,8 @@ grep -q '8ca6dbf37' .agentic-framework/VERSION
 test -s .context/vendor-merges/T-4099/MANIFEST.tsv
 test -s docs/reports/T-4099-revendor-be122.md
 grep -q 'RUNME_AEFU_TAG "v1.8.16-be.122"' runme.sh
+.agentic-framework/bin/fw review estate-status > .context/working/.t4099-estate.out 2>&1 && grep -q '^PASS.*4 entries' .context/working/.t4099-estate.out
+python3 .agentic-framework/lib/verdict_ledger.py kind-vendors > .context/working/.t4099-kv.out 2>&1 && grep -qx 'codex openai' .context/working/.t4099-kv.out && grep -qx 'vibe mistral' .context/working/.t4099-kv.out
 
 # Shell commands that MUST pass before work-completed. One per line.
 # Lines starting with # are comments (skipped). Empty lines ignored.
