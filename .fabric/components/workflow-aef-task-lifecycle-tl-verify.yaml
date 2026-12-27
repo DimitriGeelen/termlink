@@ -13,12 +13,12 @@ workflow: aef-task-lifecycle
 aef_uid: tl_verify
 bpmn_node_id: agt_10_completion
 depends_on:
-- target: scripts/check-verification-pipefail.sh
-  type: tested_by
 - target: scripts/check-unpaired-capture.sh
-  type: tested_by
+  type: tests
 - target: scripts/check-vacuous-verification.sh
-  type: tested_by
+  type: tests
+- target: scripts/check-verification-pipefail.sh
+  type: tests
 created_by: T-2839
 last_verified: '2026-08-27'
 pseudocode: 'The gate runs each ## Verification line under `set -eo pipefail` as
@@ -30,3 +30,10 @@ pseudocode: 'The gate runs each ## Verification line under `set -eo pipefail` as
   assertion, and patterns that cannot go red. A green gate over a vacuous line
 
   is indistinguishable from a green gate over a real one.'
+depended_by:
+- target: scripts/check-unpaired-capture.sh
+  type: tested_by
+- target: scripts/check-vacuous-verification.sh
+  type: tested_by
+- target: scripts/check-verification-pipefail.sh
+  type: tested_by

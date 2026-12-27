@@ -1,6 +1,6 @@
 id: crates/termlink-protocol/src/jsonrpc.rs
 name: jsonrpc
-type: module
+type: source
 subsystem: protocol
 location: crates/termlink-protocol/src/jsonrpc.rs
 tags:
@@ -16,6 +16,8 @@ depended_by:
   type: called_by
 - target: crates/termlink-hub/src/server.rs
   type: called_by
+- target: crates/termlink-protocol/src/lib.rs
+  type: called_by
 - target: crates/termlink-session/src/client.rs
   type: called_by
 - target: crates/termlink-session/src/handler.rs
@@ -24,6 +26,4 @@ depended_by:
   type: called_by
 - target: crates/termlink-cli/src/commands/push.rs
   type: _by
-- target: crates/termlink-protocol/src/lib.rs
-  type: called_by
 last_enriched: '2026-04-21'

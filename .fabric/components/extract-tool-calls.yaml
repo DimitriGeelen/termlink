@@ -19,6 +19,8 @@ interfaces:
   format: JSONL to stdout (one record per tool call)
 depends_on: []
 depended_by:
+- target: capture-on-compact
+  type: called_by
 - target: .context/telemetry/tool-calls.jsonl
   type: produces
 - target: analyze-errors

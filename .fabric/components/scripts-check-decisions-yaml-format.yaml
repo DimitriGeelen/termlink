@@ -9,8 +9,6 @@ purpose_source: header-comment
 depends_on: []
 depended_by:
 - target: tests/decisions-yaml-format-fixtures.sh
-  type: calls
-- target: tests/decisions-yaml-format-fixtures.sh
   type: called_by
 last_verified: 2026-10-17
 created_by: unknown

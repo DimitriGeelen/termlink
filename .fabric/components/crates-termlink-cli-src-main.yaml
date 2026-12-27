@@ -11,11 +11,11 @@ purpose: CLI entry point — tracing init, clap parsing, match dispatch to 10 co
   execution, infrastructure, token, remote, agent, file)
 depends_on:
 - target: crates/termlink-cli/src/cli.rs
-  type: uses
+  type: imports
 - target: crates/termlink-cli/src/config.rs
-  type: uses
+  type: imports
 - target: crates/termlink-cli/src/commands/mod.rs
-  type: uses
+  type: imports
 - target: crates/termlink-cli/src/cli.rs
   type: calls
 - target: crates/termlink-cli/src/commands/mod.rs
@@ -30,23 +30,19 @@ depends_on:
   type: calls
 - target: crates/termlink-cli/src/test_env_lock.rs
   type: calls
+- target: agents/mesh/agent-wrapper.sh
+  type: calls
+- target: crates/termlink-cli/src/commands/dispatch.rs
+  type: calls
+- target: crates/termlink-cli/src/commands/push.rs
+  type: calls
+- target: crates/termlink-cli/src/commands/vendor.rs
+  type: calls
+- target: crates/termlink-hub/src/pidfile.rs
+  type: calls
 last_verified: 2026-03-21
 created_by: T-043
 depended_by:
-- target: agents/mesh/agent-wrapper.sh
-  type: called-by_by
-- target: agents/mesh/dispatch.sh
-  type: called_by
-- target: agents/mesh/orchestrate.sh
-  type: called_by
-- target: crates/termlink-cli/tests/cli_integration.rs
-  type: tests_by
-- target: crates/termlink-cli/tests/interactive_integration.rs
-  type: tests_by
-- target: docs/guides/upstream-reporting.md
-  type: documents_by
-- target: scripts/fabric-command-cards.py
-  type: read_by
 - target: .claude/commands/agent-handoff.md
   type: called_by
 - target: .claude/commands/be-reachable.md
@@ -99,8 +95,10 @@ depended_by:
   type: called_by
 - target: .claude/commands/substrate.md
   type: called_by
-- target: tests/fabric-command-cards-fixtures.sh
-  type: read_by
+- target: agents/mesh/dispatch.sh
+  type: called_by
+- target: agents/mesh/orchestrate.sh
+  type: called_by
 - target: crates/termlink-cli/tests/t3803_broadcast_hint.rs
   type: called_by
 - target: crates/termlink-cli/tests/t3805_inbox_untracked.rs
@@ -113,4 +111,14 @@ depended_by:
   type: called_by
 - target: tests/hub-token-e2e.sh
   type: called_by
+- target: scripts/fabric-command-cards.py
+  type: read_by
+- target: tests/fabric-command-cards-fixtures.sh
+  type: read_by
+- target: crates/termlink-cli/tests/cli_integration.rs
+  type: tested_by
+- target: crates/termlink-cli/tests/interactive_integration.rs
+  type: tested_by
+- target: docs/guides/upstream-reporting.md
+  type: documents_by
 last_enriched: '2026-12-13'

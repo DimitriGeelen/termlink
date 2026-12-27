@@ -7,19 +7,15 @@ tags: []
 purpose: T-2561 (T-2468 shipped≠live / G-069) — cron-install-drift check.
 depends_on: []
 depended_by:
-- target: runme.sh
-  type: called_by
-- target: tests/cron-drift-firing-fixtures.sh
-  type: calls
-- target: tests/cron-install-drift-fixtures.sh
-  type: calls
-- target: tests/cron-drift-firing-fixtures.sh
-  type: called_by
-- target: tests/cron-install-drift-fixtures.sh
-  type: called_by
 - target: .claude/commands/canaries.md
   type: called_by
 - target: .claude/commands/preflight.md
+  type: called_by
+- target: runme.sh
+  type: called_by
+- target: tests/cron-drift-firing-fixtures.sh
+  type: called_by
+- target: tests/cron-install-drift-fixtures.sh
   type: called_by
 last_verified: 2026-08-14
 created_by: unknown

@@ -10,10 +10,6 @@ depends_on:
 - target: scripts/lib/arc011-acceptance-report.py
   type: calls
 depended_by:
-- target: scripts/lib/arc011-acceptance-report.py
-  type: reads
-- target: crates/termlink-sidecar/tests/acceptance.rs
-  type: reads
 - target: crates/termlink-sidecar/tests/acceptance.rs
   type: read_by
 - target: scripts/lib/arc011-acceptance-report.py

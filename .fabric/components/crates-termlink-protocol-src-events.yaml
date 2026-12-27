@@ -1,6 +1,6 @@
 id: crates/termlink-protocol/src/events.rs
 name: events
-type: module
+type: source
 subsystem: protocol
 location: crates/termlink-protocol/src/events.rs
 tags:

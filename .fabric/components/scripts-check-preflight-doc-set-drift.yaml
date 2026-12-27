@@ -12,9 +12,7 @@ depended_by:
 - target: tests/preflight-doc-set-drift-fixtures.sh
   type: called_by
 - target: .context/cron/preflight-doc-set-drift-canary.crontab
-  type: triggers
-- target: .context/cron/preflight-doc-set-drift-canary.crontab
-  type: triggers_by
+  type: triggered_by
 last_verified: 2026-08-14
 created_by: unknown
 last_enriched: '2026-10-18'

@@ -8,9 +8,7 @@ purpose: T-2290 — Finalization-bypass canary (G-066 prevention).
 depends_on: []
 depended_by:
 - target: .context/cron/task-finalization-canary.crontab
-  type: triggers
-- target: .context/cron/task-finalization-canary.crontab
-  type: triggers_by
+  type: triggered_by
 last_verified: 2026-08-14
 created_by: unknown
 purpose_source: header-comment

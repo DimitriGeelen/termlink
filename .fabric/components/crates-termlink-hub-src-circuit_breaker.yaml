@@ -1,6 +1,6 @@
 id: crates/termlink-hub/src/circuit_breaker.rs
 name: circuit_breaker
-type: module
+type: source
 subsystem: hub
 location: crates/termlink-hub/src/circuit_breaker.rs
 tags:
@@ -12,13 +12,11 @@ purpose: Per-session circuit breaker — opens after 3 consecutive transport fai
 depends_on: []
 depended_by:
 - target: crates/termlink-hub/src/lib.rs
-  type: declared_by
-- target: crates/termlink-hub/src/router.rs
   type: called_by
 - target: crates/termlink-hub/src/router.rs
   type: called_by
 - target: crates/termlink-hub/src/lib.rs
-  type: called_by
+  type: declared_by
 last_verified: 2026-03-26
 created_by: unknown
 last_enriched: '2026-04-21'

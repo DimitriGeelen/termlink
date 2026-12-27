@@ -8,9 +8,7 @@ purpose: T-2252 — Topic-growth canary (arc-002 R2 sweep-cron guard; PL-168 / G
 depends_on: []
 depended_by:
 - target: .context/cron/topic-growth-canary.crontab
-  type: triggers
-- target: .context/cron/topic-growth-canary.crontab
-  type: triggers_by
+  type: triggered_by
 last_verified: 2026-08-14
 created_by: unknown
 purpose_source: header-comment

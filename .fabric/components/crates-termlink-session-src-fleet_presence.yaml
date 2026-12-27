@@ -1,6 +1,6 @@
 id: crates/termlink-session/src/fleet_presence.rs
 name: fleet_presence
-type: module
+type: source
 subsystem: session
 location: crates/termlink-session/src/fleet_presence.rs
 tags:
@@ -9,10 +9,10 @@ tags:
 - resolver
 - pure
 - T-2275
-purpose: 'Shared PURE resolver for agent-presence heartbeats (T-2275): maps an agent_id to its identity_fingerprint
-  / pty_session / status from a slice of heartbeat envelopes. The semantic core of cross-hub ''contact
-  a peer by name'', consumed by BOTH the CLI (cmd_agent_contact) and the MCP handler (termlink_agent_contact)
-  - transport stays per-crate, only this parse+classify logic is shared.'
+purpose: 'Shared PURE resolver for agent-presence heartbeats (T-2275): maps an agent_id to its identity_fingerprint / pty_session
+  / status from a slice of heartbeat envelopes. The semantic core of cross-hub ''contact a peer by name'', consumed by BOTH
+  the CLI (cmd_agent_contact) and the MCP handler (termlink_agent_contact) - transport stays per-crate, only this parse+classify
+  logic is shared.'
 depends_on: []
 depended_by:
 - target: crates/termlink-session/src/lib.rs

@@ -8,8 +8,6 @@ purpose: check-alloc-sink-clamps.sh (T-2527, G-019 prevention for the T-2523/T-2
 depends_on: []
 depended_by:
 - target: tests/alloc-sink-check-fixtures.sh
-  type: calls
-- target: tests/alloc-sink-check-fixtures.sh
   type: called_by
 last_verified: 2026-08-14
 created_by: unknown

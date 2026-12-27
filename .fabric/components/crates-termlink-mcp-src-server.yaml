@@ -1,6 +1,6 @@
 id: crates/termlink-mcp/src/server.rs
 name: mcp-server
-type: module
+type: source
 subsystem: mcp
 location: crates/termlink-mcp/src/server.rs
 tags:
@@ -12,21 +12,21 @@ tags:
 purpose: MCP ServerHandler implementation — exposes sessions as resources, provides debug/overview/orchestrate prompts, runs
   on stdio transport
 depends_on:
+- target: crates/termlink-session/src/lib.rs
+  type: calls
 - target: crates/termlink-mcp/src/tools.rs
   relationship: imports
 - target: crates/termlink-session/src/client.rs
   relationship: uses
 - target: crates/termlink-session/src/manager.rs
   relationship: uses
-- target: crates/termlink-session/src/lib.rs
-  type: calls
 depended_by:
+- target: crates/termlink-mcp/src/lib.rs
+  type: called_by
 - target: crates/termlink-mcp/src/lib.rs
   type: declared_by
 - target: crates/termlink-mcp/src/lib.rs
   type: _by
-- target: crates/termlink-mcp/src/lib.rs
-  type: called_by
 last_verified: 2026-03-26
 created_by: unknown
 last_enriched: '2026-04-21'

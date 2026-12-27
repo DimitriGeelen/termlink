@@ -7,10 +7,6 @@ tags: []
 purpose: check-framework-tracking-drift.sh — T-2814.
 depends_on: []
 depended_by:
-- target: tests/framework-tracking-drift-fixtures.sh
-  type: calls
-- target: tests/framework-dangling-ref-fixtures.sh
-  type: calls
 - target: tests/framework-dangling-ref-fixtures.sh
   type: called_by
 - target: tests/framework-tracking-drift-fixtures.sh

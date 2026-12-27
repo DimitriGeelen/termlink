@@ -7,6 +7,8 @@ tags: []
 purpose: T-1841 — be-reachable wrapper for ephemeral claude-code sessions.
 depends_on: []
 depended_by:
+- target: .claude/commands/be-reachable.md
+  type: called_by
 - target: scripts/bench-pushwake-latency.sh
   type: called_by
 - target: scripts/demo-dm-rail-pushwake.sh
@@ -16,8 +18,6 @@ depended_by:
 - target: scripts/test-pushwaker-reap.sh
   type: called_by
 - target: scripts/tl-claude.sh
-  type: called_by
-- target: .claude/commands/be-reachable.md
   type: called_by
 last_verified: 2026-05-28
 created_by: unknown

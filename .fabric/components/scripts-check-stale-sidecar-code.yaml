@@ -12,9 +12,7 @@ depended_by:
 - target: tests/stale-sidecar-code-fixtures.sh
   type: called_by
 - target: .context/cron/stale-sidecar-code-canary.crontab
-  type: triggers
-- target: .context/cron/stale-sidecar-code-canary.crontab
-  type: triggers_by
+  type: triggered_by
 last_verified: 2026-09-29
 created_by: unknown
 purpose_source: header-comment

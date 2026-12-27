@@ -13,14 +13,14 @@ purpose: 'Builds the environment of every process TermLink starts for another se
 purpose_source: header
 depends_on: []
 depended_by:
-- target: crates/termlink-cli/src/commands/tmux_spawn.rs
-  type: calls
 - target: crates/termlink-cli/src/commands/execution.rs
-  type: calls
+  type: called_by
 - target: crates/termlink-cli/src/commands/infrastructure.rs
-  type: calls
+  type: called_by
+- target: crates/termlink-cli/src/commands/tmux_spawn.rs
+  type: called_by
 - target: crates/termlink-mcp/src/tools.rs
-  type: calls
+  type: called_by
 - target: crates/termlink-session/src/lib.rs
   type: called_by
 last_verified: 2026-10-22

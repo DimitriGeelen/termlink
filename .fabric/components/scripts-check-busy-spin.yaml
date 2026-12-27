@@ -8,8 +8,6 @@ purpose: check-busy-spin.sh (T-2672, G-019 prevention for the T-2658/T-2636/T-26
 depends_on: []
 depended_by:
 - target: tests/busy-spin-check-fixtures.sh
-  type: calls
-- target: tests/busy-spin-check-fixtures.sh
   type: called_by
 last_verified: 2026-08-14
 created_by: unknown

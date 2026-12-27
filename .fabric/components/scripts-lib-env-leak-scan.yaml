@@ -8,7 +8,7 @@ purpose: 'T-3551 (SEV-1 T-3549): find processes that carry another project''s va
 purpose_source: docstring
 depends_on:
 - target: scripts/lib/tmux_servers.py
-  type: uses
+  type: imports
 depended_by:
 - target: scripts/check-env-leak-freshness.sh
   type: called_by

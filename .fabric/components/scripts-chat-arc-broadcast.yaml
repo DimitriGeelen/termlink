@@ -9,11 +9,11 @@ depends_on:
 - target: scripts/lib/hubs-toml-walk.sh
   type: calls
 depended_by:
+- target: .claude/commands/broadcast-chat.md
+  type: called_by
 - target: scripts/check-fleet-recipient-agreement.sh
   type: called_by
 - target: scripts/count-hub-plaintext-fields.sh
-  type: called_by
-- target: .claude/commands/broadcast-chat.md
   type: called_by
 last_verified: 2026-08-14
 created_by: unknown

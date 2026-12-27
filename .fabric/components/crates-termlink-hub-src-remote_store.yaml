@@ -1,6 +1,6 @@
 id: crates/termlink-hub/src/remote_store.rs
 name: remote_store
-type: module
+type: source
 subsystem: hub
 location: crates/termlink-hub/src/remote_store.rs
 tags:
@@ -16,17 +16,17 @@ depends_on:
   type: calls
 depended_by:
 - target: crates/termlink-hub/src/lib.rs
+  type: called_by
+- target: crates/termlink-hub/src/router.rs
+  type: imported_by
+- target: crates/termlink-hub/src/server.rs
+  type: imported_by
+- target: crates/termlink-hub/src/lib.rs
   type: declared_by
 - target: crates/termlink-hub/src/router.rs
   type: used_by
 - target: crates/termlink-hub/src/server.rs
   type: used_by
-- target: crates/termlink-hub/src/router.rs
-  type: uses_by
-- target: crates/termlink-hub/src/server.rs
-  type: uses_by
-- target: crates/termlink-hub/src/lib.rs
-  type: called_by
 last_verified: 2026-03-26
 created_by: unknown
 last_enriched: '2026-11-27'

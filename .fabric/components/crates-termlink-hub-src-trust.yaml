@@ -1,6 +1,6 @@
 id: crates/termlink-hub/src/trust.rs
 name: trust
-type: module
+type: source
 subsystem: hub
 location: crates/termlink-hub/src/trust.rs
 tags:
@@ -11,12 +11,14 @@ purpose: '3-axis qualitative trust assessment (D-008). Computes supervision leve
   and blast radius. Antifragility: failed-and-recovered scripts score higher than never-failed.'
 depends_on:
 - target: crates/termlink-hub/src/bypass.rs
+  type: calls
+- target: crates/termlink-hub/src/bypass.rs
   relationship: calls
 depended_by:
 - target: crates/termlink-hub/src/lib.rs
-  type: declared_by
-- target: crates/termlink-hub/src/lib.rs
   type: called_by
+- target: crates/termlink-hub/src/lib.rs
+  type: declared_by
 last_verified: 2026-03-24
 created_by: T-242
 last_enriched: '2026-04-21'

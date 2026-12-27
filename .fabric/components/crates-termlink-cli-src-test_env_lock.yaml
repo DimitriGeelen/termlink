@@ -1,6 +1,6 @@
 id: crates/termlink-cli/src/test_env_lock.rs
 name: test_env_lock
-type: module
+type: source
 subsystem: cli
 location: crates/termlink-cli/src/test_env_lock.rs
 tags:

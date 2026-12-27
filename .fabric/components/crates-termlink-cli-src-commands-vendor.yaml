@@ -1,6 +1,6 @@
 id: crates/termlink-cli/src/commands/vendor.rs
 name: vendor
-type: module
+type: source
 subsystem: cli
 location: crates/termlink-cli/src/commands/vendor.rs
 tags:
@@ -12,13 +12,13 @@ purpose: Vendor the TermLink binary into a project directory for path isolation 
 depends_on: []
 depended_by:
 - target: crates/termlink-cli/src/commands/mod.rs
-  type: declared_by
+  type: called_by
 - target: crates/termlink-cli/src/main.rs
   type: called_by
 - target: crates/termlink-cli/src/commands/mod.rs
-  type: declares_by
+  type: declared_by
 - target: crates/termlink-cli/src/commands/mod.rs
-  type: called_by
+  type: declares_by
 last_verified: 2026-03-26
 created_by: unknown
 last_enriched: '2026-04-21'

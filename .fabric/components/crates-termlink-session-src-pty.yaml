@@ -1,6 +1,6 @@
 id: crates/termlink-session/src/pty.rs
 name: pty
-type: module
+type: source
 subsystem: session
 location: crates/termlink-session/src/pty.rs
 tags:

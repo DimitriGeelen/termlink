@@ -16,38 +16,38 @@ depends_on:
 - target: crates/termlink-session/src/lib.rs
   type: calls
 depended_by:
-- target: crates/termlink-cli/src/commands/session.rs
-  type: uses
-- target: crates/termlink-cli/src/commands/pty.rs
-  type: uses
-- target: crates/termlink-cli/src/commands/metadata.rs
-  type: uses
-- target: crates/termlink-cli/src/commands/execution.rs
-  type: uses
-- target: crates/termlink-cli/src/commands/remote.rs
-  type: uses
-- target: crates/termlink-cli/src/commands/agent.rs
-  type: uses
-- target: crates/termlink-cli/src/commands/file.rs
-  type: uses
-- target: crates/termlink-cli/src/commands/agent.rs
-  type: uses_by
-- target: crates/termlink-cli/src/commands/execution.rs
-  type: uses_by
-- target: crates/termlink-cli/src/commands/file.rs
-  type: uses_by
-- target: crates/termlink-cli/src/commands/metadata.rs
-  type: uses_by
-- target: crates/termlink-cli/src/commands/pty.rs
-  type: uses_by
-- target: crates/termlink-cli/src/commands/remote.rs
-  type: uses_by
-- target: crates/termlink-cli/src/commands/session.rs
-  type: uses_by
-- target: crates/termlink-cli/src/commands/dispatch.rs
-  type: _by
 - target: crates/termlink-cli/src/main.rs
   type: called_by
+- target: crates/termlink-cli/src/commands/agent.rs
+  type: imported_by
+- target: crates/termlink-cli/src/commands/execution.rs
+  type: imported_by
+- target: crates/termlink-cli/src/commands/file.rs
+  type: imported_by
+- target: crates/termlink-cli/src/commands/metadata.rs
+  type: imported_by
+- target: crates/termlink-cli/src/commands/pty.rs
+  type: imported_by
+- target: crates/termlink-cli/src/commands/remote.rs
+  type: imported_by
+- target: crates/termlink-cli/src/commands/session.rs
+  type: imported_by
+- target: crates/termlink-cli/src/commands/session.rs
+  type: uses
+- target: crates/termlink-cli/src/commands/pty.rs
+  type: uses
+- target: crates/termlink-cli/src/commands/metadata.rs
+  type: uses
+- target: crates/termlink-cli/src/commands/execution.rs
+  type: uses
+- target: crates/termlink-cli/src/commands/remote.rs
+  type: uses
+- target: crates/termlink-cli/src/commands/agent.rs
+  type: uses
+- target: crates/termlink-cli/src/commands/file.rs
+  type: uses
+- target: crates/termlink-cli/src/commands/dispatch.rs
+  type: _by
 last_verified: 2026-03-21
 created_by: T-223
 last_enriched: '2026-04-21'

@@ -8,8 +8,6 @@ purpose: check-silent-exit.sh (T-2666, G-019 prevention for the T-2663 silent-te
 depends_on: []
 depended_by:
 - target: tests/silent-exit-check-fixtures.sh
-  type: calls
-- target: tests/silent-exit-check-fixtures.sh
   type: called_by
 last_verified: 2026-08-14
 created_by: unknown

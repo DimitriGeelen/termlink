@@ -10,13 +10,9 @@ depends_on:
   type: calls
 depended_by:
 - target: scripts/lib/session-zombies.py
-  type: reads
-- target: .context/cron/session-leak-canary.crontab
-  type: triggers
-- target: .context/cron/session-leak-canary.crontab
-  type: triggers_by
-- target: scripts/lib/session-zombies.py
   type: read_by
+- target: .context/cron/session-leak-canary.crontab
+  type: triggered_by
 last_verified: 2026-10-01
 created_by: unknown
 purpose_source: header-comment

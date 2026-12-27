@@ -7,17 +7,17 @@ tags: []
 purpose: T-1833 — agent-presence discovery reader (T-1830 sub-build b).
 depends_on: []
 depended_by:
+- target: .claude/commands/be-reachable.md
+  type: called_by
 - target: scripts/diagnose-unconsumed.sh
+  type: called_by
+- target: scripts/test-agent-listeners-mailbox.sh
   type: called_by
 - target: tests/agent-listeners-cv-read.sh
   type: called_by
 - target: tests/agent-listeners-identity-fp.sh
   type: called_by
 - target: tests/agent-listeners-liveness-fixtures.sh
-  type: called_by
-- target: .claude/commands/be-reachable.md
-  type: called_by
-- target: scripts/test-agent-listeners-mailbox.sh
   type: called_by
 last_verified: 2026-08-14
 created_by: unknown

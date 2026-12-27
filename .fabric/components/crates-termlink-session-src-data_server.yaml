@@ -1,6 +1,6 @@
 id: crates/termlink-session/src/data_server.rs
 name: data-server
-type: module
+type: source
 subsystem: session
 location: crates/termlink-session/src/data_server.rs
 tags:

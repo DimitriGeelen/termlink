@@ -8,13 +8,9 @@ purpose: scripts/woken-silent-triage.sh (T-2416) — re-verify-and-clear the wok
 depends_on: []
 depended_by:
 - target: tests/woken-silent-triage.sh
-  type: calls
-- target: .context/cron/woken-silent-triage.crontab
-  type: triggers
-- target: .context/cron/woken-silent-triage.crontab
-  type: triggers_by
-- target: tests/woken-silent-triage.sh
   type: called_by
+- target: .context/cron/woken-silent-triage.crontab
+  type: triggered_by
 last_verified: 2026-08-14
 created_by: unknown
 purpose_source: header-comment

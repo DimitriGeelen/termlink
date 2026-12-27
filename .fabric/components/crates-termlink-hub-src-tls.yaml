@@ -1,6 +1,6 @@
 id: crates/termlink-hub/src/tls.rs
 name: tls
-type: module
+type: source
 subsystem: hub
 location: crates/termlink-hub/src/tls.rs
 tags:

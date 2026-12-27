@@ -12,12 +12,6 @@ depends_on:
 - target: tests/e2e/e2e-helpers.sh
   type: calls
 depended_by:
-- target: tests/e2e/level9-dispatch-collect.sh
-  type: sourced_by
-- target: tests/e2e/level9-dispatch-collect.sh
-  type: _by
-- target: tests/e2e/level9-dispatch-collect.sh
-  type: called_by
 - target: tests/e2e/level1-echo.sh
   type: called_by
 - target: tests/e2e/level10-worktree-isolation.sh
@@ -34,6 +28,10 @@ depended_by:
   type: called_by
 - target: tests/e2e/level8-orchestration-harness.sh
   type: called_by
+- target: tests/e2e/level9-dispatch-collect.sh
+  type: called_by
+- target: tests/e2e/level9-dispatch-collect.sh
+  type: _by
 last_verified: 2026-03-12
 created_by: unknown
 last_enriched: '2026-08-14'

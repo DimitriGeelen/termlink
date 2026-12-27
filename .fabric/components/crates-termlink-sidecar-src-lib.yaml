@@ -87,6 +87,14 @@ depended_by:
   type: called_by
 - target: crates/termlink-sidecar/tests/api_tests.rs
   type: called_by
+- target: crates/termlink-sidecar/tests/b11_enckey_wiring.rs
+  type: called_by
+- target: crates/termlink-sidecar/tests/b16_doorbell.rs
+  type: called_by
+- target: crates/termlink-sidecar/tests/b16_live.rs
+  type: called_by
+- target: crates/termlink-sidecar/tests/b25_mail_waiting_wiring.rs
+  type: called_by
 - target: crates/termlink-sidecar/tests/cli_prefix.rs
   type: called_by
 - target: crates/termlink-sidecar/tests/deadline_tests.rs
@@ -94,6 +102,8 @@ depended_by:
 - target: crates/termlink-sidecar/tests/deliver_tests.rs
   type: called_by
 - target: crates/termlink-sidecar/tests/drain_tests.rs
+  type: called_by
+- target: crates/termlink-sidecar/tests/e153_origin_check.rs
   type: called_by
 - target: crates/termlink-sidecar/tests/estate_kit.rs
   type: called_by
@@ -105,34 +115,6 @@ depended_by:
   type: called_by
 - target: crates/termlink-sidecar/tests/killswitch_tests.rs
   type: called_by
-- target: crates/termlink-sidecar/tests/p7_wiring_tests.rs
-  type: called_by
-- target: crates/termlink-sidecar/tests/policy_tests.rs
-  type: called_by
-- target: crates/termlink-sidecar/tests/production_mode.rs
-  type: called_by
-- target: crates/termlink-sidecar/tests/receive_hub.rs
-  type: called_by
-- target: crates/termlink-sidecar/tests/record_print.rs
-  type: called_by
-- target: crates/termlink-sidecar/tests/send_hub.rs
-  type: called_by
-- target: crates/termlink-sidecar/tests/soak.rs
-  type: called_by
-- target: crates/termlink-sidecar/tests/store_tests.rs
-  type: called_by
-- target: crates/termlink-sidecar/tests/supervision_tests.rs
-  type: called_by
-- target: crates/termlink-sidecar/tests/b11_enckey_wiring.rs
-  type: called_by
-- target: crates/termlink-sidecar/tests/b16_doorbell.rs
-  type: called_by
-- target: crates/termlink-sidecar/tests/b16_live.rs
-  type: called_by
-- target: crates/termlink-sidecar/tests/b25_mail_waiting_wiring.rs
-  type: called_by
-- target: crates/termlink-sidecar/tests/e153_origin_check.rs
-  type: called_by
 - target: crates/termlink-sidecar/tests/liveness_hub.rs
   type: called_by
 - target: crates/termlink-sidecar/tests/meter_session_rpc.rs
@@ -143,9 +125,35 @@ depended_by:
   type: called_by
 - target: crates/termlink-sidecar/tests/p5_withhold.rs
   type: called_by
+- target: crates/termlink-sidecar/tests/p7_wiring_tests.rs
+  type: called_by
+- target: crates/termlink-sidecar/tests/policy_tests.rs
+  type: called_by
+- target: crates/termlink-sidecar/tests/production_mode.rs
+  type: called_by
+- target: crates/termlink-sidecar/tests/receive_hub.rs
+  type: called_by
+- target: crates/termlink-sidecar/tests/record_print.rs
+  type: called_by
 - target: crates/termlink-sidecar/tests/resend_tests.rs
   type: called_by
+- target: crates/termlink-sidecar/tests/send_hub.rs
+  type: called_by
+- target: crates/termlink-sidecar/tests/soak.rs
+  type: called_by
+- target: crates/termlink-sidecar/tests/store_tests.rs
+  type: called_by
+- target: crates/termlink-sidecar/tests/supervision_tests.rs
+  type: called_by
+- target: crates/termlink-sidecar/tests/t3358_ladder.rs
+  type: called_by
+- target: crates/termlink-sidecar/tests/t3359_election.rs
+  type: called_by
+- target: crates/termlink-sidecar/tests/t3362_seq_window.rs
+  type: called_by
 - target: crates/termlink-sidecar/tests/t3366_hub_key_pin.rs
+  type: called_by
+- target: crates/termlink-sidecar/tests/t3669_forward_soak.rs
   type: called_by
 - target: crates/termlink-sidecar/tests/t3700_consumers.rs
   type: called_by
@@ -182,14 +190,6 @@ depended_by:
 - target: crates/termlink-sidecar/tests/t3854_pointer_origin.rs
   type: called_by
 - target: crates/termlink-sidecar/tests/vendor_log_tests.rs
-  type: called_by
-- target: crates/termlink-sidecar/tests/t3358_ladder.rs
-  type: called_by
-- target: crates/termlink-sidecar/tests/t3359_election.rs
-  type: called_by
-- target: crates/termlink-sidecar/tests/t3362_seq_window.rs
-  type: called_by
-- target: crates/termlink-sidecar/tests/t3669_forward_soak.rs
   type: called_by
 last_verified: 2026-10-17
 created_by: unknown

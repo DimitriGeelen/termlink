@@ -8,17 +8,6 @@ tags:
 - re-exports
 purpose: Hub crate root — re-exports router and server modules, test_util for shared ENV_LOCK
 depends_on:
-- crates/termlink-hub/src/pidfile.rs
-- crates/termlink-hub/src/router.rs
-- crates/termlink-hub/src/server.rs
-- crates/termlink-hub/src/supervisor.rs
-- crates/termlink-hub/src/bypass.rs
-- crates/termlink-hub/src/circuit_breaker.rs
-- crates/termlink-hub/src/remote_store.rs
-- crates/termlink-hub/src/trust.rs
-- crates/termlink-hub/src/route_cache.rs
-- crates/termlink-hub/src/template_cache.rs
-- crates/termlink-hub/src/tls.rs
 - target: crates/termlink-hub/src/aggregator.rs
   type: calls
 - target: crates/termlink-hub/src/bypass.rs
@@ -81,21 +70,32 @@ depends_on:
   type: calls
 - target: crates/termlink-hub/src/mail_guard.rs
   type: calls
+- crates/termlink-hub/src/pidfile.rs
+- crates/termlink-hub/src/router.rs
+- crates/termlink-hub/src/server.rs
+- crates/termlink-hub/src/supervisor.rs
+- crates/termlink-hub/src/bypass.rs
+- crates/termlink-hub/src/circuit_breaker.rs
+- crates/termlink-hub/src/remote_store.rs
+- crates/termlink-hub/src/trust.rs
+- crates/termlink-hub/src/route_cache.rs
+- crates/termlink-hub/src/template_cache.rs
+- crates/termlink-hub/src/tls.rs
 last_verified: 2026-03-14
 created_by: T-043
 depended_by:
-- target: crates/termlink-hub/src/pidfile.rs
-  type: exports-via_by
-- target: crates/termlink-hub/src/supervisor.rs
-  type: exports-via_by
-- target: crates/termlink-cli/src/commands/webhook.rs
-  type: called_by
-- target: crates/termlink-mcp/src/tools.rs
-  type: called_by
 - target: crates/termlink-cli/src/commands/infrastructure.rs
+  type: called_by
+- target: crates/termlink-cli/src/commands/webhook.rs
   type: called_by
 - target: crates/termlink-doctor/src/lib.rs
   type: called_by
 - target: crates/termlink-hub/tests/wc_conformance/hub.rs
   type: called_by
+- target: crates/termlink-mcp/src/tools.rs
+  type: called_by
+- target: crates/termlink-hub/src/pidfile.rs
+  type: exports-via_by
+- target: crates/termlink-hub/src/supervisor.rs
+  type: exports-via_by
 last_enriched: '2026-11-27'

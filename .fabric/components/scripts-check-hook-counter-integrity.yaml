@@ -8,9 +8,7 @@ purpose: check-hook-counter-integrity.sh (T-2795)
 depends_on: []
 depended_by:
 - target: .context/cron/hook-counter-integrity-canary.crontab
-  type: triggers
-- target: .context/cron/hook-counter-integrity-canary.crontab
-  type: triggers_by
+  type: triggered_by
 last_verified: 2026-08-18
 created_by: unknown
 purpose_source: header-comment

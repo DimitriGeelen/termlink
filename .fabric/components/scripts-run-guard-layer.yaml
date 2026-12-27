@@ -5,17 +5,21 @@ subsystem: operations
 location: scripts/run-guard-layer.sh
 tags: []
 purpose: T-2684 (T-2683 F1/G1) — single entry point for the source-level guard layer.
-depends_on: []
+depends_on:
+- target: tests/canary-not-scheduled-fixtures.sh
+  type: triggers
+- target: tests/session-message-selftest-fixtures.sh
+  type: triggers
 depended_by:
-- target: tests/guard-runner-coverage-fixtures.sh
-  type: called_by
 - target: scripts/check-release-publication-freshness.sh
+  type: called_by
+- target: scripts/guard-fail-ledger.sh
   type: called_by
 - target: tests/guard-layer-runner-fixtures.sh
   type: called_by
 - target: tests/guard-layer-severity-fixtures.sh
   type: called_by
-- target: scripts/guard-fail-ledger.sh
+- target: tests/guard-runner-coverage-fixtures.sh
   type: called_by
 last_verified: 2026-08-14
 created_by: unknown

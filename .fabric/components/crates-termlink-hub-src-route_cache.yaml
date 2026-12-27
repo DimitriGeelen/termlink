@@ -1,6 +1,6 @@
 id: crates/termlink-hub/src/route_cache.rs
 name: route_cache
-type: module
+type: source
 subsystem: hub
 location: crates/termlink-hub/src/route_cache.rs
 tags:
@@ -15,8 +15,8 @@ depends_on:
 last_verified: 2026-03-24
 created_by: T-239
 depended_by:
-- target: crates/termlink-hub/src/template_cache.rs
-  type: sibling_by
 - target: crates/termlink-hub/src/lib.rs
   type: called_by
+- target: crates/termlink-hub/src/template_cache.rs
+  type: sibling_by
 last_enriched: '2026-04-21'

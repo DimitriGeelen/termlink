@@ -1,6 +1,6 @@
 id: crates/termlink-session/src/handler.rs
 name: handler
-type: module
+type: source
 subsystem: session
 location: crates/termlink-session/src/handler.rs
 tags:
@@ -35,11 +35,11 @@ depended_by:
   type: called_by
 - target: crates/termlink-session/src/endpoint.rs
   type: called_by
+- target: crates/termlink-session/src/lib.rs
+  type: called_by
 - target: crates/termlink-session/src/server.rs
   type: called_by
 - target: crates/termlink-test-utils/src/lib.rs
-  type: called_by
-- target: crates/termlink-session/src/lib.rs
   type: called_by
 - target: tests/b16-doorbell-fixtures.sh
   type: read_by

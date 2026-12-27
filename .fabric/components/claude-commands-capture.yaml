@@ -15,9 +15,9 @@ interfaces:
   commands:
   - git commit
   - work-on
-depends_on: []
-depended_by:
+depends_on:
 - target: capture-reader
-  type: invoked-by_by
+  type: calls
+depended_by: []
 created_by: T-3544
 last_enriched: '2026-11-27'

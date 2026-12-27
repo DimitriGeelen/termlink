@@ -12,13 +12,9 @@ purpose: 'Substrate-smoke canary (T-2696): daily-runs substrate-smoke.sh and tra
 depends_on: []
 depended_by:
 - target: tests/substrate-smoke-canary-fixtures.sh
-  type: calls
-- target: .context/cron/substrate-smoke-canary.crontab
-  type: triggers
-- target: .context/cron/substrate-smoke-canary.crontab
-  type: triggers_by
-- target: tests/substrate-smoke-canary-fixtures.sh
   type: called_by
+- target: .context/cron/substrate-smoke-canary.crontab
+  type: triggered_by
 last_verified: 2026-09-08
 created_by: unknown
 last_enriched: '2026-10-18'

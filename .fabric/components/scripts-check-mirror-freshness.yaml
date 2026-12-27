@@ -9,14 +9,10 @@ purpose: 'Operational check: compares OneDev origin HEAD to GitHub mirror HEAD; 
   no source-level edges.'
 depends_on: []
 depended_by:
-- target: .context/cron/release-mirror-canary.crontab
-  type: triggers
-- target: scripts/check-canary-aliveness.sh
-  type: calls
-- target: .context/cron/release-mirror-canary.crontab
-  type: triggers_by
 - target: scripts/check-canary-aliveness.sh
   type: called_by
+- target: .context/cron/release-mirror-canary.crontab
+  type: triggered_by
 last_verified: 2026-04-19
 created_by: unknown
 last_enriched: '2026-10-18'

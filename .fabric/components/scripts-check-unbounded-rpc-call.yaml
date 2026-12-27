@@ -8,8 +8,6 @@ purpose: check-unbounded-rpc-call.sh (T-2669, G-019 prevention for the T-2641 ha
 depends_on: []
 depended_by:
 - target: tests/unbounded-rpc-call-fixtures.sh
-  type: calls
-- target: tests/unbounded-rpc-call-fixtures.sh
   type: called_by
 last_verified: 2026-08-28
 created_by: unknown

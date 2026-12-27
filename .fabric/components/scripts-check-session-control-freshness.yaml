@@ -8,9 +8,7 @@ purpose: T-2557 (T-2468 charter-verb completeness) — session-control canary.
 depends_on: []
 depended_by:
 - target: .context/cron/session-control-canary.crontab
-  type: triggers
-- target: .context/cron/session-control-canary.crontab
-  type: triggers_by
+  type: triggered_by
 last_verified: 2026-08-14
 created_by: unknown
 purpose_source: header-comment

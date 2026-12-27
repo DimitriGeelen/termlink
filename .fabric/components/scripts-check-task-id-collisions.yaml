@@ -17,8 +17,6 @@ purpose: Deploy-time cross-branch check (T-2800). Axis A fires on a task ID clai
 depends_on: []
 depended_by:
 - target: tests/task-id-collision-fixtures.sh
-  type: calls
-- target: tests/task-id-collision-fixtures.sh
   type: called_by
 last_verified: 2026-08-20
 created_by: T-2800

@@ -1,6 +1,6 @@
 id: crates/termlink-protocol/src/transport.rs
 name: transport-addr
-type: module
+type: source
 subsystem: protocol
 location: crates/termlink-protocol/src/transport.rs
 tags:
@@ -12,22 +12,18 @@ purpose: Transport address abstraction — TransportAddr enum (Unix/Tcp), parsin
   accessors
 depends_on: []
 depended_by:
-- target: crates/termlink-session/src/transport.rs
-  type: calls
-- target: crates/termlink-session/src/client.rs
-  type: calls
-- target: crates/termlink-session/src/registration.rs
-  type: calls
 - target: crates/termlink-hub/src/router.rs
-  type: calls
+  type: called_by
+- target: crates/termlink-protocol/src/lib.rs
+  type: called_by
 - target: crates/termlink-session/src/client.rs
+  type: called_by
+- target: crates/termlink-session/src/registration.rs
   type: called_by
 - target: crates/termlink-session/src/transport.rs
   type: called_by
 - target: crates/termlink-hub/src/aggregator.rs
   type: read_by
-- target: crates/termlink-protocol/src/lib.rs
-  type: called_by
 last_verified: 2026-03-14
 created_by: T-135
 last_enriched: '2026-04-21'

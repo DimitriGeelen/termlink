@@ -1,6 +1,6 @@
 id: crates/termlink-cli/src/manifest.rs
 name: manifest
-type: module
+type: source
 subsystem: cli
 location: crates/termlink-cli/src/manifest.rs
 tags:
@@ -15,11 +15,9 @@ depends_on:
   type: calls
 depended_by:
 - target: crates/termlink-cli/src/commands/dispatch.rs
-  type: calls
+  type: called_by
 - target: crates/termlink-cli/src/commands/infrastructure.rs
-  type: calls
-- target: crates/termlink-cli/src/main.rs
-  type: calls
+  type: called_by
 - target: crates/termlink-cli/src/main.rs
   type: called_by
 last_verified: 2026-04-19

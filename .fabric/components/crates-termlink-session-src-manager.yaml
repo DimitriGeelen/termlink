@@ -1,6 +1,6 @@
 id: crates/termlink-session/src/manager.rs
 name: manager
-type: module
+type: source
 subsystem: session
 location: crates/termlink-session/src/manager.rs
 tags:
@@ -39,20 +39,20 @@ depended_by:
   type: called_by
 - target: crates/termlink-cli/src/commands/token.rs
   type: called_by
+- target: crates/termlink-cli/src/target.rs
+  type: called_by
 - target: crates/termlink-hub/src/router.rs
   type: called_by
 - target: crates/termlink-hub/src/supervisor.rs
   type: called_by
 - target: crates/termlink-session/src/endpoint.rs
   type: called_by
+- target: crates/termlink-session/src/lib.rs
+  type: called_by
 - target: crates/termlink-cli/src/commands/dispatch.rs
   type: _by
-- target: crates/termlink-cli/src/target.rs
-  type: called_by
 - target: crates/termlink-mcp/src/server.rs
   type: _by
 - target: crates/termlink-mcp/src/tools.rs
   type: _by
-- target: crates/termlink-session/src/lib.rs
-  type: called_by
 last_enriched: '2026-04-21'

@@ -1,6 +1,6 @@
 id: crates/termlink-session/src/lifecycle.rs
 name: lifecycle
-type: module
+type: source
 subsystem: session
 location: crates/termlink-session/src/lifecycle.rs
 tags:
@@ -11,10 +11,10 @@ depends_on: []
 last_verified: 2026-03-08
 created_by: T-043
 depended_by:
+- target: crates/termlink-session/src/lib.rs
+  type: called_by
 - target: crates/termlink-session/src/manager.rs
   type: called_by
 - target: crates/termlink-session/src/registration.rs
-  type: called_by
-- target: crates/termlink-session/src/lib.rs
   type: called_by
 last_enriched: '2026-04-21'

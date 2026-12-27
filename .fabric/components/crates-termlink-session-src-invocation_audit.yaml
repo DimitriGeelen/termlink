@@ -4,12 +4,13 @@ type: script
 subsystem: session
 location: crates/termlink-session/src/invocation_audit.rs
 tags: []
-purpose: 'Per-tool and per-verb invocation telemetry written to an audit sink. T-2996 (value-review C-45): per-tool / per-verb invocation telemetry. Lives in `termlink-session` since T-3033 so the session daem…'
+purpose: 'Per-tool and per-verb invocation telemetry written to an audit sink. T-2996 (value-review C-45): per-tool / per-verb
+  invocation telemetry. Lives in `termlink-session` since T-3033 so the session daem…'
 depends_on: []
 depended_by:
-- target: crates/termlink-session/src/lib.rs
-  type: called_by
 - target: crates/termlink-hub/src/lib.rs
+  type: called_by
+- target: crates/termlink-session/src/lib.rs
   type: called_by
 last_verified: 2026-09-29
 created_by: unknown

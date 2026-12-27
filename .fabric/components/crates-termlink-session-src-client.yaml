@@ -1,6 +1,6 @@
 id: crates/termlink-session/src/client.rs
 name: client
-type: module
+type: source
 subsystem: session
 location: crates/termlink-session/src/client.rs
 tags:
@@ -18,6 +18,8 @@ depends_on:
 - target: crates/termlink-protocol/src/transport.rs
   type: calls
 - target: crates/termlink-protocol/src/lib.rs
+  type: calls
+- target: crates/termlink-session/src/tofu.rs
   type: calls
 last_verified: 2026-03-14
 created_by: T-043
@@ -38,7 +40,13 @@ depended_by:
   type: called_by
 - target: crates/termlink-cli/src/commands/session.rs
   type: called_by
+- target: crates/termlink-cli/src/target.rs
+  type: called_by
+- target: crates/termlink-hub/src/aggregator.rs
+  type: called_by
 - target: crates/termlink-hub/src/router.rs
+  type: called_by
+- target: crates/termlink-session/src/lib.rs
   type: called_by
 - target: crates/termlink-session/src/tofu.rs
   type: consumed-by_by
@@ -46,14 +54,8 @@ depended_by:
   type: _by
 - target: crates/termlink-cli/src/commands/push.rs
   type: _by
-- target: crates/termlink-cli/src/target.rs
-  type: called_by
-- target: crates/termlink-hub/src/aggregator.rs
-  type: called_by
 - target: crates/termlink-mcp/src/server.rs
   type: _by
 - target: crates/termlink-mcp/src/tools.rs
   type: _by
-- target: crates/termlink-session/src/lib.rs
-  type: called_by
 last_enriched: '2026-04-21'

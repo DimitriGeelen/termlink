@@ -9,12 +9,10 @@ depends_on:
 - target: scripts/check-session-leak-freshness.sh
   type: reads
 - target: scripts/lib/tmux_servers.py
-  type: uses
+  type: imports
 depended_by:
 - target: runme.sh
   type: called_by
-- target: scripts/check-session-leak-freshness.sh
-  type: calls
 - target: scripts/check-session-leak-freshness.sh
   type: called_by
 last_verified: 2026-10-01

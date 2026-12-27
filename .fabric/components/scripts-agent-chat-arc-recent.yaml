@@ -7,15 +7,13 @@ tags: []
 purpose: T-1849 — fleet-wide "what's been said?" verb on agent-chat-arc.
 depends_on: []
 depended_by:
-- target: scripts/recent-dm.sh
-  type: called_by
-- target: tests/chat-arc-recent-fixtures.sh
-  type: calls
-- target: tests/chat-arc-recent-fixtures.sh
-  type: called_by
 - target: .claude/commands/pulse.md
   type: called_by
 - target: .claude/commands/recent-chat.md
+  type: called_by
+- target: scripts/recent-dm.sh
+  type: called_by
+- target: tests/chat-arc-recent-fixtures.sh
   type: called_by
 last_verified: 2026-05-28
 created_by: unknown

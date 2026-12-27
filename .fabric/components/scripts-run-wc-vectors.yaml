@@ -8,9 +8,9 @@ purpose: Runs AEF's shared worker-contract conformance vectors (wc/0.3, CC-01..C
 purpose_source: header-comment
 depends_on: []
 depended_by:
-- target: tests/run-wc-vectors-cache-fixtures.sh
-  type: called_by
 - target: crates/termlink-hub/tests/wc_conformance.rs
+  type: called_by
+- target: tests/run-wc-vectors-cache-fixtures.sh
   type: called_by
 last_verified: 2026-10-21
 created_by: unknown

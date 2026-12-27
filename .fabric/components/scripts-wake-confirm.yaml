@@ -8,19 +8,17 @@ purpose: 'wake-confirm.sh — T-2396 (G-083 / PL-253): standalone consumption-co
   the doorbell never did on its own: "was my rung message actually CONSUMED, or is it sitting unread?"'
 depends_on: []
 depended_by:
+- target: .claude/commands/check-arc.md
+  type: called_by
 - target: scripts/agent-send.sh
   type: called_by
 - target: scripts/diagnose-unconsumed.sh
   type: called_by
+- target: tests/relay-wake-confirm.sh
+  type: called_by
 - target: tests/wake-confirm-reply-match.sh
   type: called_by
 - target: tests/woken-silent-triage.sh
-  type: called_by
-- target: tests/relay-wake-confirm.sh
-  type: calls
-- target: tests/relay-wake-confirm.sh
-  type: called_by
-- target: .claude/commands/check-arc.md
   type: called_by
 last_verified: 2026-08-14
 created_by: unknown

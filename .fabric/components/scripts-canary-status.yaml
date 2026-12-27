@@ -7,19 +7,19 @@ tags: []
 purpose: 'T-2172 — canary-status: unified cron-canary visibility scanner.'
 depends_on: []
 depended_by:
-- target: tests/canary-not-scheduled-fixtures.sh
+- target: .claude/commands/canaries.md
+  type: called_by
+- target: scripts/canary-escalation-file.sh
   type: called_by
 - target: scripts/session-start-alerts.sh
+  type: called_by
+- target: tests/canary-not-scheduled-fixtures.sh
   type: called_by
 - target: tests/canary-status-firing-fixtures.sh
   type: called_by
 - target: tests/canary-status-fixtures.sh
   type: called_by
 - target: tests/canary-status-worktree-fixtures.sh
-  type: called_by
-- target: .claude/commands/canaries.md
-  type: called_by
-- target: scripts/canary-escalation-file.sh
   type: called_by
 last_verified: 2026-06-11
 created_by: unknown

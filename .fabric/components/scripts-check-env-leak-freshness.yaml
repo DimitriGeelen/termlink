@@ -10,9 +10,9 @@ depends_on:
 - target: scripts/lib/env-leak-scan.py
   type: calls
 depended_by:
-- target: tests/env-leak-canary-fixtures.sh
-  type: called_by
 - target: .context/cron/env-leak-canary.crontab
+  type: called_by
+- target: tests/env-leak-canary-fixtures.sh
   type: called_by
 last_verified: 2026-10-22
 created_by: unknown

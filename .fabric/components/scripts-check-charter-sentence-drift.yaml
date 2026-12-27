@@ -8,9 +8,7 @@ purpose: check-charter-sentence-drift.sh (T-2484, G-019 charter-fork prevention)
 depends_on: []
 depended_by:
 - target: .context/cron/charter-sentence-drift-canary.crontab
-  type: triggers
-- target: .context/cron/charter-sentence-drift-canary.crontab
-  type: triggers_by
+  type: triggered_by
 last_verified: 2026-08-14
 created_by: unknown
 purpose_source: header-comment

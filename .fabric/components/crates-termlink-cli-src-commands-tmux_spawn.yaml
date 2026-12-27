@@ -10,6 +10,8 @@ purpose_source: header-comment
 depends_on:
 - target: crates/termlink-session/src/lib.rs
   type: calls
+- target: crates/termlink-session/src/child_env.rs
+  type: calls
 depended_by:
 - target: crates/termlink-cli/src/commands/mod.rs
   type: called_by

@@ -8,12 +8,12 @@ purpose: 'T-3552: enumerate the tmux servers TermLink sessions can live on.'
 purpose_source: docstring
 depends_on: []
 depended_by:
-- target: scripts/lib/env-leak-scan.py
-  type: uses_by
-- target: scripts/lib/session-zombies.py
-  type: uses_by
 - target: tests/tmux-servers-fixtures.sh
   type: called_by
+- target: scripts/lib/env-leak-scan.py
+  type: imported_by
+- target: scripts/lib/session-zombies.py
+  type: imported_by
 last_verified: 2026-10-22
 created_by: unknown
 last_enriched: '2026-12-13'

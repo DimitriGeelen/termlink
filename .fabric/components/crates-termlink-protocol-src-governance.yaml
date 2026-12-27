@@ -1,6 +1,6 @@
 id: crates/termlink-protocol/src/governance.rs
 name: governance
-type: module
+type: source
 subsystem: protocol
 location: crates/termlink-protocol/src/governance.rs
 tags:
@@ -11,11 +11,9 @@ purpose: Governance event payload (GovernanceEvent) for data plane frame type 0x
   output, not enforcement
 depends_on: []
 depended_by:
-- target: crates/termlink-session/src/governance_subscriber.rs
-  type: calls
-- target: crates/termlink-session/src/governance_subscriber.rs
-  type: called_by
 - target: crates/termlink-protocol/src/lib.rs
+  type: called_by
+- target: crates/termlink-session/src/governance_subscriber.rs
   type: called_by
 last_verified: 2026-04-13
 created_by: T-994

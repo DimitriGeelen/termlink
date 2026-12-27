@@ -9,9 +9,9 @@ depends_on:
 - target: scripts/agent-listeners-fleet.sh
   type: calls
 depended_by:
-- target: scripts/check-outbox.sh
-  type: called_by
 - target: .claude/commands/check-arc.md
+  type: called_by
+- target: scripts/check-outbox.sh
   type: called_by
 last_verified: 2026-05-31
 created_by: unknown

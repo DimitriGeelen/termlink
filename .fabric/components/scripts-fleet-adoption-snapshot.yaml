@@ -12,10 +12,6 @@ depended_by:
 - target: .context/cron/fleet-adoption-snapshot.crontab
   type: called_by
 - target: tests/fleet-adoption-fixtures.sh
-  type: calls
-- target: tests/fleet-adoption-tail-fixtures.sh
-  type: calls
-- target: tests/fleet-adoption-fixtures.sh
   type: called_by
 - target: tests/fleet-adoption-tail-fixtures.sh
   type: called_by

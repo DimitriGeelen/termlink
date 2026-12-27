@@ -13,8 +13,6 @@ depends_on:
   type: calls
 depended_by:
 - target: scripts/check-mcp-parity-census.sh
-  type: reads
-- target: scripts/check-mcp-parity-census.sh
   type: read_by
 last_verified: 2026-08-14
 created_by: unknown

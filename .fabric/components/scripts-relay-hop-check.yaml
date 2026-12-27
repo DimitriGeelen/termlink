@@ -8,11 +8,9 @@ purpose: 'relay-hop-check.sh — T-2395 (relay-loop B3): deterministic hop-budge
   exchange.'
 depends_on: []
 depended_by:
-- target: tests/relay-b3-hop-budget.sh
-  type: calls
-- target: tests/relay-b3-hop-budget.sh
-  type: called_by
 - target: .claude/commands/check-arc.md
+  type: called_by
+- target: tests/relay-b3-hop-budget.sh
   type: called_by
 last_verified: 2026-08-14
 created_by: unknown

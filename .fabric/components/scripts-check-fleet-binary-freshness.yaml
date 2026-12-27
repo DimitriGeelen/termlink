@@ -9,13 +9,11 @@ depends_on:
 - target: scripts/lib/version-cmp.sh
   type: calls
 depended_by:
-- target: tests/fleet-capability-canary.sh
-  type: called_by
 - target: .context/cron/fleet-binary-canary.crontab
   type: called_by
 - target: scripts/test-check-fleet-binary-freshness.sh
-  type: calls
-- target: scripts/test-check-fleet-binary-freshness.sh
+  type: called_by
+- target: tests/fleet-capability-canary.sh
   type: called_by
 last_verified: 2026-08-14
 created_by: unknown

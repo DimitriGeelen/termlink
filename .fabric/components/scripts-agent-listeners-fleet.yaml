@@ -9,13 +9,13 @@ depends_on:
 - target: scripts/lib/hubs-toml-walk.sh
   type: calls
 depended_by:
-- target: scripts/peer-presence-lookup.sh
-  type: called_by
 - target: .claude/commands/be-reachable.md
   type: called_by
 - target: .claude/commands/peers.md
   type: called_by
 - target: .claude/commands/pulse.md
+  type: called_by
+- target: scripts/peer-presence-lookup.sh
   type: called_by
 last_verified: 2026-08-14
 created_by: unknown

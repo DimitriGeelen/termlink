@@ -8,8 +8,6 @@ purpose: check-drain-sink-caps.sh (T-2531, G-019 prevention for the T-2518/2524/
 depends_on: []
 depended_by:
 - target: tests/drain-sink-check-fixtures.sh
-  type: calls
-- target: tests/drain-sink-check-fixtures.sh
   type: called_by
 last_verified: 2026-08-14
 created_by: unknown

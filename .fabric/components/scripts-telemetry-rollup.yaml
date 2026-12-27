@@ -9,9 +9,9 @@ purpose: 'telemetry-rollup.sh — T-3466 (R5b, T-2250 GO): roll up one UTC day o
 purpose_source: header-comment
 depends_on: []
 depended_by:
-- target: runme.sh
-  type: called_by
 - target: .context/cron/telemetry-rollup.crontab
+  type: called_by
+- target: runme.sh
   type: called_by
 - target: scripts/telemetry-fleet-view.sh
   type: called_by

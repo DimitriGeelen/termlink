@@ -11,6 +11,8 @@ depends_on:
   type: calls
 - target: crates/termlink-session/src/lib.rs
   type: calls
+- target: crates/termlink-hub/src/inbox_consumers_tests.rs
+  type: calls
 depended_by:
 - target: crates/termlink-hub/src/lib.rs
   type: called_by

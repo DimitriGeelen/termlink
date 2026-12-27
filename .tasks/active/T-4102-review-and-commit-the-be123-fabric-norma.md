@@ -2,12 +2,17 @@
 id: T-4102
 name: "Review and commit the be.123 fabric normalizer rewrite (245 cards)"
 description: >
-  fw upgrade be.123 (T-4100) rewrote 245 .fabric/components cards to the declared vocabulary and left them uncommitted for review (by AEF design). Our relationship: entries and _by kinds are only moved (checked). Before committing: show no relation is lost (normalize report before/after counts on HEAD vs working tree), lint findings drop, and tell AEF-ontology-agent the map changed. Diff kept at the session scratchpad be123-fabric.patch.
+  fw upgrade be.123 (T-4100) rewrote 245 .fabric/components cards to the declared
+  vocabulary and left them uncommitted for review (by AEF design). Our relationship:
+  entries and _by kinds are only moved (checked). Before committing: show no relation
+  is lost (normalize report before/after counts on HEAD vs working tree), lint findings
+  drop, and tell AEF-ontology-agent the map changed. Diff kept at the session scratchpad
+  be123-fabric.patch.
 
-status: captured
+status: started-work
 workflow_type: refactor
 owner: agent
-horizon: next
+horizon: now
 tags: []
 components: []
 related_tasks: []
@@ -38,8 +43,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-27T16:03:58Z
-last_update: 2026-12-27T16:03:58Z
-date_finished: null
+last_update: 2026-12-27T16:32:37Z
+date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -50,20 +55,39 @@ date_finished: null
 #                                 # from bvp_scores: on any driver (M3 v2-delta). Shape: list of timestamped entries.
 # cost_estimate:                  # F8 composite: 0.6×blast_radius + 0.3×tier + 0.1×effort.
 #                                 # Q2 fallback: T-shirt S/M/L/XL mapped to 2/4/6/8 when blast_radius is not yet computable.
+bvp_scores_proposed:
+  - ts: '2026-12-27T16:28:29Z'
+    estimator: bvp-estimator-v1-heuristic
+    scores:
+      D1: 0
+      D2: 0
+      D3: 0
+      D4: 0
+      F-RECALL: 0
+    rationale: D1=0 (no-signal); D2=0 (no-signal); D3=0 (no-signal); D4=0 
+      (no-signal); F-RECALL=0 (no-signal)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-4102: Review and commit the be.123 fabric normalizer rewrite (245 cards)
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+**Background / trigger:** The framework upgrade to be.123 (T-4100) ran AEF's fabric normalizer (T-5977), which rewrote 245 component cards under `.fabric/components/` to the declared vocabulary and, by design, left them uncommitted for the project to review.
+
+**Problem / hypothesis:** A bulk rewrite of the component map could silently drop or retarget a dependency edge, and then blast-radius and impact answers would be wrong without anyone noticing. Our hand-written `relationship:`/`_by` entries are the most likely casualties.
+
+**Goal:** Prove from HEAD vs the working tree that every relation survives (only re-typed or re-formatted), then commit the rewrite on its own.
+
+**Expected outcome:** The 245 cards are committed in the new vocabulary, with no relation lost, fabric checks no worse, and AEF-ontology-agent told that our map changed.
 
 ## Acceptance Criteria
 
 ### Agent
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
-- [ ] [First criterion]
-- [ ] [Second criterion]
+- [ ] No relation is lost: every (depends_on|depended_by, target) pair on HEAD is still present in the working tree for all rewritten cards; type renames listed in Decisions
+- [ ] Every rewritten card still parses as YAML and `fw fabric drift` / `fw doctor` show no new FAIL
+- [ ] The rewrite is committed on its own and AEF-ontology-agent is told the map changed
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -364,3 +388,7 @@ date_finished: null
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-4102-review-and-commit-the-be123-fabric-norma.md
 - **Context:** Initial task creation
+
+### 2026-12-27T16:28:28Z — status-update [task-update-agent]
+- **Change:** status: captured → started-work
+- **Change:** horizon: next → now (auto-sync)

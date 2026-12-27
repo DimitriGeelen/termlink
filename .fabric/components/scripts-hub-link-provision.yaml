@@ -11,11 +11,11 @@ depends_on:
 - target: scripts/lib/runuser-path.sh
   type: calls
 depended_by:
+- target: .context/cron/fleet-token-remint.crontab
+  type: called_by
 - target: runme.sh
   type: called_by
 - target: tests/runme-fixtures.sh
-  type: called_by
-- target: .context/cron/fleet-token-remint.crontab
   type: called_by
 last_verified: 2026-11-13
 created_by: unknown

@@ -8,23 +8,6 @@ tags:
 - re-exports
 purpose: Session crate root — re-exports all modules, pub types SessionId, SessionState, Registration, Session, SessionError
 depends_on:
-- crates/termlink-session/src/auth.rs
-- crates/termlink-session/src/identity.rs
-- crates/termlink-session/src/discovery.rs
-- crates/termlink-session/src/lifecycle.rs
-- crates/termlink-session/src/liveness.rs
-- crates/termlink-session/src/registration.rs
-- crates/termlink-session/src/manager.rs
-- crates/termlink-session/src/client.rs
-- crates/termlink-session/src/codec.rs
-- crates/termlink-session/src/data_server.rs
-- crates/termlink-session/src/events.rs
-- crates/termlink-session/src/executor.rs
-- crates/termlink-session/src/handler.rs
-- crates/termlink-session/src/pty.rs
-- crates/termlink-session/src/scrollback.rs
-- crates/termlink-session/src/server.rs
-- crates/termlink-session/src/transport.rs
 - target: crates/termlink-session/src/agent_identity.rs
   type: calls
 - target: crates/termlink-session/src/auth.rs
@@ -117,12 +100,33 @@ depends_on:
   type: calls
 - target: crates/termlink-session/src/tmux_server.rs
   type: calls
+- crates/termlink-session/src/auth.rs
+- crates/termlink-session/src/identity.rs
+- crates/termlink-session/src/discovery.rs
+- crates/termlink-session/src/lifecycle.rs
+- crates/termlink-session/src/liveness.rs
+- crates/termlink-session/src/registration.rs
+- crates/termlink-session/src/manager.rs
+- crates/termlink-session/src/client.rs
+- crates/termlink-session/src/codec.rs
+- crates/termlink-session/src/data_server.rs
+- crates/termlink-session/src/events.rs
+- crates/termlink-session/src/executor.rs
+- crates/termlink-session/src/handler.rs
+- crates/termlink-session/src/pty.rs
+- crates/termlink-session/src/scrollback.rs
+- crates/termlink-session/src/server.rs
+- crates/termlink-session/src/transport.rs
 last_verified: 2026-03-14
 created_by: T-043
 depended_by:
-- target: crates/termlink-session/src/auth.rs
-  type: exports-via_by
 - target: crates/termlink-cli/src/commands/agent.rs
+  type: called_by
+- target: crates/termlink-cli/src/commands/agent_find_idle.rs
+  type: called_by
+- target: crates/termlink-cli/src/commands/agent_work.rs
+  type: called_by
+- target: crates/termlink-cli/src/commands/artifact.rs
   type: called_by
 - target: crates/termlink-cli/src/commands/channel.rs
   type: called_by
@@ -134,11 +138,19 @@ depended_by:
   type: called_by
 - target: crates/termlink-cli/src/commands/file.rs
   type: called_by
+- target: crates/termlink-cli/src/commands/hub_link.rs
+  type: called_by
+- target: crates/termlink-cli/src/commands/hub_register.rs
+  type: called_by
 - target: crates/termlink-cli/src/commands/identity.rs
   type: called_by
 - target: crates/termlink-cli/src/commands/infrastructure.rs
   type: called_by
+- target: crates/termlink-cli/src/commands/main_lease.rs
+  type: called_by
 - target: crates/termlink-cli/src/commands/metadata.rs
+  type: called_by
+- target: crates/termlink-cli/src/commands/mirror_grid_composer.rs
   type: called_by
 - target: crates/termlink-cli/src/commands/pty.rs
   type: called_by
@@ -148,19 +160,47 @@ depended_by:
   type: called_by
 - target: crates/termlink-cli/src/commands/session.rs
   type: called_by
+- target: crates/termlink-cli/src/commands/substrate.rs
+  type: called_by
+- target: crates/termlink-cli/src/commands/tmux.rs
+  type: called_by
+- target: crates/termlink-cli/src/commands/tmux_spawn.rs
+  type: called_by
 - target: crates/termlink-cli/src/commands/token.rs
   type: called_by
 - target: crates/termlink-cli/src/target.rs
   type: called_by
 - target: crates/termlink-cli/src/util.rs
   type: called_by
+- target: crates/termlink-cli/tests/main_lease_integration.rs
+  type: called_by
+- target: crates/termlink-cli/tests/t3703_revocation.rs
+  type: called_by
+- target: crates/termlink-cli/tests/t3704_key_card.rs
+  type: called_by
+- target: crates/termlink-doctor/src/lib.rs
+  type: called_by
 - target: crates/termlink-hub/src/aggregator.rs
+  type: called_by
+- target: crates/termlink-hub/src/channel.rs
+  type: called_by
+- target: crates/termlink-hub/src/dispatch_contract.rs
   type: called_by
 - target: crates/termlink-hub/src/inbox.rs
   type: called_by
+- target: crates/termlink-hub/src/inbox_consumers.rs
+  type: called_by
+- target: crates/termlink-hub/src/lib.rs
+  type: called_by
 - target: crates/termlink-hub/src/pidfile.rs
   type: called_by
+- target: crates/termlink-hub/src/remote_store.rs
+  type: called_by
+- target: crates/termlink-hub/src/revocation.rs
+  type: called_by
 - target: crates/termlink-hub/src/router.rs
+  type: called_by
+- target: crates/termlink-hub/src/rpc_audit.rs
   type: called_by
 - target: crates/termlink-hub/src/server.rs
   type: called_by
@@ -172,43 +212,49 @@ depended_by:
   type: called_by
 - target: crates/termlink-mcp/src/tools.rs
   type: called_by
-- target: crates/termlink-session/tests/bus_client_integration.rs
-  type: called_by
-- target: crates/termlink-test-utils/src/lib.rs
-  type: called_by
-- target: crates/termlink-cli/src/commands/mirror_grid_composer.rs
-  type: called_by
-- target: crates/termlink-hub/src/channel.rs
-  type: called_by
-- target: crates/termlink-cli/src/commands/agent_find_idle.rs
-  type: called_by
-- target: crates/termlink-cli/src/commands/substrate.rs
-  type: called_by
 - target: crates/termlink-mcp/tests/mcp_integration.rs
+  type: called_by
+- target: crates/termlink-session/tests/bus_client_integration.rs
   type: called_by
 - target: crates/termlink-session/tests/claim_client_integration.rs
   type: called_by
 - target: crates/termlink-session/tests/integration.rs
   type: called_by
-- target: crates/termlink-cli/src/commands/artifact.rs
-  type: called_by
-- target: crates/termlink-hub/src/lib.rs
-  type: called_by
-- target: crates/termlink-hub/src/rpc_audit.rs
+- target: crates/termlink-session/tests/t3703_signed_state.rs
   type: called_by
 - target: crates/termlink-sidecar/src/daemon.rs
   type: called_by
+- target: crates/termlink-sidecar/src/doorbell.rs
+  type: called_by
+- target: crates/termlink-sidecar/src/election.rs
+  type: called_by
+- target: crates/termlink-sidecar/src/estate.rs
+  type: called_by
+- target: crates/termlink-sidecar/src/lease.rs
+  type: called_by
+- target: crates/termlink-sidecar/src/mail_waiting.rs
+  type: called_by
 - target: crates/termlink-sidecar/src/pull.rs
+  type: called_by
+- target: crates/termlink-sidecar/src/revocation.rs
   type: called_by
 - target: crates/termlink-sidecar/src/send.rs
   type: called_by
 - target: crates/termlink-sidecar/src/wire.rs
   type: called_by
+- target: crates/termlink-sidecar/tests/b16_live.rs
+  type: called_by
 - target: crates/termlink-sidecar/tests/deadline_tests.rs
   type: called_by
 - target: crates/termlink-sidecar/tests/deliver_tests.rs
   type: called_by
+- target: crates/termlink-sidecar/tests/e153_origin_check.rs
+  type: called_by
 - target: crates/termlink-sidecar/tests/fc_matrix.rs
+  type: called_by
+- target: crates/termlink-sidecar/tests/meter_session_rpc.rs
+  type: called_by
+- target: crates/termlink-sidecar/tests/p5_withhold.rs
   type: called_by
 - target: crates/termlink-sidecar/tests/policy_tests.rs
   type: called_by
@@ -218,53 +264,11 @@ depended_by:
   type: called_by
 - target: crates/termlink-sidecar/tests/soak.rs
   type: called_by
-- target: crates/termlink-cli/src/commands/agent_work.rs
+- target: crates/termlink-sidecar/tests/t3359_election.rs
   type: called_by
-- target: crates/termlink-cli/src/commands/hub_link.rs
+- target: crates/termlink-sidecar/tests/t3362_seq_window.rs
   type: called_by
-- target: crates/termlink-cli/src/commands/hub_register.rs
-  type: called_by
-- target: crates/termlink-cli/src/commands/main_lease.rs
-  type: called_by
-- target: crates/termlink-cli/src/commands/tmux.rs
-  type: called_by
-- target: crates/termlink-cli/src/commands/tmux_spawn.rs
-  type: called_by
-- target: crates/termlink-cli/tests/main_lease_integration.rs
-  type: called_by
-- target: crates/termlink-cli/tests/t3703_revocation.rs
-  type: called_by
-- target: crates/termlink-cli/tests/t3704_key_card.rs
-  type: called_by
-- target: crates/termlink-doctor/src/lib.rs
-  type: called_by
-- target: crates/termlink-hub/src/dispatch_contract.rs
-  type: called_by
-- target: crates/termlink-hub/src/inbox_consumers.rs
-  type: called_by
-- target: crates/termlink-hub/src/remote_store.rs
-  type: called_by
-- target: crates/termlink-hub/src/revocation.rs
-  type: called_by
-- target: crates/termlink-session/tests/t3703_signed_state.rs
-  type: called_by
-- target: crates/termlink-sidecar/src/doorbell.rs
-  type: called_by
-- target: crates/termlink-sidecar/src/estate.rs
-  type: called_by
-- target: crates/termlink-sidecar/src/lease.rs
-  type: called_by
-- target: crates/termlink-sidecar/src/mail_waiting.rs
-  type: called_by
-- target: crates/termlink-sidecar/src/revocation.rs
-  type: called_by
-- target: crates/termlink-sidecar/tests/b16_live.rs
-  type: called_by
-- target: crates/termlink-sidecar/tests/e153_origin_check.rs
-  type: called_by
-- target: crates/termlink-sidecar/tests/meter_session_rpc.rs
-  type: called_by
-- target: crates/termlink-sidecar/tests/p5_withhold.rs
+- target: crates/termlink-sidecar/tests/t3669_forward_soak.rs
   type: called_by
 - target: crates/termlink-sidecar/tests/t3700_consumers.rs
   type: called_by
@@ -276,12 +280,8 @@ depended_by:
   type: called_by
 - target: crates/termlink-sidecar/tests/t3854_pointer_origin.rs
   type: called_by
-- target: crates/termlink-sidecar/src/election.rs
+- target: crates/termlink-test-utils/src/lib.rs
   type: called_by
-- target: crates/termlink-sidecar/tests/t3359_election.rs
-  type: called_by
-- target: crates/termlink-sidecar/tests/t3362_seq_window.rs
-  type: called_by
-- target: crates/termlink-sidecar/tests/t3669_forward_soak.rs
-  type: called_by
+- target: crates/termlink-session/src/auth.rs
+  type: exports-via_by
 last_enriched: '2026-12-13'

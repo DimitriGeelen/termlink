@@ -9,6 +9,8 @@ purpose_source: file-header (T-3867)
 depends_on:
 - target: crates/termlink-protocol/src/lib.rs
   type: calls
+- target: crates/termlink-sidecar/src/enckey_tests.rs
+  type: calls
 depended_by:
 - target: crates/termlink-sidecar/src/lib.rs
   type: called_by

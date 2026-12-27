@@ -1,6 +1,6 @@
 id: crates/termlink-session/src/discovery.rs
 name: discovery
-type: module
+type: source
 subsystem: session
 location: crates/termlink-session/src/discovery.rs
 tags:
@@ -19,10 +19,10 @@ depended_by:
   type: called_by
 - target: crates/termlink-hub/src/template_cache.rs
   type: called_by
+- target: crates/termlink-session/src/lib.rs
+  type: called_by
 - target: crates/termlink-session/src/manager.rs
   type: called_by
 - target: crates/termlink-hub/src/bypass.rs
   type: _by
-- target: crates/termlink-session/src/lib.rs
-  type: called_by
 last_enriched: '2026-04-21'

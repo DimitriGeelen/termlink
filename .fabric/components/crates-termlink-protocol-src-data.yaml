@@ -1,6 +1,6 @@
 id: crates/termlink-protocol/src/data.rs
 name: data
-type: module
+type: source
 subsystem: protocol
 location: crates/termlink-protocol/src/data.rs
 tags:
@@ -14,12 +14,12 @@ created_by: T-043
 depended_by:
 - target: crates/termlink-cli/src/commands/pty.rs
   type: called_by
+- target: crates/termlink-protocol/src/lib.rs
+  type: called_by
 - target: crates/termlink-session/src/codec.rs
   type: called_by
 - target: crates/termlink-session/src/data_server.rs
   type: called_by
 - target: crates/termlink-session/src/governance_subscriber.rs
-  type: called_by
-- target: crates/termlink-protocol/src/lib.rs
   type: called_by
 last_enriched: '2026-04-21'

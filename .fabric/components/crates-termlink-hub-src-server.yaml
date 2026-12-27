@@ -1,6 +1,6 @@
 id: crates/termlink-hub/src/server.rs
 name: hub-server
-type: module
+type: source
 subsystem: hub
 location: crates/termlink-hub/src/server.rs
 tags:
@@ -15,28 +15,36 @@ depends_on:
 - target: crates/termlink-protocol/src/jsonrpc.rs
   type: calls
 - target: crates/termlink-hub/src/remote_store.rs
-  type: uses
+  type: imports
 - target: crates/termlink-protocol/src/lib.rs
   type: calls
 - target: crates/termlink-session/src/lib.rs
   type: calls
+- target: crates/termlink-hub/src/pidfile.rs
+  type: calls
+- target: crates/termlink-hub/src/rpc_audit.rs
+  type: calls
+- target: crates/termlink-hub/src/supervisor.rs
+  type: calls
+- target: crates/termlink-session/src/auth.rs
+  type: calls
 last_verified: 2026-03-08
 created_by: T-043
 depended_by:
+- target: crates/termlink-cli/src/commands/dispatch.rs
+  type: called_by
 - target: crates/termlink-cli/src/commands/infrastructure.rs
   type: called_by
-- target: crates/termlink-cli/src/commands/dispatch.rs
-  type: called_by
-- target: crates/termlink-mcp/src/tools.rs
-  type: called_by
-- target: crates/termlink-cli/src/commands/dispatch.rs
-  type: _by
-- target: crates/termlink-mcp/src/tools.rs
-  type: _by
 - target: crates/termlink-hub/src/lib.rs
+  type: called_by
+- target: crates/termlink-mcp/src/tools.rs
   type: called_by
 - target: tests/t3701-b3-fixtures.sh
   type: read_by
 - target: tests/t3702-b4-fixtures.sh
   type: read_by
+- target: crates/termlink-cli/src/commands/dispatch.rs
+  type: _by
+- target: crates/termlink-mcp/src/tools.rs
+  type: _by
 last_enriched: '2026-12-13'

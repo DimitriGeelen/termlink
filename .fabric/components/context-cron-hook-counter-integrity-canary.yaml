@@ -14,8 +14,6 @@ depends_on:
   type: triggers
 depended_by:
 - target: tests/hook-counter-integrity-fixtures.sh
-  type: reads
-- target: tests/hook-counter-integrity-fixtures.sh
   type: read_by
 last_verified: 2026-09-28
 created_by: T-2850

@@ -1,6 +1,6 @@
 id: crates/termlink-session/src/tofu.rs
 name: tofu
-type: module
+type: source
 subsystem: session
 location: crates/termlink-session/src/tofu.rs
 tags:
@@ -14,7 +14,7 @@ depends_on:
   type: consumed-by
 depended_by:
 - target: crates/termlink-session/src/client.rs
-  type: calls
+  type: called_by
 - target: crates/termlink-session/src/lib.rs
   type: called_by
 last_verified: 2026-03-19

@@ -8,9 +8,7 @@ purpose: T-3066 — a closed arc asserts a capability. Is anything still checkin
 depends_on: []
 depended_by:
 - target: .context/cron/arc-claim-drift-canary.crontab
-  type: triggers
-- target: .context/cron/arc-claim-drift-canary.crontab
-  type: triggers_by
+  type: triggered_by
 last_verified: 2026-09-25
 created_by: unknown
 purpose_source: header-comment

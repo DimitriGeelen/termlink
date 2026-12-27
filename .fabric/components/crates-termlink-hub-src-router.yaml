@@ -1,6 +1,6 @@
 id: crates/termlink-hub/src/router.rs
 name: router
-type: module
+type: source
 subsystem: hub
 location: crates/termlink-hub/src/router.rs
 tags:
@@ -25,17 +25,23 @@ depends_on:
 - target: crates/termlink-hub/src/circuit_breaker.rs
   type: calls
 - target: crates/termlink-hub/src/remote_store.rs
-  type: uses
+  type: imports
 - target: crates/termlink-protocol/src/lib.rs
   type: calls
 - target: crates/termlink-session/src/lib.rs
   type: calls
+- target: crates/termlink-hub/src/aggregator.rs
+  type: calls
+- target: crates/termlink-hub/src/inbox.rs
+  type: calls
+- target: crates/termlink-protocol/src/transport.rs
+  type: calls
 last_verified: 2026-03-08
 created_by: T-043
 depended_by:
-- target: crates/termlink-hub/src/server.rs
-  type: called_by
 - target: crates/termlink-hub/src/lib.rs
+  type: called_by
+- target: crates/termlink-hub/src/server.rs
   type: called_by
 - target: crates/termlink-session/tests/mutants/run-t3708.py
   type: read_by
