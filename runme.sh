@@ -2858,7 +2858,7 @@ head2 "11. Schedule the hourly vector-index reindex (T-3336)"
 schedule_reindex
 
 # ---------------------------------------------------------------------------
-# ACTION 11a — upgrade the vendored framework to AEF v1.8.16-be.122 (T-4099; was be.101, T-3924)
+# ACTION 11a — upgrade the vendored framework to AEF v1.8.16-be.123 (T-4100; was be.122, T-4099)
 #
 # T-3880 retargeted be.73 -> be.74 (d00fd79ab) on 2026-11-28: be.73's T-5437 still missed, because a
 # task-notification record is written AFTER the hook (our sample: hook_id == record id, record not yet on disk).
@@ -2936,7 +2936,7 @@ seam AEFU_WORKROOT RUNME_AEFU_WORKROOT "/var/tmp"
 seam AEFU_DIVCHECK RUNME_AEFU_DIVCHECK "$PROJECT_ROOT/scripts/check-vendor-divergence.sh"
 seam AEFU_URL RUNME_AEFU_URL "http://192.168.10.107:3003"
 seam AEFU_CURL RUNME_AEFU_CURL "curl"
-seam AEFU_MERGES RUNME_AEFU_MERGES "$PROJECT_ROOT/.context/vendor-merges/T-4099"
+seam AEFU_MERGES RUNME_AEFU_MERGES "$PROJECT_ROOT/.context/vendor-merges/T-4100"
 # T-3794: retargeted be.49 -> be.51 (AEF T-5137, the send-guard fix from our T-3790). The tag,
 # the marker that proves the wanted fix landed, and the task the commit names are seams, so the
 # fixtures keep their be.49 scenario while a real run takes be.51.
@@ -2982,10 +2982,15 @@ seam AEFU_MERGES RUNME_AEFU_MERGES "$PROJECT_ROOT/.context/vendor-merges/T-4099"
 # (check-active-task.sh, safe-commands.sh, handover.sh, sidecar/inject.py, sidecar_cli.py, web/blueprints/__init__.py);
 # five merged clean, __init__.py had 2 conflicts (our triage_bp beside upstream's new mail_waiting_bp, both kept). Merges
 # + manifest in .context/vendor-merges/T-4099. The marker is T-5952 in bin/fw (absent at be.101, not a merged file).
-seam AEFU_TAG RUNME_AEFU_TAG "v1.8.16-be.122"
-seam AEFU_MARK_FILE RUNME_AEFU_MARK_FILE "bin/fw"
-seam AEFU_MARK RUNME_AEFU_MARK "T-5952"
-seam AEFU_TASK RUNME_AEFU_TASK "T-4099"
+# T-4100 retarget be.122 -> be.123 (f963949dc; operator "proceed with be.123", 2026-12-27): AEF T-5977 (vocab lint reports
+# an untyped edge instead of crashing: the be.122 push block), T-5978 (normalizer leaves untyped edges as written), T-5981
+# (doctor/audit/upgrade WARN on a review backend the registry no longer has), T-5972, T-5974, T-5980. No preserved file
+# changed upstream; .context/vendor-merges/T-4100 restates the eight T-4099 merges. Marker: T-5977 in
+# agents/fabric/lib/normalize.py (absent at be.122, not a merged file).
+seam AEFU_TAG RUNME_AEFU_TAG "v1.8.16-be.123"
+seam AEFU_MARK_FILE RUNME_AEFU_MARK_FILE "agents/fabric/lib/normalize.py"
+seam AEFU_MARK RUNME_AEFU_MARK "T-5977"
+seam AEFU_TASK RUNME_AEFU_TASK "T-4100"
 AEFU_PATHS=".agentic-framework CLAUDE.md .framework.yaml .claude/settings.json"
 
 aefu_fw()  { (cd "$AEFU_PROJECT" && "$AEFU_PROJECT/.agentic-framework/bin/fw" "$@"); }
