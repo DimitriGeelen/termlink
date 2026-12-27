@@ -17,7 +17,7 @@ workflow_type: build
 horizon: now
 owner: human
 created: 2026-08-20
-last_update: 2026-12-25T00:17:52Z
+last_update: 2026-12-27T14:30:16Z
 tags: [governance, framework-defect, cross-repo, cron, worktree]
 bvp_scores_proposed:
   - ts: '2026-08-20T15:20:37Z'
@@ -204,6 +204,12 @@ grep -q 'basename "$PROJECT_ROOT"' .agentic-framework/bin/fw
 test "$(grep -c worktree .agentic-framework/agents/audit/audit.sh)" = "0"
 
 ## Decisions
+
+### 2026-12-27 — R2: fix it properly, long term (operator)
+- **Found (corrects the 2026-12-25 Found line):** 002 DOES have a main schedule, `/etc/cron.d/agentic-audit-002-claude-partner-network` (47 jobs). After normalising the worktree path, 34 of the stray file's 35 jobs are identical to main-schedule jobs, and they call 002's production scripts by absolute path (`/opt/002-Claude-Partner-Network/bin/...`), so each runs twice: every minute (n8n approval watcher, onboarding ticker, two pollers), every 5 and 15 min (webhook emitter, Pen pollers, `dkim_watcher.sh`, Discourse dashboard publisher), daily (`send_cohort_report_daily.py`, `audit_orphan_classifier_events.py --apply`, ~20 audits). The 35th is a framework audit every 30 min from the worktree folder, which fails. Cause still live upstream: `cron_install_target` (be.122 `lib/cron-registry.sh:79`) names the file from `basename` of the project root, so an install from a worktree still creates a second file; T-4822 only rebased the job lines.
+- **Operator, verbatim:** "we're doing something double which we don't and there's a good way to do it, so we work on doing it the right way, right? A long-term proper fix." then, on the three-part plan, "yes, go ahead".
+- **Chose:** (1) file with AEF: name the deployed crontab after the main checkout (`cron_project_root`), never a worktree; (2) file with AEF: cron-orphans/doctor flags a deployed crontab rooted in a linked worktree of a live project; (3) ask 002's agent to remove its stray file; if no answer by 2026-12-29, a runme action removes it (backup to /root/, cron reload, verify 002's main file still holds all 34 jobs) and 002 is told.
+- **Supersedes:** the 2026-12-25 ruling A (leave it to 002) for the removal path.
 
 ### 2026-12-25 — the stray cron file is not TermLink's to remove (operator)
 - **Found:** `/etc/cron.d/agentic-audit-agent-a1edeca4dc54e9ac7` (2026-08-04, 10.7 KB) still exists. Its jobs run from `/opt/002-Claude-Partner-Network/.claude/worktrees/agent-a1edeca4dc54e9ac7` (for example `dkim_watcher.sh` every 15 minutes), and 002 has no other file in `/etc/cron.d/`, so it may be that project's only schedule. Its directory is outside this project's boundary, so whether the worktree exists or which jobs fail was not checked.
