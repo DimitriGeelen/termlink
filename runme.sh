@@ -526,8 +526,8 @@ close_task() {
 # T-2567: operator "A" 2026-12-25 (T-4074 decision 25): force -1 when truncated; built by T-4095.
 APPROVED_CLOSES=(
     "T-2567|operator A 2026-12-25 (T-4074 decision 25): force exit_code -1 whenever truncated; caller audit, code change and test carried by T-4095|--skip-sovereignty"
-    "T-1419|operator A 2026-12-27 (T-2940 R2): no longer checkable, superseded (operator, 2026-12-12); no legacy callers left; the Human box stays unticked on purpose|--skip-acceptance-criteria --skip-sovereignty --finalize-partial"
 )
+# T-1419: operator A 2026-12-27 (T-2940 R2) ran in runme-20261227T084125Z: closed and verified. Removed.
 if [ -n "${RUNME_TEST_CLOSES+x}" ]; then
     APPROVED_CLOSES=()
     [ -n "$RUNME_TEST_CLOSES" ] && mapfile -t APPROVED_CLOSES <<< "$RUNME_TEST_CLOSES"
