@@ -43,11 +43,22 @@ This session declares `TERMLINK_AGENT_ID=claude-termlink`, and its signing path 
 key, registration under the host key. This is why `fw sidecar alerts` prints "this project signs with the
 host-shared TermLink key" (AEF `lib/sidecar/dm.py:identity_is_host_shared`, which reads `whoami`).
 
-Hypothesis to test before building (one test: register a scratch session with
-`TERMLINK_AGENT_ID` set and read its `identity_fingerprint`): the registration path that `claude-fw
---termlink` uses resolves the key without the `TERMLINK_AGENT_ID` rule, or it ran before that variable was
-set. Either way, AC5 ("the main session signs with its own identity") is the fix, and it comes first,
-because a caller check built on today's registrations would record the host key as the main session.
+**Root cause (tested 2026-12-27).** The registration is a long-running `termlink register --name
+claude-master-4898 …` (pid 5187, started 2026-12-10), launched by `claude-fw` on its own tmux server
+(`tmux -L tl-termlink-e5237bac`, `sh -c 'export TERMLINK_RUNTIME_DIR=/var/lib/termlink; termlink register …'`).
+Its environment carries no `TERMLINK_AGENT_ID` or `TERMLINK_IDENTITY_*`, so key resolution falls through to the
+host key. `claude-fw` does pass a project key to that process (`_cfw_rail_identity` exports
+`TERMLINK_IDENTITY_FILE`, and since AEF T-4811 it is handed to the tmux-launched register with `--env`), but only
+when `RAIL_IDENTITY_FILE` is configured, and this project does not set it (`fw config get RAIL_IDENTITY_FILE`:
+empty). So this is one missing setting, not a code defect.
+
+**Fix (AC5), AEF's documented path (T-4454, T-4311):** set `RAIL_IDENTITY_FILE` to the project's own key and
+`SIDECAR_RAIL_IDENTITY=1`, so the main session registers, and the sidecar signs, with that key. While it is on, the
+sidecar keeps reading the dm rails of the host key it moved off (`SIDECAR_HOST_DM_TRANSITION`, default 1), so mail
+addressed to the old fingerprint is not lost (risk R-010). AEF calls adopting it "a coordination event, not a config
+tweak": peers then reach this project at the new fingerprint. It takes effect at the next `claude-fw --termlink`
+start and the next sidecar start. This comes first, because a caller check built on today's registrations would
+record the host key as the main session.
 
 ## 4. Which calls are state-changing (the scope of the check)
 
