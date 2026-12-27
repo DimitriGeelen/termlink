@@ -22,7 +22,7 @@ depends_on:
   type: calls
 depended_by:
 - target: crates/termlink-mcp/src/lib.rs
-  relationship: declared_by
+  type: declared_by
 - target: crates/termlink-mcp/src/lib.rs
   type: _by
 - target: crates/termlink-mcp/src/lib.rs

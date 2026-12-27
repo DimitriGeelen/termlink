@@ -13,7 +13,7 @@ depends_on:
   type: calls
 depended_by:
 - target: tests/e2e/level9-dispatch-collect.sh
-  relationship: sourced_by
+  type: sourced_by
 - target: tests/e2e/level9-dispatch-collect.sh
   type: _by
 - target: tests/e2e/level9-dispatch-collect.sh

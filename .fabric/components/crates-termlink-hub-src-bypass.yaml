@@ -16,11 +16,11 @@ depends_on:
   relationship: calls
 depended_by:
 - target: crates/termlink-hub/src/lib.rs
-  relationship: declared_by
+  type: declared_by
 - target: crates/termlink-hub/src/router.rs
-  relationship: used_by
+  type: used_by
 - target: crates/termlink-hub/src/trust.rs
-  relationship: called_by
+  type: called_by
 - target: crates/termlink-hub/src/router.rs
   type: called_by
 - target: crates/termlink-hub/src/trust.rs

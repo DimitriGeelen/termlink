@@ -90,3 +90,5 @@ agent-notices.jsonl
 watchtower-extensions.json
 watchtower.host
 .bvp-sweep-last.json
+evidence-gate-cache.json
+mail-waiting/

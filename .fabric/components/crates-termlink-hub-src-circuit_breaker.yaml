@@ -12,9 +12,9 @@ purpose: Per-session circuit breaker — opens after 3 consecutive transport fai
 depends_on: []
 depended_by:
 - target: crates/termlink-hub/src/lib.rs
-  relationship: declared_by
+  type: declared_by
 - target: crates/termlink-hub/src/router.rs
-  relationship: called_by
+  type: called_by
 - target: crates/termlink-hub/src/router.rs
   type: called_by
 - target: crates/termlink-hub/src/lib.rs
