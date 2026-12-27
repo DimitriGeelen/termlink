@@ -201,6 +201,17 @@ pub fn start(cfg: &Config, store_root: &Path, runtime: &Path, home: &Path) -> Re
     // SI-27: hash the running binary in the background; status says "verifying" until it lands.
     crate::tools::start_binary_hash();
     let identity = load_identity(cfg, production)?;
+    // T-4097: a production sidecar signs its hub calls' caller block as its own agent, with the
+    // key it just verified against the operator's register (its unit sets no TERMLINK_AGENT_ID).
+    if production
+        && let Some(again) = termlink_session::agent_identity::load_existing(&cfg.key_file)
+        && !termlink_session::caller_sig::install_process_signer(
+            again,
+            termlink_session::caller_sig::Signer { agent: cfg.agent.clone(), pid: None },
+        )
+    {
+        eprintln!("termlink-sidecar: T-4097: caller signer for {} not installed (already fixed, disabled, or not a plain name)", cfg.agent);
+    }
     // B-11 (AL-25): in production the register must be root-owned; a test estate's register is owned by its user.
     // SAFETY: geteuid has no preconditions.
     let reg_owner = if production { 0 } else { unsafe { libc::geteuid() } };

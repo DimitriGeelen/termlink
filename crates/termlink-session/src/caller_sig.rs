@@ -121,15 +121,35 @@ where
     Some((identity, Signer { agent, pid }))
 }
 
-/// The process-wide signer, resolved once.
+static SIGNER: std::sync::OnceLock<Option<(Identity, Signer)>> = std::sync::OnceLock::new();
+
+/// The process-wide signer, resolved once: one installed with [`install_process_signer`], else
+/// from the environment ([`resolve_signer`]).
 pub fn process_signer() -> Option<&'static (Identity, Signer)> {
-    static SIGNER: std::sync::OnceLock<Option<(Identity, Signer)>> = std::sync::OnceLock::new();
     // this crate's unit tests drive fake line servers that answer requests in order; the host's
     // own agent env must not make them see a probe (tests of signing build their own signer)
     if cfg!(test) {
         return None;
     }
     SIGNER.get_or_init(|| resolve_signer(|k| std::env::var(k).ok())).as_ref()
+}
+
+/// Install this process's signer from a source the process already trusts (a sidecar's own
+/// config: its agent name and key file), for processes whose environment declares no agent.
+/// Only before the first signed call: returns false if a signer (or "none") was already fixed.
+/// The agent must be a plain lower-case name, as for the env path; `TERMLINK_CALLER_SIGN=0`
+/// still wins.
+pub fn install_process_signer(identity: Identity, signer: Signer) -> bool {
+    if std::env::var(DISABLE_ENV).ok().as_deref().map(str::trim) == Some("0") {
+        return false;
+    }
+    let a = &signer.agent;
+    let plain = !a.is_empty()
+        && a.len() <= 64
+        && a.bytes().next().is_some_and(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+        && a.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, b'.' | b'_' | b'-'))
+        && !a.contains("..");
+    plain && SIGNER.set(Some((identity, signer))).is_ok()
 }
 
 /// Methods that never carry the block: the auth steps and the capability probe itself.
@@ -200,6 +220,17 @@ mod tests {
         assert!(resolve_signer(env(vec![("HOME", h.clone()), ("TERMLINK_AGENT_ID", "Fx A".into())])).is_none());
         // the kill switch
         assert!(resolve_signer(env(vec![("HOME", h.clone()), ("TERMLINK_AGENT_ID", "fx-a".into()), (DISABLE_ENV, "0".into())])).is_none());
+    }
+
+    #[test]
+    fn install_takes_once_and_refuses_a_name_the_hub_would_not_take() {
+        // the process-wide slot: a bad name is refused without using it, a good one fixes it once
+        assert!(!install_process_signer(Identity::generate(), Signer { agent: "Not Plain".into(), pid: None }));
+        assert!(install_process_signer(Identity::generate(), Signer { agent: "fx-sidecar".into(), pid: None }));
+        assert!(!install_process_signer(Identity::generate(), Signer { agent: "fx-other".into(), pid: None }));
+        assert_eq!(SIGNER.get().unwrap().as_ref().unwrap().1.agent, "fx-sidecar");
+        // under cfg(test) the client still never signs from it (fake line servers stay hermetic)
+        assert!(process_signer().is_none());
     }
 
     #[test]
