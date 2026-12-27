@@ -1,0 +1,168 @@
+# T-4097 — Per-level caller identity at the hub: design note
+
+Status: draft for review (agent, 2026-12-27). Nothing here is built yet. Enforcement is out of scope
+for this task: it is a separate step that needs the operator's recorded approval after the log-mode
+report (staging rule, T-3353 O-6).
+
+## 1. Goal, in one line
+
+A hub can say *which agent at which level* made a state-changing call, by checking the caller's own
+signature against that caller's key card, so that task ids (T-3476), review seats and inbox addressing
+can key on one verified circuit address (AEF T-3287: host, hub, project, session, agent).
+
+## 2. What exists today (measured in this repo, 2026-12-27)
+
+1. **Transport auth is the only gate for most calls.** A TCP caller starts unauthenticated and may only
+   call `hub.auth` with an HMAC token minted from `hub.secret`; the token's scope is then checked per
+   method (`crates/termlink-hub/src/server.rs` dispatch around line 2040). A unix-socket caller with the
+   hub's own uid gets full access (`decide_unix_peer`, server.rs:1005). Neither says which agent called:
+   every holder of the secret (or of root on the host) is the same caller.
+2. **The method table already separates reads from writes.** `hub_method_scope` (server.rs:791) maps each
+   hub method to Observe / Notify / Interact / Control / Execute; anything unlisted falls through to the
+   session table (`crates/termlink-session/src/auth.rs:177`), whose default is Execute.
+3. **One method is already signed and card-checked.** `channel.post` carries `sender_pubkey_hex` and an
+   ed25519 `signature_hex` over `canonical_sign_bytes(topic, msg_type, payload, artifact_ref, ts)`
+   (`crates/termlink-hub/src/channel.rs:954-1003`). For arc-011 message types on `inbox:*`, the key-card
+   check (`crates/termlink-hub/src/key_card.rs`, T-3704) then requires the payload's `from_agent` to have a
+   card whose signing key is the signer, under a hub setting `<runtime_dir>/key-card-check` =
+   `off | log | enforce`. Cards are written only by `hub.key_card_put` (Execute, local socket).
+4. **Per-agent keys exist on the client.** Key resolution (`crates/termlink-session/src/registration.rs:55`)
+   is `TERMLINK_IDENTITY_FILE` > `TERMLINK_IDENTITY_DIR` > `TERMLINK_AGENT_ID` →
+   `~/.termlink/identities/<id>.key` (T-2292) > the host key `~/.termlink/identity.key`.
+5. **AEF be.122 adds the two building blocks** (vendored 2026-12-27, our T-4099): T-5951, each dispatched
+   worker registers and signs with its own key (`fw termlink spawn --identity-file`, which sets
+   `TERMLINK_IDENTITY_FILE` in the session env); T-5952, each registration publishes `pid=pid-<16 hex>`
+   and `fw project id --json` returns it (ours: `pid-4c0095875ce41e2f`, seen on our registration).
+
+## 3. A defect this design has to fix first (found while writing it)
+
+This session declares `TERMLINK_AGENT_ID=claude-termlink`, and its signing path resolves to its own key
+(`termlink identity show --resolve --no-create`: fingerprint `6738c073bbcc587a`). But the hub holds the
+**main session's registration** (`claude-master-4898`) under the **host key** (`whoami --json`:
+`identity_fingerprint d1993c2c3ec44c94`). So one session shows two identities: posts signed by its agent
+key, registration under the host key. This is why `fw sidecar alerts` prints "this project signs with the
+host-shared TermLink key" (AEF `lib/sidecar/dm.py:identity_is_host_shared`, which reads `whoami`).
+
+Hypothesis to test before building (one test: register a scratch session with
+`TERMLINK_AGENT_ID` set and read its `identity_fingerprint`): the registration path that `claude-fw
+--termlink` uses resolves the key without the `TERMLINK_AGENT_ID` rule, or it ran before that variable was
+set. Either way, AC5 ("the main session signs with its own identity") is the fix, and it comes first,
+because a caller check built on today's registrations would record the host key as the main session.
+
+## 4. Which calls are state-changing (the scope of the check)
+
+Every hub method whose `hub_method_scope` is **Interact, Control or Execute**, plus every unlisted method
+(the default is Execute). From the table today:
+
+| Scope | Methods |
+|---|---|
+| Interact | `channel.post`, `channel.claim`, `channel.renew`, `channel.release`, `dispatch.ask`, `dispatch.answer`, `dispatch.ack`, `event.emit_to`, `event.broadcast`, `session.register_remote`, `session.heartbeat`, `session.deregister_remote`, `hub.revocation_request` |
+| Control | `channel.create`, `channel.set_retention`, `channel.transfer_claim`, `channel.force_release`, `channel.trim`, `channel.sweep` |
+| Execute | `channel.delete`, `hub.key_card_put`, `hub.key_card_mode`, `hub.revoke`, `hub.revocation_reissue`, `hub.inbox_bind`, `hub.inbox_unbind`, every session-routed command (`command.execute`, `command.inject`, `command.signal` …) |
+
+Observe and Notify methods are not checked (reads, and the fixed doorbell). `hub.auth` is not checked
+(it is the transport step that comes before any caller identity).
+
+## 5. How a call carries the caller's signature
+
+One optional params member on every state-changing request, the same for all methods:
+
+```json
+"caller": {
+  "v": 1,
+  "agent": "claude-termlink",          // level 5 (agent/worker) or the session name at level 4
+  "level": 5,
+  "pid": "pid-4c0095875ce41e2f",       // project, T-5952
+  "pubkey_hex": "…32 bytes…",
+  "ts_ms": 1798364000000,
+  "nonce": "…16 random bytes hex…",
+  "cert": { … },                       // only for a dispatched worker, §7
+  "sig_hex": "…64 bytes…"
+}
+```
+
+The signature covers `canonical_call_bytes(hub_id, method, sha256(params without "caller"), ts_ms, nonce)`.
+Binding the target hub's id stops a signed call being replayed against another hub; hashing the params
+binds the signature to this exact call; `ts_ms` with a window (proposed ±120 s) and a small nonce cache
+on the hub stop a replay on the same hub. `channel.post` keeps its existing signature; for it the hub
+accepts the existing post signature as the caller signature when the post's signer equals `pubkey_hex`,
+so posts are not signed twice.
+
+Clients add `caller` in one place, the shared RPC client in `termlink-session`, using the key the
+signing path already resolves (§2.4). Callers that do not add it (older binaries, scripts calling the
+JSON-RPC directly) are reported as `unsigned`, never refused in log mode.
+
+## 6. What the hub checks, and what log mode records
+
+Per state-changing call, after transport auth and scope succeed:
+
+1. `caller` absent → result `unsigned`.
+2. Signature, `ts_ms` window, nonce → `bad-signature` / `stale` / `replay`.
+3. Key card for `agent` on this hub: none → `no-card`; card key ≠ `pubkey_hex` → `card-mismatch`.
+4. `pid` differs from the card's project → `wrong-project`.
+5. Worker certificate (§7), when present → `bad-cert` / `no-live-claim`.
+6. Otherwise `pass`.
+
+A new hub setting `<runtime_dir>/caller-check` = `off | log | enforce`, separate from `key-card-check` so
+the existing arc-011 post check is not changed by this task. In **log**, nothing is refused: each result is
+counted per (method, agent, result) and the first occurrence per minute per (agent, result) is logged
+(the same bounded pattern as `key_card::first_in_minute`, so attacker-chosen names cannot grow memory).
+`hub.caller_check_report` (Observe) returns the counts; the measured report this task delivers is a run
+of that verb on each production hub (.107, .121, .122) after a soak period.
+
+## 7. Dispatched workers: an ephemeral key certified by the dispatcher
+
+A worker gets its own key (AEF T-5951 does this today). To verify it without minting a card per worker,
+the dispatcher certifies it:
+
+```json
+"cert": {
+  "worker_pubkey_hex": "…", "worker": "T-4097-review-1",
+  "dispatcher": "claude-termlink", "claim": {"topic": "…", "offset": 123},
+  "expires_ms": 1798367600000, "sig_hex": "…dispatcher's signature…"
+}
+```
+
+The hub verifies the chain: the call is signed by `worker_pubkey_hex`; the cert is signed by the key on
+the **dispatcher's** card; the named claim is live on this hub and held by the dispatcher; `expires_ms` is
+not past (and no later than the claim's lease). The worker is then recorded as level 5 under the
+dispatcher's session and project. When the claim is released or expires, the cert stops verifying, which
+is the "give the block back when the worker dies" property the operator asked for in T-3476.
+
+## 8. Cards for callers on another host (no federation, G-060)
+
+Hubs share no state, so a card exists only on the hub it was put on. Two ways a caller from host A can be
+checked by the hub on host B:
+
+1. **Put the card on every hub the agent calls** (provisioning, like P-36a sidecars): simple, but each
+   new agent is a provisioning step on every hub, and stale cards linger.
+2. **Carry a card signed by the caller's home hub inline** (`caller.card`, signed with the home hub's
+   identity key, `crates/termlink-hub/src/hub_identity.rs`), and let hub B accept it when the home hub's
+   key is one it already pins. No new shared state, and a card is as fresh as its home hub's signature.
+
+Recommendation: start with (1) for the three production hubs, which is all log mode needs, and decide
+(2) with AEF on the team topic before enforce, because it defines what "a hub trusts another hub's
+cards" means.
+
+## 9. Staging
+
+1. AC5 first (§3): the main session registers under its own key; the WARN clears.
+2. Client: add `caller` to state-changing requests (shared RPC client), behind no flag (it is extra data).
+3. Hub: the check in `log`, default `off` until deployed; `hub.caller_check_report`.
+4. Soak on .107, .121, .122; the measured report lists every caller that would fail and why.
+5. Enforce: not in this task. The operator decides on the report, per hub, per method class.
+
+## 10. Open questions
+
+1. §3 root cause: which registration path takes the host key? Test before building.
+2. §8: inline home-hub-signed cards, or provisioning only? Needs AEF (team topic).
+3. Level 4 vs 5 for the main session: is the interactive main session a session (level 4) with an agent
+   (level 5) inside it, or one identity? AEF T-3287 D1-D7 is the reference.
+4. Replay window and nonce-cache size: ±120 s and 10 000 entries proposed; measure clock skew across hosts.
+5. Scripts that call the hub JSON-RPC directly (no `termlink-session` client): list them in the soak
+   report rather than guess.
+
+## 11. Risk
+
+A trust-boundary change (new credential use, a new gate on every state-changing call). Risk matrix:
+`docs/reports/T-4097-risk-matrix.md` (next deliverable).

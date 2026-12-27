@@ -1,10 +1,16 @@
 ---
 id: T-4097
-name: "Per-level caller identity on the hub: verify state-changing calls by the caller's own key (circuit model, V9 addresses), level-5 identity for every dispatched worker"
+name: "Per-level caller identity on the hub: verify state-changing calls by the caller's
+  own key (circuit model, V9 addresses), level-5 identity for every dispatched worker"
 description: >
-  Operator ruling 2026-12-26 (posted by AEF on team:task-id-allocation offset 12, confirmed by the operator for TermLink in this session): implement the ratified five-level circuit identity (AEF T-3287 D1-D7, T-3558, T-3534/T-3541) with priority on the TermLink side. Foundation for task ids (T-3476), review seats and inbox addressing. Enforcement is switched on only after a proven log-mode run and the operator's explicit approval.
+  Operator ruling 2026-12-26 (posted by AEF on team:task-id-allocation offset 12,
+  confirmed by the operator for TermLink in this session): implement the ratified
+  five-level circuit identity (AEF T-3287 D1-D7, T-3558, T-3534/T-3541) with priority
+  on the TermLink side. Foundation for task ids (T-3476), review seats and inbox addressing.
+  Enforcement is switched on only after a proven log-mode run and the operator's explicit
+  approval.
 
-status: captured
+status: started-work
 workflow_type: build
 owner: agent
 horizon: now
@@ -38,8 +44,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-26T14:29:32Z
-last_update: 2026-12-26T15:36:46Z
-date_finished: null
+last_update: 2026-12-27T12:38:13Z
+date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -50,6 +56,18 @@ date_finished: null
 #                                 # from bvp_scores: on any driver (M3 v2-delta). Shape: list of timestamped entries.
 # cost_estimate:                  # F8 composite: 0.6×blast_radius + 0.3×tier + 0.1×effort.
 #                                 # Q2 fallback: T-shirt S/M/L/XL mapped to 2/4/6/8 when blast_radius is not yet computable.
+bvp_scores_proposed:
+  - ts: '2026-12-27T12:35:14Z'
+    estimator: bvp-estimator-v1-heuristic
+    scores:
+      D1: 2
+      D2: 2
+      D3: 0
+      D4: 0
+      F-RECALL: 2
+    rationale: D1=2 (body:concern-ref); D2=2 (body:telemetry-or-audit-entry); 
+      D3=0 (no-signal); D4=0 (no-signal); F-RECALL=2 (body:lightly-promoted)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-4097: Per-level caller identity on the hub: verify state-changing calls by the caller's own key (circuit model, V9 addresses), level-5 identity for every dispatched worker
@@ -380,3 +398,6 @@ date_finished: null
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-4097-per-level-caller-identity-on-the-hub-ver.md
 - **Context:** Initial task creation
+
+### 2026-12-27T12:35:13Z — status-update [task-update-agent]
+- **Change:** status: captured → started-work
