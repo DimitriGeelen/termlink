@@ -1,0 +1,126 @@
+# ============================================================================
+# EPISODIC MEMORY - T-4100: Re-vendor AEF v1.8.16-be.122 -> be.123 via runme 11a
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-27T16:09:23Z
+# ============================================================================
+
+task_id: T-4100
+task_name: "Re-vendor AEF v1.8.16-be.122 -> be.123 via runme 11a"
+workflow_type: build
+enrichment_status: complete  # AC checked + decisions recorded
+
+# Timeline
+created: 2026-12-27T15:02:56Z
+completed: 2026-12-27T16:09:00Z
+duration_days: 0
+updates_count: 2
+first_commit: 2026-12-27T16:51:24+01:00
+last_commit: 2026-12-27T17:07:51+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  re-vendor prep be.122 -> be.123 (f963949dc; operator 'proceed with be.123') — no preserved file changed upstream, T-4099 merges restated in .context/vendor-merges/T-4100; runme 11a retargeted (marker T-5977 in normalize.py); fixtures 652/0. fw upgrade -> v1.8.16-be.123 (f963949dc, 62 commits; T-5977; runme 11a). be.123 landed (de9b48c27); post-upgrade index-lag FAIL cleared by fw index reindex, doctor rc 0; estate seats intact; T-5977/T-5978 confirmed; field report sent; fabric rewrite review split to T-4102
+
+# Key outcomes
+outcomes:
+  - 'Every preserved file''s be.122 -> be.123 state compared (public mirror, sha256); each changed one 3-way merged into `.context/vendor-merges/T-4100` with a MANIFEST.tsv'
+  - 'runme 11a retargeted (tag v1.8.16-be.123, a marker absent at be.122 and present at be.123, task T-4100, merges T-4100); fixtures pass'
+  - 'After the operator''s run: VERSION names f963949dc, `fw doctor` no new FAIL, `fw review estate-status` still PASS with 4 entries'
+  - 'Field report to AEF: WORKS/FAILS, doctor, our tests, T-5977 (lint runs on an untyped edge), T-5978, T-5981'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  - description: 're-vendor prep be.122 -> be.123 (f963949dc; operator ''proceed with be.123'') — no preserved file changed upstream, T-4099 merges restated in .context/vendor-merges/T-4100; runme 11a retargeted (marker T-5977 in normalize.py); fixtures 652/0'
+    source: git-mined
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  - decision: '2026-12-27 — be.123 landed; one post-upgrade doctor FAIL'
+    chose: 'the 245-card normalizer rewrite stays uncommitted and gets its own review task, T-4102 (a 6,000-line data change is not committed blind).'
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.agentic-framework/.fw-vendor-stamp.json'
+  - '.agentic-framework/VERSION'
+  - '.agentic-framework/agents/fabric/lib/normalize.py'
+  - '.agentic-framework/docs/generated/components/tests-fresh_machine_helper.md'
+  - '.agentic-framework/docs/generated/components/tests-unit-t5948_termlink_emit_user_command.md'
+  - '.agentic-framework/docs/generated/components/tests-unit-t5952_project_id_published.md'
+  - '.agentic-framework/docs/generated/components/tests-unit-t5968_init_seeds_audit_jobs.md'
+  - '.agentic-framework/docs/generated/components/tests-unit-test_sidecar_project_id_t5952.md'
+  - '.agentic-framework/docs/reports/T-4940-release-readiness.md'
+  - '.agentic-framework/docs/reports/T-5911-designer-0560-be2-repin.md'
+  - '.agentic-framework/docs/reports/T-5972-declared-review-files.md'
+  - '.agentic-framework/docs/reports/T-5977-T-5978-fabric-untyped-edges.md'
+  - '.agentic-framework/docs/reports/T-5980-designer-0560-stable-repin.md'
+  - '.agentic-framework/docs/research/executable-workflow/contracts/v2/validator-refusal-mapping.md'
+  - '.agentic-framework/docs/research/executable-workflow/contracts/v2/validator-refusal-mapping.yaml'
+  - '.agentic-framework/lib/config.sh'
+  - '.agentic-framework/lib/release-tags.sh'
+  - '.agentic-framework/lib/review_cost.py'
+  - '.agentic-framework/lib/upgrade.sh'
+  - '.agentic-framework/lib/verdict_ledger.py'
+  - '.agentic-framework/policy/aef-field-catalog.json'
+  - '.agentic-framework/policy/designer-pin.yaml'
+  - '.agentic-framework/policy/designer-published-shas.tsv'
+  - '.agentic-framework/tools/field_catalog.py'
+  - '.agentic-framework/vendor/designer/aef-workflow-designer-0.56.0.html'
+  - '.agentic-framework/vendor/designer/validate-workflow-0.56.0.py'
+  - '.agentic-framework/web/blueprints/config.py'
+  - '.context/vendor-merges/T-4100/MANIFEST.tsv'
+  - '.context/vendor-merges/T-4100/agents/context/check-active-task.sh.merged'
+  - '.context/vendor-merges/T-4100/agents/context/lib/safe-commands.sh.merged'
+  - '.context/vendor-merges/T-4100/agents/handover/handover.sh.merged'
+  - '.context/vendor-merges/T-4100/agents/termlink/bvp-estimator/estimator.py.merged'
+  - '.context/vendor-merges/T-4100/lib/bvp.sh.merged'
+  - '.context/vendor-merges/T-4100/lib/sidecar/inject.py.merged'
+  - '.context/vendor-merges/T-4100/lib/sidecar_cli.py.merged'
+  - '.context/vendor-merges/T-4100/web/blueprints/__init__.py.merged'
+  - '.framework.yaml'
+  - '.tasks/.id-highwater'
+  - '.tasks/.id-ledger.jsonl'
+  - '.tasks/active/T-4100-re-vendor-aef-v1816-be122---be123-via-ru.md'
+  - '.tasks/active/T-4102-review-and-commit-the-be123-fabric-norma.md'
+  - 'runme.sh'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-12-27T16:51:24'
+    action: 'T-4100: re-vendor prep be.122 -> be.123 (f963949dc; operator ''proceed with be.123'') — no preserved file changed upstream, T-4099 merges restated in .context/vendor-merges/T-4100; runme 11a retargeted (marker T-5977 in normalize.py); fixtures 652/0'
+  - time: '2026-12-27T16:58:17'
+    action: 'T-4100: fw upgrade -> v1.8.16-be.123 (f963949dc, 62 commits; T-5977; runme 11a)'
+  - time: '2026-12-27T17:07:51'
+    action: 'T-4100: be.123 landed (de9b48c27); post-upgrade index-lag FAIL cleared by fw index reindex, doctor rc 0; estate seats intact; T-5977/T-5978 confirmed; field report sent; fabric rewrite review split to T-4102'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 3 commit(s), 66 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 66
+  commits: 4
+  files_changed: 44
+  lines_added: 19908
+  lines_removed: 168
+  footprint_refreshed_at: '2026-12-27T16:09:33Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-4100-re-vendor-aef-v1816-be122---be123-via-ru.md
+generated_by: context-agent-hybrid

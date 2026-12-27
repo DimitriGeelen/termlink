@@ -4,12 +4,12 @@ name: "Re-vendor AEF v1.8.16-be.122 -> be.123 via runme 11a"
 description: >
   Operator 2026-12-27 'proceed with be.123': upgrade be.122 (8ca6dbf37) -> be.123 (f963949dc) via runme 11a; field report to AEF (T-5977, T-5978, T-5981).
 
-status: started-work
+status: work-completed
 workflow_type: build
 owner: agent
-horizon: now
+horizon: null
 tags: []
-components: []
+components: [runme.sh]
 related_tasks: []
 # write_set:                      # T-3512: optional — globs (relative to PROJECT_ROOT)
 #                                 # naming the files this task intends to write. Declared
@@ -38,8 +38,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-27T15:02:56Z
-last_update: 2026-12-27T16:07:51Z
-date_finished: null
+last_update: 2026-12-27T16:09:00Z
+date_finished: 2026-12-27T16:09:00Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -385,3 +385,16 @@ python3 .agentic-framework/agents/fabric/lib/normalize.py .fabric/components --l
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-4100-re-vendor-aef-v1816-be122---be123-via-ru.md
 - **Context:** Initial task creation
+
+### 2026-12-27T16:09:00Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-2e5551e5
+- **Timestamp:** 2026-12-27T16:09:05Z
+- **Catalogue:** v1.3-seed
+- **Overall:** PASS
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** none
