@@ -124,3 +124,5 @@
 {"ac":1,"outcome":"amber","task":"T-2819","ts":"2026-12-27T12:42:24Z","verdict_id":"V-20261227-c1e20c03"}
 {"ac":1,"outcome":"green","task":"T-1415","ts":"2026-12-27T13:46:51Z","verdict_id":"V-20261227-ff25d691"}
 {"ac":2,"outcome":"green","task":"T-1415","ts":"2026-12-27T13:46:58Z","verdict_id":"V-20261227-897ba35c"}
+{"ac":1,"outcome":"not-evaluated","task":"T-1415","ts":"2026-12-27T13:48:40Z","verdict_id":"V-20261227-569f665c"}
+{"ac":2,"outcome":"green","task":"T-1415","ts":"2026-12-27T13:48:43Z","verdict_id":"V-20261227-79a149f3"}
