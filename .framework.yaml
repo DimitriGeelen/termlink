@@ -1,17 +1,17 @@
 # Agentic Engineering Framework - Project Configuration
 # framework_path removed (T-498) — fw resolves from .agentic-framework/bin/fw location
 project_name: 010-termlink
-version: 1.8.15+5566.g8ca6dbf37
+version: 1.8.15+5628.gf963949dc
 provider: generic
 initialized_at: 2026-03-25T17:34:50Z
 
 upstream_repo: DimitriGeelen/agentic-engineering-framework
-upgraded_from: 1.8.15+3786.gb7092968e
-last_upgrade: 2026-12-27T11:25:03Z
+upgraded_from: 1.8.15+5566.g8ca6dbf37
+last_upgrade: 2026-12-27T15:56:18Z
 # inception_commit_limit (lowercase) is never read: the gate reads INCEPTION_COMMIT_LIMIT
 # only (case-sensitive lookup; filed upstream framework:pickup offset 339). Set below.
 PORT: 3003
-version_sha: 8ca6dbf3794e3fffabea926eb91a4b451cb70363
+version_sha: f963949dc2d603ce43ef5b2f3c12b5df28c11f2b
 RAIL_PROJECT_LABEL: 010-termlink
 CONTEXT_WINDOW: 950000
 project_id: pid-4c0095875ce41e2f
@@ -30,5 +30,5 @@ HOST: 0.0.0.0
 SIDECAR_INBOX_ALIASES: termlink
 SIDECAR_W1_PROMPT_ORIGIN: 1
 TERMLINK_SIDECAR_SOCKET: /var/lib/termlink/sidecar/claude-termlink.send.sock
-version_tag: v1.8.16-be.122
+version_tag: v1.8.16-be.123
 ESTATE: ring20
