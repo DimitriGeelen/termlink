@@ -551,3 +551,5 @@
 {"event":"created","id":4100,"ts":"2026-12-27T15:02:56Z"}
 {"event":"reserve","first":4101,"last":4101,"n":1,"purpose":"create-task","ts":"2026-12-27T15:47:58Z","pid":845877,"view":"/opt/termlink/.tasks"}
 {"event":"created","id":4101,"ts":"2026-12-27T15:47:58Z"}
+{"event":"reserve","first":4102,"last":4102,"n":1,"purpose":"create-task","ts":"2026-12-27T16:03:58Z","pid":2420409,"view":"/opt/termlink/.tasks"}
+{"event":"created","id":4102,"ts":"2026-12-27T16:03:58Z"}

@@ -38,7 +38,7 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-27T15:02:56Z
-last_update: 2026-12-27T15:51:24Z
+last_update: 2026-12-27T16:07:51Z
 date_finished: null
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -72,8 +72,8 @@ them (T-5978), and nothing warned when our review seats dropped (T-5981). be.123
 ### Agent
 - [x] Every preserved file's be.122 -> be.123 state compared (public mirror, sha256); each changed one 3-way merged into `.context/vendor-merges/T-4100` with a MANIFEST.tsv
 - [x] runme 11a retargeted (tag v1.8.16-be.123, a marker absent at be.122 and present at be.123, task T-4100, merges T-4100); fixtures pass
-- [ ] After the operator's run: VERSION names f963949dc, `fw doctor` no new FAIL, `fw review estate-status` still PASS with 4 entries
-- [ ] Field report to AEF: WORKS/FAILS, doctor, our tests, T-5977 (lint runs on an untyped edge), T-5978, T-5981
+- [x] After the operator's run: VERSION names f963949dc, `fw doctor` no new FAIL, `fw review estate-status` still PASS with 4 entries
+- [x] Field report to AEF: WORKS/FAILS, doctor, our tests, T-5977 (lint runs on an untyped edge), T-5978, T-5981
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -124,6 +124,11 @@ them (T-5978), and nothing warned when our review seats dropped (T-5981). be.123
 -->
 
 ## Verification
+
+grep -q 'f963949dc' .agentic-framework/VERSION
+test -s .context/vendor-merges/T-4100/MANIFEST.tsv
+.agentic-framework/bin/fw review estate-status > .context/working/.t4100-estate.out 2>&1 && grep -q '^PASS.*4 entries' .context/working/.t4100-estate.out
+python3 .agentic-framework/agents/fabric/lib/normalize.py .fabric/components --lint --limit 1 > .context/working/.t4100-vocab.out 2>&1; grep -q '^##VOCAB_FINDINGS=' .context/working/.t4100-vocab.out
 
 # Shell commands that MUST pass before work-completed. One per line.
 # Lines starting with # are comments (skipped). Empty lines ignored.
@@ -357,6 +362,12 @@ them (T-5978), and nothing warned when our review seats dropped (T-5981). be.123
      - **Why:** [rationale]
      - **Rejected:** [alternatives and why not]
 -->
+
+### 2026-12-27 — be.123 landed; one post-upgrade doctor FAIL
+- **Result:** runme-20261227T155330Z: 11a upgraded to 1.8.15+5628.gf963949dc, committed de9b48c27, pushed, Watchtower answering; rc=1 only because `fw doctor` gained "vector index lags the corpus (251 changed files, limit 50)", the upgrade's own churn. `fw index reindex` cleared it; `fw doctor` rc 0.
+- **Checked:** estate ring20 seats intact (4 entries); vocab lint runs (279 findings, no crash: T-5977 works); normalizer kept our `relationship:` entries and `_by` kinds as written, only moved (T-5978 works).
+- **Chose:** the 245-card normalizer rewrite stays uncommitted and gets its own review task, T-4102 (a 6,000-line data change is not committed blind).
+- **Reported:** field report to AEF (msg e64e3024), with the suggestion that `fw upgrade` reindex so the post-upgrade doctor is not red by construction.
 
 ## Decision
 
