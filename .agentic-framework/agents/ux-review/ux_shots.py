@@ -30,6 +30,14 @@ too tall to read whole (a 46,000 px /approvals); every other shot stays full-pag
 No other op and no other key is accepted, so a steps file can never carry code. Every
 capture writes `.context/visual/<task>/<state>.capture.json` beside its PNGs: the source,
 the steps file's sha256 and each shot's sha256, so a reviewer sees what produced each image.
+T-5662: each shot is also put into the evidence store (lib/evidence_store.py, lossless WebP,
+content-addressed; a tall page as viewport-height segments), and the manifest names its store
+entry. Reviews cite the store blobs; the PNG stays as the local, git-ignored working copy.
+T-5725: no full-page image is ever written. Each width is shot as viewport-height bands (one
+clip per band) straight into the store; full page height only at UX_SHOT_FULL_WIDTH (default
+1440), the top UX_SHOT_BAND_SEGMENTS bands (default 2) at the other widths, and a crop step's
+band at every width. The PNG at the convention path is the first band only. A shot cut short is
+named in the output and in the manifest (`cut_short`: state, width, captured vs total px).
 
 Exit codes: 0 all shots written; 2 usage/config error; 3 NOT CHECKED
 (Playwright or its browser unavailable — nothing was captured, nothing passed).
@@ -53,6 +61,12 @@ MIN_WIDTHS = 3
 MIN_WIDTH_PX = 320
 MAX_WIDTH_PX = 7680
 VIEWPORT_HEIGHT = 1000
+STORE_NOTE = ".context/reviews/evidence/blobs/"   # lib/evidence_store.STORE_REL
+#: T-5725: the one width captured at full page height (registry UX_SHOT_FULL_WIDTH) and the
+#: number of viewport-height bands captured at every other width (UX_SHOT_BAND_SEGMENTS).
+DEFAULT_FULL_WIDTH = 1440
+DEFAULT_BAND_SEGMENTS = 2
+MAX_BAND_SEGMENTS = 20
 
 STEP_OPS = ("goto", "click", "fill", "press", "hover", "wait-for", "crop")
 DEFAULT_STEP_TIMEOUT_MS = 10000
@@ -93,6 +107,27 @@ def size_report(paths) -> tuple[list[str], list[str]]:
     return errors, warnings_
 
 
+def segment_report(stored: dict) -> list[str]:
+    """T-5686: warnings for a state stored as more evidence segments than one review seat is given
+    (review_seat_evidence.MAX_ATTACHED): at one width, and over all its widths. `fw reviewer judge`
+    refuses such a checklist, since the ledger needs every shot cited and a seat cannot see them."""
+    from lib import review_seat_evidence
+    cap = review_seat_evidence.MAX_ATTACHED
+    out, totals = [], {}
+    for (state, width), e in sorted(stored.items()):
+        n = len(e.get("segments") or []) or 1
+        totals[state] = totals.get(state, 0) + n
+        if n > cap:
+            out.append(f"{state}@{width} is stored as {n} segments, more than the {cap} images a review "
+                       "seat is given: `fw reviewer judge` will refuse it. Shoot only the part that "
+                       "matters with a steps file ending in a crop step (T-4958).")
+    for state, n in totals.items():
+        if n > cap:
+            out.append(f"state '{state}' is {n} segments in total over its widths, more than the {cap} "
+                       "images a review seat is given; consider a crop step (T-4958).")
+    return out
+
+
 class PlanError(ValueError):
     """Bad widths, task id, state name or URL. Message is shown to the operator."""
 
@@ -110,6 +145,7 @@ class Shot:
     steps: tuple | None = None       # T-4391: validated steps for an interaction state
     steps_file: str = ""
     steps_sha256: str = ""
+    band_limit: int | None = None    # T-5725: bands to capture at this width; None = full height
 
 
 def parse_widths(raw: str | None) -> list[int]:
@@ -137,6 +173,46 @@ def parse_widths(raw: str | None) -> list[int]:
             f"(value: {raw!r}, default {','.join(map(str, DEFAULT_WIDTHS))})"
         )
     return widths
+
+
+def parse_full_width(raw: str | None) -> int:
+    """T-5725: UX_SHOT_FULL_WIDTH, the width captured at full page height. Empty -> 1440."""
+    if raw is None or not str(raw).strip():
+        return DEFAULT_FULL_WIDTH
+    v = str(raw).strip()
+    if not v.isdigit() or not MIN_WIDTH_PX <= int(v) <= MAX_WIDTH_PX:
+        raise PlanError(f"UX_SHOT_FULL_WIDTH {raw!r} must be an integer width {MIN_WIDTH_PX}..{MAX_WIDTH_PX}")
+    return int(v)
+
+
+def parse_band_segments(raw: str | None) -> int:
+    """T-5725: UX_SHOT_BAND_SEGMENTS, the viewport-height bands captured at every width but the
+    full-height one. Empty -> 2."""
+    if raw is None or not str(raw).strip():
+        return DEFAULT_BAND_SEGMENTS
+    v = str(raw).strip()
+    if not v.isdigit() or not 1 <= int(v) <= MAX_BAND_SEGMENTS:
+        raise PlanError(f"UX_SHOT_BAND_SEGMENTS {raw!r} must be an integer 1..{MAX_BAND_SEGMENTS}")
+    return int(v)
+
+
+def full_height_width(widths: list[int], full: int) -> int:
+    """The one width shot at full page height: `full` when it is in `widths`, else the nearest
+    width in the list (the wider one on a tie), so every capture has exactly one full-height pass."""
+    if full in widths:
+        return full
+    return min(widths, key=lambda w: (abs(w - full), -w))
+
+
+def bands(total_px: int, band_px: int, top: int = 0, limit: int | None = None) -> list[tuple[int, int]]:
+    """T-5725: viewport-height bands (top inclusive, bottom exclusive) covering rows top..total_px,
+    at most `limit` of them (None: all). The last band may be shorter."""
+    out = []
+    y = top
+    while y < total_px and (limit is None or len(out) < limit):
+        out.append((y, min(y + band_px, total_px)))
+        y += band_px
+    return out
 
 
 def validate_task(task: str) -> str:
@@ -268,9 +344,12 @@ def _state_from_url(url: str) -> str:
     return slug or "page"
 
 
-def plan(targets: list[str], widths: list[int], root: Path, task: str) -> list[Shot]:
-    """Every (state, width) pair gets exactly one planned shot, in target order."""
+def plan(targets: list[str], widths: list[int], root: Path, task: str,
+         full_width: int = DEFAULT_FULL_WIDTH, band_segments: int = DEFAULT_BAND_SEGMENTS) -> list[Shot]:
+    """Every (state, width) pair gets exactly one planned shot, in target order. T-5725: one width
+    (full_height_width) is shot at full page height; the others at most `band_segments` bands."""
     validate_task(task)
+    full = full_height_width(widths, full_width)
     if not targets:
         raise PlanError("no targets: give at least one state=URL or URL")
     shots: list[Shot] = []
@@ -287,7 +366,8 @@ def plan(targets: list[str], widths: list[int], root: Path, task: str) -> list[S
             digest = hashlib.sha256(f.read_bytes()).hexdigest()
             steps_file, url = _rel(f, root), steps[0]["url"]
         for w in widths:
-            shots.append(Shot(state, url, w, shot_path(root, task, state, w), steps, steps_file, digest))
+            shots.append(Shot(state, url, w, shot_path(root, task, state, w), steps, steps_file, digest,
+                              None if w == full else band_segments))
     return shots
 
 
@@ -303,8 +383,69 @@ def manifest_path(root: Path, task: str, state: str) -> Path:
     return Path(root) / ".context" / "visual" / validate_task(task) / f"{validate_state(state)}.capture.json"
 
 
-def write_manifests(shots: list[Shot], root: Path, task: str) -> list[Path]:
-    """One manifest per state: what produced its images (URL or hashed steps) and each shot's hash."""
+def store_shots(shots: list[Shot], root: Path, captured: dict | None = None) -> dict:
+    """T-5662: the evidence-store entry of each shot. Returns {(state, width): {sha256, path,
+    segments, ...}}: sha256/path name the first segment, `segments` every one with its page rows.
+    T-5725: a shot `capture` already put into the store as bands (`captured`) is taken as is, with
+    its page height and what was captured. Anything else (a shot made by another tool) is the
+    PNG at the convention path, put in the store as before (lib/evidence_store.put_page)."""
+    from lib import evidence_store
+    out = {}
+    for s in shots:
+        got = (captured or {}).get((s.state, s.width))
+        if got and got.get("segments"):
+            out[(s.state, s.width)] = {"sha256": got["segments"][0]["sha256"],
+                                       "path": got["segments"][0]["path"], **got}
+            continue
+        try:
+            segs = evidence_store.put_page(s.path, root, segment_px=VIEWPORT_HEIGHT)
+        except (OSError, ValueError) as exc:   # PIL's UnidentifiedImageError is an OSError
+            # The store refuses what it cannot hold losslessly; the shot stays the PNG, as before.
+            print(f"fw ux shots: WARNING — {s.path} not put in the evidence store: {exc}",
+                  file=sys.stderr)
+            continue
+        recs = evidence_store.segment_records(segs, root)
+        out[(s.state, s.width)] = {"sha256": recs[0]["sha256"], "path": recs[0]["path"],
+                                   "segments": recs}
+    return out
+
+
+def cut_short(stored: dict) -> list[dict]:
+    """T-5725: every shot whose capture stops above the bottom of the page:
+    [{state, width, captured_px, total_px}]. A crop step's band is what was asked for, so it is
+    never cut short. Never silent: main prints these and the manifest keeps them."""
+    out = []
+    for (state, width), e in sorted(stored.items()):
+        total, got = e.get("page_height"), e.get("captured") or {}
+        if e.get("mode") == "crop" or not isinstance(total, int) or not isinstance(got.get("bottom"), int):
+            continue
+        if got["bottom"] < total:
+            out.append({"state": state, "width": width,
+                        "captured_px": got["bottom"] - int(got.get("top") or 0), "total_px": total})
+    return out
+
+
+def stored_shot(root: Path, task: str, state: str, width: int) -> dict | None:
+    """T-5662: the store entry `fw ux shots` recorded for (state, width) in the state's capture
+    manifest ({sha256, path, segments}), when its first blob is in the store; else None (a shot
+    captured before T-5662, or none)."""
+    m = manifest_path(root, task, state)
+    try:
+        rec = json.loads(m.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    for x in rec.get("shots") or []:
+        st = x.get("store") if isinstance(x, dict) else None
+        if isinstance(st, dict) and int(x.get("width") or 0) == int(width) and st.get("path") \
+                and (Path(root) / str(st["path"])).is_file():
+            return {"sha256": str(st.get("sha256") or ""), "path": str(st["path"]),
+                    "segments": list(st.get("segments") or [])}
+    return None
+
+
+def write_manifests(shots: list[Shot], root: Path, task: str, stored: dict | None = None) -> list[Path]:
+    """One manifest per state: what produced its images (URL or hashed steps) and each shot's hash.
+    T-5662: with `stored` (store_shots), each shot also names its store entry under `store`."""
     by_state: dict[str, list[Shot]] = {}
     for s in shots:
         by_state.setdefault(s.state, []).append(s)
@@ -315,8 +456,16 @@ def write_manifests(shots: list[Shot], root: Path, task: str) -> list[Path]:
         rec = {"task": task, "state": state, "source": "steps" if first.steps else "url",
                "url": first.url, "widths": [s.width for s in group],
                "shots": [{"width": s.width, "path": _rel(s.path, root),
-                          "sha256": hashlib.sha256(s.path.read_bytes()).hexdigest()} for s in group],
+                          "sha256": hashlib.sha256(s.path.read_bytes()).hexdigest(),
+                          **({"store": stored[(s.state, s.width)]}
+                             if stored and (s.state, s.width) in stored else {})} for s in group],
                "ts": ts}
+        full = [s.width for s in group if s.band_limit is None]
+        if full:
+            rec["full_height_width"] = full[0]
+        short = [c for c in cut_short(stored or {}) if c["state"] == state]
+        if short:
+            rec["cut_short"] = short
         if first.steps:
             rec.update(steps_file=first.steps_file, steps_sha256=first.steps_sha256,
                        steps=list(first.steps))
@@ -411,9 +560,61 @@ def run_steps(page, steps) -> None:
             raise NotChecked(f"step {i} ({op} {arg!r}) failed: {str(exc).splitlines()[0][:200]}") from exc
 
 
-def capture(shots: list[Shot]) -> list[Path]:
-    """Screenshot each planned shot with a fresh viewport per width. Returns written paths."""
+def page_size(page) -> tuple[int, int]:
+    """(width, height) of the whole document in CSS px, as a full-page screenshot would cover."""
+    w, h = page.evaluate("() => [Math.max(document.documentElement.scrollWidth, document.body ? "
+                         "document.body.scrollWidth : 0), Math.max(document.documentElement.scrollHeight, "
+                         "document.body ? document.body.scrollHeight : 0)]")
+    return max(1, int(w)), max(1, int(h))
+
+
+def shoot_bands(page, shot: Shot) -> tuple[list[tuple[int, int, bytes]], dict]:
+    """T-5725: the shot as viewport-height bands, never one full-page image.
+    Returns ([(top, bottom, png bytes)], info): rows are document px, bottom exclusive; info holds
+    `mode` (full | top | crop), `page_height` and the `captured` row range."""
+    clip = resolve_crop(page, shot.steps)
+    if clip:
+        # A crop applies at every width and is captured whole, in bands, as framed today.
+        top = int(math.floor(clip["y"]))
+        vp = frame_band(page, shot, clip)
+        height = max(1, int(math.ceil(vp["height"])))
+        out = []
+        for t, b in bands(height, VIEWPORT_HEIGHT):
+            png = page.screenshot(clip={"x": vp["x"], "y": vp["y"] + t, "width": vp["width"],
+                                        "height": b - t})
+            out.append((top + t, top + b, png))
+        _w, page_h = page_size(page)
+        return out, {"mode": "crop", "page_height": page_h,
+                     "captured": {"top": top, "bottom": top + height}}
+    width, height = page_size(page)
+    rows = bands(height, VIEWPORT_HEIGHT, limit=shot.band_limit)
+    # Scroll to each band and clip it out of the viewport. Not full_page=True with a clip: that
+    # re-lays-out the whole document per band, and on the 63,000 px /approvals each band ran past
+    # Playwright's 30 s screenshot timeout (measured 2026-12-11). Fixed and sticky elements show
+    # in every band they cover, as they do for a reader scrolling the page.
+    out = []
+    for t, b in rows:
+        page.evaluate("y => window.scrollTo(0, y)", t)
+        sy = int(page.evaluate("() => window.scrollY"))
+        out.append((t, b, page.screenshot(clip={"x": 0, "y": t - sy, "width": shot.width,
+                                                "height": b - t})))
+    info = {"mode": "full" if shot.band_limit is None else "top", "page_height": height,
+            "captured": {"top": 0, "bottom": rows[-1][1] if rows else 0}}
+    if width > shot.width:
+        info["overflow_x_px"] = width - shot.width   # reported, never captured silently away
+    return out, info
+
+
+def capture(shots: list[Shot], root: Path | None = None, captured: dict | None = None) -> list[Path]:
+    """Screenshot each planned shot with a fresh viewport per width. Returns written paths.
+
+    T-5725: each width is shot as viewport-height bands put straight into the evidence store;
+    no full-page image is written anywhere. The convention path gets the first band (the local
+    working copy `visual_checklist` and older readers look for). `captured`, when given, is
+    filled with {(state, width): {segments, mode, page_height, captured}} for store_shots."""
+    from lib import evidence_store
     sync_playwright = _require_playwright()
+    root = Path(root) if root is not None else Path(os.environ.get("PROJECT_ROOT") or os.getcwd())
     written: list[Path] = []
     with sync_playwright() as p:
         try:
@@ -430,12 +631,28 @@ def capture(shots: list[Shot]) -> list[Path]:
                     else:
                         page.goto(shot.url, wait_until="load")
                     shot.path.parent.mkdir(parents=True, exist_ok=True)
-                    clip = resolve_crop(page, shot.steps)
-                    if clip:
-                        page.screenshot(path=str(shot.path), clip=frame_band(page, shot, clip))
-                    else:
-                        page.screenshot(path=str(shot.path), full_page=True)
+                    try:
+                        pieces, info = shoot_bands(page, shot)
+                    except NotChecked:
+                        raise
+                    except Exception as exc:  # noqa: BLE001 - screenshot timeout, page crash
+                        raise NotChecked(f"{shot.state}@{shot.width}: a band could not be shot "
+                                         f"({str(exc).splitlines()[0][:200]})") from exc
+                    if not pieces:
+                        raise NotChecked(f"{shot.state}@{shot.width}: the page has no rows to capture")
+                    segs = []
+                    for top, bottom, png in pieces:
+                        try:
+                            blob = evidence_store.put(png, root)[0]
+                        except (OSError, ValueError) as exc:
+                            raise NotChecked(f"{shot.state}@{shot.width}: band {top}-{bottom} could not "
+                                             f"be put in the evidence store ({exc})") from exc
+                        segs.append({"sha256": blob.sha256, "path": evidence_store.rel(blob.path, root),
+                                     "top": top, "bottom": bottom})
+                    shot.path.write_bytes(pieces[0][2])
                     written.append(shot.path)
+                    if captured is not None:
+                        captured[(shot.state, shot.width)] = {"segments": segs, **info}
                 finally:
                     ctx.close()
         except NotChecked:
@@ -459,13 +676,21 @@ def main(argv: list[str] | None = None) -> int:
                     help="comma-separated widths; default UX_SHOT_WIDTHS config, else 1024,1440,1920")
     ap.add_argument("--root", default=os.environ.get("PROJECT_ROOT") or os.getcwd(),
                     help="project root that receives .context/visual/ (default PROJECT_ROOT)")
+    ap.add_argument("--full-width", default=os.environ.get("FW_UX_SHOT_FULL_WIDTH"),
+                    help="the one width shot at full page height; default UX_SHOT_FULL_WIDTH config, "
+                         "else 1440 (the nearest configured width when it is not in the list)")
+    ap.add_argument("--band-segments", default=os.environ.get("FW_UX_SHOT_BAND_SEGMENTS"),
+                    help="viewport-height bands shot at every other width; default "
+                         "UX_SHOT_BAND_SEGMENTS config, else 2")
     ap.add_argument("--plan-only", action="store_true",
                     help="print the planned paths and exit without launching a browser")
     args = ap.parse_args(argv)
 
     try:
         widths = parse_widths(args.widths)
-        shots = plan(args.targets, widths, Path(args.root), args.task)
+        full = full_height_width(widths, parse_full_width(args.full_width))
+        band_n = parse_band_segments(args.band_segments)
+        shots = plan(args.targets, widths, Path(args.root), args.task, full, band_n)
     except PlanError as exc:
         print(f"fw ux shots: {exc}", file=sys.stderr)
         return EXIT_USAGE
@@ -476,8 +701,10 @@ def main(argv: list[str] | None = None) -> int:
         return EXIT_OK
 
     try:
-        written = capture(shots)
-        write_manifests(shots, Path(args.root), args.task)
+        captured: dict = {}
+        written = capture(shots, Path(args.root), captured)
+        stored = store_shots(shots, Path(args.root), captured)
+        write_manifests(shots, Path(args.root), args.task, stored)
     except NotChecked as exc:
         print(f"fw ux shots: NOT CHECKED — {exc}", file=sys.stderr)
         print("fw ux shots: no screenshot was written; a reviewer must not read this as a pass.", file=sys.stderr)
@@ -485,8 +712,23 @@ def main(argv: list[str] | None = None) -> int:
 
     for path in written:
         print(path)
+    blobs = [Path(args.root) / seg["path"] for e in stored.values() for seg in e["segments"]]
+    blobs += [s.path for s in shots if (s.state, s.width) not in stored]   # not stored: the PNG
     print(f"fw ux shots: {len(written)} shot(s) — {len(args.targets)} state(s) x {len(widths)} width(s)")
-    errors, warnings_ = size_report(written)
+    print(f"fw ux shots: stored as {len(blobs)} evidence blob(s) in {STORE_NOTE} (T-5662); "
+          f"cite those, each named in .context/visual/{args.task}/<state>.capture.json")
+    for (state, width), e in sorted(stored.items()):
+        if e.get("overflow_x_px"):
+            print(f"fw ux shots: OVERFLOW — {state}@{width}: the page is {e['overflow_x_px']:,} px wider "
+                  f"than the {width}px viewport; the bands show the viewport width only. Recorded as "
+                  f"`overflow_x_px` in .context/visual/{args.task}/{state}.capture.json")
+    for c in cut_short(stored):
+        print(f"fw ux shots: CUT SHORT — {c['state']}@{c['width']}: captured the top "
+              f"{c['captured_px']:,} of {c['total_px']:,} px (full height is shot at {full}px only; "
+              f"UX_SHOT_BAND_SEGMENTS sets the bands at other widths, a crop step picks a band). "
+              f"Recorded as `cut_short` in .context/visual/{args.task}/{c['state']}.capture.json")
+    errors, warnings_ = size_report(blobs)
+    warnings_ += segment_report(stored)
     for w in warnings_:
         print(f"fw ux shots: WARNING — {w}", file=sys.stderr)
     for e in errors:

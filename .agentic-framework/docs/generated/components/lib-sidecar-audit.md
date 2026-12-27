@@ -17,13 +17,19 @@ fw_sidecar_ledger_facts <project_root>
 stdout : one tab-separated line
 UNKNOWN<TAB>EXPIRED_UNSWEPT<TAB>STORED<TAB>DELIVERED<TAB>TOTAL<TAB>DEAD_LETTERS
 
+## Dependencies (1)
+
+| Component | Relationship | Description |
+|-----------|--------------|-------------|
+| [hook-config](/docs/generated/hook-config) | reads | Claude Code hook wiring. Defines which scripts run on PreToolUse and PostToolUse events, with matcher patterns. |
+
 ## Used By (3)
 
 | Component | Relationship | Description |
 |-----------|--------------|-------------|
 | [audit-yaml-validator](/docs/generated/audit-yaml-validator) | called_by | Validate all project YAML files parse correctly. Part of the audit structure section. Added as regression test after T-206 silent corruption. |
 | [audit-yaml-validator](/docs/generated/audit-yaml-validator) | called_by | Validate all project YAML files parse correctly. Part of the audit structure section. Added as regression test after T-206 silent corruption. |
-| [sidecar_audit_rail](/docs/generated/tests-unit-sidecar_audit_rail) | tests_by | T-3420 — arc-011 sidecar slice 8: the audit rail over the consult ledger. |
+| [sidecar_audit_rail](/docs/generated/tests-unit-sidecar_audit_rail) | tested_by | T-3420 — arc-011 sidecar slice 8: the audit rail over the consult ledger. |
 
 ---
 *Auto-generated from Component Fabric. Card: `lib-sidecar-audit.yaml`*

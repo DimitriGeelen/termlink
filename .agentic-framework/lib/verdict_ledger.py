@@ -102,6 +102,9 @@ consent. `title_digest` is the T-1985 title-only function, kept for its pin test
 from __future__ import annotations
 
 import argparse
+import bisect
+import contextlib
+import functools
 import hashlib
 import hmac
 import json
@@ -110,10 +113,13 @@ import re
 import subprocess
 import sys
 import secrets
+import shlex
 import shutil
+import stat
 import time
 import uuid
-from typing import NoReturn
+from collections import Counter
+from typing import Callable, Iterable, Iterator, NamedTuple, NoReturn
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -124,11 +130,15 @@ if str(_HERE.parent) not in sys.path:
 from lib import judge_verdict  # noqa: E402
 from lib import review_cost  # noqa: E402
 from lib import review_policy  # noqa: E402
+from lib import commit_records  # noqa: E402
+from lib import criterion_block  # noqa: E402
 from lib import task_commits  # noqa: E402
 from lib import verdict_format  # noqa: E402
 from lib import vote_checker  # noqa: E402
 from lib import delegation_widening  # noqa: E402
+from lib import pr_review_binding  # noqa: E402
 from lib import evidence_need  # noqa: E402
+from lib import evidence_migration  # noqa: E402
 from lib.delegation import (  # noqa: E402
     GENERATED_ANNOTATION_RE,
     REVIEWER_JUDGES,
@@ -142,6 +152,8 @@ from lib.delegation import (  # noqa: E402
 
 VERDICTS = Path(".context/reviews/verdicts.jsonl")
 REFUSALS = Path(".context/reviews/refusals-interim.jsonl")
+#: `fw reviewer probe-vision` results (lib/reviewer/probe_vision.py RECORD; a test pins them equal).
+VISION_PROBES = Path(".context/reviews/vision-probes.jsonl")
 APPLIED = Path(".context/reviews/applied.jsonl")
 #: Review dispatches, written by the dispatcher (`fw termlink dispatch --task-type review`)
 #: at spawn time and HMAC-signed. A verdict row counts only if it names one (T-3581).
@@ -230,29 +242,110 @@ GATE = "reviewer-verdict"
 
 
 class VerdictRefused(ValueError):
-    """A record attempt was refused. The refusal is already on the ledger."""
+    """The ledger refused; the message is the reason. Only what `record` refuses on its merits is also
+    on the refusal ledger: a refusal elsewhere, or for a check that could not run, is only raised."""
+
+
+class LauncherPathError(VerdictRefused):
+    """T-5854: this project's fw launcher has no absolute path that can go into a rule or a command."""
+
+
+#: What a command or file the ledger depends on raises when it cannot be run or read.
+RUN_ERRORS = (OSError, subprocess.SubprocessError)
+
+
+class AppendFailed(OSError):
+    """A row could not be written to a ledger; its message says what the file may hold now."""
+
+
+def _command_name(cmd) -> str:
+    """The program and, for git, the subcommand of a failed command. Never another argument: one can
+    hold a path, an identity or a commit message."""
+    words = [str(w) for w in cmd] if isinstance(cmd, (list, tuple)) else str(cmd).split()
+    name = words[0].rsplit("/", 1)[-1] if words else ""
+    if name not in ("git", "ps", "bash", "sh"):
+        return "a command"
+    sub = words[1] if name == "git" and len(words) > 1 else ""
+    return f"git {sub}" if re.fullmatch(r"[a-z][a-z-]{1,20}", sub) else name
+
+
+def why_failed(e: BaseException) -> str:
+    """(T-5854) What a refusal or warning may say about `e`: fixed text for a failed command or file,
+    whose own message holds the path or the whole command line; a refusal's reason as it is."""
+    if isinstance(e, AppendFailed):
+        return str(e.strerror)
+    if isinstance(e, subprocess.TimeoutExpired):
+        return f"{_command_name(e.cmd)} timed out after {e.timeout} s"
+    if isinstance(e, subprocess.CalledProcessError):
+        return f"{_command_name(e.cmd)} exited {e.returncode}"
+    if isinstance(e, commit_records.TooMuch):
+        return str(e)
+    if isinstance(e, subprocess.SubprocessError):
+        return "a command could not be run"
+    if isinstance(e, OSError):
+        if isinstance(e.errno, int):
+            return ("git could not be run: " if e.filename == "git" else "") + os.strerror(e.errno)
+        return "timed out waiting for a lock" if isinstance(e, TimeoutError) else "a file could not be read"
+    if isinstance(e, json.JSONDecodeError):
+        return "invalid JSON"
+    if isinstance(e, UnicodeDecodeError):
+        return "not UTF-8 text"
+    return str(e)
+
+
+def _refuses(fn):
+    """T-5854 (entry points of a review dispatch and of the seat's verbs): git missing or timing out,
+    or a file that cannot be read, is a refusal with a reason, not a traceback."""
+    @functools.wraps(fn)
+    def call(*args, **kw):
+        try:
+            return fn(*args, **kw)
+        except AppendFailed as e:
+            raise VerdictRefused(f"{fn.__name__.lstrip('_')}: {why_failed(e)}") from e
+        except RUN_ERRORS as e:
+            raise VerdictRefused(f"{fn.__name__.lstrip('_')} could not run a check it depends on "
+                                 f"({type(e).__name__}: {why_failed(e)})") from e
+    return call
 
 
 # ── plumbing ─────────────────────────────────────────────────────────────────
 
 
 def _root() -> Path:
-    return Path(os.environ.get("PROJECT_ROOT") or os.getcwd())
+    """The project. A refusal when it cannot be found, so a CLI verb that asks for it in an argument,
+    outside the function `_refuses` guards, refuses too (T-5854)."""
+    try:
+        return Path(os.environ.get("PROJECT_ROOT") or os.getcwd())
+    except RUN_ERRORS as e:
+        raise VerdictRefused(f"the project cannot be found from the current directory "
+                             f"({type(e).__name__}: {why_failed(e)})") from e
 
 
 def _now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _row_line(row: dict) -> str:
+    """The exact line `_append` writes for `row`."""
+    return json.dumps(row, separators=(",", ":"), sort_keys=True) + "\n"
+
+
 def _append(rel: Path, row: dict, root: Path) -> None:
     """Append one row, under the ledger lock (T-4966). Every verdict commit stages the review
     registers too (T-4591); an append outside the lock could be caught half-written by a parallel
-    judge's commit, and a committed torn line breaks the append-only history check for good."""
+    judge's commit, and a committed torn line breaks the append-only history check for good.
+    AppendFailed when the write fails: part of the line may be in the file."""
     p = root / rel
+    line = _row_line(row)
     p.parent.mkdir(parents=True, exist_ok=True)
     with _ledger_lock(root):
-        with p.open("a", encoding="utf-8") as fh:
-            fh.write(json.dumps(row, separators=(",", ":"), sort_keys=True) + "\n")
+        try:
+            with p.open("a", encoding="utf-8") as fh:
+                fh.write(line)
+        except OSError as e:
+            raise AppendFailed(e.errno, f"writing a row to {rel} failed ({type(e).__name__}: {why_failed(e)}); "
+                                        f"the file may hold a partial line. Do not record again before its "
+                                        f"last line has been checked") from e
 
 
 _LOCK_DEPTH = __import__("threading").local()
@@ -266,7 +359,9 @@ def _ledger_lock(root: Path):
     provenance forever ('introduced by other'). Every writer that commits rows holds this.
 
     T-4966: re-entrant within one thread. `_append` now always takes it, and callers that already
-    hold it (record_for_worker, record_and_commit, discard) must not deadlock on their own flock."""
+    hold it (record_for_worker, record_and_commit, discard) must not deadlock on their own flock.
+
+    T-5879 round 10c: whoever takes it first restores the rows that a killed verdict commit held back."""
     from lib import keylock
     path = str((root / ".context" / "locks" / "verdict-ledger.lock").resolve())
     held = getattr(_LOCK_DEPTH, "held", None)
@@ -282,6 +377,7 @@ def _ledger_lock(root: Path):
     with keylock.exclusive(path, label="verdict ledger (append+commit)"):
         held[path] = 1
         try:
+            _restore_held(root)
             yield
         finally:
             held[path] = 0
@@ -315,19 +411,131 @@ def _restore_committed_evidence(root: Path, env: dict) -> list[str]:
 
 def _commit_rows(root: Path, paths: list[str], identity: str, message: str,
                  email: str = "", *, ids: list[str] | None = None, task: str = "",
-                 dispatch_id: str = "") -> tuple[str, str]:
+                 dispatch_id: str = "", what: str = "") -> tuple[str, str]:
     """Stage and commit exactly `paths` as `identity`. Returns (head_sha, error). Call only under
     _ledger_lock, after the append, so the commit holds no other writer's row. A refusal naming
-    `ids` is journalled to COMMIT_ERRORS with git's error (T-3863)."""
+    `ids`, or `what` was being committed when no verdict row was (T-5852), is journalled to
+    COMMIT_ERRORS with git's error (T-3863)."""
     sha, err = _commit_rows_once(root, paths, identity, message, email)
-    if err and ids:
-        try:
-            _append(COMMIT_ERRORS, {"ts": _now(), "verdict_ids": list(ids), "task": task,
-                                    "dispatch_id": dispatch_id, "identity": identity,
-                                    "error": err}, root)
-        except OSError:
-            pass
+    if err and (ids or what):
+        _journal_commit_error(root, err, identity, ids=ids, task=task, dispatch_id=dispatch_id, what=what)
     return sha, err
+
+
+def _journal_commit_error(root: Path, err: str, identity: str, *, ids: list[str] | None = None,
+                          task: str = "", dispatch_id: str = "", what: str = "", mismatch: str = "") -> bool:
+    """One COMMIT_ERRORS row; False when it could not be written. `mismatch` is the id of a commit
+    that was made but does not hold what was checked (`_commit_checked`): a diagnostic for people.
+    Nothing decides by it, because another clone does not have it (T-5879 round 5)."""
+    try:
+        _append(COMMIT_ERRORS, {"ts": _now(), "verdict_ids": list(ids or []), "task": task,
+                                "dispatch_id": dispatch_id, "identity": identity,
+                                **({"what": what} if what else {}),
+                                **({"mismatch": mismatch} if mismatch else {}), "error": err}, root)
+    except OSError:
+        return False
+    return True
+
+
+#: How the error of a commit that was made, but not of the checked bytes, begins.
+COMMITTED_OTHER = "COMMITTED, BUT NOT AS CHECKED"
+#: How it begins when the commit is of the checked bytes, and its resolution still does not count.
+COMMITTED_VOID = "COMMITTED, BUT THE RESOLUTION DOES NOT COUNT"
+#: How the note begins when the resolution counts, though the commit is not only of the checked bytes.
+COMMITTED_COUNTS = "COMMITTED WITH OTHER CONTENT THAN CHECKED, AND THE RESOLUTION COUNTS"
+#: How it begins when git cannot say whether, or with what content, the commit was made.
+RUN_UNKNOWN = "commit state unknown; do not re-run"
+
+
+def _commit_differs(root: Path, c: commit_records.Commit, held: dict[str, bytes]) -> str:
+    """'' when commit `c` changed exactly the files of `held`, each to exactly those bytes. A run-end
+    commit may also hold more whole rows after them, as another writer's append between the check and
+    the commit leaves it, while it is a review record; an operator's holds its own row and no other
+    (T-5879 round 6). Raises when its content cannot be read."""
+    got = {x.path: x for x in _changes(root, c.sha)}
+    odd = sorted(set(got) ^ set(held))
+    if odd:
+        return f"it changed other files than the checked ones: {', '.join(odd)}"
+    odd = sorted(f for f, x in got.items() if x.mode not in _REGULAR)
+    if not odd:
+        body = _blobs(root, [x.new for x in got.values()])
+        odd = sorted(f for f, x in got.items() if body[x.new] != held[f])
+        if not odd or (_by_the_judge(c) and all(body[got[f].new].startswith(held[f]) for f in odd)
+                       and _records_only(root, c, _commit_paths_of(root, c))):
+            return ""
+    return f"it holds other content than was checked: {', '.join(odd)}"
+
+
+def _commit_checked(root: Path, held: dict[str, bytes], identity: str, message: str, *, task: str,
+                    what: str, counts=None) -> tuple[str, str]:
+    """`_commit_rows` for files whose content was checked: `held` is {path: those bytes}. git reads the
+    files again when it commits, and hooks run in between, so the commit made is read back and compared.
+    One that differs (`_commit_differs`) stays, is journalled, and is returned as an error. Whether it
+    counts as a review record or a resolution is decided from the commit itself, in every clone alike
+    (`_records_only`, `_not_the_verbs_commit`; T-5879 round 5). `counts(commit)` is the whole rule a
+    reader applies, for a commit that must count: '' or why it does not (rounds 6 and 7). Then the
+    answer is the id of the commit that counts, and the text beside it is a note that starts with
+    COMMITTED_COUNTS when something differs all the same. When the commit cannot be read back, the error
+    starts with RUN_UNKNOWN. Raises only before anything is committed."""
+    email = f"{identity}@aef.local"
+    before = _head_checked(root)
+    try:
+        try:
+            sha, err = _commit_rows(root, list(held), identity, message, email=email, task=task, what=what)
+        except RUN_ERRORS as e:                         # the commit may have been made all the same
+            sha, err = "", f"{type(e).__name__}: {why_failed(e)}"
+            _journal_commit_error(root, err, identity, task=task, what=what)
+        # HEAD may have moved on already: the commit is found by who made it, under the ledger lock
+        new = _commits(root, f"{before}..HEAD" if before else "HEAD")
+        made = [c for c in new if (c.author_email, c.committer_email) == (email, email)] \
+            or [c for c in new if c.sha == sha]
+        if sha and not made:
+            raise HistoryUnreadable("the commit git reported is not in the history")
+        bad, good = {}, ""
+        for c in made:
+            differs, void = _commit_differs(root, c, held), counts(c) if counts else ""
+            if counts and not void:
+                good = c.sha
+            if differs or void:
+                bad[c.sha] = (COMMITTED_OTHER if differs else COMMITTED_VOID,
+                              "; ".join(dict.fromkeys(w for w in (differs, void) if w)))
+    except (HistoryUnreadable, *RUN_ERRORS) as e:
+        err = f"{RUN_UNKNOWN}: the commit could not be read back ({why_failed(e)})"
+        _journal_commit_error(root, err, identity, task=task, what=what)
+        return "", err
+    if good:
+        note = "; ".join(f"commit {m[:9]}: {why}" for m, (_state, why) in bad.items())
+        if note:
+            note = f"{COMMITTED_COUNTS} ({good[:9]}): {note}. It needs nothing more"
+            for m in bad:
+                _journal_commit_error(root, note, identity, task=task, what=what, mismatch=m)
+        return good, note
+    for m, (state, why) in bad.items():
+        err = (f"{state} ({m[:9]}): {why}. What it counts as is decided from what it holds; "
+               f"the ledger audit names a resolution that does not count")
+        if not _journal_commit_error(root, err, identity, task=task, what=what, mismatch=m):
+            err += f"; and {COMMIT_ERRORS} could not be written, so nothing else records this"
+    if bad:
+        return "", err
+    return (made[0].sha, "") if made else ("", err)
+
+
+def _filter_fault(root: Path, rel: str, body: bytes) -> str:
+    """'' when git would store `body` at `rel` as it is. Else why not: a content filter (autocrlf, a
+    clean filter, ident) makes the commit hold other bytes than were checked, so it would never
+    compare equal (T-5879 round 5)."""
+    def oid(*how: str) -> bytes:
+        cp = subprocess.run(["git", "hash-object", "--stdin", *how], cwd=str(root), input=body,
+                            capture_output=True, timeout=60, env=commit_records.env())
+        if cp.returncode or not cp.stdout.strip():
+            raise HistoryUnreadable(f"git hash-object failed (rc={cp.returncode})")
+        return cp.stdout.strip()
+    try:
+        same = oid("--path", rel) == oid("--no-filters")
+    except (HistoryUnreadable, *RUN_ERRORS) as e:
+        return f"git cannot say whether a content filter changes it ({why_failed(e)})"
+    return "" if same else ("a git content filter (core.autocrlf, a clean filter or ident) would change it in "
+                            "the commit; turn that off for this file in .gitattributes (`-text -filter -ident`)")
 
 
 def commit_error_for(root: Path, verdict_id: str) -> str:
@@ -337,12 +545,23 @@ def commit_error_for(root: Path, verdict_id: str) -> str:
 
 
 def _uncommitted_why(root: Path, row: dict) -> str:
-    why = f"row {row['id']} was never committed (no commit introduces it)"
-    err = commit_error_for(root, str(row["id"]))
-    if err:
+    """Why an uncommitted verdict row does not count, and what to do. Whether a commit can still make it
+    count is asked now, by the rule of the commit itself; the journal only tells what happened
+    (T-5879 round 10c)."""
+    why = f"row {_plain(row.get('id'))} was never committed (no commit introduces it)"
+    if err := commit_error_for(root, str(row.get("id"))):
         why += f"; its commit failed: {err}"
-    return why + (" — commit it, or an operator discards it: fw reviewer verdict discard "
-                  f"{row['id']} --reason \"…\"")
+    way = "an"
+    try:
+        if not _is_verdict(row):
+            why += "; it is not of the shape the recorder writes"
+        elif row.get("ac_digest") and _not_as_judged(root, row["task"], row["ac"], row["ac_digest"]):
+            why += "; the committed task file does not show the text it was judged on, so it is not to be committed"
+        else:
+            way = "its worker commits it, or an"
+    except (HistoryUnreadable, *RUN_ERRORS) as e:
+        why += f"; {_NO_ANSWER} ({why_failed(e)})"
+    return why + f" — {way} operator discards it: fw reviewer verdict discard {_plain(row.get('id'))} --reason \"…\""
 
 
 def _clip_git_error(text: str, head: int = 900, tail: int = 300) -> str:
@@ -353,6 +572,24 @@ def _clip_git_error(text: str, head: int = 900, tail: int = 300) -> str:
     if len(text) <= head + tail + 20:
         return text
     return f"{text[:head]} […{len(text) - head - tail} characters cut…] {text[-tail:]}"
+
+
+def _uncommitted(root: Path, rel: Path | str) -> bool:
+    """Whether `rel` differs from HEAD, staged or not. An untracked file counts, a gitignored one
+    included (`git status` would not name it: T-3863), and so does an answer git cannot give."""
+    if not (root / rel).exists():
+        return False
+    for args in (["ls-files", "--error-unmatch", "--"], ["diff", "--quiet", "HEAD", "--"]):
+        if subprocess.run(["git", *args, str(rel)], cwd=str(root), capture_output=True).returncode:
+            return True
+    return False
+
+
+#: What to do about a verdict row whose commit was refused (T-5754).
+_ROW_ADVICE = (" (the ledger paths were unstaged; the row stays uncommitted on disk). "
+               "Do NOT edit verdicts.jsonl or recorded.jsonl by hand: fix the cause and "
+               "record again. A row that will never commit is the operator's to discard "
+               "(reviewer verdict discard <id>).")
 
 
 def _commit_rows_once(root: Path, paths: list[str], identity: str, message: str,
@@ -388,7 +625,9 @@ def _commit_rows_once(root: Path, paths: list[str], identity: str, message: str,
     # carried one on 832 and the append-only ledger then blocked every push.
     subprocess.run(["git", "reset", "-q", "--", *paths], cwd=str(root), env=env,
                    capture_output=True, text=True)
-    return "", err + " (the ledger paths were unstaged; the row stays uncommitted on disk)"
+    # T-5754: the old tail ("the row stays uncommitted on disk") read as a mess to clean up,
+    # and a ring20 seat removed its row by hand, stranding the receipt (T-5746). Say what to do.
+    return "", err + _ROW_ADVICE
 
 
 def _brief_text(drec: dict) -> str:
@@ -415,39 +654,46 @@ def _brief_criteria(drec: dict) -> set[int]:
     return {int(ac) for _, ac in _BRIEF_CRIT_RE.findall(brief)}
 
 
+#: The one place where these logs are split into lines (T-5879 round 7).
+_split_lines = review_cost.split_lines
+
+
+def _held_file(p: Path) -> Path:
+    """Where the rows held back from the working log `p` stand: beside the ledger lock, which no commit takes
+    along, so that they are in no clone."""
+    return p.parent.parent / "locks" / (p.name + ".held")
+
+
+def _bytes_of(p: Path) -> bytes:
+    try:
+        return p.read_bytes() if p.is_file() else b""
+    except FileNotFoundError:       # restored in between
+        return b""
+
+
+def _log_bytes(p: Path) -> bytes:
+    """The working log `p` with the rows that are held back from it at its end (T-5879 round 10c), so that no
+    reader misses a row while a verdict commit is made or after one was killed."""
+    kept = _bytes_of(_held_file(p))
+    while True:
+        body = _bytes_of(p)
+        if (now := _bytes_of(_held_file(p))) == kept:
+            break
+        kept = now
+    there = set(_split_lines(body)) if kept else set()
+    back = b"".join(ln + b"\n" for ln in _split_lines(kept) if ln and ln not in there)
+    return body + (b"\n" if back and body and not body.endswith(b"\n") else b"") + back
+
+
+def _numbered(rel: Path, root: Path) -> list[tuple[int, dict]]:
+    """(line number from 0, row) of each JSON object in a log. A torn line, or one that is no object,
+    must not take the ledger with it: it is skipped."""
+    return [(i, row) for i, raw in enumerate(_split_lines(_log_bytes(root / rel)))
+            if (row := _parse(raw.decode("utf-8", "replace"))) is not None]
+
+
 def _read(rel: Path, root: Path) -> list[dict]:
-    p = root / rel
-    if not p.is_file():
-        return []
-    out = []
-    for line in p.read_text(encoding="utf-8", errors="replace").splitlines():
-        line = line.strip()
-        if not line:
-            continue
-        try:
-            out.append(json.loads(line))
-        except ValueError:
-            continue  # a torn line must not take the whole ledger with it
-    return out
-
-
-def _read_strict(rel: Path, root: Path) -> tuple[list[dict], list[str]]:
-    """(rows, torn) — torn is every non-blank line that is not a JSON object."""
-    p = root / rel
-    if not p.is_file():
-        return [], []
-    rows, torn = [], []
-    for line in p.read_text(encoding="utf-8", errors="replace").splitlines():
-        line = line.strip()
-        if not line:
-            continue
-        try:
-            obj = json.loads(line)
-        except ValueError:
-            torn.append(line)
-            continue
-        (rows if isinstance(obj, dict) else torn).append(obj if isinstance(obj, dict) else line)
-    return rows, torn
+    return [row for _i, row in _numbered(rel, root)]
 
 
 def _refuse_row(root: Path, task: str, cls: str, reason: str, **extra) -> None:
@@ -552,6 +798,8 @@ def _sign(key: bytes, row: dict) -> str:
               "worker_bin", "prompt_sha256", "brief_sha256",          # round 7: what is launched
               "model", "env_sha256",                                  # round 8: model, env data
               "settings_sha256",                                      # round 9: pinned settings
+              "root", "launchers",                                    # T-5854: project, launcher identity
+              "user_settings",                                        # T-5854: what warn mode let pass
               "correction_of"):                                       # T-5448: correction round
         if k in row:
             body[k] = row[k]
@@ -708,19 +956,39 @@ _LAUNCH_FLAG_FILES = ("tools.txt", "permission_mode.txt", "mcp_config.txt", "str
 #: local settings file from the working tree, no MCP server, and on top of the operator's user
 #: settings exactly this — cross-session inbound refused (claude's `crossSessionInbound`; a
 #: `--settings` value outranks the user file), and nothing else: no env block, no hooks, no
-#: model. Committed at WORKER_SETTINGS; registration copies the committed file into the worker
-#: directory and signs its hash, start and complete re-check it.
+#: model. Committed at WORKER_SETTINGS; registration writes `derive_worker_settings` of the
+#: committed file (T-5854: its allow rules on this project's absolute launcher path) into the
+#: worker directory and signs its hash; start and complete derive it again and compare.
 WORKER_SETTINGS = Path("policy/review-worker-settings.json")
+#: T-5008: a review worker may not signal processes by name.
+_WORKER_DENY = ["Bash(pkill:*)", "Bash(killall:*)", "Bash(kill $(pgrep:*)",
+                "Bash(kill -9 $(pgrep:*)", "Bash(kill $(pidof:*)", "Bash(kill -9 $(pidof:*)"]
+#: T-5819: exactly the seat's recording protocol (judge_cli._build_brief), so a seat can record on
+#: a host whose user settings allow nothing: four verbs, under the fw path of either layout. No
+#: file-write permission (R3): a glob cannot name the seat's own report, so `write-report` writes
+#: it. The content that did allow an Edit glob (6d37da5f8, no dispatch ever used it) is not in
+#: WORKER_SETTINGS_ACCEPTED. No env and no hooks are added.
+#: Built from the two launcher paths: these are permission-rule PATTERNS matched against what a
+#: seat runs, not commands printed for a person, so they do not come from fw_command.user_command
+#: (the printed-fw-commands lint, T-5306, counts literal `bin/fw <verb>` strings as printed text).
+_WORKER_LAUNCHERS = ("bin/fw", ".agentic-framework/bin/fw")
+_WORKER_VERBS = ("digest", "write-report", "record", "store-evidence")
+
+
+def _allow_rule(launcher: str, verb: str) -> str:
+    return f"Bash({launcher} reviewer verdict {verb}:*)"
+
+
+_WORKER_ALLOW = [_allow_rule(launcher, verb)
+                 for launcher in _WORKER_LAUNCHERS for verb in _WORKER_VERBS]
 WORKER_SETTINGS_WANT = {"crossSessionInbound": "refuse",
-                        # T-5008: a review worker may not signal processes by name (deny only
-                        # restricts: no env, no hooks, no allow is added)
-                        "permissions": {"deny": [
-                            "Bash(pkill:*)", "Bash(killall:*)", "Bash(kill $(pgrep:*)",
-                            "Bash(kill -9 $(pgrep:*)", "Bash(kill $(pidof:*)",
-                            "Bash(kill -9 $(pidof:*)"]}}
-#: The exact settings a reviewed revision may carry: today's, or the one before T-5008 (a review
-#: of an older revision reads that revision's committed file). Nothing else.
-WORKER_SETTINGS_ACCEPTED = ({"crossSessionInbound": "refuse"}, WORKER_SETTINGS_WANT)
+                        "permissions": {"allow": _WORKER_ALLOW, "deny": _WORKER_DENY}}
+#: The exact settings a reviewed revision may carry: today's, the deny-only one before T-5819, or
+#: the one before T-5008 (a review of an older revision reads that revision's committed file).
+#: Nothing else.
+WORKER_SETTINGS_ACCEPTED = ({"crossSessionInbound": "refuse"},
+                            {"crossSessionInbound": "refuse", "permissions": {"deny": _WORKER_DENY}},
+                            WORKER_SETTINGS_WANT)
 #: Round 9 (R8-1b): project files claude reads from the working tree it is launched in. A review
 #: worker starts only when none differs from the run's pinned revision, so what it loads is part
 #: of the reviewed revision, never an uncommitted edit.
@@ -732,7 +1000,7 @@ PROJECT_CONFIG = ("CLAUDE.md", "CLAUDE.local.md", ".claude", ".mcp.json")
 #:                 CLAUDE.md, .claude/ agents, commands, skills or settings, and no .mcp.json
 #:                 (probed 2026-10-01 with marker files: user-only NONE, default launch found them).
 #:   ollama-loop — reads its worker directory only.
-#:   codex, opencode, antigravity, vibe (HARNESS_KINDS) — run in a `git archive` export of the pinned
+#:   codex, opencode, antigravity, vibe (HARNESS_KINDS) — run in an exact export (T-5585) of the pinned
 #:                 revision, never in the working tree: what they load IS the reviewed revision.
 #: A kind not listed here is checked against all of PROJECT_CONFIG (fail closed).
 WORKTREE_CONFIG: dict[str, tuple[str, ...]] = {
@@ -752,9 +1020,512 @@ HARNESS_KINDS = ("codex", "opencode", "antigravity", "vibe")
 NO_SHELL_KINDS = ("antigravity",)
 
 
+#: T-5854: the project root goes into a permission rule and, unquoted, into the commands the brief
+#: prints. Any character outside this set could mean something in one of them, so it is refused.
+_SAFE_ROOT_RE = re.compile(r"[A-Za-z0-9._/+@-]+")
+
+
+def runs_verbs(kind: str) -> bool:
+    """T-5854: whether a seat of `kind` runs the recording commands its brief prints, and so needs this
+    project's launcher. Every kind but HARNESS_KINDS, whose brief prints none (unknown kinds: yes)."""
+    return kind not in HARNESS_KINDS
+
+
+def _loads_claude_settings(kind: str) -> bool:
+    """T-5854: whether a seat of `kind` runs under settings.json and the operator's user settings.
+    ollama-loop runs the commands but loads neither (unknown kinds: yes)."""
+    return runs_verbs(kind) and kind != "ollama-loop"
+
+
+def _resolved(path: Path | str) -> Path:
+    """`path` with symlinks followed; refused when it cannot be (a symlink loop is a RuntimeError
+    before Python 3.13)."""
+    try:
+        return Path(path).resolve()
+    except (OSError, RuntimeError) as e:
+        why = "a symlink loop" if isinstance(e, RuntimeError) else why_failed(e)
+        raise VerdictRefused(f"{path} cannot be resolved: {why}") from e
+
+
+def launcher_path(root: Path, launcher: str) -> str:
+    """Absolute path of the project's own fw launcher (one of _WORKER_LAUNCHERS) under the resolved
+    root. The ONE place that spells it: the derived allow rules and the seat's brief both use it, so
+    what the brief prints is what the settings allow. LauncherPathError for a root that is not safe
+    to place in a rule, and for a launcher that is not one of them."""
+    if launcher not in _WORKER_LAUNCHERS:
+        raise LauncherPathError(f"not an fw launcher path; a launcher is one of {', '.join(_WORKER_LAUNCHERS)}")
+    try:
+        real = _resolved(root)
+    except VerdictRefused as e:
+        raise LauncherPathError(str(e)) from e
+    if not _SAFE_ROOT_RE.fullmatch(str(real)):
+        raise LauncherPathError(f"the project path {str(real)!r} has a character outside [A-Za-z0-9._/+@-]: "
+                         f"a review seat's allow rules name this project's fw by absolute path and "
+                         f"cannot carry it — move the project to a path without it to review here")
+    return str(real / launcher)
+
+
+def seat_launcher(root: Path | None = None) -> str:
+    """The absolute launcher a review seat is told to run: this project's own fw."""
+    from lib import fw_command
+    root = root or _root()
+    return launcher_path(root, fw_command.fw_path(root))
+
+
+def derive_worker_settings(committed: dict, root: Path, kind: str = "claude") -> dict:
+    """T-5854 (T-5819 R4): the settings ONE dispatch's worker loads: `committed`, with each allow
+    rule on a relative launcher replaced by the same rule on that launcher's absolute path under
+    `root`. Claude Code matches rules by text, so a relative rule also allowed
+    `cd sub && <launcher> …`, which runs sub's own file.
+
+    A launcher that is not an executable file under the root gets no rule. ValueError (nothing is
+    launched) for an unsafe root, a launcher that resolves outside the root, or an allow rule that
+    is not one of the pinned ones. Everything but the allow list is unchanged.
+
+    A harness kind (HARNESS_KINDS) loads no settings.json and is given no command to run, so its
+    file carries an empty allow list and the root's spelling does not matter."""
+    out = json.loads(json.dumps(committed))
+    has_allow = "allow" in (out.get("permissions") or {})
+    if kind in HARNESS_KINDS:
+        if has_allow:
+            out["permissions"]["allow"] = []
+        return out
+    real = _resolved(root)
+    paths = {launcher: launcher_path(real, launcher) for launcher in _WORKER_LAUNCHERS}
+    if not has_allow:
+        return out
+    known = {_allow_rule(launcher, verb): (launcher, verb)
+             for launcher in _WORKER_LAUNCHERS for verb in _WORKER_VERBS}
+    allow = []
+    for rule in out["permissions"]["allow"]:
+        if rule not in known:
+            raise ValueError(f"allow rule {rule!r} is not one of a review seat's recording commands")
+        launcher, verb = known[rule]
+        path = Path(paths[launcher])
+        target = _resolved(path)
+        if not target.is_relative_to(real):
+            raise ValueError(f"{path} resolves outside the project ({target}): a review seat "
+                             f"may run only the project's own fw")
+        if path.is_file() and os.access(path, os.X_OK):
+            allow.append(_allow_rule(str(path), verb))
+    out["permissions"]["allow"] = allow
+    return out
+
+
+def _derived_settings(root: Path, revision: str, kind: str = "claude") -> str:
+    """The exact text of a worker's settings.json: derived from the settings committed at
+    `revision`. Registration writes it; start and complete compute it again."""
+    committed = json.loads(_worker_settings(root, revision))
+    return json.dumps(derive_worker_settings(committed, root, kind), indent=2) + "\n"
+
+
+def _allowed_launchers(settings: dict, root: Path) -> list[str]:
+    """The launchers (of _WORKER_LAUNCHERS) that derived `settings` carry an allow rule for."""
+    allow = (settings.get("permissions") or {}).get("allow") or []
+    if not allow:
+        return []
+    return [launcher for launcher in _WORKER_LAUNCHERS
+            if any(_allow_rule(launcher_path(root, launcher), v) in allow for v in _WORKER_VERBS)]
+
+
+def _seat_launchers(settings: dict, root: Path, kind: str) -> list[str]:
+    """The launchers whose identity a seat of `kind` depends on: each one derived `settings` allow,
+    and the one its brief prints, whether or not the settings have an allow list."""
+    if not runs_verbs(kind):
+        return []
+    from lib import fw_command
+    need = {*_allowed_launchers(settings, root), fw_command.fw_path(root)}
+    return [launcher for launcher in _WORKER_LAUNCHERS if launcher in need]
+
+
+def _launcher_state(root: Path, launcher: str) -> dict:
+    """What `launcher` is on disk now: {'path': the file it resolves to, relative to the root,
+    'sha256': of that file}. ValueError when it leaves the project, cannot be read or cannot be run."""
+    real = _resolved(root)
+    target = _resolved(real / launcher)
+    if not target.is_relative_to(real):
+        raise ValueError(f"{real / launcher} resolves outside the project ({target})")
+    sha = _file_sha(target)
+    if not sha:
+        raise ValueError(f"{target} cannot be read")
+    if not os.access(target, os.X_OK):
+        raise ValueError(f"{target} is not executable")
+    return {"path": target.relative_to(real).as_posix(), "sha256": sha}
+
+
+def _launcher_pins(root: Path, revision: str, settings: dict, kind: str) -> dict:
+    """(registration, T-5854 F1) {launcher: _launcher_state} for every one of `_seat_launchers`.
+    ValueError unless each one is an fw launcher file whose content is the one committed at
+    `revision`: an allow rule names a path, this says what the path held."""
+    rev = (revision or "").strip() or "HEAD"
+    pins = {}
+    for launcher in _seat_launchers(settings, root, kind):
+        st = _launcher_state(root, launcher)
+        if st["path"] not in _WORKER_LAUNCHERS:
+            raise ValueError(f"{launcher} is a symlink to {st['path']}, which is not one of this "
+                             f"project's fw launchers ({', '.join(_WORKER_LAUNCHERS)})")
+        cp = subprocess.run(["git", "cat-file", "blob", f"{rev}:./{st['path']}"], cwd=str(root),
+                            capture_output=True, timeout=60, env=commit_records.env())
+        if cp.returncode != 0:
+            raise ValueError(f"{st['path']} is not tracked at {rev[:9]}: a review seat runs only a "
+                             f"launcher the reviewed revision holds. Commit it")
+        if hashlib.sha256(cp.stdout).hexdigest() != st["sha256"]:
+            raise ValueError(f"{st['path']} differs from the one committed at {rev[:9]}: a review seat "
+                             f"runs only the launcher the reviewed revision holds. Commit or revert it")
+        pins[launcher] = st
+    return pins
+
+
+def _launcher_fault(drec: dict, root: Path) -> str:
+    """'' when every launcher pinned at registration is still the same file with the same content."""
+    for launcher, pin in (drec.get("launchers") or {}).items():
+        try:
+            now = _launcher_state(root, launcher)
+        except ValueError as e:
+            return f"the fw launcher {launcher} is not the one registered with the dispatch: {e}"
+        if now != pin:
+            return (f"the fw launcher {launcher} is not the one registered with the dispatch (now "
+                    f"{now['path']} {now['sha256'][:12]}, registered {pin.get('path')} "
+                    f"{str(pin.get('sha256'))[:12]})")
+    return ""
+
+
+class UserFinding(NamedTuple):
+    """One thing in the operator's user settings that a Claude-kind seat inherits."""
+    code: str                   # UNCHECKED, RELATIVE_LAUNCHER, or one of the codes that only warn
+    names: tuple[str, ...]      # what is recorded, one per hit: _rule_label, a category or a mode
+    text: str                   # what the operator is told: made of the same names, so it can be logged
+
+
+UNCHECKED = "unchecked"                         # unreadable or malformed: always refused
+RELATIVE_LAUNCHER = "relative-launcher"         # refused, or warned under the ruling below
+
+#: T-5854, operator ruling 2026-12-24 ("1 yes"): a user-settings rule that would give a seat a
+#: relative launcher back is WARNED, not refused, until T-5858's worker profiles let a seat get its
+#: configuration without loading the operator's user settings. It downgrades that finding only.
+USER_SETTINGS_REFUSE = False
+
+
+def _seat_fault(settings: dict, root: Path, kind: str) -> tuple[str, list[UserFinding]]:
+    """(registration, start and the judge's preflight) (why a seat of `kind` with these derived
+    `settings` must not be launched or '', the user-settings findings it is launched in spite of).
+
+    For every kind that runs the verbs: the launcher its brief prints is an executable file, and the
+    project is not a home directory (bin/fw ignores PROJECT_ROOT when it names one, so a seat there
+    would act on whatever project its working directory is in). For a kind that loads Claude settings
+    also: an allow list, when the committed shape has one, holds the four verbs on that launcher, and
+    the operator's user settings can be checked."""
+    if not runs_verbs(kind):
+        return "", []
+    real = _resolved(root)
+    homes = {os.path.realpath(h) for h in (os.environ.get("HOME"), _passwd_home()) if h}
+    if str(real) in homes:
+        return (f"the project {real} is a home directory: fw ignores PROJECT_ROOT there, so a review "
+                f"seat's commands could act on another project"), []
+    fw = seat_launcher(root)
+    if not (os.path.isfile(fw) and os.access(fw, os.X_OK)):
+        return (f"the seat could not record its verdict: {fw}, the launcher its brief names, is "
+                f"missing or not executable"), []
+    if not _loads_claude_settings(kind):
+        return "", []
+    perms = settings.get("permissions") or {}
+    if "allow" in perms and any(_allow_rule(fw, v) not in perms["allow"] for v in _WORKER_VERBS):
+        return (f"the seat could not record its verdict: {fw}, the launcher its brief names, has no "
+                f"allow rule for every recording command"), []
+    found = _user_settings_findings()
+    for f in found:
+        if f.code == UNCHECKED or (f.code == RELATIVE_LAUNCHER and USER_SETTINGS_REFUSE):
+            return f.text, []
+    return "", found
+
+
+def _warn_user_settings(found: list[UserFinding]) -> list[dict]:
+    """Print each finding for the operator; returns what the signed row records. An empty list means
+    no known route was found, not that there is none."""
+    for f in found:
+        if f.code == UNCHECKED:
+            raise VerdictRefused(f.text)
+    for f in found:
+        later = "; refused again once T-5858 worker profiles land" if f.code == RELATIVE_LAUNCHER else ""
+        print(f"WARN (T-5854{later}): {f.text}", file=sys.stderr)
+    return [{"code": f.code, "count": len(f.names),
+             "names": (_tally(f.names) if f.code in ("env", "hooks")
+                       else list(dict.fromkeys(f.names))[:_RECORDED_NAMES])} for f in found]
+
+
+#: The most names one recorded finding lists; `count` always says how many there were.
+_RECORDED_NAMES = 20
+
+
+def user_settings_label(row: dict) -> str:
+    """What a signed dispatch or start row says about the user settings its seat inherited. A row
+    without the field says nothing about them: "unrecorded". That is any row signed before T-5854
+    round 3, a round 3 start row (the field was left out when nothing had changed since
+    registration), and the start row of a kind that does not load the user settings."""
+    found = row.get("user_settings")
+    if found is None:
+        return "unrecorded"
+    return ", ".join(f"{f['code']} ({f['count']})" for f in found) or "no known route found"
+
+
+#: A relative fw launcher as a rule's first word: `bin/fw`, `./bin/fw`, `sub/.agentic-framework/bin/fw`.
+_RELATIVE_FW_RE = re.compile(r"(?![/~])(?:[^\s*]*/)?bin/fw\*?")
+#: Commands no inherited rule may allow: a relative launcher, spelled the ways a seat could write it.
+_RELATIVE_FW_PROBES = tuple(f"{pre}{launcher} reviewer verdict {verb} T-1"
+                            for pre in ("", "./", "../", "sub/") for launcher in _WORKER_LAUNCHERS
+                            for verb in _WORKER_VERBS)
+#: Commands that run the command or script named by their arguments.
+_WRAPPERS = frozenset("bash sh dash zsh env python python3 perl node ruby sudo nohup setsid nice "
+                      "timeout xargs command exec eval".split())
+_ASSIGN_RE = re.compile(r"[A-Za-z_]\w*=\S*")
+#: User `env` keys that decide which project, program or seat identity a command gets. Any other key is
+#: not a finding.
+_USER_ENV_RE = re.compile(r"_?FW_.*|PROJECT_ROOT|PATH|BASH_ENV")
+#: The hook events a finding may name; any other key under `hooks` is `hooks:other`.
+_HOOK_EVENTS = frozenset(("PreToolUse", "PostToolUse", "PostToolUseFailure", "UserPromptSubmit", "Notification",
+                          "Stop", "SubagentStop", "PreCompact", "SessionStart", "SessionEnd"))
+#: Permission modes that approve no more than the rules do. Any other value is reported: by name when
+#: it is one of _LOOSE_MODES, as `other` when not.
+_STRICT_MODES = ("default", "plan", "dontAsk")
+_LOOSE_MODES = ("acceptEdits", "auto", "bypassPermissions")
+
+
+def _bash_spec(rule: str) -> str | None:
+    """What a permission rule allows Bash to run, without leading assignments: '' for every command,
+    None when it is not a Bash rule."""
+    m = re.fullmatch(r"\s*Bash\s*(?:\((.*)\))?\s*", rule, re.S)
+    if not m:
+        return None
+    return re.sub(r"^(?:[A-Za-z_]\w*=\S*\s+)+", "", (m[1] or "").strip())
+
+
+def _glob(spec: str) -> re.Pattern:
+    return re.compile(".*".join(re.escape(part) for part in spec.split("*")), re.S)
+
+
+def _allows_relative_fw(spec: str) -> bool:
+    """Whether a `_bash_spec` lets a seat run an fw launcher named by a relative path: it allows every
+    command (`Bash`, `Bash(*)`), it starts with such a path, or its wildcard reaches one."""
+    if spec.endswith(":*"):                     # a prefix rule
+        spec = spec[:-2] + "*"
+    if not spec or _RELATIVE_FW_RE.fullmatch(spec.split(None, 1)[0]):
+        return True
+    glob = _glob(spec)
+    return any(glob.fullmatch(p) for p in _RELATIVE_FW_PROBES)
+
+
+def _glob_reaches_fw(spec: str) -> bool:
+    """Whether the wildcard in a relative command word can end at a launcher below the directory it
+    names (`tests/*`)."""
+    spec = re.sub(r":\*$", " *", spec)
+    word = spec.split(None, 1)[0] if spec else ""
+    pre, star, _ = word.partition("*")
+    if not star or pre.startswith(("/", "~")):
+        return False
+    glob = _glob(spec)
+    return any(glob.fullmatch(f"{d}{launcher} reviewer verdict record T-1")
+               for d in (pre, pre + "/", pre[:pre.rfind("/") + 1]) for launcher in _WORKER_LAUNCHERS)
+
+
+#: The most wrappers one rule may chain (`env nice bash …`) before it counts as uncheckable.
+_WRAP_LIMIT = 20
+
+
+def _wraps_fw(spec: str) -> bool:
+    """Whether a rule on a wrapper (`bash:*`, `env X=1 *`, `bash tests/*`) leaves open, or names, a
+    relative launcher as what the wrapper runs. Options, assignments and numbers are skipped.
+    ValueError for a chain of more than _WRAP_LIMIT wrappers."""
+    words = re.sub(r":\*$", " *", spec).split()
+    depth = 0
+    while words and words[0].rstrip("*").rsplit("/", 1)[-1] in _WRAPPERS:
+        depth += 1
+        if depth > _WRAP_LIMIT:
+            raise ValueError(f"it chains more than {_WRAP_LIMIT} wrapper commands")
+        if words[0].endswith("*") or len(words) == 1:
+            return True
+        at = 1
+        while at < len(words) and (words[at].startswith("-") or _ASSIGN_RE.fullmatch(words[at])
+                                   or re.fullmatch(r"\d+[smhd]?", words[at])):
+            if "*" in words[at]:
+                return True
+            at += 1
+        words = words[at:]
+        tail = " ".join(words)
+        if tail and (_allows_relative_fw(tail) or _glob_reaches_fw(tail)):
+            return True
+    return False
+
+
+#: The launcher spellings a label may show. Any other path in a rule is the operator's own.
+_SHOWN_LAUNCHERS = frozenset(f"{pre}{launcher}{star}" for pre in ("", "./")
+                             for launcher in _WORKER_LAUNCHERS for star in ("", "*"))
+
+
+def _rule_label(rule: str, index: int) -> str:
+    """Rule `index` (1-based) of permissions.allow as a log or the committed registry may carry it.
+    The operator's settings are private and any part of a rule can be a secret, so only a first word
+    from a fixed list is shown; every other rule is `Bash(…)` and its index. Leading assignments are
+    not skipped: a quoted value with a space would leave part of itself as the first word."""
+    m = re.fullmatch(r"\s*Bash\s*(?:\((.*)\))?\s*", rule, re.S)
+    words = re.sub(r":\*$", " *", ((m[1] if m else None) or "").strip()).split()
+    if m and words in ([], ["*"]):
+        return "Bash(*)" if words else "Bash"
+    if words:
+        head, base = words[0], words[0].rsplit("/", 1)[-1]
+        shown = head if head in _SHOWN_LAUNCHERS else base if base.removesuffix("*") in _WRAPPERS else ""
+        if shown:
+            return f"Bash({shown}{' *' if words[1:] == ['*'] else ' …' if words[1:] else ''})"
+    return f"Bash(…) #{index}"
+
+
+def _env_category(key: str) -> str:
+    """The fixed category of an `env` key _USER_ENV_RE matches. The key is the operator's own text and
+    can itself be a secret, so no part of it is copied (round 5)."""
+    return f"env:{key}" if key in ("PROJECT_ROOT", "PATH", "BASH_ENV") else "env:FW_*"
+
+
+def _hook_category(event: str) -> str:
+    return f"hooks:{event}" if event in _HOOK_EVENTS else "hooks:other"
+
+
+def _tally(categories: tuple[str, ...]) -> list[str]:
+    """Each category once, with how many keys fell into it."""
+    return [f"{c} ({categories.count(c)})" for c in sorted(set(categories))]
+
+
+def _load_user_settings(path: Path) -> dict:
+    """The user settings, {} when there are none. ValueError, with a fixed reason, unless every part
+    checked here has the type Claude Code documents: a shape this cannot read is not a file without
+    findings."""
+    try:
+        data = json.loads(path.read_text())
+    except FileNotFoundError:
+        return {}
+    except OSError as e:
+        raise ValueError("unreadable") from e
+    except (ValueError, RecursionError) as e:
+        raise ValueError("invalid JSON") from e
+    if not isinstance(data, dict):
+        raise ValueError("not a JSON object")
+    for key in ("permissions", "env", "hooks"):
+        if not isinstance(data.get(key, {}), dict):
+            raise ValueError(f"{key} is not an object")
+    perms = data.get("permissions", {})
+    allow = perms.get("allow", [])
+    if not isinstance(allow, list) or not all(isinstance(r, str) for r in allow):
+        raise ValueError("permissions.allow is not a list of strings")
+    if not isinstance(perms.get("defaultMode", ""), str):
+        raise ValueError("permissions.defaultMode is not a string")
+    return data
+
+
+def _user_settings_findings() -> list[UserFinding]:
+    """What the operator's user settings hand a review seat beyond its own allow rules; [] when no
+    known route was found. A Claude-kind seat loads them (`--setting-sources user`) and permission
+    lists add up, so one rule there on a relative launcher undoes the absolute ones. Read only; never
+    edited here.
+    It looks for known routes only and does not prove there is no other: a stopgap until T-5862 stops
+    seats loading the user settings, so it is not widened (decision of 2026-12-24)."""
+    own = os.environ.get("CLAUDE_CONFIG_DIR")
+    path = Path(own or os.path.expanduser("~/.claude")) / "settings.json"
+    # What is printed: where the operator finds the file, never the path itself (round 5).
+    where = "$CLAUDE_CONFIG_DIR/settings.json" if own else "~/.claude/settings.json"
+    try:
+        data = _load_user_settings(path)
+    except ValueError as e:
+        return [UserFinding(UNCHECKED, (), f"the user settings {where} cannot be checked for what a "
+                                           f"seat would inherit: {e}")]
+    perms = data.get("permissions", {})
+    rules: dict[str, list[tuple[int, str]]] = {}
+    for i, r in enumerate(perms.get("allow", []), 1):
+        spec = _bash_spec(r)
+        if spec is None:
+            continue
+        try:
+            code = next((code for code, hit in ((RELATIVE_LAUNCHER, _allows_relative_fw),
+                                                ("wrapper-rule", _wraps_fw),
+                                                ("launcher-glob", _glob_reaches_fw)) if hit(spec)), "")
+        except ValueError:          # the one thing a matcher refuses (_wraps_fw)
+            return [UserFinding(UNCHECKED, (), f"the user settings {where}: permissions.allow rule #{i} cannot "
+                                               f"be checked: it chains more than {_WRAP_LIMIT} wrapper commands")]
+        if code:
+            rules.setdefault(code, []).append((i, _rule_label(r, i)))
+
+    def shown(items: list[str]) -> str:
+        return ", ".join(items[:5]) + (f" and {len(items) - 5} more" if len(items) > 5 else "")
+
+    out = []
+    for code, says in (
+            (RELATIVE_LAUNCHER, "A review seat inherits these rules, and they let it run an fw other than "
+             "this project's own. The operator removes each one from permissions.allow, or writes it on "
+             "an absolute fw path"),
+            ("wrapper-rule", "A review seat inherits these rules, and each lets it run any fw through "
+             "another command"),
+            ("launcher-glob", "A review seat inherits these rules, and their wildcard reaches an fw below "
+             "the directory they name")):
+        if code in rules:
+            hits = [label if label.endswith(f"#{i}") else f"{label} #{i}" for i, label in rules[code]]
+            out.append(UserFinding(code, tuple(label for _i, label in rules[code]),
+                                   f"the user settings {where} allow {shown(hits)} (# is the position in "
+                                   f"permissions.allow). {says}"))
+    env = tuple(_env_category(k) for k in data.get("env", {}) if _USER_ENV_RE.fullmatch(k))
+    if env:
+        out.append(UserFinding("env", env, f"the user settings {where} set {', '.join(_tally(env))}: "
+                               f"a review seat's commands may act on another project, program or seat"))
+    hooks = tuple(map(_hook_category, data.get("hooks", {})))
+    if hooks:
+        out.append(UserFinding("hooks", hooks, f"the user settings {where} set "
+                               f"{', '.join(_tally(hooks))}: they run commands in a review seat outside its "
+                               f"allow rules"))
+    mode = perms.get("defaultMode", "")
+    if mode and mode not in _STRICT_MODES:
+        mode = mode if mode in _LOOSE_MODES else "other"
+        out.append(UserFinding("default-mode", (mode,), f"the user settings {where} set "
+                               f"permissions.defaultMode ({mode}): a review seat may run commands no rule "
+                               f"allows"))
+    return out
+
+
+def _passwd_home() -> str:
+    try:
+        import pwd
+        return pwd.getpwuid(os.getuid()).pw_dir
+    except (ImportError, KeyError):
+        return ""
+
+
+class SeatLaunch(NamedTuple):
+    settings: str               # the exact settings.json text
+    launchers: dict             # _launcher_pins
+    user_settings: list         # what the operator's user settings add, as recorded
+
+
+@_refuses
+def seat_launch(root: Path, revision: str, kind: str = "claude") -> SeatLaunch:
+    """What a review seat of `kind` is launched with. VerdictRefused when it must not be launched.
+    Registration signs the result; the judge calls it first, so a seat that would be refused costs
+    nothing."""
+    kind = (kind or "").strip() or "claude"
+    if runs_verbs(kind) and not (revision or "").strip():
+        raise VerdictRefused("review seat refused: the repository has no commit, so there is no "
+                             "revision to take its launcher from")
+    try:
+        text = _derived_settings(root, revision, kind)
+        settings = json.loads(text)
+        bad, found = _seat_fault(settings, root, kind)
+        if bad:
+            raise VerdictRefused(f"review seat refused: {bad}")
+        pins = _launcher_pins(root, revision, settings, kind)
+    except VerdictRefused:
+        raise
+    except ValueError as e:
+        raise VerdictRefused(str(e)) from e
+    return SeatLaunch(text, pins, _warn_user_settings(found))
+
+
 def _worker_settings(root: Path, revision: str) -> str:
     """The committed worker settings text at `revision`; raises ValueError unless it is exactly
-    WORKER_SETTINGS_WANT."""
+    one of WORKER_SETTINGS_ACCEPTED."""
     text, where = _committed_blob(root, revision, WORKER_SETTINGS)
     try:
         data = json.loads(text) if text else None
@@ -801,10 +1572,43 @@ def _worktree_paths_fault(root: Path, revision: str, paths: tuple[str, ...]) -> 
     return ""
 
 
-def _inputs_fault(drec: dict, wdir: Path) -> str:
+def _settings_fault(drec: dict, wdir: Path, root: Path) -> str:
+    """'' when settings.json is what the committed settings derive to for this project, computed
+    again here (T-5854): the signed hash says it is unchanged, this says it was right. And every
+    launcher the seat depends on is the one registered."""
+    kind = str(drec.get("worker_kind") or "claude")
+    try:
+        want = _derived_settings(root, str(drec.get("revision") or ""), kind)
+        needed = _seat_launchers(json.loads(want), root, kind)
+        have = (Path(wdir) / "settings.json").read_bytes()
+    except (OSError, ValueError) as e:
+        return f"settings.json cannot be checked against the committed worker settings: {why_failed(e)}"
+    if have != want.encode():
+        return (f"settings.json is not what {WORKER_SETTINGS} derives to for this project (its fw "
+                f"launchers may have changed since the dispatch was registered)")
+    bad = _launcher_fault(drec, root)
+    if not bad and set(needed) != set(drec.get("launchers") or {}):
+        return "the dispatch was registered without the identity of the fw launchers it depends on"
+    return bad
+
+
+def _root_fault(drec: dict, root: Path) -> str:
+    """'' when `root` is the project the dispatch was registered for."""
+    here = str(_resolved(root))
+    if str(drec.get("root") or "") != here:
+        return (f"this command acts on {here}, but the review seat was registered for "
+                f"{drec.get('root') or '(no project)'}")
+    return ""
+
+
+def _inputs_fault(drec: dict, wdir: Path, root: Path) -> str:
     """'' when the worker's launch inputs are byte-for-byte the registered ones: env.json,
-    settings.json, prompt.md and brief.md. Start checks it before the launch and (round 9,
-    Claude R8-5) complete checks it again, so a swap between start and launch is caught."""
+    settings.json, prompt.md and brief.md, and settings.json is still the derived one. Start checks
+    it before the launch and (round 9, Claude R8-5) complete checks it again, so a swap between
+    start and launch is caught. And, for every kind, `root` is the registered project (T-5854)."""
+    bad = _root_fault(drec, root)
+    if bad:
+        return bad
     w = Path(wdir)
     for name, key, missing, what in (("env.json", "env_sha256", "", "environment"),
                                      ("settings.json", "settings_sha256", "", "pinned worker settings"),
@@ -817,7 +1621,7 @@ def _inputs_fault(drec: dict, wdir: Path) -> str:
         return "brief.md is missing"
     if brief_digest(brief) != str(drec.get("brief_sha256") or "-"):
         return "brief.md is not the brief registered with the dispatch"
-    return ""
+    return _settings_fault(drec, w, root)
 
 
 def _input_hashes(wdir: Path) -> dict:
@@ -825,28 +1629,36 @@ def _input_hashes(wdir: Path) -> dict:
     return {n: _file_sha(w / n) for n in ("env.json", "settings.json", "prompt.md", "brief.md")}
 
 
-def _launch_fault(drec: dict, wdir: Path) -> str:
-    """(start, round 7) '' when what run.sh is about to launch is what was registered: the same
-    prompt.md, the same absolute worker binary, and an env.json (data) with no program- or
-    model-choosing key. Round 8: and no launch flag file in the worker directory. Round 9: and the registered,
-    pinned settings.json."""
+def _launch_fault(drec: dict, wdir: Path, root: Path) -> tuple[str, list[UserFinding]]:
+    """(start, round 7) (fault, the user-settings findings of `_seat_fault`). The fault is '' when
+    what run.sh is about to launch is what was registered: the same prompt.md, the
+    same absolute worker binary, and an env.json (data) with no program- or model-choosing key.
+    Round 8: and no launch flag file in the worker directory. Round 9: and the registered, pinned
+    settings.json."""
     if not str(drec.get("settings_sha256") or ""):
-        return "the dispatch was registered without pinned worker settings"
+        return "the dispatch was registered without pinned worker settings", []
     extra = [f for f in _LAUNCH_FLAG_FILES if (Path(wdir) / f).exists()]
     if extra:
         return (f"launch flag file(s) {', '.join(extra)} in {wdir} — a review worker takes no "
-                f"--tools/--permission-mode/--mcp-config/--allowed-tools from its caller")
-    bad = _inputs_fault(drec, Path(wdir)) or _prompt_fault(Path(wdir))
+                f"--tools/--permission-mode/--mcp-config/--allowed-tools from its caller"), []
+    bad = _inputs_fault(drec, Path(wdir), root) or _prompt_fault(Path(wdir))
     if bad:
-        return bad
+        return bad, []
+    try:      # T-5854: the start may run under another HOME than the registration did
+        bad, found = _seat_fault(json.loads((Path(wdir) / "settings.json").read_text()), root,
+                                 str(drec.get("worker_kind") or "claude"))
+    except (OSError, ValueError) as e:
+        bad, found = f"settings.json cannot be checked: {why_failed(e)}", []
+    if bad:
+        return bad, []
     try:
         wb = (Path(wdir) / "worker_bin").read_text().strip()
     except OSError:
         wb = ""
     if wb != str(drec.get("worker_bin") or "") or _bin_fault(wb):
         return (f"the worker binary {wb or '(none)'!r} is not the registered "
-                f"{drec.get('worker_bin') or '(none)'!r} — {_bin_fault(wb) or 'changed after dispatch'}")
-    return _env_fault(Path(wdir))
+                f"{drec.get('worker_bin') or '(none)'!r} — {_bin_fault(wb) or 'changed after dispatch'}"), []
+    return _env_fault(Path(wdir)), found
 
 
 # ── format correction round (T-5448, T-5444 GO option C) ─────────────────────
@@ -966,6 +1778,7 @@ def _correction_fault(root: Path, run: dict, seat: str, prior: list[dict], brief
     return orig_id, ""
 
 
+@_refuses
 def register_dispatch(dispatch_id: str, task_id: str, task_type: str, *,
                       issuer_session: str = "", issuer_identity: str = "",
                       revision: str = "", wdir: str = "", worker_kind: str = "",
@@ -1010,7 +1823,7 @@ def register_dispatch(dispatch_id: str, task_id: str, task_type: str, *,
            "task_type": (task_type or "").strip().lower(),
            "issuer_session": issuer_session, "issuer_identity": issuer_identity, "ts": _now(),
            "revision": (revision or "").strip() or _head_sha(root),
-           "wdir": str(Path(wdir).resolve()) if (wdir or "").strip() else "",
+           "wdir": str(_resolved(wdir)) if (wdir or "").strip() else "",
            "worker_kind": (worker_kind or "").strip(), "vendor": ""}
     # Round 6: the mapping as COMMITTED at the reviewed revision, restricted to the kinds the
     # dispatcher can launch — an uncommitted or unlaunchable declaration names no vendor.
@@ -1076,9 +1889,13 @@ def register_dispatch(dispatch_id: str, task_id: str, task_type: str, *,
                              f"worker's model is not the caller's to choose")
         row["model"] = want_model
         row["env_sha256"] = _file_sha(w / "env.json")      # round 8: '' = no env.json
-        # Round 9 (R8-1): the worker's settings are the committed, pinned file — written here,
-        # by the ledger, and signed.
-        (w / "settings.json").write_text(_worker_settings(root, row["revision"]))
+        # Round 9 (R8-1): the worker's settings come from the committed, pinned file — written
+        # here, by the ledger, and signed. T-5854: with the allow rules on absolute paths, and
+        # with the project, the launchers the seat depends on, and what the operator's user
+        # settings add to its rules ([] = no known route found, or a kind that does not load them).
+        text, row["launchers"], row["user_settings"] = seat_launch(root, row["revision"], row["worker_kind"])
+        (w / "settings.json").write_text(text)
+        row["root"] = str(_resolved(root))
         row["settings_sha256"] = _file_sha(w / "settings.json")
         row["worker_bin"] = worker_bin.strip()
         row["prompt_sha256"] = _file_sha(w / "prompt.md")
@@ -1369,9 +2186,59 @@ def approve_exception(root: Path, rel: Path, reason: str, approved_by: str) -> d
     return ent
 
 
+#: T-3773: the project's own estate overlay (committed, never vendored). Read ONLY from the
+#: project's own commit — never from the framework's tree, which would hand one estate's
+#: subscriptions to another.
+ESTATE_BACKENDS = Path(".context/estate/review-backends.yaml")
+#: Joins the two blobs in the combined text `_registry_blob` returns (and registry_pin hashes).
+_ESTATE_SEP = "\n# ---- T-3773 estate overlay: .context/estate/review-backends.yaml ----\n"
+
+
+def _registry_blobs(root: Path, revision: str) -> tuple[str, str, str]:
+    """(shipped, estate, where) as committed at `revision`. `estate` is '' when the project has no
+    committed overlay there — every revision before the T-3773 split, where the single shipped
+    file still holds every backend and so resolves exactly as it did."""
+    blob, where = _committed_blob(root, revision, BACKENDS)
+    if not blob:
+        return "", "", where
+    rev = (revision or "").strip() or "HEAD"
+    rc, est = _git_out(root, "show", f"{rev}:{ESTATE_BACKENDS}")
+    if rc != 0 or not est.strip():
+        return blob, "", where
+    rc2, sha = _git_out(root, "rev-parse", "-q", "--verify", f"{rev}^{{commit}}")
+    return blob, est, f"{where} + {root}@{sha.strip() if rc2 == 0 else rev}:{ESTATE_BACKENDS}"
+
+
 def _registry_blob(root: Path, revision: str) -> tuple[str, str]:
-    """policy/review-backends.yaml as committed (see `_committed_blob`)."""
-    return _committed_blob(root, revision, BACKENDS)
+    """policy/review-backends.yaml as committed (see `_committed_blob`), followed by the project's
+    committed estate overlay when there is one (T-3773). With no overlay the text is the shipped
+    blob byte for byte, so pins recorded before the split keep their sha256."""
+    blob, est, where = _registry_blobs(root, revision)
+    return (blob + _ESTATE_SEP + est if est else blob), where
+
+
+def committed_registry_parse(reader, root: Path, revision: str):
+    """`reader(path, estate)` over the registry blobs AS COMMITTED at `revision`, written to temp
+    files. Raises what the reader raises; None when no shipped registry is committed."""
+    import tempfile
+
+    blob, est, _where = _registry_blobs(root, revision)
+    if not blob:
+        return None
+    tmps = []
+    try:
+        for text in (blob, est):
+            if not text:
+                tmps.append(None)
+                continue
+            with tempfile.NamedTemporaryFile("w", suffix=".yaml", delete=False) as fh:
+                fh.write(text)
+                tmps.append(Path(fh.name))
+        return reader(tmps[0], tmps[1])
+    finally:
+        for t in tmps:
+            if t is not None:
+                t.unlink(missing_ok=True)
 
 
 def registry_pin(root: Path, revision: str) -> dict:
@@ -1381,22 +2248,12 @@ def registry_pin(root: Path, revision: str) -> dict:
 
 
 def _committed_registry_map(reader, root: Path | None, revision: str):
-    """`reader(path)` over policy/review-backends.yaml AS COMMITTED at `revision`; None when no
-    committed registry exists or it is invalid."""
-    import tempfile
-
-    blob, _where = _registry_blob(root or _root(), revision)
-    if not blob:
-        return None
-    with tempfile.NamedTemporaryFile("w", suffix=".yaml", delete=False) as fh:
-        fh.write(blob)
-        tmp = Path(fh.name)
+    """`reader(path, estate)` over policy/review-backends.yaml (plus the project's estate overlay,
+    T-3773) AS COMMITTED at `revision`; None when no committed registry exists or it is invalid."""
     try:
-        return reader(tmp)
+        return committed_registry_parse(reader, root or _root(), revision)
     except (review_cost.CostError, OSError, ValueError):
         return None
-    finally:
-        tmp.unlink(missing_ok=True)
 
 
 def kind_vendors(root: Path | None = None, revision: str = "") -> dict[str, str]:
@@ -1506,6 +2363,9 @@ def verdict_hash(row: dict) -> str:
     if "check" in row:
         # T-5293: the mechanical check of a verdict/1 vote is covered too, only when present.
         body["check"] = row.get("check")
+    if "restatement" in row:
+        # T-5910: the mark on an over-limit PROPOSED RESTATEMENT, only when present.
+        body["restatement"] = row.get("restatement")
     return hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
@@ -1516,8 +2376,8 @@ def _head_sha(root: Path) -> str:
 
 def _head_checked(root: Path) -> str:
     """(round 9, codex 1 / Claude R8-4) HEAD's sha, or '' ONLY when git answers that there is no
-    commit yet: a repository whose HEAD names a branch ref that does not exist. Anything else —
-    not a repository, a ref that exists but does not resolve, git failing — raises
+    commit yet: a repository whose HEAD names a branch ref that does not exist, with no other ref,
+    worktree HEAD or HEAD log (T-5892 round 5). Anything else — not a repository, a ref that exists but does not resolve, git failing — raises
     HistoryUnreadable: a HEAD git cannot read is not an empty history."""
     rc, out = _git_out(root, "rev-parse", "-q", "--verify", "HEAD")
     if rc == 0 and out.strip():
@@ -1526,14 +2386,32 @@ def _head_checked(root: Path) -> str:
     rc_sym, ref = _git_out(root, "symbolic-ref", "-q", "HEAD")
     if rc_dir == 0 and rc_sym == 0 and ref.strip():
         rc_ref, _ = _git_out(root, "show-ref", "--verify", "-q", ref.strip())
-        if rc_ref == 1:                     # the branch HEAD names does not exist: unborn
-            return ""
+        if rc_ref == 1:                     # the branch HEAD names does not exist, or is damaged
+            try:
+                there = commit_records.ref_exists(root, ref.strip())
+            except RUN_ERRORS as e:
+                raise HistoryUnreadable(f"git cannot resolve HEAD: {e}")
+            if not there:                   # unborn: "no commit yet" only when nothing says there were any
+                try:
+                    commit_records.require_complete_history(root)
+                except RUN_ERRORS as e:
+                    raise HistoryUnreadable(str(e))
+                return ""
     raise HistoryUnreadable(f"git cannot resolve HEAD (rev-parse rc={rc}) — the task's committed "
                             f"history, and the review strength it requires, cannot be established")
 
 
 def _criterion_at(root: Path, rev: str, task_id: str, ac: int) -> str | None:
     """Digest of Human criterion `ac` of `task_id` as it stood at `rev`; None if it did not exist."""
+    blob = _task_text_at(root, rev, task_id)
+    if blob is None:
+        return None
+    crit = next((c for c in human_criteria(blob) if c.index == ac), None)
+    return criterion_digest(crit) if crit else None
+
+
+def _task_text_at(root: Path, rev: str, task_id: str) -> str | None:
+    """The task file of `task_id` as it stood at `rev`; None if it did not exist (T-5624)."""
     rc, listing = _git_out(root, "ls-tree", "-r", "--name-only", rev, "--", ".tasks/active", ".tasks/completed")
     if rc != 0:
         return None
@@ -1542,10 +2420,7 @@ def _criterion_at(root: Path, rev: str, task_id: str, ac: int) -> str | None:
     if not name:
         return None
     rc, blob = _git_out(root, "show", f"{rev}:{name}")
-    if rc != 0:
-        return None
-    crit = next((c for c in human_criteria(blob) if c.index == ac), None)
-    return criterion_digest(crit) if crit else None
+    return blob if rc == 0 else None
 
 
 #: A completion is the dispatch RUNTIME's act, emitted when the worker has exited (T-3580 round 3).
@@ -1595,6 +2470,7 @@ def _starts_for(root: Path, dispatch_id: str) -> list[dict]:
             if c.get("dispatch_id") == dispatch_id and c.get("kind") == "start"]
 
 
+@_refuses
 def start(dispatch_id: str, *, wdir: str, pid: int = 0,
           root: Path | None = None) -> tuple[dict, str]:
     """(run.sh, its first act) record — signed — that the dispatch runtime started for this
@@ -1616,14 +2492,15 @@ def start(dispatch_id: str, *, wdir: str, pid: int = 0,
     if os.environ.get(_WORKER_ENV, "").strip() == did:
         raise VerdictRefused("a start is recorded by the dispatch runtime, never from inside the "
                              "worker's own environment")
-    here = str(Path(wdir).resolve()) if (wdir or "").strip() else ""
+    here = str(_resolved(wdir)) if (wdir or "").strip() else ""
     if not here or here != str(drec.get("wdir") or ""):
         raise VerdictRefused(f"worker directory {here or '(none)'} is not the one registered for "
                              f"dispatch {did!r}")
-    bad = (_runtime_fault(here, root, str(drec.get("revision") or ""), model=str(drec.get("model") or ""))
-           or _launch_fault(drec, Path(here))
-           or _project_config_fault(root, str(drec.get("revision") or ""),
-                                    str(drec.get("worker_kind") or "claude")))
+    kind, found = str(drec.get("worker_kind") or "claude"), []
+    bad = _runtime_fault(here, root, str(drec.get("revision") or ""), model=str(drec.get("model") or ""))
+    if not bad:
+        bad, found = _launch_fault(drec, Path(here), root)
+    bad = bad or _project_config_fault(root, str(drec.get("revision") or ""), kind)
     if bad:
         raise VerdictRefused(f"dispatch {did!r} cannot be started here: {bad}")
     now = int(_clock())
@@ -1636,6 +2513,13 @@ def start(dispatch_id: str, *, wdir: str, pid: int = 0,
     body = {"kind": "start", "source": "runtime", "dispatch_id": did, "task": drec["task"],
             "wdir": here, "pid": int(pid or os.getppid()), "epoch": now,
             "secret_sha256": hashlib.sha256(secret.encode()).hexdigest(), "ts": _now()}
+    if _loads_claude_settings(kind):
+        # T-5854: the worker loads the user settings now, not as they were at registration. These are
+        # the findings the check above passed on; the file is not read a second time.
+        body["user_settings"] = _warn_user_settings(found)
+        if body["user_settings"] != drec.get("user_settings"):
+            print(f"WARN (T-5854): the user settings at start ({user_settings_label(body)}) are not "
+                  f"what the dispatch row records ({user_settings_label(drec)})", file=sys.stderr)
     body["sig"] = _sign_row(_dispatch_key(root), body)
     _append(COMPLETIONS, body, root)
     return body, secret
@@ -1690,7 +2574,7 @@ def _runtime_fault(wdir: str, root: Path | None = None, revision: str = "",
                 f"{' '.join(argv[:3]) or 'unreadable'})")
     try:
         same = Path(argv[1]).resolve() == want.resolve()
-    except OSError:
+    except (OSError, RuntimeError):
         same = False
     if not same:
         return f"the parent process runs {argv[1]!r}, not the runtime {want}"
@@ -1713,6 +2597,7 @@ def _runtime_fault(wdir: str, root: Path | None = None, revision: str = "",
     return ""
 
 
+@_refuses
 def complete(dispatch_id: str, *, wdir: str, exit_code: int, session: str = "",
              secret: str = "", worker_kind: str = "", root: Path | None = None) -> dict:
     """(the dispatch runtime, after the worker exits) sign what the worker left behind.
@@ -1758,12 +2643,12 @@ def complete(dispatch_id: str, *, wdir: str, exit_code: int, session: str = "",
         raise VerdictRefused(f"the runtime ran worker kind {kind!r}, not the registered "
                              f"{drec.get('worker_kind') or 'claude'!r}")
     reg = str(drec.get("wdir") or "")
-    here = str(Path(wdir).resolve()) if (wdir or "").strip() else ""
+    here = str(_resolved(wdir)) if (wdir or "").strip() else ""
     if not reg or here != reg:
         raise VerdictRefused(f"worker directory {here or '(none)'} is not the one registered for "
                              f"dispatch {did!r} ({reg or 'none registered'})")
     bad = (_runtime_fault(here, root, str(drec.get("revision") or ""), model=str(drec.get("model") or ""))
-           or _inputs_fault(drec, Path(here)))
+           or _inputs_fault(drec, Path(here), root))
     if bad:
         raise VerdictRefused(f"dispatch {did!r} cannot be completed here: {bad} — the worker's "
                              f"launch inputs changed after the dispatch was registered")
@@ -1791,6 +2676,223 @@ def complete(dispatch_id: str, *, wdir: str, exit_code: int, session: str = "",
     return body
 
 
+#: T-5852: what the commit after a completion stages. The signed registers only: each row carries
+#: its own signature (or is a refusal note), so it does not matter which commit introduces it. Never
+#: VERDICTS or RECORDED: a verdict row counts by its introducing commit (T-3940).
+_COMPLETION_PATHS = (COMPLETIONS, DISPATCHES, RUNS, REFUSALS)
+
+
+def commit_completion(dispatch_id: str, task: str, root: Path | None = None) -> tuple[str, str]:
+    """(run.sh, right after `complete`) commit the completion row. Returns (sha, error); ("", "")
+    when a parallel seat's commit already carried it. The worker's verdict commit runs before the
+    completion exists, so nothing else commits it (T-5852). A git or file failure is an error it
+    returns, never one it raises (T-5854): the signed row is on disk either way."""
+    did = dispatch_id.strip()
+    try:
+        root = root or _root()
+        with _ledger_lock(root):
+            paths = [str(p) for p in _COMPLETION_PATHS if _uncommitted(root, p)]
+            if str(COMPLETIONS) not in paths:
+                return "", ""
+            sha, err = _commit_rows(root, paths, worker_identity(did),
+                                    f"{task}: review completion ({did})", task=task, dispatch_id=did,
+                                    what="completion")
+    except (VerdictRefused, *RUN_ERRORS) as e:
+        return "", f"completion row appended, commit not confirmed: {type(e).__name__}: {why_failed(e)}"
+    return sha, err.removesuffix(_ROW_ADVICE)
+
+
+#: T-5879: who commits the logs a finished judge run leaves behind. Never a reviewer's name.
+_JUDGE_IDENTITY = "review-judge"
+#: T-5879: those logs, each with the fields its writer puts on every row: the registers a dead
+#: runtime left dirty (its start row is written before `complete` could commit it), the probe log
+#: and the cost ledger. A row of any other shape is not that writer's, and the file is left. Never
+#: VERDICTS or RECORDED: a verdict row counts by its introducing commit (T-3940).
+_RUN_END_ROWS: dict[Path, tuple[tuple[str, ...], dict[str, tuple[str, ...]]]] = {
+    COMPLETIONS: (("dispatch_id", "task", "ts", "sig"), {"kind": ("start", "completion")}),
+    DISPATCHES: (("dispatch_id", "task", "task_type", "ts", "sig"), {}),
+    RUNS: (("run_id", "task", "ts", "sig"), {"kind": ("run",)}),
+    REFUSALS: (("task", "class", "reason", "ts"), {"gate": (GATE,)}),
+    VISION_PROBES: (("kind", "binary", "image_sha256", "ts"),
+                    {"grade": ("sees", "cannot-view", "wrong", "no-answer")}),
+    review_policy.COST_LEDGER: (("task", "backend", "class", "purpose", "metering", "ts"), {}),
+}
+
+
+def _foreign_row(rel: Path, added: bytes) -> str:
+    """'' when every row in `added` has the shape the writer of `rel` appends; else why not."""
+    fields, values = _RUN_END_ROWS[rel]
+    lines = _split_lines(added)
+    if lines.pop():
+        return "its last line is unfinished"
+    for raw in lines:
+        r = _parse_bytes(raw)
+        if r is None:
+            return "an added line is not a JSON object"
+        if not all(isinstance(r.get(f), str) and r[f] for f in fields) \
+                or any(r.get(k) not in allowed for k, allowed in values.items()):
+            return "an added row is not one its writer appends"
+    return ""
+
+
+def _git_raw(root: Path, *args: str) -> bytes:
+    """git's stdout as bytes, no newline translation. Raises HistoryUnreadable on any failure: the
+    callers decide whether content may be committed or skipped, and no answer is not "nothing"."""
+    try:
+        cp = commit_records.whole(args, commit_records.answer(root, args, timeout=60))
+    except commit_records.HistoryRecordError as e:
+        raise HistoryUnreadable(str(e))
+    if cp.returncode:
+        raise HistoryUnreadable(f"git {args[0]} failed (rc={cp.returncode}): "
+                                f"{cp.stderr.decode('utf-8', 'replace').strip()[:200]}")
+    return cp.stdout
+
+
+def _tree_entry(root: Path, rev: str, rel: Path | str) -> tuple[str, bytes] | None:
+    """(mode, content) of `rel` at `rev`, the path relative to `root` (a project may sit below the top
+    of its repository); None when git answers that it is not there ('' is the unborn HEAD). Raises
+    HistoryUnreadable when git cannot answer."""
+    if not rev:
+        return None
+    out = _git_raw(root, "ls-tree", "-z", rev, "--", str(rel))
+    if not out:
+        return None
+    mode, kind, oid = out.split(b"\t", 1)[0].decode().split()
+    if kind != "blob":
+        raise HistoryUnreadable(f"{rel} at {rev[:9]} is a {kind}, not a file")
+    return mode, _git_raw(root, "cat-file", "blob", oid)
+
+
+_REGULAR = ("100644", "100755")
+
+
+def _added_fault(then: bytes, now: bytes) -> str:
+    """'' when `now` is `then` plus whole lines, each one JSON object that every reader of the log
+    sees as one line; else why not."""
+    if then and not then.endswith(b"\n"):
+        return "its committed content ends in an unfinished line"
+    if not now.startswith(then):
+        return "its committed rows were changed, not only added to"
+    new = now[len(then):]
+    if new and not new.endswith(b"\n"):
+        return "its last line is unfinished"
+    for raw in _split_lines(new)[:-1]:
+        try:
+            ln = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            return "an added line is not UTF-8"
+        if _parse(ln) is None:
+            return "an added line is not a JSON object"
+        if len(ln.splitlines()) != 1:       # other readers of these logs split it there
+            return "an added line holds a second line separator"
+    return ""
+
+
+def _append_state(root: Path, rel: Path, head: str) -> tuple[bytes, bytes, str]:
+    """(content at `head`, working content, fault): the fault is '' when the working file only adds
+    whole rows to its committed content. Committing anything else would break an append-only
+    history for good."""
+    try:
+        was = _tree_entry(root, head, rel)
+    except (HistoryUnreadable, *RUN_ERRORS) as e:
+        return b"", b"", f"git cannot say what is committed ({e})"
+    then = was[1] if was else b""
+    p = root / rel
+    if (was and was[0] not in _REGULAR) or p.is_symlink():
+        return then, b"", "it is not a regular file"
+    if not was and not p.exists():
+        return b"", b"", ""
+    try:
+        now = p.read_bytes()
+    except OSError as e:
+        return then, b"", f"it cannot be read ({e})"
+    return then, now, _added_fault(then, now)
+
+
+def _jsonl(body: bytes) -> list[dict]:
+    """The rows of a log, one per `\\n`-ended line and nothing else that looks like a line end: what
+    follows the last newline is no row yet. A line that is no JSON object is skipped, so the added
+    lines go through `_added_fault` first."""
+    return [r for raw in _split_lines(body)[:-1] if (r := _parse_bytes(raw)) is not None]
+
+
+def _parse_bytes(raw: bytes) -> dict | None:
+    try:
+        return _parse(raw.decode("utf-8"))
+    except UnicodeDecodeError:
+        return None
+
+
+def _without_escalations(text: str, crit) -> tuple[str, list[str]]:
+    """(the task text without the escalation notes under `crit`, their verdict ids)."""
+    lines = text.split("\n")
+    hits = [(i, m.group(1)) for i in range(crit.start + 1, min(crit.end + 1, len(lines)))
+            for m in [_ESCALATION_RE.match(lines[i])] if m]
+    for i, _vid in reversed(hits):
+        del lines[i]
+    return "\n".join(lines), [v for _i, v in hits]
+
+
+def commit_run_end(task_id: str, root: Path | None = None) -> dict:
+    """(fw reviewer judge, when its run is over) commit the logs the run wrote and no seat's own
+    commit carries (T-5879), rows an earlier dead runtime left included, under the ledger lock. A log
+    is taken only when it is its committed content plus whole rows of the kind its writer appends.
+
+    Returns {"commits": [sha], "left": [{path, why}], "errors": [git error]}. `left` names each file
+    that is not touched: a log holding anything else, and the task file while it carries an
+    uncommitted escalation note. That note is never committed here: a commit of the task file is work
+    on the task, for the producer set and for vote reuse alike, whoever makes it."""
+    from lib import review_cost  # lazy: only the judge's process needs it here
+    root = root or _root()
+    out: dict = {"commits": [], "left": [], "errors": []}
+    with _ledger_lock(root):
+        held: dict[str, bytes] = {}
+        try:
+            head = _head_checked(root)
+            # Released before the commit: a hook that logs a cost must not wait for itself.
+            with review_cost.append_lock(root / review_policy.COST_LEDGER):
+                for log in _RUN_END_ROWS:
+                    if not _uncommitted(root, log):
+                        continue
+                    then, now, why = _append_state(root, log, head)
+                    why = why or _foreign_row(log, now[len(then):]) or _filter_fault(root, str(log), now)
+                    if why:
+                        out["left"].append({"path": str(log), "why": why})
+                    else:
+                        held[str(log)] = now
+            if held:
+                sha, err = _commit_checked(root, held, _JUDGE_IDENTITY,
+                                           f"{task_id}: review records after the judge run",
+                                           task=task_id, what="run-end")
+                if err:
+                    out["errors"].append(err if err.startswith((COMMITTED_OTHER, RUN_UNKNOWN)) else
+                                         f"{', '.join(held)}: {err.removesuffix(_ROW_ADVICE)}")
+                else:
+                    out["commits"].append(sha)
+        except (HistoryUnreadable, *RUN_ERRORS) as e:
+            out["errors"].append(f"{', '.join(held) or 'the review logs'}: {type(e).__name__}: {why_failed(e)}")
+        path, _sub = _find_task(root, task_id)
+        if path is not None and _new_note(root, path):
+            out["left"].append({"path": str(path.relative_to(root)), "why": (
+                "it carries the reviewer's escalation note; the framework does not commit it, because a "
+                "commit of the task file counts as new work on the task")})
+    return out
+
+
+def _new_note(root: Path, path: Path) -> bool:
+    """Whether task file `path` carries an escalation note HEAD does not have. When git cannot say,
+    any note counts."""
+    def notes(body: bytes) -> set[str]:
+        return {m.group(1) for ln in body.decode("utf-8", "replace").split("\n")
+                if (m := _ESCALATION_RE.match(ln))}
+    try:
+        was = _tree_entry(root, _head_checked(root), path.relative_to(root))
+    except (HistoryUnreadable, *RUN_ERRORS):
+        was = None
+    return bool(notes(path.read_bytes()) - (notes(was[1]) if was else set()))
+
+
+@_refuses
 def review_env(dispatch_id: str, *, wdir: str, root: Path | None = None) -> dict[str, str]:
     """(run.sh, after `start`) the review worker's environment as verified data: the registered
     dispatch's env.json, byte-for-byte the one signed at registration, with only allowed keys.
@@ -1801,7 +2903,7 @@ def review_env(dispatch_id: str, *, wdir: str, root: Path | None = None) -> dict
     drec, why = dispatch_record(root, did)
     if drec is None:
         raise VerdictRefused(why)
-    here = str(Path(wdir).resolve()) if (wdir or "").strip() else ""
+    here = str(_resolved(wdir)) if (wdir or "").strip() else ""
     if drec.get("task_type") != REVIEW_TASK_TYPE or not here or here != str(drec.get("wdir") or ""):
         raise VerdictRefused(f"{here or '(none)'} is not the worker directory of review dispatch {did!r}")
     raw = (Path(here) / "env.json").read_bytes() if (Path(here) / "env.json").is_file() else None
@@ -1814,9 +2916,117 @@ def review_env(dispatch_id: str, *, wdir: str, root: Path | None = None) -> dict
     return json.loads(raw) if raw is not None else {}
 
 
+@_refuses
+def seat_dispatch(root: Path) -> dict | None:
+    """(T-5819) The dispatch record of the review seat this process runs in; None outside one. The
+    id comes from the environment and counts only when the dispatch's signed env.json names the
+    same id (`review_env`), `root` is the project it was registered for, and the launchers it may run
+    are still the registered ones (T-5854). Raises VerdictRefused otherwise."""
+    did = os.environ.get(_WORKER_ENV, "").strip()
+    if not did or os.environ.get("FW_REVIEW_WORKER") != "1":
+        return None
+    drec, why = dispatch_record(root, did)
+    if drec is None:
+        raise VerdictRefused(why)
+    # T-5854: whatever the seat's working directory
+    bad = _root_fault(drec, root) or _launcher_fault(drec, root)
+    if bad:
+        raise VerdictRefused(bad)
+    signed = review_env(did, wdir=str(drec.get("wdir") or ""), root=root)
+    if signed.get(_WORKER_ENV) != did:
+        raise VerdictRefused(f"{_WORKER_ENV}={did!r} is not the id in the dispatch's signed environment")
+    return drec
+
+
+def seat_report_path(task_id: str, ac: int, dispatch_id: str) -> str:
+    """The evidence report a self-recording seat writes for Human criterion `ac`."""
+    return f"{REPORT_DIR}/{task_id}/AC{ac}-{dispatch_id}.md"
+
+
+@_refuses
+def write_seat_report(root: Path, task_id: str, ac: int, body: bytes) -> str:
+    """(T-5819 R3) Write `body` as this review seat's own evidence report for Human criterion `ac`;
+    returns its path. The caller names no path: it follows from the signed dispatch. Raises
+    VerdictRefused outside a seat, for a task or criterion that is not the dispatch's, for a report
+    a ledger row already cites, and for a path that leaves the project through a symlink."""
+    seat = seat_dispatch(root)
+    if seat is None:
+        raise VerdictRefused("write-report runs only inside a review seat")
+    if task_id != seat.get("task"):
+        raise VerdictRefused(f"this review seat was dispatched for {seat.get('task')}, not {task_id}")
+    if ac not in _brief_criteria(seat):
+        raise VerdictRefused(f"this review seat's brief does not name Human AC#{ac}")
+    try:
+        text = body.decode("utf-8")
+    except UnicodeDecodeError as e:
+        raise VerdictRefused("the report is not UTF-8 text") from e
+    if not text.strip():
+        raise VerdictRefused("the report is empty: give its text on standard input")
+    want = seat_report_path(task_id, ac, seat["dispatch_id"])
+    path = root / want
+    with _ledger_lock(root):
+        # Raw text, not parsed rows: a torn line that names the report still counts.
+        ledger = root / VERDICTS
+        if ledger.is_file() and want in ledger.read_text(encoding="utf-8", errors="replace"):
+            raise VerdictRefused(f"{want} is already recorded evidence; it is never rewritten")
+        if _resolved(path) != _resolved(root) / want:
+            raise VerdictRefused(f"{want} goes through a symlink")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(body)
+    return want
+
+
+@_refuses
+def _seat_evidence_fault(root: Path, drec: dict, task_id: str, ac: int, evidence: list[str]) -> str:
+    """(T-5819 R2) Why a seat may not cite `evidence`, or ''. `record --commit` commits what it
+    cites, so a seat cites its own report (the path `digest` printed, required) and, beside it,
+    only images already meant for the repository: an evidence-store blob, an image its signed brief
+    lists in an evidence area, or one the brief names that git already tracks."""
+    from lib import review_seat_evidence as rse
+    want = seat_report_path(task_id, ac, drec["dispatch_id"])
+    cites = [e.strip().removeprefix("./") for e in evidence if e and e.strip()]
+    if want not in cites:
+        return f"cite your own evidence report: --evidence {want} (the `report:` path digest printed)"
+    brief = _brief_text(drec)
+    if not brief or brief_digest(brief) != str(drec.get("brief_sha256") or ""):
+        brief = ""
+    listed, named = set(rse.cited(brief)), set(rse.cited_images(brief))
+    for e in cites:
+        real = rse._inside(e, root)
+        # A symlink would let an allowed name carry another file's content.
+        if e != want or real is not None:
+            if real is None or real != root.resolve() / e:
+                return f"evidence {e!r} is not a regular file inside the project"
+        if e == want or rse._BLOB_RE.match(e):
+            continue
+        if e.lower().endswith(rse.IMAGE_EXTS) and (
+                e in listed or (e in named and _git_out(root, "ls-files", "--error-unmatch", "--", e)[0] == 0)):
+            continue
+        return (f"evidence {e!r} is neither this dispatch's report ({want}), an evidence-store blob, "
+                f"nor an image your brief lists")
+    return ""
+
+
+@_refuses
+def _seat_store_fault(root: Path, drec: dict, paths: list[str]) -> str:
+    """(T-5819 R2) Why a seat may not store `paths`, or ''. Symlinks are followed first. Its own
+    directories: its dispatch directory (its TMPDIR is in it) and its task's capture directories."""
+    # `base` is resolved, the task directories below it are not: a symlinked one is not the seat's.
+    base, task = root.resolve(), str(drec["task"])
+    dirs = [base / d / task for d in (".context/working/judge-evidence", ".context/visual", REPORT_DIR)]
+    if drec.get("wdir"):
+        dirs.append(Path(drec["wdir"]).resolve())
+    for p in paths:
+        real = (Path.cwd() / p).resolve()
+        if not any(real.is_relative_to(d) for d in dirs):
+            return (f"{p}: outside this review seat's own capture and evidence directories "
+                    f"({', '.join(map(str, dirs))})")
+    return ""
+
+
 # ── T-3582: harness worker kinds (codex, opencode, antigravity) ──────────────────────────────
 #
-# A harness reviewer runs read-only in a `git archive` export of the reviewed revision: it cannot
+# A harness reviewer runs read-only in an exact export (T-5585) of the reviewed revision: it cannot
 # run `fw reviewer verdict record` or commit. It PRINTS its verdicts in the brief's output format;
 # after it exits, run.sh (the runtime, authenticated exactly like `start`/`complete`) calls
 # `record_for_worker`, which records each printed verdict on the worker's behalf, under the
@@ -1849,7 +3059,7 @@ def parse_harness_verdicts(text: str) -> dict[int, dict]:
             continue
         n = int(m.group(1))
         outcome = fields["VERDICT"].split()[0].strip(".,;:").lower()
-        if outcome not in OUTCOMES or (n in out and out[n]["outcome"] != outcome):
+        if verdict_format.split_vote(outcome)[0] not in OUTCOMES or (n in out and out[n]["outcome"] != outcome):
             bad.add(n)
             continue
         out.setdefault(n, {"outcome": outcome, "why": fields["WHY"],
@@ -1884,7 +3094,23 @@ def _vote_check(root: Path, drec: dict, structured: dict, revision: str, criteri
         out["worker_kind"] = str(drec.get("worker_kind") or "")
         return out
     except Exception as e:  # noqa: BLE001 — recording never fails because the checker did
-        return {"checker": vote_checker.CHECKER, "error": f"{type(e).__name__}: {e}"}
+        return {"checker": vote_checker.CHECKER, "error": f"{type(e).__name__}: {why_failed(e)}"}
+
+
+def _vote_form(c: dict) -> str:
+    """A parsed criterion's vote as the seat wrote it (T-5883: `escalate:<class>`, or an escalate
+    without a class, which counts as not-evaluated)."""
+    return c.get("vote_as_cast") or (f"{ESCALATE}:{c['escalate_class']}" if c.get("escalate_class")
+                                     else str(c.get("vote") or ""))
+
+
+def _same_vote(c: dict, outcome: str) -> bool:
+    """T-5883: is `outcome`, as given to `record`, the vote of parsed criterion `c`? A plain
+    `escalate` matches any escalate (the report carries the class); a class given must be the
+    report's; a downgraded escalate is also the not-evaluated it counts as."""
+    base, risk = verdict_format.split_vote(outcome)
+    cast, cast_risk = verdict_format.split_vote(_vote_form(c))
+    return base == c.get("vote") if base != ESCALATE else cast == ESCALATE and risk in ("", cast_risk)
 
 
 def check_vote_report(path: Path, *, task: str, ac: int, outcome: str) -> tuple[dict | None, str]:
@@ -1895,15 +3121,15 @@ def check_vote_report(path: Path, *, task: str, ac: int, outcome: str) -> tuple[
     try:
         text = Path(path).read_text(encoding="utf-8", errors="replace")
     except OSError as e:
-        return None, f"evidence report {path} is unreadable: {e}"
+        return None, f"evidence report {path} is unreadable: {why_failed(e)}"
     parsed, problems = verdict_format.parse_vote(text, task=task, expected_acs=[ac])
     st = verdict_format.accepted(parsed, problems).get(ac)
     why = ""
     if st is None:
         why = (f"the evidence report is not a valid {verdict_format.FORMAT} vote for AC{ac}:\n"
                + verdict_format.problem_text(problems, ac))
-    elif st["criterion"]["vote"] != outcome:
-        why = (f"the report's AC{ac} section votes {st['criterion']['vote']}, but {outcome} is "
+    elif not _same_vote(st["criterion"], outcome):
+        why = (f"the report's AC{ac} section votes {_vote_form(st['criterion'])}, but {outcome} is "
                f"being recorded")
         st = None
     if why:
@@ -1916,14 +3142,30 @@ def check_vote_report(path: Path, *, task: str, ac: int, outcome: str) -> tuple[
     return st, why
 
 
+#: T-5662: a blob of the evidence store (lib/evidence_store.py STORE_REL; not imported here, it
+#: needs PIL): content-addressed, named by its own sha256, never overwritten.
+_STORE_BLOB_RE = re.compile(r"(?:^|/)\.context/reviews/evidence/blobs/([0-9a-f]{64})\.webp$")
+
+
+def _is_store_blob(rel: str) -> bool:
+    return bool(_STORE_BLOB_RE.search(str(rel)))
+
+
 def _freeze_seat_evidence(root: Path, task: str, did: str, paths: list[str]) -> list[str]:
     """T-5178: per-dispatch copies of the screenshots a harness seat cited, as a claude seat makes
     them itself (brief, T-4514): `REPORT_DIR/<task>/<stem>-<dispatch><ext>`. The originals under
     .context/working/judge-evidence/ and .context/visual/ are overwritten by the next capture of
     the same page, which broke the row's evidence hash. Same bytes, so the sha256-matched page and
-    checklist checks are unaffected. An existing copy is never overwritten."""
+    checklist checks are unaffected. An existing copy is never overwritten.
+
+    T-5662: a store blob is cited as it is: its name is its content hash and nothing overwrites
+    it, so a per-seat copy would only store the same bytes again. Only a path outside the store
+    (evidence captured before it) is still copied."""
     out = []
     for rel in paths:
+        if _is_store_blob(rel):
+            out.append(str(rel))
+            continue
         src = root / rel
         p = Path(rel)
         dst_rel = Path(REPORT_DIR) / task / f"{p.stem}-{did}{p.suffix}"
@@ -1947,11 +3189,23 @@ def _seat_named_screenshots(root: Path, did: str, kind: str, revision: str, v: d
     if why or not run:
         return []
     block = str(v.get("block") or "")
-    paths = [str(c.get("path") or "") for c in run.get("captures") or [] if c.get("ok")]
-    paths += [str(sh.get("path") or "") for sh in (run.get("visual") or {}).get("shots") or []]
-    return [p for p in dict.fromkeys(paths) if p and Path(p).name in block and (root / p).is_file()]
+    paths = []
+    for c in [c for c in run.get("captures") or [] if c.get("ok")] + list(
+            (run.get("visual") or {}).get("shots") or []):
+        # T-5662: a page stored as segments: every segment is a screenshot the seat may cite.
+        paths += [str(c.get("path") or "")] + [str(g.get("path") or "")
+                                               for g in c.get("segments") or [] if isinstance(g, dict)]
+
+    def named(p: str) -> bool:
+        # T-5662: a seat that does not read WebP was given `<sha>.png` (evidence_store
+        # get_for_seat); its words naming that sha name the stored blob.
+        m = _STORE_BLOB_RE.search(p)
+        return Path(p).name in block or bool(m and m.group(1) in block)
+
+    return [p for p in dict.fromkeys(paths) if p and named(p) and (root / p).is_file()]
 
 
+@_refuses
 def record_for_worker(dispatch_id: str, *, wdir: str, secret: str = "",
                       root: Path | None = None) -> dict:
     """(run.sh, after a HARNESS_KINDS worker exits, before `complete`) record the worker's printed
@@ -1970,12 +3224,12 @@ def record_for_worker(dispatch_id: str, *, wdir: str, secret: str = "",
     if os.environ.get(_WORKER_ENV, "").strip() == did:
         raise VerdictRefused("verdicts are recorded on a harness worker's behalf by the runtime, "
                              "never from inside the worker's own environment")
-    here = str(Path(wdir).resolve()) if (wdir or "").strip() else ""
+    here = str(_resolved(wdir)) if (wdir or "").strip() else ""
     if not here or here != str(drec.get("wdir") or ""):
         raise VerdictRefused(f"worker directory {here or '(none)'} is not the one registered for "
                              f"dispatch {did!r}")
     bad = (_runtime_fault(here, root, str(drec.get("revision") or ""), model=str(drec.get("model") or ""))
-           or _inputs_fault(drec, Path(here)))
+           or _inputs_fault(drec, Path(here), root))
     if bad:
         raise VerdictRefused(f"dispatch {did!r}: {bad}")
     starts = _starts_for(root, did)
@@ -2076,31 +3330,174 @@ def _record_for_worker_locked(root: Path, did: str, drec: dict, kind: str, here:
             res["refused"].append({"ac": ac, "why": str(e)})
     if not touched:
         return res
-    sha, err = _commit_rows(root, _ledger_paths(root, touched), identity,
-                            f"{task}: reviewer verdict ({kind} seat {seat}, recorded by the runtime)",
-                            ids=[r["id"] for r in res["recorded"]], task=task, dispatch_id=did)
+    sha, err = _commit_verdicts(root, touched, identity,
+                                f"{task}: reviewer verdict ({kind} seat {seat}, recorded by the runtime)",
+                                ids=[r["id"] for r in res["recorded"]], task=task, dispatch_id=did)
+    res["commit"] = sha
     if err:
         res["commit_error"] = err
-    else:
-        res["commit"] = sha
     return res
 
 
+#: How an error starts when a commit failed in a way that leaves open whether it was made.
+COMMIT_UNKNOWN = "commit state unknown; do not re-record"
+
+
+def _commit_holding(root: Path, ids: list[str]) -> str:
+    """The commit that brought the verdict rows `ids` into HEAD's ledger; '' when HEAD holds none of
+    them. Raises when git cannot say, or when only some are there. Paths are relative to `root`, which
+    need not be the top of its repository."""
+    head = _head_checked(root)
+    if not head or not _git_raw(root, "ls-tree", "-z", head, "--", str(VERDICTS)):
+        return ""
+    have = {r.get("id") for r in _jsonl(_git_raw(root, "cat-file", "blob", f"{head}:./{VERDICTS}"))}
+    missing = [i for i in ids if i not in have]
+    if missing and len(missing) < len(ids):
+        raise HistoryUnreadable("HEAD holds only some of the rows")
+    if missing:
+        return ""
+    return _git_raw(root, "log", "-1", "--format=%H", head, "--", str(VERDICTS)).decode().strip()
+
+
+#: Why a verdict is neither recorded nor committed when git does not answer.
+_NO_ANSWER = "whether the committed task file shows the judged criterion could not be read"
+
+
+def _pending_lines(root: Path, rel: Path) -> list[tuple[int, bytes, dict]]:
+    """(index among `_split_lines`, line, row) of each row of the working log `rel` that HEAD does not
+    hold. Raises when git cannot answer."""
+    p = root / rel
+    if not p.is_file():
+        return []
+    was = _tree_entry(root, _head_checked(root), rel)
+    left = Counter(_nonblank(was[1])) if was else Counter()
+    out = []
+    for i, raw in enumerate(_split_lines(p.read_bytes())):
+        ln = _row_text(raw)
+        if left[ln] > 0:
+            left[ln] -= 1
+        elif (row := _parse(ln)) is not None:
+            out.append((i, raw, row))
+    return out
+
+
+def _swap(p: Path, body: bytes, like: Path | None = None) -> None:
+    """Give `p` the content `body` in one step, with the mode of `like` (else its own, if it is there)."""
+    tmp = _held_file(p).with_name(p.name + ".tmp")
+    tmp.parent.mkdir(parents=True, exist_ok=True)
+    tmp.write_bytes(body)
+    if (like or p).is_file():
+        shutil.copymode(like or p, tmp)
+    os.replace(tmp, p)
+
+
+def _restore_held(root: Path) -> None:
+    """End the working logs with the rows `_held_back` took out of them, also when that run was killed. The
+    rows come before their receipts: a receipt without its row says that a verdict was deleted. Call only
+    under _ledger_lock."""
+    for rel in (VERDICTS, RECORDED):
+        p = root / rel
+        if (kept := _held_file(p)).is_file():
+            _swap(p, _log_bytes(p))
+            kept.unlink()
+
+
+@contextlib.contextmanager
+def _held_back(root: Path, rows: dict[Path, dict[int, bytes]]):
+    """The uncommitted `rows` ({log: {index among its lines: line}}, from `_pending_lines`) are out of the
+    working logs while a commit is made, and at the end of them again afterwards (T-5879 round 10b). A
+    receipt goes with its row, and before it: committed alone, it would say in every clone that the verdict
+    was deleted. Meanwhile they stand in a file of their own (`_held_file`), where every reader still sees
+    them, and from which the next holder of the lock restores them when this run is killed (round 10c). git
+    is not asked here. Call only under _ledger_lock."""
+    try:
+        for rel in (RECORDED, VERDICTS):
+            p = root / rel
+            if gone := rows.get(rel):
+                _swap(_held_file(p), b"".join(raw + b"\n" for raw in gone.values()), like=p)
+                _swap(p, b"\n".join(raw for i, raw in enumerate(_split_lines(p.read_bytes())) if i not in gone))
+        yield
+    finally:
+        _restore_held(root)
+
+
+def _commit_verdicts(root: Path, evidence: list[str], identity: str, message: str, *, ids: list[str],
+                     **kw) -> tuple[str, str]:
+    """`_commit_rows` for verdict rows already appended, under the same lock. Returns (sha, error); both
+    when only some of `ids` were committed, and the error then names the others.
+    When it raises, the commit may still have been made (a slow post-commit hook), and a caller told
+    otherwise would record twice: so HEAD is asked (T-5854 round 5). The error starts with
+    COMMIT_UNKNOWN when HEAD cannot answer, or when there is no row to ask about.
+
+    A row whose criterion the committed task file does not show is not committed (`_not_as_judged`;
+    T-5879 round 10), and each one is journalled with its own reason. No later commit takes it along
+    either: a row of an earlier step goes with this commit only when it passes the same check and is by
+    the same worker, since a row another identity brings in never counts (T-3940). A row held back stays
+    in the working ledger, where it does not count and the operator can discard it (round 10b)."""
+    named = {"task": kw.get("task", ""), "dispatch_id": kw.get("dispatch_id", "")}
+    refused: dict[str, str] = {}
+    held: set[str] = set()
+    try:
+        _restore_held(root)
+        pending = {rel: _pending_lines(root, rel) for rel in (VERDICTS, RECORDED)}
+        for _i, _ln, r in pending[VERDICTS]:
+            v, mine = r.get("id"), r.get("id") in ids
+            if not mine and not _is_verdict(r):
+                continue
+            why = _not_as_judged(root, r["task"], r["ac"], r["ac_digest"]) if r.get("ac_digest") else ""
+            if why and mine:
+                refused[v] = f"{v}: {why}"
+            if why or not (mine or r.get("worker") == identity):
+                held.add(v)
+        out = {rel: {i: raw for i, raw, r in pending[rel] if r.get(key) in held}
+               for rel, key in ((VERDICTS, "id"), (RECORDED, "verdict_id"))}
+    except (HistoryUnreadable, *RUN_ERRORS) as e:
+        why = f"{_NO_ANSWER} ({why_failed(e)})"
+        _journal_commit_error(root, why, identity, ids=ids, **named)
+        return "", why
+    for v, why in refused.items():
+        _journal_commit_error(root, why, identity, ids=[v], **named)
+    not_these = "; ".join(refused.values())
+    good = [v for v in ids if v not in refused]
+    if refused and not good:
+        return "", not_these
+
+    def answer(sha: str, err: str) -> tuple[str, str]:
+        return sha, "; ".join(filter(None, (err, not_these)))
+    try:
+        with _held_back(root, out):
+            return answer(*_commit_rows(root, _ledger_paths(root, evidence), identity, message, ids=good, **kw))
+    except (HistoryUnreadable, *RUN_ERRORS) as e:
+        why = f"{type(e).__name__}: {why_failed(e)}"
+    try:
+        sha = _commit_holding(root, good) if good else ""
+        why = why if good else f"{COMMIT_UNKNOWN}: {why}"
+    except (HistoryUnreadable, *RUN_ERRORS):
+        sha, why = "", f"{COMMIT_UNKNOWN}: {why}"
+    if sha:
+        return answer(sha, "")
+    _journal_commit_error(root, why, identity, ids=good, **named)
+    return answer("", why)
+
+
+@_refuses
 def record_and_commit(task_id: str, ac_index: int, outcome: str, *, identity: str,
                       email: str = "", root: Path | None = None, **kw) -> dict:
     """T-3940: `record` + commit of exactly that row, as `identity`, under the ledger lock. The
     only safe way for a worker to leave a committed row while other workers record in parallel.
     Raises VerdictRefused as `record` does; a failed commit leaves the row appended and
-    raises VerdictRefused naming the git error (the row then never counts — uncommitted)."""
+    raises VerdictRefused naming the git error (the row then never counts — uncommitted), or saying
+    that the commit state is unknown."""
     root = root or _root()
     with _ledger_lock(root):
         rec = record(task_id, ac_index, outcome, root=root, **kw)
         extra = list(kw.get("evidence") or []) + vote_checker.crops(rec.get("check"))
-        sha, err = _commit_rows(root, _ledger_paths(root, extra), identity,
-                                f"{task_id}: reviewer verdict", email=email, ids=[rec["id"]],
-                                task=task_id, dispatch_id=str(kw.get("dispatch_id") or ""))
+        sha, err = _commit_verdicts(root, extra, identity, f"{task_id}: reviewer verdict", email=email,
+                                    ids=[rec["id"]], task=task_id,
+                                    dispatch_id=str(kw.get("dispatch_id") or ""))
     if err:
-        raise VerdictRefused(f"verdict {rec['id']} appended but NOT committed: {err}")
+        state = err if err.startswith(COMMIT_UNKNOWN) else f"NOT committed: {err}"
+        raise VerdictRefused(f"verdict {rec['id']} appended but {state}")
     return {**rec, "commit": sha}
 
 
@@ -2149,6 +3546,30 @@ def _completions_for(root: Path, dispatch_id: str) -> list[dict]:
 _HISTORY_MEMO: dict[tuple, str] = {}
 
 
+#: How a `history_fault` ends when git could not answer. Any other fault is a rewrite git showed.
+_UNVERIFIABLE = "history is unverifiable"
+
+
+class Unreadable(str):
+    """The reason of a fault that means "could not be read", not "is wrong" (T-5892 round 5). Every
+    reader that cannot read gives its reason as one; `apply` stops on it before it withdraws anything."""
+
+
+def _note_unreadable(base, why) -> None:
+    """Keep `why` on the context when it is an Unreadable: the texts built from it are plain ones."""
+    if isinstance(why, Unreadable) and isinstance(getattr(base, "unreadable", None), list):
+        base.unreadable.append(why)
+
+
+def _note_unreadable_at(base, rev: str, *rels: Path) -> None:
+    """Note each of `rels` that is in the tree of `rev`, or may be, and cannot be read."""
+    for rel in rels:
+        try:
+            _tree_entry(base.root, rev, rel)
+        except (HistoryUnreadable, *RUN_ERRORS) as e:
+            _note_unreadable(base, Unreadable(f"{rel} at {rev[:9]} could not be read ({why_failed(e)})"))
+
+
 def history_fault(root: Path, rel: Path) -> str:
     tok = _git_state_token(root)
     if tok is None:
@@ -2169,33 +3590,39 @@ def history_fault(root: Path, rel: Path) -> str:
     return hit
 
 
+def _no_history(root: Path, rows: list[str]) -> str:
+    """For a repository git cannot open: '' when there never was one and no row to verify (T-4314,
+    `commit_records.no_repository`), else why the history cannot be verified. A damaged repository is
+    not "none" (T-5892 round 4)."""
+    if not rows and commit_records.no_repository(root):
+        return ""
+    return "git cannot answer (not a repository, or one it cannot read)"
+
+
 def _history_fault_walk(root: Path, rel: Path) -> str:
-    """'' when `rel` is append-only against git history: every commit that touched it keeps the
-    previous committed lines as an exact prefix, and the working file keeps the last committed
-    lines as its prefix. Uncommitted lines beyond that are allowed (T-3580 round 5 — the same
-    walk `load_ledger` makes for verdicts.jsonl, applied to the completions file)."""
-    rc, _ = _git_out(root, "rev-parse", "-q", "--verify", "HEAD")
-    if rc == 128:
-        # T-4314: an absent or blank file has no history to verify.
-        p = root / rel
-        if not p.is_file() or not _nonblank(p.read_text(encoding="utf-8", errors="replace")):
-            return ""
-        return "git cannot answer (not a repository) — history is unverifiable"
-    history = ""
-    if rc == 0:
-        rc, history = _git_out(root, "log", "--reverse", "--format=%H", "HEAD", "--", str(rel))
-        if rc != 0:
-            return f"git log failed (rc={rc}) — history is unverifiable"
+    """'' when `rel` is append-only against git history: every version keeps the rows of each of its
+    parents (`_versions`), and the working file keeps the lines committed at HEAD as its prefix.
+    Uncommitted lines beyond that are allowed (T-3580 round 5 — the same walk `load_ledger` makes
+    for verdicts.jsonl, applied to the completions file). An incomplete history is a fault whether or
+    not the file is there now: it cannot say that the file never was (T-5892 round 4)."""
     prev: list[str] = []
-    for sha in history.split():
-        rc, blob = _git_out(root, "show", f"{sha}:{rel}")
-        lines = _nonblank(blob) if rc == 0 else []
-        if lines[:len(prev)] != prev:
-            return (f"commit {sha[:9]} modified, deleted or replaced committed {rel.name} rows — "
-                    f"it is append-only")
-        prev = lines
-    cur = _nonblank((root / rel).read_text(encoding="utf-8", errors="replace")) \
-        if (root / rel).is_file() else []
+    try:
+        rc, _ = _git_out(root, "rev-parse", "-q", "--verify", "HEAD")
+        if rc == 128:
+            why = _no_history(root, _log_lines(root / rel))
+            return why and Unreadable(f"{why} — {_UNVERIFIABLE}")
+        head = _head_checked(root)
+        if head:
+            commit_records.require_complete_history(root)
+            if _was_committed(root, rel, head):
+                for v in _versions(root, rel, head):
+                    prev = v.lines
+    except Rewritten as e:
+        return (f"commit {e.sha[:9]} modified, deleted or replaced committed {rel.name} rows — "
+                f"it is append-only")
+    except (HistoryUnreadable, *RUN_ERRORS) as e:
+        return Unreadable(f"{e} — {_UNVERIFIABLE}")
+    cur = _log_lines(root / rel)
     if cur[:len(prev)] != prev:
         return f"the working {rel.name} does not contain its committed rows unchanged"
     return ""
@@ -2210,7 +3637,8 @@ def register_run(run_id: str, task_id: str, *, acs: list[int], rung: str, seats:
                  inputs: dict | None = None, reason: str = "", degraded: str = "",
                  rung_due: int | None = None, brief_sha256: str = "", revision: str = "",
                  visual: dict | None = None, excluded_kinds: list[str] | None = None,
-                 round_of: str = "", root: Path | None = None) -> dict:
+                 round_of: str = "", context_pages: dict | None = None,
+                 root: Path | None = None) -> dict:
     """(judge, before dispatching) record a review run: the seats it requires, how many distinct
     vendors it demands, and for render criteria the pages that must have been seen with the
     capture result of each. Signed; a partial capture failure is kept, never discarded.
@@ -2242,7 +3670,12 @@ def register_run(run_id: str, task_id: str, *, acs: list[int], rung: str, seats:
 
     `round_of` (T-5502): the run id of the review ROUND this run belongs to — set by the judge on a
     reassigned run (T-3852), which belongs to the round that started it (`criterion_rounds`). It is
-    bookkeeping for the round cap only; nothing that decides a vote reads it."""
+    bookkeeping for the round cap only; nothing that decides a vote reads it.
+
+    `context_pages` (T-5709, T-5700 GO option a): per criterion, the routes derived only from the
+    task's changed web files when the criterion names its own pages. Captured (their results are
+    among `captures`) and recorded apart from `pages`, which alone `_run_fault` requires. Written
+    only when non-empty, so a run without context keeps the earlier row shape."""
     root = root or _root()
     if any(r.get("kind") == "run" and r.get("run_id") == run_id for r in _read(RUNS, root)):
         raise ValueError(f"run {run_id!r} is already registered")
@@ -2260,6 +3693,9 @@ def register_run(run_id: str, task_id: str, *, acs: list[int], rung: str, seats:
            "reason": reason, "degraded": degraded, "ts": _now()}
     if str(round_of or "").strip():
         row["round_of"] = str(round_of).strip()
+    ctx_pages = {str(k): list(v) for k, v in (context_pages or {}).items() if v}
+    if ctx_pages:
+        row["context_pages"] = ctx_pages
     if visual is not None:
         row["visual"] = {"widths": [int(w) for w in visual.get("widths") or []],
                          "problems": [str(p) for p in visual.get("problems") or []],
@@ -2292,6 +3728,11 @@ def register_run(run_id: str, task_id: str, *, acs: list[int], rung: str, seats:
                              f"caller's")
         now = datetime.strptime(row["ts"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
         dec = review_policy.ceiling_decision(root, int(rung_due), reason, now)
+        # T-5587 (R-21): outside work (or work that cannot be shown internal) keeps the due rung.
+        tpath, _sub = _find_task(root, task_id)
+        cur = tpath.read_text(encoding="utf-8", errors="replace") if tpath is not None else ""
+        dec = review_policy.hold_for_outside(
+            dec, outside_work_reason(root, task_id, cur, row["revision"]))
         if review_policy.rung_number(rung) != dec["granted"]:
             raise ValueError(f"run {run_id!r} asks for {rung!r}; with rung {dec['due']} due the "
                              f"ceiling decision at registration grants rung {dec['granted']} "
@@ -2361,8 +3802,139 @@ def _identity_keys(identity: str) -> set[str]:
 
 
 _TRAILER_RE = re.compile(r"^\s*Co-Authored-By:\s*(.+?)\s*$", re.IGNORECASE | re.MULTILINE)
-#: A commit touching only these paths is a reviewer's record, not the task's work.
-_REVIEW_DIR = ".context/reviews/"
+#: The registers this ledger and the cost log append to, and the operator's rulings and mention marks
+#: (lib/recorded_ruling.py, lib/mention_mark.py). A commit is a review record, not the task's work,
+#: only when it adds whole rows to these or new evidence reports (`_records_only`).
+_REGISTERS = frozenset(str(p) for p in (
+    VERDICTS, RECORDED, REFUSALS, APPLIED, DISPATCHES, RUNS, COMPLETIONS, ACKS, COMMIT_ERRORS,
+    DISCARDED, VISION_PROBES, review_policy.COST_LEDGER,
+    ".context/reviews/recorded-rulings.jsonl", ".context/reviews/mention-marks.jsonl"))
+#: Where a verdict commit adds the evidence its row cites: the task's own folder, and the image store
+#: (lib/evidence_store.py), whose files are named by the hash of their content.
+_EVIDENCE_RE = re.compile(rf"{re.escape(REPORT_DIR)}/(?:T-\w+/[^/]+|blobs/[0-9a-f]{{64}}\.webp)")
+_ABSENT, _PLAIN = "000000", "100644"
+
+
+class _Change(NamedTuple):
+    path: str
+    old_mode: str
+    mode: str
+    old: str        # blob ids
+    new: str
+
+
+_CHANGES: dict[tuple[str, str], list[_Change]] = {}
+_PREFIX: dict[str, str] = {}
+
+
+def _prefix(root: Path) -> str:
+    """Where `root` sits below the top of its repository: '' at the top, else `path/to/project/`."""
+    key = str(root)
+    if key not in _PREFIX:
+        _PREFIX[key] = os.fsdecode(_git_raw(root, "rev-parse", "--show-prefix").removesuffix(b"\n"))
+    return _PREFIX[key]
+
+
+def _in_project(prefix: str, path: str) -> str:
+    """`path`, which git names from the top of the repository, as the project names it. A path outside
+    the project becomes `:/path`, which equals no path of the project."""
+    return path[len(prefix):] if path.startswith(prefix) else f":/{path}"
+
+
+def _changes(root: Path, sha: str) -> list[_Change]:
+    """What commit `sha` changed against its parent, a rename as its old path and its new one; []
+    for a merge. Raises HistoryUnreadable when git's answer is not exactly that. Paths are the
+    project's (`_in_project`)."""
+    key = (str(root), sha)
+    if key not in _CHANGES:
+        prefix = _prefix(root)
+        tok = _git_raw(root, "diff-tree", "--root", "--no-commit-id", "-r", "-z", "--raw", "--no-abbrev",
+                       "--no-renames", "--no-ext-diff", "--no-textconv", "--ignore-submodules=none",
+                       sha).split(b"\0")
+        if tok.pop() != b"" or len(tok) % 2:
+            raise HistoryUnreadable(f"the changes of commit {sha[:9]} could not be read")
+        got = []
+        for meta, name in zip(tok[::2], tok[1::2]):
+            f = meta.decode("ascii", "replace").split(" ")
+            if len(f) != 5 or not f[0].startswith(":"):
+                raise HistoryUnreadable(f"a change of commit {sha[:9]} could not be read")
+            got.append(_Change(_in_project(prefix, os.fsdecode(name)), f[0][1:], f[1], f[2], f[3]))
+        _CHANGES[key] = got
+    return _CHANGES[key]
+
+
+def _blobs(root: Path, oids: list[str]) -> dict[str, bytes]:
+    """{id: content} of blobs, in one git call, framed by id and length."""
+    want = list(dict.fromkeys(oids))
+    if not want:
+        return {}
+    cp = subprocess.run(["git", "cat-file", "--batch"], cwd=str(root), capture_output=True, timeout=60,
+                        input="".join(f"{o}\n" for o in want).encode(), env=commit_records.env())
+    out, i, got = cp.stdout, 0, {}
+    for oid in want:
+        nl = out.find(b"\n", i)
+        head = out[i:nl].split(b" ") if nl >= 0 else []
+        if cp.returncode or len(head) != 3 or head[:2] != [oid.encode(), b"blob"] or not head[2].isdigit():
+            raise HistoryUnreadable(f"blob {oid[:9]} could not be read")
+        end = nl + 1 + int(head[2])
+        if out[end:end + 1] != b"\n":
+            raise HistoryUnreadable(f"blob {oid[:9]} was cut short")
+        got[oid], i = out[nl + 1:end], end + 1
+    return got
+
+
+def _added_rows(root: Path, changes: list[_Change]) -> list[bytes | None]:
+    """For each change of a log, the whole rows it appended; None when it did anything else to the
+    file."""
+    plain = [c.mode == _PLAIN and c.old_mode in (_PLAIN, _ABSENT) for c in changes]
+    body = _blobs(root, [o for c, ok in zip(changes, plain) if ok
+                         for o in ([c.new] if c.old_mode == _ABSENT else [c.old, c.new])])
+    out: list[bytes | None] = []
+    for c, ok in zip(changes, plain):
+        then = body[c.old] if ok and c.old_mode != _ABSENT else b""
+        out.append(body[c.new][len(then):] if ok and not _added_fault(then, body[c.new]) else None)
+    return out
+
+
+_RECORDS_ONLY: dict[tuple[str, str], bool] = {}
+
+
+def _by_the_judge(c: commit_records.Commit) -> bool:
+    return bool({_JUDGE_IDENTITY, f"{_JUDGE_IDENTITY}@aef.local"}
+                & {c.author, c.author_email, c.committer, c.committer_email})
+
+
+def _records_only(root: Path, c: commit_records.Commit, paths: list[str]) -> bool:
+    """Whether commit `c`, which changed `paths`, is a review record and not work (T-5879 round 3):
+    every change adds whole rows to one of _REGISTERS, or adds a new evidence report as a plain file.
+    Rewriting or deleting either, any other file under .context/reviews/, a path outside the project,
+    a merge, and an answer git cannot give are work.
+
+    A commit by _JUDGE_IDENTITY is one only when it is what `commit_run_end` makes: rows their writers
+    append (`_foreign_row`) added to the logs of _RUN_END_ROWS, and nothing else (round 5)."""
+    try:
+        own = [_in_project(_prefix(root), f) for f in paths]
+    except (HistoryUnreadable, *RUN_ERRORS):
+        return False
+    if not own or not all(f in _REGISTERS or _EVIDENCE_RE.fullmatch(f) for f in own):
+        return False
+    key = (str(root), c.sha)
+    if key not in _RECORDS_ONLY:
+        try:
+            changes = _changes(root, c.sha)
+            logs = [x for x in changes if x.path in _REGISTERS]
+            added = _added_rows(root, logs)
+            ok = bool(changes) and None not in added and all(
+                _EVIDENCE_RE.fullmatch(x.path) and (x.old_mode, x.mode) == (_ABSENT, _PLAIN)
+                for x in changes if x.path not in _REGISTERS)
+            if ok and _by_the_judge(c):
+                ok = len(logs) == len(changes) and all(
+                    Path(x.path) in _RUN_END_ROWS and not _foreign_row(Path(x.path), rows)
+                    for x, rows in zip(logs, added))
+            _RECORDS_ONLY[key] = ok
+        except (HistoryUnreadable, *RUN_ERRORS):
+            return False
+    return _RECORDS_ONLY[key]
 
 
 def _identities(parts: list[str], message: str) -> set[str]:
@@ -2375,49 +3947,42 @@ def _identities(parts: list[str], message: str) -> set[str]:
     return found
 
 
+def _commit_identities(c: commit_records.Commit) -> set[str]:
+    """Who made commit `c`: author, committer and every Co-Authored-By trailer. Raises
+    HistoryRecordError when one of those is not text; the rest of the message need not be."""
+    parts = [c.author, c.author_email, c.committer, c.committer_email]
+    try:
+        text = c.message
+    except commit_records.HistoryRecordError:
+        text = c.marked_message
+        if any("\ufffd" in t for t in _TRAILER_RE.findall(text)):
+            raise
+    return _identities(parts, text)
+
+
 def producers_checked(root: Path, task_id: str, task_text: str = "") -> tuple[set[str], str]:
     """(identities, error). Derived from git, never self-reported.
 
-    Every commit whose message references the task id contributes its author and
+    Every commit that names the task (`task_commits.names`) contributes its author and
     committer name/email and every Co-Authored-By trailer; a `producer:` /
     `producers:` frontmatter field adds to the set. A commit whose every changed path
-    is under .context/reviews/ is a reviewer's record, not work, and is skipped.
+    is a review record (`_records_only`) is not work, and is skipped.
 
     `error` is non-empty when git could not answer — callers treat that as REFUSE, never
     as "no producers" (T-3581: an empty set is not evidence of independence)."""
     found: set[str] = set()
-    ref = re.compile(rf"(?<![A-Za-z0-9-]){re.escape(task_id)}(?![0-9])")
-    commits: list[tuple[list[str], str, list[str]]] | None = None
     try:
         idx = _all_commit_index(root) if _TASK_ID_RE.match(task_id) else None
         if idx is not None:
-            commits = [([r[1], r[2], r[3], r[4]], r[6], r[7]) for r in idx.get(task_id, [])]
-    except (OSError, subprocess.SubprocessError):
-        idx = None
-    if commits is None:
-        try:
-            cp = subprocess.run(
-                ["git", "log", "--all", f"--grep={task_id}", "--name-only",
-                 "--format=%x1e%an%x1f%ae%x1f%cn%x1f%ce%x1f%B%x1d"],
-                cwd=str(root), capture_output=True, text=True, timeout=60)
-        except (OSError, subprocess.SubprocessError) as e:
-            return set(), f"git failed: {e}"
-        if cp.returncode != 0:
-            return set(), f"git log failed (rc={cp.returncode}): {cp.stderr.strip()[:120]}"
-        commits = []
-        for rec in cp.stdout.split("\x1e"):
-            if "\x1d" not in rec:
-                continue
-            head, files = rec.split("\x1d", 1)
-            parts = head.split("\x1f")
-            if len(parts) >= 5:
-                commits.append((parts[:4], parts[4], [f for f in files.splitlines() if f.strip()]))
-    for who, msg, paths in commits:
-        if not ref.search(msg):
-            continue
-        if paths and all(f.startswith(_REVIEW_DIR) for f in paths):
-            continue
-        found |= _identities(who, msg)
+            commits = [(c, p) for c, p in idx.get(task_id, []) if task_commits.names(c, task_id)]
+        else:
+            mine = [c for c in _every_commit(root) if task_commits.names(c, task_id)]
+            commits = list(zip(mine, _commit_paths(root, mine)))
+        for c, paths in commits:
+            if not _records_only(root, c, paths):
+                found |= _commit_identities(c)
+    except (HistoryUnreadable, *RUN_ERRORS) as e:
+        return set(), Unreadable(f"git history cannot be read: {e}")
     fm = frontmatter(task_text) if task_text else {}
     for key in ("producer", "producers"):
         v = fm.get(key)
@@ -2456,12 +4021,13 @@ _ROW_ID_RE = re.compile(r"^T-\d+$")
 class Ledger:
     """verdicts.jsonl as VERIFIED against the accepted history (T-3581 round 3).
 
-    The file is append-only, and git is what proves it. For every commit on HEAD that touched
-    the file, the previous content must be an exact line-prefix of the new content: a row that
+    The file is append-only, and git is what proves it. Every version HEAD's history holds, on
+    either side of a merge, must keep the rows of each of its parents (`_versions`): a row that
     was modified, deleted (a withdrawal included) or replaced breaks the chain and the whole
     ledger refuses. The working file must have the committed content as its exact prefix; the
-    lines beyond it are UNCOMMITTED and never count. A row's introducing commit is the commit
-    whose diff first contains its bytes — established by the walk, not by a text search.
+    lines beyond it are UNCOMMITTED and never count. A row's introducing commit is the first
+    whose version has it and whose parents' versions do not — established by the walk, not by a
+    text search.
 
       committed  [(row, intro)]  intro = {"sha", "ids"}; in ledger order
       pending    [row]           in the working file, not in HEAD
@@ -2491,7 +4057,7 @@ class Ledger:
 # T-4133: read-only git subcommands whose output is a pure function of the object database
 # and the refs. Anything that reads the index or working tree (status, diff, ls-files) or the
 # config is never memoised.
-_GIT_MEMO_CMDS = frozenset({"show", "ls-tree", "cat-file", "log", "rev-parse", "merge-base"})
+_GIT_MEMO_CMDS = frozenset({"show", "ls-tree", "cat-file", "log", "rev-list", "rev-parse", "merge-base"})
 _GIT_MEMO: dict[str, tuple[tuple, dict]] = {}
 _GIT_MEMO_MAX = 4096
 _GIT_MEMO_MAX_OUT = 1 << 18     # a bulk walk is indexed by its caller, not kept a second time
@@ -2508,7 +4074,8 @@ def _git_state_token(root: Path) -> tuple | None:
         if not os.path.isdir(gd):
             return None
         parts: list = []
-        for rel in ("HEAD", "logs/HEAD", "packed-refs", "shallow", "objects/info/alternates"):
+        for rel in ("HEAD", "logs/HEAD", "packed-refs", "shallow", "objects/info/alternates",
+                    "reftable/tables.list"):    # rewritten by every ref update of that storage format
             try:
                 st = os.stat(gd + "/" + rel)
                 parts.append((rel, st.st_mtime_ns, st.st_size, st.st_ino))
@@ -2518,6 +4085,15 @@ def _git_state_token(root: Path) -> tuple | None:
         # the refs tree is fingerprinted by directory stats; the directory listing is rescanned
         # only when a directory's mtime moved. Cost is one stat per directory, not per ref.
         stack = [gd + "/refs"]
+        # T-5892 round 4: a walk of all refs also reads the other worktrees' HEADs and private refs
+        if os.path.isdir(gd + "/worktrees"):
+            for name in sorted(os.listdir(gd + "/worktrees")):
+                wt = f"{gd}/worktrees/{name}"
+                for f in (wt + "/HEAD", wt + "/reftable/tables.list"):
+                    st = os.stat(f) if os.path.exists(f) else None
+                    parts.append((f, st.st_mtime_ns, st.st_size, st.st_ino) if st else (f, 0, 0, 0))
+                if os.path.isdir(wt + "/refs"):
+                    stack.append(wt + "/refs")
         while stack:
             d = stack.pop()
             st = os.stat(d)
@@ -2546,6 +4122,7 @@ def _git_state_token(root: Path) -> tuple | None:
 # only with an explicit --textconv), exactly what cat-file prints. The reader is restarted when
 # anything it could have loaded once goes stale: refs (replace refs live there) and HEAD (the
 # state token), .git/config, objects/pack (a pruned pack stays mmapped) or the GIT_*/HOME env.
+# T-5892: replace refs are no longer honoured (commit_records.env), here or on the per-call path.
 # T-5196 review #2: a path containing `..` is excluded — `git show <sha>:a..HEAD` is a range when
 # both sides resolve, while cat-file would answer the blob literally named `a..HEAD`.
 _SHOW_SPEC = re.compile(r"[0-9a-f]{40}:(?!\.{0,2}/)(?![^\n\x00]*\.\.)[^\n\x00]+")
@@ -2593,7 +4170,7 @@ class _CatFileBatch:
         self.buf = bytearray()
         self.proc = subprocess.Popen(["git", "cat-file", "--batch"], cwd=str(root),
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                     stderr=subprocess.DEVNULL, bufsize=0)
+                                     stderr=subprocess.DEVNULL, bufsize=0, env=commit_records.env())
 
     def close(self) -> None:
         p = self.proc
@@ -2651,9 +4228,9 @@ class _CatFileBatch:
         return body if parts[1] == "blob" else None
 
 
-def _catfile_show(root: Path, spec: str, tok: tuple) -> tuple[int, str] | None:
+def _catfile_show(root: Path, spec: str, tok: tuple, raw: bool = False) -> tuple[int, str | bytes] | None:
     """(0, text) exactly as `git show <spec>` with text=True would return it, or None: take the
-    per-call path. Never raises."""
+    per-call path. `raw`: the stored bytes instead. Never raises."""
     try:
         key = _catfile_key(root, tok)
         rkey = str(root)
@@ -2689,6 +4266,8 @@ def _catfile_show(root: Path, spec: str, tok: tuple) -> tuple[int, str] | None:
                 return None
         if body is None:
             return None
+        if raw:
+            return 0, body
         enc = getattr(subprocess, "_text_encoding", None)
         enc = enc() if enc else __import__("locale").getpreferredencoding(False)
         try:
@@ -2726,8 +4305,12 @@ def _git_out(root: Path, *args: str) -> tuple[int, str]:
     if tok is not None and len(args) == 2 and args[0] == "show" and _SHOW_SPEC.fullmatch(args[1]):
         res = _catfile_show(root, args[1], tok)
     if res is None:
-        cp = subprocess.run(["git", *args], cwd=str(root), capture_output=True, text=True, timeout=60)
-        res = (cp.returncode, cp.stdout)
+        cp = commit_records._captured(["git", *args], cwd=str(root), timeout=60, env=commit_records.env())
+        try:
+            text = cp.stdout.decode("utf-8")
+        except UnicodeDecodeError:
+            raise UndecodableOutput(f"git {args[0]} answered with bytes that are not UTF-8")
+        res = (cp.returncode, text.replace("\r\n", "\n").replace("\r", "\n"))
     if tok is not None and res[0] == 0 and len(res[1]) <= _GIT_MEMO_MAX_OUT \
             and _git_state_token(root) == tok:
         held = _GIT_MEMO.get(key)
@@ -2737,63 +4320,244 @@ def _git_out(root: Path, *args: str) -> tuple[int, str]:
     return res
 
 
-def _nonblank(text: str) -> list[str]:
-    return [ln for ln in text.split("\n") if ln.strip()]
+def _show_bytes(root: Path, spec: str) -> tuple[int, bytes]:
+    """(exit code, content) of `git show spec`, the content as it is stored: the logs are split at a
+    newline byte only (`_nonblank`), and no text conversion stands between (T-5879 round 8)."""
+    tok = _git_state_token(root) if _SHOW_SPEC.fullmatch(spec) else None
+    res = _catfile_show(root, spec, tok, True) if tok is not None else None
+    if res is None:
+        cp = commit_records._captured(["git", "show", spec], cwd=str(root), timeout=60, env=commit_records.env())
+        res = cp.returncode, cp.stdout
+    return res
+
+
+_COMMITS_MEMO: dict[str, tuple[tuple, dict]] = {}
+
+
+def _commits(root: Path, *rev_args: str) -> list[commit_records.Commit]:
+    """The commits `git rev-list <rev_args>` lists, in its order, each field read so that no commit
+    content can alter another (T-5892, lib/commit_records.py). Raises HistoryUnreadable when git
+    cannot answer, any record cannot be read or the repository does not hold its whole history: a
+    commit is never skipped. One whose text does not decode is listed; asking for that text raises
+    (`commit_records.Commit`). Memoised like `_git_out`, per repository state."""
+    tok, key = _git_state_token(root), str(root)
+    held = _COMMITS_MEMO.get(key)
+    if tok is not None and held is not None and held[0] == tok and rev_args in held[1]:
+        return held[1][rev_args]
+    try:
+        if rev_args == ("--all",):
+            got = commit_records.whole_history(root)
+        else:
+            commit_records.require_complete_history(root)
+            got = commit_records.commits(root, *rev_args, decode=False)
+    except RUN_ERRORS as e:
+        raise HistoryUnreadable(f"could not read the commit history: {e}")
+    if tok is not None and len(got) <= 2048 and _git_state_token(root) == tok:
+        if held is None or held[0] != tok or len(held[1]) >= 64:
+            held = _COMMITS_MEMO[key] = (tok, {})
+        held[1][rev_args] = got
+    return got
+
+
+def _every_commit(root: Path) -> list[commit_records.Commit]:
+    """`_commits` of all refs, for a reader that selects by task. Raises HistoryUnreadable also when it
+    cannot be told which tasks one of them names: Unmatchable (T-5892 round 5)."""
+    listed = _commits(root, "--all")
+    try:
+        commit_records.require_matchable(listed)
+    except commit_records.HistoryRecordError as e:
+        raise Unmatchable(str(e))
+    return listed
+
+
+def _commit_paths(root: Path, listed: list[commit_records.Commit], *pathspec: str, **how) -> list[list[str]]:
+    """The exact paths each commit changed (`commit_records.paths`), one list for each commit. Raises
+    HistoryUnreadable like `_commits`."""
+    try:
+        got = commit_records.paths(root, listed, *pathspec, **how)
+    except RUN_ERRORS as e:
+        raise HistoryUnreadable(f"could not read the paths the commits changed: {e}")
+    if len(got) != len(listed):         # the callers pair them up
+        raise HistoryUnreadable(f"got the paths of {len(got)} commits, not of {len(listed)}")
+    return got
+
+
+_PATHS_OF: dict[tuple[str, str], list[str]] = {}
+
+
+def _commit_paths_of(root: Path, c: commit_records.Commit) -> list[str]:
+    """The paths commit `c` changed, asked of git for that commit alone and checked against its id
+    (`commit_records.parse_paths`), so they cannot be another commit's."""
+    key = (str(root), c.sha)
+    if key not in _PATHS_OF:
+        got = _commit_paths(root, [c])
+        if len(got) != 1:
+            raise HistoryUnreadable(f"commit {c.sha[:9]} has no list of paths")
+        _PATHS_OF[key] = got[0]
+    return _PATHS_OF[key]
+
+
+def _row_text(raw: bytes) -> str:
+    """A line of a log as text. A carriage return at its end is the line end of a checkout that writes
+    both bytes, not part of the row."""
+    return raw.decode("utf-8", "replace").removesuffix("\r")
+
+
+def _nonblank(body: bytes) -> list[str]:
+    """The rows of a log; blank lines are none (`_split_lines`, T-5879 round 6)."""
+    return [ln for ln in map(_row_text, _split_lines(body)) if ln.strip()]
+
+
+def _log_lines(p: Path) -> list[str]:
+    return _nonblank(_log_bytes(p))
+
+
+class _Version(NamedTuple):
+    sha: str
+    lines: list[str]        # the rows of the file there; blank lines are none
+    added: list[str]        # those that no parent's version has
+
+
+def _blob_ids(root: Path, revs: list[str], name: str) -> list[str]:
+    """The blob id of `name`, a path from the top of the repository, at each of `revs`; '' where the
+    tree listing says it is not there. Raises when git cannot say, or it is no file."""
+    out = commit_records._git(root, ["cat-file", "--batch-check"],
+                              b"".join(os.fsencode(f"{r}:{name}\n") for r in revs)).split(b"\n")
+    if len(out) != len(revs) + 1:
+        raise HistoryUnreadable(f"git did not answer for every version of {name}")
+    got = []
+    for rev, row in zip(revs, out):
+        f = row.split(b" ")
+        if len(f) == 3 and f[1] == b"blob":
+            got.append(f[0].decode())
+        elif _git_raw(root, "ls-tree", "-z", "--full-tree", rev, "--", name):
+            raise HistoryUnreadable(f"{name} at {rev[:9]} could not be read")
+        else:
+            got.append("")
+    return got
+
+
+def _was_committed(root: Path, rel: Path, head: str) -> bool:
+    """Whether any commit HEAD reaches ever held `rel`, or the working tree or HEAD does now."""
+    return (root / rel).is_file() or bool(_git_raw(root, "ls-tree", "-z", head, "--", str(rel))) \
+        or bool(commit_records.ids(root, "-1", "--full-history", head, "--", str(rel)))
+
+
+def _versions(root: Path, rel: Path, head: str):
+    """Yields a _Version for each version of the append-only file `rel` in the history of `head`,
+    parents first, and last the one at `head`. Both sides of every merge are walked (T-5892 round 3).
+    Raises Rewritten at the first commit that does not keep its parents' rows: after one parent they
+    are its exact beginning; a merge has every parent's rows, unchanged and in their order, whatever
+    it puts between them. Raises when git cannot answer or the history is incomplete."""
+    commit_records.require_complete_history(root)
+    rows = commit_records.ids_with_parents(root, "--full-history", "--topo-order", "--reverse", head,
+                                           "--", str(rel))
+    name = f"{_prefix(root)}{rel}"
+    oids = dict(zip([sha for sha, _ in rows] + [head],
+                    _blob_ids(root, [sha for sha, _ in rows] + [head], name)))
+    waiting = Counter(p for _, parents in rows for p in parents)
+    held: dict[str, list[str]] = {}
+
+    def at(sha: str, parents: list[str]) -> list[str]:
+        same = next((held[p] for p in parents if oids[p] == oids[sha]), None)
+        if same is not None or not oids[sha]:
+            return same or []
+        rc, body = _show_bytes(root, f"{sha}:{name}")
+        if rc:
+            raise HistoryUnreadable(f"{name} at {sha[:9]} could not be read")
+        try:
+            body.decode("utf-8")        # rows are compared as text: two undecodable ones could look alike
+        except UnicodeDecodeError:
+            raise UndecodableOutput(f"{name} at {sha[:9]} holds bytes that are not UTF-8")
+        return _nonblank(body)
+
+    for sha, parents in rows:
+        if not all(p in held for p in parents):
+            raise HistoryUnreadable(f"git listed commit {sha[:9]} before its parents")
+        lines = at(sha, parents)
+        before = [held[p] for p in parents]
+        for was in before:
+            if lines is not was and lines[:len(was)] != was:
+                rest = iter(lines)
+                if len(parents) < 2 or not all(ln in rest for ln in was):
+                    raise Rewritten(sha)
+        if len(before) < 2:
+            added = lines[len(before[0]):] if before else lines
+        else:
+            had: Counter = Counter()
+            for was in before:
+                had |= Counter(was)
+            added = []
+            for ln in lines:
+                if had[ln] > 0:
+                    had[ln] -= 1
+                else:
+                    added.append(ln)
+        held[sha] = lines
+        yield _Version(sha, lines, added)
+        for p in parents:
+            waiting[p] -= 1
+            if not waiting[p]:
+                del held[p]
+    yield _Version(head, at(head, []), [])
+
+
+def _origins(versions) -> tuple[list[str], list[str]]:
+    """(rows at HEAD, the commit that added each) from `_versions`. Rows with the same text go to the
+    commits that added them in turn."""
+    came: dict[str, list[str]] = {}
+    lines: list[str] = []
+    for v in versions:
+        for ln in v.added:
+            came.setdefault(ln, []).append(v.sha)
+        lines = v.lines
+    return lines, [came[ln].pop(0) if len(came[ln]) > 1 else came[ln][0] for ln in lines]
 
 
 def load_ledger(root: Path) -> Ledger:
     led = Ledger()
-    cur = _nonblank((root / VERDICTS).read_text(encoding="utf-8", errors="replace")) \
-        if (root / VERDICTS).is_file() else []
+    cur = _log_lines(root / VERDICTS)
     try:
         rc, _ = _git_out(root, "rev-parse", "-q", "--verify", "HEAD")
         if rc == 128:
-            # T-4314: no rows means nothing to verify and nothing that can count as a
-            # verdict; fail closed only when there are rows whose history is unknowable.
-            if cur:
-                led.faults.append("git cannot answer (not a repository) — ledger history is unverifiable")
+            # T-4314: no rows and no repository means nothing to verify and nothing that can count
+            # as a verdict; fail closed when there are rows, or a repository git cannot open.
+            if why := _no_history(root, cur):
+                led.faults.append(Unreadable(f"{why} — ledger {_UNVERIFIABLE}"))
             return led
-        history = ""
-        if rc == 0:
-            rc, history = _git_out(
-                root, "log", "--reverse", "--format=%x1e%H%x1f%an%x1f%ae%x1f%cn%x1f%ce%x1f%B%x1d",
-                "HEAD", "--", str(VERDICTS))
-            if rc != 0:
-                led.faults.append(f"git log failed (rc={rc}) — ledger history is unverifiable")
-                return led
+        head = _head_checked(root)
         prev: list[str] = []
-        seen: set[str] = set()
-        for rec in history.split("\x1e"):
-            if "\x1d" not in rec:
-                continue
-            parts = rec.split("\x1d", 1)[0].split("\x1f")
-            if len(parts) < 6:
-                continue
-            sha = parts[0].strip()
-            rc, blob = _git_out(root, "show", f"{sha}:{VERDICTS}")
-            lines = _nonblank(blob) if rc == 0 else []
-            if lines[:len(prev)] != prev:
+        shas: list[str] = []
+        if head:
+            try:
+                prev, shas = _origins(_versions(root, VERDICTS, head))
+            except Rewritten as e:
                 led.faults.append(
-                    f"commit {sha[:9]} modified, deleted or replaced committed ledger rows — "
+                    f"commit {e.sha[:9]} modified, deleted or replaced committed ledger rows — "
                     f"the ledger is append-only")
                 return led
-            intro = {"sha": sha, "ids": _identities(parts[1:5], parts[5]),
-                     "names": {parts[1].strip(), parts[3].strip()}}
-            for ln in lines[len(prev):]:
-                obj = _parse(ln)
-                if obj is None:
-                    led.torn.append(ln)
-                    continue
-                rid = obj.get("id")
-                if isinstance(rid, str) and rid in seen:
-                    led.faults.append(f"duplicate row id {rid!r} (again in {sha[:9]})")
-                    return led
-                if isinstance(rid, str):
-                    seen.add(rid)
-                led.committed.append((obj, intro))
-            prev = lines
-    except (OSError, subprocess.SubprocessError) as e:
-        led.faults.append(f"git failed: {e} — ledger history is unverifiable")
+            except (HistoryUnreadable, *RUN_ERRORS) as e:
+                # also when no ledger is here or at HEAD: what cannot be read cannot say there was none
+                led.faults.append(Unreadable(f"{e} — ledger {_UNVERIFIABLE}"))
+                return led
+        seen: set[str] = set()
+        intros = {c.sha: {"sha": c.sha, "names": {c.author.strip(), c.committer.strip()},
+                          "ids": _commit_identities(c)}
+                  for c in commit_records.read(root, list(dict.fromkeys(shas)), decode=False)}
+        for ln, sha in zip(prev, shas):
+            obj = _parse(ln)
+            if obj is None:
+                led.torn.append(ln)
+                continue
+            rid = obj.get("id")
+            if isinstance(rid, str) and rid in seen:
+                led.faults.append(f"duplicate row id {rid!r} (again in {sha[:9]})")
+                return led
+            if isinstance(rid, str):
+                seen.add(rid)
+            led.committed.append((obj, intros[sha]))
+    except (HistoryUnreadable, *RUN_ERRORS) as e:
+        led.faults.append(Unreadable(f"git failed: {e} — ledger {_UNVERIFIABLE}"))
         return led
     if cur[:len(prev)] != prev:
         led.faults.append("the working ledger does not contain the committed rows unchanged — a "
@@ -2835,6 +4599,7 @@ class _Base:
     def __init__(self, root: Path, task_id: str, text: str):
         self.root, self.task_id, self.text = root, task_id, text
         self._prod: tuple[set[str], str] | None = None
+        self.unreadable: list[Unreadable] = []      # what could not be read while judging one criterion
 
     @property
     def prod(self) -> tuple[set[str], str]:
@@ -2898,8 +4663,19 @@ def _evidence_fault(root: Path, e: str) -> str:
     if not inside:
         return f"evidence path {e!r} resolves outside the repo"
     if not target.exists():
+        # T-5664: an image migrated into the evidence store is gone from the tree; it counts as
+        # existing when the append-only mapping names it (or, for a directory, files under it) and
+        # its store blobs verify.
+        if evidence_migration.exists(root, e):
+            return ""
         return f"evidence path {e!r} does not exist under the repo"
     return ""
+
+
+def _evidence_hash(root: Path, e: str) -> str:
+    """T-5664: the content hash of evidence `e`, as `_hash_path` computes it, with files migrated
+    into the evidence store taking the sha256 recorded for them in the migration mapping."""
+    return evidence_migration.hash_path(root, e)
 
 
 def _hash_path(target: Path) -> str:
@@ -2954,7 +4730,46 @@ def _structural_fault(row: dict) -> str:
                 or st.get("ac") != row["ac"]
                 or (st.get("criterion") or {}).get("vote") != row["outcome"]):
             return "row's structured vote does not agree with the row (format, criterion, outcome)"
+    # T-5883: a row that names a risk class, or says it was downgraded, must be what it says. Rows
+    # without either field (every row recorded before T-5883) are unchanged.
+    if "escalate_class" in row and (row["outcome"] != ESCALATE
+                                    or row["escalate_class"] not in list(verdict_format.ESCALATE_CLASSES)):
+        return "row names an escalation risk class that its outcome or the known classes do not allow"
+    if "downgraded_from" in row and (row["outcome"] != NOT_EVALUATED or row["downgraded_from"] != ESCALATE):
+        return "row says it was downgraded, but not from escalate to not-evaluated"
     return ""
+
+
+def _is_commit(root: Path, rev: str) -> bool:
+    """Whether `rev` is a commit of this repository. Raises HistoryUnreadable when git cannot say: a failed
+    call, or a history cut short, does not show that there is none (T-5892 round 6). git also says "missing"
+    of an object it could not open, so a "no" stands only beside a new walk of every ref without `rev`."""
+    if rev and _git_out(root, "cat-file", "-e", f"{rev}^{{commit}}")[0] == 0:
+        return True
+    try:                # that exit code is the same for "none" and for a failure
+        if commit_records.is_commit(root, rev):
+            return True
+        listed = bool(rev) and any(c.sha.startswith(rev) for c in commit_records.whole_history(root))
+    except RUN_ERRORS as e:
+        raise HistoryUnreadable(f"whether revision {rev[:9]} is in this repository could not be read "
+                                f"({why_failed(e)})") from e
+    if listed:
+        raise HistoryUnreadable(f"revision {rev[:9]} is in the history, but git could not look it up")
+    return False
+
+
+def _is_ancestor(root: Path, old: str, new: str) -> bool:
+    """Whether commit `old` is `new` or an ancestor of it. Raises HistoryUnreadable like `_is_commit`."""
+    rc, _ = _git_out(root, "merge-base", "--is-ancestor", old, new)
+    if rc == 0:
+        return True
+    try:                # `_git_out` drops what git said beside its exit code
+        if rc == 1 and not commit_records.is_ancestor(root, old, new):
+            commit_records.require_complete_history(root)
+            return False
+    except RUN_ERRORS as e:
+        raise HistoryUnreadable(f"git could not compare {old[:9]} with {new[:9]} ({why_failed(e)})") from e
+    raise HistoryUnreadable(f"git could not compare {old[:9]} with {new[:9]} (git merge-base rc={rc})")
 
 
 def _worker_fault(base: _Base, row: dict, intro: dict | None) -> tuple[str, str] | None:
@@ -2986,20 +4801,35 @@ def _worker_fault(base: _Base, row: dict, intro: dict | None) -> tuple[str, str]
     if rev != reg:
         return "revision", (f"the row names revision {rev[:9] or '(none)'} but the dispatch was "
                             f"issued to review {reg[:9]}")
-    rc, _ = _git_out(root, "cat-file", "-e", f"{rev}^{{commit}}") if rev else (1, "")
-    if rc != 0:
-        return "revision", f"reviewed revision {rev!r} is not a commit of this repository"
-    if _criterion_at(root, rev, str(row["task"]), int(row["ac"])) != row["ac_digest"]:
+    try:
+        if not _is_commit(root, rev):
+            return "revision", f"reviewed revision {rev!r} is not a commit of this repository"
+    except (HistoryUnreadable, *RUN_ERRORS) as x:
+        return "unreadable", Unreadable(f"reviewed revision {rev[:9]} could not be looked up ({why_failed(x)})")
+    try:
+        there = _criterion_at(root, rev, str(row["task"]), int(row["ac"]))
+    except (HistoryUnreadable, *RUN_ERRORS) as x:
+        return "unreadable", Unreadable(f"the criterion at reviewed revision {rev[:9]} could not be read "
+                                        f"({why_failed(x)})")
+    if there != row["ac_digest"]:
         return "revision", (f"at reviewed revision {rev[:9]} the criterion is not the text the "
                             f"worker digested ({row['ac_digest']})")
     for e, h in (row.get("evidence_sha256") or {}).items():
-        shown = subprocess.run(["git", "show", f"{rev}:{e}"], cwd=str(root), capture_output=True)
-        if shown.returncode == 0 and hashlib.sha256(shown.stdout).hexdigest() != h:
+        try:
+            held = _tree_entry(root, rev, e)
+        except (HistoryUnreadable, *RUN_ERRORS) as x:
+            return "unreadable", Unreadable(f"evidence {e!r} at reviewed revision {rev[:9]} could not be read "
+                                            f"({why_failed(x)})")
+        # None: the tree says it was not there yet, as with a report the review itself wrote
+        if held is not None and hashlib.sha256(held[1]).hexdigest() != h:
             return "revision", f"evidence {e!r} at reviewed revision {rev[:9]} is not what the worker hashed"
     if intro is not None:
-        rc, _ = _git_out(root, "merge-base", "--is-ancestor", rev, intro["sha"])
-        if rc != 0:
-            return "revision", f"reviewed revision {rev[:9]} is not an ancestor of the commit that added the row"
+        try:
+            if not _is_ancestor(root, rev, intro["sha"]):
+                return "revision", f"reviewed revision {rev[:9]} is not an ancestor of the commit that added the row"
+        except (HistoryUnreadable, *RUN_ERRORS) as x:
+            return "unreadable", Unreadable(f"whether reviewed revision {rev[:9]} is an ancestor of the commit that "
+                                            f"added the row could not be read ({why_failed(x)})")
         # 6. attributed to exactly that worker
         if intro.get("names") != {worker}:
             return "introduced-by-other", (
@@ -3023,7 +4853,7 @@ def _completion_fault(base: _Base, row: dict) -> tuple[str, str] | None:
                                         f"runtime writes exactly one, so none is trusted")
     hist = history_fault(root, COMPLETIONS)
     if hist:
-        return "completion-history", hist
+        return "unreadable" if isinstance(hist, Unreadable) else "completion-history", hist
     comp = comps[0]
     if not _signed_ok(root, comp):
         return "bad-completion", "the runtime completion has an invalid signature"
@@ -3131,12 +4961,12 @@ def _row_fault(base: _Base, row: dict, intro: dict | None, *, need_commit: bool 
     if not isinstance(hashes, dict):
         return "evidence-hash", "a green verdict must record a content hash per evidence file"
     for e in row["evidence"]:
-        if hashes.get(e) != _hash_path((base.root / e).resolve()):
+        if hashes.get(e) != _evidence_hash(base.root, e):
             return "evidence-hash", (f"evidence {e!r} changed since the reviewer recorded it "
                                      f"(content hash mismatch)")
     prod, err = base.prod
     if err:
-        return "no-producer-provenance", f"{err} — producer provenance unavailable, refusing"
+        return "no-producer-provenance", Unreadable(f"{err} — producer provenance unavailable, refusing")
     if not prod:
         return "no-producer-provenance", (
             f"no commit references {base.task_id}, so who produced it is unknown — a verdict "
@@ -3206,8 +5036,13 @@ def _run_fault(ctx: "_Ctx", row: dict, crit, recording: bool) -> tuple[str, str]
     if view:
         pages = (run.get("pages") or {}).get(str(row["ac"])) or []
         if not pages:
-            return "unseen-page", ("no required page was recorded for this "
-                                   + ("render criterion" if render else "page-naming criterion"))
+            # T-5687: the run derived no page of the app (an API-only web/ change: /api/ routes are
+            # not pages, T-5646). The green then rests on the task's T-4202 checklist evidence alone,
+            # under its unchanged rules; a run with no checklist record still refuses it.
+            if run.get("visual") is None:
+                return "unseen-page", ("no required page was recorded for this "
+                                       + ("render criterion" if render else "page-naming criterion"))
+            return _visual_fault(run.get("visual"), set((row.get("evidence_sha256") or {}).values()))
         caps = {c.get("page"): c for c in run.get("captures") or []}
         cited = set((row.get("evidence_sha256") or {}).values())
         for p in pages:
@@ -3260,20 +5095,35 @@ def _fault(ctx: _Ctx, row: dict, crit, intro: dict | None, *, need_commit: bool 
         if row["ac_digest"] != criterion_digest(crit):
             return "digest-mismatch", "the criterion changed after the reviewer read it"
     f = _row_fault(ctx, row, intro, need_commit=need_commit, recording=recording)
-    if f:
-        return f
-    if row["outcome"] == GREEN:
+    if not f and row["outcome"] == GREEN:
         cl, wide, why = ctx.judged(crit)
         if cl.delegation_class != REVIEWER_JUDGES and wide is None:
             return "not-reviewer-judged", _not_judged_reason(crit.index, cl, why)
-        return (_strength_fault(ctx, row, crit) or _run_fault(ctx, row, crit, recording=recording)
-                or _stale_fault(ctx, row))
-    return None
+        f = (_strength_fault(ctx, row, crit) or _run_fault(ctx, row, crit, recording=recording)
+             or _stale_fault(ctx, row))
+    _note_unreadable(ctx, f and f[1])
+    return f
 
 
 class HistoryUnreadable(VerdictRefused):
     """(round 8, codex 3) git could not answer a question about the task's committed history.
     Distinct from "there is no history": that is an answer, this is not, and it refuses."""
+
+
+class Rewritten(HistoryUnreadable):
+    """Commit `sha` did not keep the rows an append-only file had in one of its parents."""
+
+    def __init__(self, sha: str):
+        super().__init__(f"commit {sha[:9]} did not keep committed rows")
+        self.sha = sha
+
+
+class Unmatchable(HistoryUnreadable):
+    """A commit declares an encoding in which a task id need not show in its bytes."""
+
+
+class UndecodableOutput(HistoryUnreadable, commit_records.HistoryRecordError):
+    """git answered, with text that cannot be read. Refused wherever either kind of failure is."""
 
 
 def _task_text_at(root: Path, rev: str, task_id: str) -> str:
@@ -3293,69 +5143,75 @@ def _task_text_at(root: Path, rev: str, task_id: str) -> str:
     return blob
 
 
-_TASK_ID_RE = re.compile(r"^T-\d+$")
-_TASK_FILE_RE = re.compile(r"^\.tasks/[^/]+/(T-\d+)(?:-[^/]*)?\.md$")
+_TASK_ID_RE = task_commits.TASK_ID_RE
+_TASK_FILE_RE = re.compile(r"^\.tasks/[^/]+/(T-[0-9]+)(?:-[^/]*)?\.md\Z")
 _TASK_FILE_INDEX: dict = {}
+
+
+def _path_versions(root: Path, head: str, *pathspec: str) -> list[tuple[str, str]]:
+    """[(sha, path)] of every version of the files `pathspec` names that a commit reachable from
+    `head` left in place (no deletions), newest first. Round 8 (Claude N5): --full-history, so a
+    version committed on a side branch that was merged TREESAME (e.g. `-s ours`) is not pruned from
+    the walk by history simplification. Raises HistoryUnreadable when git cannot answer."""
+    listed = _commits(root, "--full-history", head, "--", *pathspec)
+    return [(c.sha, name) for c, names in zip(listed, _commit_paths(root, listed, *pathspec, diff_filter="d"))
+            for name in names]
 
 
 def _task_file_index(root: Path, head: str) -> dict[str, list[tuple[str, str]]] | None:
     """T-4133 r2: ONE `git log` over .tasks per HEAD, indexed by task id -> [(sha, path)] in the
     order the per-task pathspec walk listed them (log order, tree order within a commit); the
     per-task walk was a full-history scan per task. Keyed by (repo, HEAD): another HEAD's index is
-    never served. None when git cannot answer - the caller then runs the per-task walk, which
-    raises exactly as before."""
+    never served. Raises HistoryUnreadable when git cannot answer or a record cannot be read."""
     key = (str(root), head)
     hit = _TASK_FILE_INDEX.get(key)
     if hit is not None:
         return hit
-    rc, out = _git_out(root, "log", "--full-history", "--format=%x1e%H", "--name-only",
-                       "--diff-filter=d", "HEAD", "--", ".tasks/")
-    if rc != 0:
-        return None
     idx: dict[str, list[tuple[str, str]]] = {}
-    for rec in out.split("\x1e"):
-        lines = [ln.strip() for ln in rec.splitlines() if ln.strip()]
-        for name in lines[1:]:
-            m = _TASK_FILE_RE.match(name)
-            if m:
-                idx.setdefault(m.group(1), []).append((lines[0], name))
+    for sha, name in _path_versions(root, head, ".tasks/"):
+        m = _TASK_FILE_RE.match(name)
+        if m:
+            idx.setdefault(m.group(1), []).append((sha, name))
     _TASK_FILE_INDEX.clear()
     _TASK_FILE_INDEX[key] = idx
     return idx
 
 
 _ALL_COMMITS: dict = {}
-_ALL_FMT = "%x1e%H%x1f%an%x1f%ae%x1f%cn%x1f%ce%x1f%s%x1f%B%x1d"
-_TID_FIND = re.compile(r"T-\d+")
 
 
 def _all_commit_index(root: Path):
-    """T-4133 r2: ONE `git log --all --name-only` per repo state (refs fingerprint), indexed by
-    every task id a commit message mentions -> [(sha, an, ae, cn, ce, subject, message, paths)].
-    Callers apply their own exact message filter to these candidates, so the result equals the
-    per-task `--grep` walk. None when the state cannot be fingerprinted or git cannot answer -
-    callers then run the per-task walk."""
+    """T-4133 r2: ONE walk of all refs per repo state (refs fingerprint), indexed by every task id
+    a commit message mentions -> [(commit, paths)]. Callers apply their own exact message filter to
+    these candidates, so the result equals the per-task walk. None when the state cannot be
+    fingerprinted - callers then run the per-task walk. Raises HistoryUnreadable when git cannot
+    answer or any record cannot be read, and Unmatchable like `_every_commit` (T-5892): that is a
+    property of the commits, so it is kept for the state as an index is. A failure to read is not."""
     tok = _git_state_token(root)
     if tok is None:
         return None
     key = str(root)
     held = _ALL_COMMITS.get(key)
     if held is not None and held[0] == tok:
+        if isinstance(held[1], str):
+            raise Unmatchable(held[1])
         return held[1]
-    rc, out = _git_out(root, "log", "--all", "--name-only", f"--format={_ALL_FMT}")
-    if rc != 0 or _git_state_token(root) != tok:
+    try:
+        every = _every_commit(root)
+    except Unmatchable as e:
+        if _git_state_token(root) == tok:
+            _ALL_COMMITS[key] = (tok, str(e))
+        raise
+    # renames count as both paths: a file moved into .context/reviews/ also changed where it came
+    # from (T-5879)
+    named = [(c, tids) for c in every if (tids := task_commits.ids_in(c.body))]
+    changed = _commit_paths(root, [c for c, _ in named])
+    if _git_state_token(root) != tok:
         return None
-    idx: dict[str, list[tuple]] = {}
-    for rec in out.split("\x1e"):
-        if "\x1d" not in rec:
-            continue
-        head, files = rec.split("\x1d", 1)
-        parts = head.split("\x1f", 6)
-        if len(parts) < 7:
-            continue
-        row = (*parts, [f for f in files.splitlines() if f.strip()])
-        for tid in set(_TID_FIND.findall(parts[6])):
-            idx.setdefault(tid, []).append(row)
+    idx: dict[str, list[tuple[commit_records.Commit, list[str]]]] = {}
+    for (c, tids), paths in zip(named, changed):
+        for tid in tids:
+            idx.setdefault(tid, []).append((c, paths))
     _ALL_COMMITS[key] = (tok, idx)
     return idx
 
@@ -3387,18 +5243,8 @@ def _task_history_fms(root: Path, task_id: str) -> list[tuple[str, dict]]:
         if idx is not None:
             versions = idx.get(task_id, [])
         else:
-            # Round 8 (Claude N5): --full-history, so a version committed on a side branch that was
-            # merged TREESAME (e.g. `-s ours`) is not pruned from the walk by history simplification.
-            rc, log = _git_out(root, "log", "--full-history", "--format=%x1e%H", "--name-only",
-                               "--diff-filter=d", "HEAD",
-                               "--", f":(glob).tasks/*/{task_id}-*.md", f":(glob).tasks/*/{task_id}.md")
-            if rc != 0:
-                raise HistoryUnreadable(f"could not read the committed history of {task_id} (git log "
-                                        f"rc={rc}) — the review strength it requires cannot be established")
-            for rec in log.split("\x1e"):
-                lines = [ln.strip() for ln in rec.splitlines() if ln.strip()]
-                if lines:
-                    versions.extend((lines[0], name) for name in lines[1:])
+            versions = _path_versions(root, head, f":(glob).tasks/*/{task_id}-*.md",
+                                      f":(glob).tasks/*/{task_id}.md")
         for sha, name in versions:
             rc2, blob = _git_out(root, "show", f"{sha}:{name}")
             if rc2 != 0:
@@ -3447,7 +5293,8 @@ def _read_blobs(root: Path, shas: list[str]) -> dict[str, str]:
     """{sha: text} through one `git cat-file --batch`; raises HistoryUnreadable on failure."""
     try:
         cp = subprocess.run(["git", "cat-file", "--batch"], cwd=str(root), capture_output=True,
-                            input=("\n".join(shas) + "\n").encode(), timeout=120)
+                            input=("\n".join(shas) + "\n").encode(), timeout=120,
+                            env=commit_records.env())
     except (OSError, subprocess.SubprocessError) as e:
         raise HistoryUnreadable(f"could not read the committed fabric cards ({e})")
     if cp.returncode != 0:
@@ -3489,6 +5336,16 @@ def _cards_at(root: Path, rev: str) -> dict[str, str]:
     return cards
 
 
+def _owned(root: Path, task_id: str) -> list[tuple[commit_records.Commit, list[str]]]:
+    """[(commit, paths)] of the commits on any branch that belong to `task_id`, newest first. Raises
+    HistoryUnreadable when git cannot answer."""
+    idx = _all_commit_index(root) if _TASK_ID_RE.match(task_id) else None
+    if idx is not None:
+        return [(c, p) for c, p in idx.get(task_id, []) if _owns(c.subject_bytes, task_id)]
+    mine = [c for c in _every_commit(root) if _owns(c.subject_bytes, task_id)]
+    return list(zip(mine, _commit_paths(root, mine)))
+
+
 def _git_components(root: Path, task_id: str) -> list[str]:
     """(round 8, Claude N3) The fabric components the task's commits changed, read from git —
     not the frontmatter `components:` that close fills only after the last `apply`. Every commit
@@ -3499,37 +5356,25 @@ def _git_components(root: Path, task_id: str) -> list[str]:
     the cards committed AT THAT COMMIT as well as at HEAD, so a card removed, renamed or
     relocated later — in the working tree or in a commit — does not erase the attribution.
     (Claude R8-2 note): only the task's OWN commits count (`_owns`: the subject opens with a
-    task-id list naming it), not a commit whose message merely mentions the id."""
+    task-id list naming it), not a commit whose message merely mentions the id.
+    T-5892 round 3: an owned merge counts for what differs from any of its parents, so for what it
+    left out as well as for what it brought in."""
     head = _head_checked(root)
     key = (str(root), task_id, head)
     if key in _GIT_COMPONENTS:
         return _GIT_COMPONENTS[key]
     if not head:
         return []
-    commits: list[tuple[str, str, list[str]]] | None = None
-    idx = _all_commit_index(root) if _TASK_ID_RE.match(task_id) else None
-    if idx is not None:
-        grep = re.compile(rf"{re.escape(task_id)}([^0-9]|$)", re.M)
-        commits = [(r[0], r[5], r[7]) for r in idx.get(task_id, []) if grep.search(r[6])]
-    else:
-        rc, out = _git_out(root, "log", "--all", "-E", f"--grep={re.escape(task_id)}([^0-9]|$)",
-                           "--name-only", "--format=%x1e%H%x1f%s")
-        if rc != 0:
-            raise HistoryUnreadable(f"could not list the files {task_id}'s commits changed (git log "
-                                    f"rc={rc}) — its component count cannot be established")
-        commits = []
-        for rec in out.split("\x1e"):
-            lines = [ln for ln in rec.splitlines() if ln.strip()]
-            if lines and "\x1f" in lines[0]:
-                sha, subject = lines[0].split("\x1f", 1)
-                commits.append((sha, subject, lines[1:]))
+    commits = _owned(root, task_id)
+    merges = [c for c, _ in commits if len(c.parents) > 1]
+    commits += zip(merges, _commit_paths(root, merges, every_parent=True))
     at_head = _cards_at(root, head) if commits else {}
     comps: set[str] = set()
-    for sha, subject, raw in commits:
-        paths = [p.strip() for p in raw if not p.strip().startswith(_NOT_COMPONENT)]
-        if not paths or not _owns(subject, task_id):
+    for c, raw in commits:
+        paths = [p for p in raw if not p.startswith(_NOT_COMPONENT)]
+        if not paths:
             continue
-        then = _cards_at(root, sha.strip())
+        then = _cards_at(root, c.sha)
         comps |= {then.get(p) or at_head.get(p) for p in paths} - {None}
     out_list = sorted(comps)
     _GIT_COMPONENTS.clear() if len(_GIT_COMPONENTS) > 64 else None
@@ -3570,6 +5415,41 @@ def task_required_strength(root: Path, task_id: str, bodies: list[str], current_
     return rung, why
 
 
+def _strict_frontmatter(text: str):
+    """The task's YAML frontmatter as parsed, or None when it is absent or not valid YAML — no
+    key-regex fallback, which would drop `tags:` and `prs:` and make outside work read as internal."""
+    m = re.match(r"^---\s*\n(.*?)\n---\s*\n", text or "", re.DOTALL)
+    if not m:
+        return None
+    try:
+        import yaml
+        return yaml.safe_load(m.group(1))
+    except Exception:  # noqa: BLE001 - any parse failure is "cannot decide"
+        return None
+
+
+def outside_work_reason(root: Path, task_id: str, current_text: str, revision: str = "") -> str:
+    """T-5587 (R-21): '' only when the task is internal work in EVERY version the ledger reads —
+    now, at the reviewed `revision`, and every committed version (as `task_required_strength`
+    reads them, so dropping the tag later does not reopen the step-down). Otherwise why it is, or
+    may be, outside work: an unreadable history, a missing task file or a frontmatter that cannot
+    be classified all count as outside (fail closed)."""
+    try:
+        seen = [("now", _strict_frontmatter(current_text))]
+        then = _task_text_at(root, revision, task_id) if revision else ""
+        if then:
+            seen.append((f"at reviewed revision {revision[:9]}", _strict_frontmatter(then)))
+        seen += [(f"in the task's committed history at {sha[:9]}", fm)
+                 for sha, fm in _task_history_fms(root, task_id)]
+    except HistoryUnreadable as e:
+        return Unreadable(f"whether {task_id} is outside work cannot be established ({e})")
+    for where, fm in seen:
+        ok, why = review_policy.outside_status(fm)
+        if ok is not False:
+            return f"{task_id} is outside work: {why} ({where})" if ok else f"{task_id}: {why} ({where})"
+    return ""
+
+
 def required_strength(ctx: "_Ctx", crit, revision: str = "") -> tuple[int, str]:
     """(rung, reason) IW-7 requires for `crit` — `task_required_strength` for this one
     criterion (the judge scores all the criteria it dispatches together, which by the policy's
@@ -3584,13 +5464,13 @@ def _strength_fault(ctx: "_Ctx", row: dict, crit) -> tuple[str, str] | None:
     must be bound, at registration and so before launch, to a signed review run whose rung is at
     least the required one — or one step lower only with a ceiling decision the ledger re-derives
     (lib/review_policy.verify_ceiling_decision). A panel rung needs a run demanding PANEL_SIZE seats
-    and vendors (`_panel_fault` then checks each seat). The row's `--rung` must be the run's rung:
+    and vendors (`_panel_core` then checks each seat). The row's `--rung` must be the run's rung:
     the label is what the run authorised, never what the worker typed."""
     root = ctx.root
     try:
         need, why = required_strength(ctx, crit, str(row.get("revision") or ""))
     except HistoryUnreadable as e:
-        return "history-unreadable", str(e)
+        return "history-unreadable", Unreadable(e)
     claimed = review_policy.rung_number(row.get("rung"))
     run, _bind, rwhy = run_for_dispatch(root, str(row["dispatch_id"]))
     if rwhy:
@@ -3618,8 +5498,12 @@ def _strength_fault(ctx: "_Ctx", row: dict, crit) -> tuple[str, str] | None:
                 f"{ctx.task_id} AC#{crit.index} requires rung {need} ({why}); run "
                 f"{run['run_id']!r} is rung {granted} with no ceiling decision that steps down "
                 f"from rung {need}")
-        bad = review_policy.verify_ceiling_decision(root, dec, str(run.get("ts") or ""))
+        # T-5587 (R-21): a step-down never counts for outside work, nor when that is undecidable.
+        owhy = outside_work_reason(root, ctx.task_id, ctx.text, str(row.get("revision") or ""))
+        bad = review_policy.verify_ceiling_decision(root, dec, str(run.get("ts") or ""),
+                                                    outside_why=owhy)
         if bad:
+            _note_unreadable(ctx, owhy)
             return "ceiling-unverified", (f"run {run['run_id']!r} steps rung {dec.get('due')} down to "
                                           f"{granted}, but {bad}")
     if granted >= 5 and (int(run.get("required_vendors") or 0) < review_policy.PANEL_SIZE
@@ -3631,28 +5515,55 @@ def _strength_fault(ctx: "_Ctx", row: dict, crit) -> tuple[str, str] | None:
     return None
 
 
-#: Paths a later commit may touch without changing what was reviewed: the reviewer's own records,
-#: framework state, and the task file (the criterion itself is pinned by its digest).
-_NOT_WORK = (".context/", ".tasks/")
+#: Paths a later commit may touch without changing what was reviewed: the reviewer's own records, state that
+#: the framework writes, and the task files (the criterion itself is pinned by its digest). A name that ends in /
+#: is a directory. Anything else in these two trees (templates, workflows, configuration, authored notes) is work
+#: like any other, and so is what is not known here (T-5904 round 10); so are the arcs, the saved answers and the
+#: registers of the project, which verbs write and people edit too (round 11).
+_NOT_WORK = (
+    # tasks, and what hands out their numbers
+    ".tasks/active/", ".tasks/completed/", ".tasks/.id-highwater", ".tasks/.id-ledger.jsonl", ".tasks/.writing",
+    # verdicts, review evidence, audits, costs
+    ".context/reviews/", ".context/audits/", ".context/costs/", ".context/approvals/", ".context/bypass-log.yaml",
+    # working, handover and episodic memory, and what is generated beside the registers
+    ".context/working/", ".context/handovers/", ".context/episodic/", ".context/sessions/", ".context/scans/",
+    ".context/project/metrics-history.yaml", ".context/project/enforcement-baseline.sha256",
+    # messages, dispatches, intake
+    ".context/inbox.yaml", ".context/inbox/", ".context/pickup/", ".context/issues/", ".context/bus/",
+    ".context/sidecar/", ".context/message-archive/", ".context/dispatch/",
+    ".context/dispatch-blobs/", ".context/dispatch-results/", ".context/dispatches.jsonl",
+    ".context/dispatch-outcomes.jsonl", ".context/triage-dispositions.jsonl",
+    # what jobs write
+    ".context/cron/", ".context/monitors/", ".context/telemetry/", ".context/locks/", ".context/circuits/",
+    ".context/releases/", ".context/bvp/", ".context/bvp-auto-promote-log.yaml",
+    ".context/bvp-driver-proposals.jsonl", ".context/bvp-weight-history.yaml")
+
+#: The registers of the project. They are compared like any work, so an entry the task delivered is protected; but a
+#: later commit that changes nothing else, or only what is left out besides, records something and is no new work of
+#: the task (operator ruling 2026-12-26, T-5904 round 11b). These files only, not the arcs or the saved answers.
+_PROJECT_REGISTERS = frozenset((".context/concerns.yaml", *(f".context/project/{n}.yaml" for n in (
+    "assumptions", "concerns", "decisions", "learnings", "patterns", "practices"))))
 
 #: Release artifacts (T-4779): generated copies of source, written by a release commit that names
 #: every shipped task. They change nothing that was reviewed; a change to the source they are
-#: generated from is judged on the source path itself.
+#: generated from is judged on the source path itself. That holds for a commit of the task's own too
+#: (operator ruling 2026-12-26, T-5904). Accepted limit: a hand edit to an artifact is not noticed.
 _RELEASE_ARTIFACTS = ("dist/",)
 
 #: T-5079 (832 proposal): a project may declare more release-artifact paths in RELEASE_ARTIFACT_PATHS.
 #: The list exempts paths from the staleness check below, so it is read ONLY from .framework.yaml as
-#: committed at HEAD (an env var or an uncommitted edit cannot widen it), every entry must be a
+#: committed (an env var or an uncommitted edit cannot widen it), and for a green only what is declared
+#: both at the reviewed revision and at HEAD counts (T-5904 round 5). Every entry must be a
 #: directory at least two levels deep, and none may lie under a source or framework-state tree.
 _ARTIFACT_KEY = "RELEASE_ARTIFACT_PATHS"
 _ARTIFACT_PROTECTED = ("lib/", "bin/", "agents/", "web/", "policy/", "tests/", "src/",
-                       _NOT_WORK[0], _NOT_WORK[1], ".claude/", ".git/", ".agentic-framework/",
+                       ".context/", ".tasks/", ".claude/", ".git/", ".agentic-framework/",
                        ".fabric/")
 
 
-def declared_release_artifacts(root: Path) -> tuple[tuple[str, ...], list[tuple[str, str]]]:
-    """(accepted prefixes, [(entry, why refused)]) from RELEASE_ARTIFACT_PATHS at HEAD."""
-    rc, text = _git_out(root, "show", "HEAD:.framework.yaml")
+def declared_release_artifacts(root: Path, rev: str = "HEAD") -> tuple[tuple[str, ...], list[tuple[str, str]]]:
+    """(accepted prefixes, [(entry, why refused)]) from RELEASE_ARTIFACT_PATHS as committed at `rev`."""
+    rc, text = _git_out(root, "show", f"{rev}:.framework.yaml")
     if rc != 0:
         return (), []
     raw = ""
@@ -3679,37 +5590,675 @@ def declared_release_artifacts(root: Path) -> tuple[tuple[str, ...], list[tuple[
     return tuple(ok), bad
 
 
-def _stale_fault(ctx: _Ctx, row: dict) -> tuple[str, str] | None:
-    """A green reviewed revision R. If work for the task landed after R, the green is about code
-    that is no longer what ships: refuse it (T-3580 round 3, reviewed-revision negative control).
+def _shown(path: str) -> str:
+    """`path` as text that can always be printed: bytes that are not UTF-8 come out escaped."""
+    return os.fsencode(path).decode("utf-8", "backslashreplace")
 
-    A path is work only if its content at HEAD differs from R and it is not a release artifact
-    (T-4779): a release commit adding dist/ copies, or a change reverted before close, is not."""
+
+_Entry = tuple[str, str]                # mode, object id
+
+
+def _left_out(path: str, skip: tuple[str, ...]) -> bool:
+    """Whether `path` is one of `skip` or lies below one. An entry that ends in / is a directory only."""
+    return any(path == s or path.startswith(s if s.endswith("/") else f"{s}/") for s in skip)
+
+
+def _batches(paths: Iterable[str], most: int = 400, size: int = 200_000) -> Iterator[list[str]]:
+    """`paths` in groups that fit on a command line: at most `most` of them and `size` bytes. Raises
+    HistoryUnreadable for a path that alone is more."""
+    got: list[str] = []
+    room = size
+    for f in paths:
+        n = len(os.fsencode(f)) + 32            # its pathspec magic, and what the system adds
+        if n > size:
+            raise HistoryUnreadable(f"a path of {n - 32} bytes is too long to ask git about")
+        if len(got) >= most or n > room:
+            yield got
+            got, room = [], size
+        got.append(f)
+        room -= n
+    if got:
+        yield got
+
+
+def _entries(root: Path, rev: str, paths: Iterable[str]) -> dict[str, tuple[str, str]]:
+    """{path: (mode, object id)} of those of `paths` that are files, links or submodules at `rev`, named from
+    the top of the repository. Raises HistoryUnreadable when git cannot answer."""
+    got = {}
+    for some in _batches(paths):
+        rows = _tree_rows(_git_raw(root, "--literal-pathspecs", "ls-tree", "--full-tree", "-z", rev, "--", *some))
+        asked = {*some}
+        for f in rows.keys() - asked:       # asked for `a` and `a/b`, git lists all that directory `a` has
+            if not any(f[:i] in asked for i, ch in enumerate(f) if ch == "/"):
+                raise HistoryUnreadable(f"git listed paths of {rev[:9]} that were not asked for")
+        got |= {f: e for f, e in rows.items() if f in asked}
+    return {f: e for f, e in got.items() if e[0] != _DIRECTORY}
+
+
+_DIRECTORY = "040000"
+_TREE_ROW_RE = re.compile(rb"(040000 tree|100(?:644|755|664) blob|120000 blob|160000 commit) "
+                          rb"([0-9a-f]{40}|[0-9a-f]{64})\t(.+)", re.DOTALL)
+
+
+def _tree_rows(out: bytes) -> dict[str, tuple[str, str]]:
+    """{path: (mode, object id)} of `ls-tree -z` output. Raises HistoryUnreadable unless it is whole rows, each
+    of another path."""
+    *rows, rest = out.split(b"\0")
+    got = {}
+    for m in map(_TREE_ROW_RE.fullmatch, rows):
+        if not m:
+            break
+        got[os.fsdecode(m[3])] = (m[1][:6].decode(), m[2].decode())
+    if rest or len(got) != len(rows):
+        raise HistoryUnreadable("a listing of git's could not be read")
+    return got
+
+
+def _listing(root: Path, rev: str) -> dict[str, tuple[str, str]]:
+    """{path: (mode, object id)} of everything at `rev`."""
+    return _tree_rows(_git_raw(root, "ls-tree", "-r", "--full-tree", "-z", rev))
+
+
+_CHANGED_RE = re.compile(rb":(\d{6}) (\d{6}) ([0-9a-f]{40,64}) ([0-9a-f]{40,64}) [AMDT]")
+
+
+def _differ(root: Path, old: str, new: str, there: dict[str, _Entry], now: dict[str, _Entry]) -> set[str]:
+    """The paths at which commits `old` and `new` have another entry. Asked in two ways, of git's comparison and
+    of the whole listings `there` and `now`; raises unless both name the same entries on both sides."""
+    out = _git_raw(commit_records.top(root), "diff-tree", "-r", "-z", "--raw", "--no-abbrev", "--no-renames",
+                   "--no-relative", "--no-ext-diff", "--no-textconv", "--ignore-submodules=none", old, new)
+    *tok, rest = out.split(b"\0")
+    said = {}
+    for m, name in zip(map(_CHANGED_RE.fullmatch, tok[::2]), tok[1::2]):
+        if m:
+            a, b, x, y = (g.decode() for g in m.groups())
+            said[os.fsdecode(name)] = (None if a == _NOTHING else (a, x), None if b == _NOTHING else (b, y))
+    got = {f: (there.get(f), now.get(f)) for f in {*there, *now} if there.get(f) != now.get(f)}
+    if rest or len(tok) != 2 * len(said) or got != said:
+        raise HistoryUnreadable(f"git answered two ways what differs between {old[:9]} and {new[:9]}")
+    return {*got}
+
+
+_NOTHING = "000000"
+_HOLDS: dict[tuple, str] = {}
+
+
+def _lost(root: Path, before: _Entry | None, then: _Entry, now: _Entry,
+          register: frozenset[_Entry | None] = frozenset()) -> str:
+    """'' when the change that made `before` into `then` still stands in `now`, else where it does not. It stands
+    when no difference between `then` and `now` overlaps or directly adjoins a changed line, or the place of a
+    removed one. What has no lines to compare (binary content, a link, a submodule) and a file that did not
+    exist before must be the same as a whole. A file, a link and a submodule are never the same thing, whatever
+    their content; whether a file can be executed counts when it was part of the change.
+    `register` is given for a register of the project alone: all that the reviewed change is told from there, `before`
+    among them. In one (operator ruling 2026-12-26, T-5904 rounds 11c and 12) what is only added directly after the
+    last line of all these changes does not adjoin it, and a file that did not exist before is one change from its
+    first line to its last: verbs append there, and the entry before is as it was. Between two changes it does."""
+    if now == then:
+        return ""
+    regular = then[0] in _REGULAR and now[0] in _REGULAR
+    if now[0] != then[0] and (not regular or before is None or before[0] != then[0]):
+        return f"has mode {now[0]}, not {then[0]}"
+    if not regular:
+        return _WHOLE
+    if now[1] == then[1] or before is not None and before[0] in _REGULAR and before[1] == then[1]:
+        return ""
+    if before is None and not register:
+        return "is not as reviewed, and all of it was new"
+    key = (str(root), before, then, now, register)
+    if key not in _HOLDS:
+        _HOLDS[key] = _first_lost(root, before, then, now, register)
+    return _HOLDS[key]
+
+
+def _if_register(f: str, befores: Iterable[_Entry | None]) -> frozenset[_Entry | None]:
+    """`befores` when `f` is a register of the project, else nothing: the last argument of `_lost`."""
+    return frozenset(befores) if f in _PROJECT_REGISTERS else frozenset()
+
+
+_WHOLE = "is not as reviewed, and has no lines to compare"
+
+
+def _first_lost(root: Path, before: _Entry | None, then: _Entry, now: _Entry,
+                register: frozenset[_Entry | None]) -> str:
+    every = [e for e in (before, then, now) if e]
+    if any(e[0] not in _REGULAR for e in every):
+        return _WHOLE
+    size = commit_records.sizes(root, every)
+    if any(b"\0" in commit_records.start(root, oid, n, 8000) for oid, n in size.items()):       # git's own test
+        return _WHOLE
+    commit_records.require_comparable(root, every)
+    since = [old for old, _ in commit_records.hunks(root, then[1], now[1])]
+    # the last reviewed line of a register, whichever comparison shows it: what is added after that is next to nothing
+    end = max((b for e in register for _, b in _made(root, e, then)), default=-1)
+    for a, b in _made(root, before, then):
+        # an addition is an empty range of `then`; git puts it as far down as its text allows
+        if any(c <= b and a <= d and not (a < b == c == d == end) for c, d in since):
+            return (f"no longer has the reviewed change at line {a + 1}" if a == b
+                    else f"no longer has reviewed lines {a + 1}-{b} as they were")
+    return ""
+
+
+def _made(root: Path, before: _Entry | None, then: _Entry) -> list[tuple[int, int]]:
+    """The lines of the file `then` that differ from `before`, all of them when that is None; none for a link or a
+    submodule, which has no lines."""
+    if before is None:
+        size = commit_records.require_comparable(root, [then])[then[1]]
+        text = commit_records.start(root, then[1], size, size)
+        return [(0, text.count(b"\n") + (text[-1:] not in (b"", b"\n")))]
+    if before[1] == then[1] or before[0] not in _REGULAR:
+        return []
+    commit_records.require_comparable(root, [before, then])
+    return [new for _, new in commit_records.hunks(root, before[1], then[1])]
+
+
+def _concerns(c: commit_records.Commit, tid: str) -> bool:
+    """Whether `c` is work of `tid` or names it: the one question asked of the commits before a reviewed revision
+    and of those after it. All that `_is_task_work` accepts is among them. Bytes that do not hold the id cannot
+    name it, which only makes it faster."""
+    return tid.encode("utf-8", "surrogateescape") in c.body and task_commits.names(c, tid)
+
+
+def _is_task_work(c: commit_records.Commit, tid: str) -> bool:
+    """Whether `c` is work of `tid`: its subject owns the task, or its message names the task and its subject no
+    other one (`fixup! T-1: x`, a squash that lists its tasks in the body)."""
+    return _owns(c.subject_bytes, tid) or (task_commits.names(c, tid)
+                                           and task_commits.ids_in(c.subject_bytes) <= {tid})
+
+
+#: What `_naming` read, {repository: {id: commit}}, and what it answered. Neither a commit nor its history changes;
+#: whether the repository holds all of it is asked each time.
+_READ: dict[str, dict[str, commit_records.Commit]] = {}
+_NAMED: dict[tuple[str, str, str], list[commit_records.Commit]] = {}
+
+
+def _naming(root: Path, tid: str, rev: str) -> list[commit_records.Commit]:
+    """The commits in the history of commit `rev`, itself included, whose message names `tid`, newest first. No
+    branch or index has a part in it. Raises when that history is not whole or one of them cannot be matched."""
+    commit_records.require_complete_history(root)
+    key = (str(root), tid, rev)
+    if key in _NAMED:
+        return _NAMED[key]
+    ids = commit_records.ids(root, rev)
+    if rev not in ids:
+        raise HistoryUnreadable(f"git did not list {rev[:9]} in its own history")
+    have = _READ.setdefault(str(root), {})
+    have.update((c.sha, c) for c in commit_records.read(root, [i for i in ids if i not in have], decode=False))
+    listed = [have[i] for i in ids]
+    commit_records.require_matchable(listed)
+    _NAMED[key] = [c for c in listed if _concerns(c, tid)]
+    return _NAMED[key]
+
+
+class _Reviewed(NamedTuple):
+    """The reviewed change: what a task made of its files up to the reviewed revision."""
+    #: {path at R: (what it was before the task's work and before each of its commits, None for nothing; entry at R)}
+    files: dict[str, tuple[tuple[_Entry | None, ...], _Entry]]
+    removed: frozenset[str]                             # paths the change took away, also ones the task had made
+    unplaced: frozenset[str]                            # files whose work, a removal too, did not all stand up to R
+    found: bool = False                                 # whether the first two hold any difference to compare with
+    #: (commit, one of `removed` it holds): the parents of the task's commits on it, so each version it had there
+    held: frozenset[tuple[str, str]] = frozenset()
+
+
+class _Did(NamedTuple):
+    """What a commit of the task changed, outside of what is left out."""
+    commit: commit_records.Commit
+    files: frozenset[str]                               # against any of its parents
+    left: dict[str, _Entry]                             # what it has at them
+    at: dict[str, dict[str, _Entry]]                    # {parent: what that has at them}
+
+
+_REVIEWED: dict[tuple, _Reviewed] = {}
+
+
+def _reviewed_change(root: Path, tid: str, rev: str, skip: tuple[str, ...], there: dict[str, _Entry],
+                     follow: bool = True) -> _Reviewed:
+    """The diffs to `rev`, whose listing is `there`, from before the first of the task's commits and from before
+    each of them, at the paths those commits changed. The first shows all that was made; the others also what a
+    commit of the task undid that somebody else had done meanwhile. Without `follow`, which takes most of the time,
+    the new files others made from the task's before `rev` are missing, and a file of the task that is one of those
+    counts as new as a whole: what is stale then may be more than with it (over-refusal), and what is not stale then
+    has to be asked with it. What is unplaced is the same either way.
+    It is made from git each time a process asks; commits do not change, so neither does the answer."""
+    named = _naming(root, tid, rev)
+    key = (str(root), tid, rev, skip, tuple(c.sha for c in named), follow)
+    if key not in _REVIEWED:
+        work = [c for c in named if _is_task_work(c, tid)]
+        got = _change_of(root, rev, skip, work, there, follow)
+        got = got._replace(found=bool(got.removed) or any(b != then for bs, then in got.files.values() for b in bs))
+        # whose work the others are cannot be told, so neither can whether it is still in its place
+        others = _commit_paths(root, [c for c in named if not _is_task_work(c, tid)], every_parent=True)
+        _REVIEWED[key] = got._replace(unplaced=got.unplaced.union(f for files in others for f in files
+                                                                  if not _left_out(f, skip)))
+    return _REVIEWED[key]
+
+
+def _before(root: Path, work: list[commit_records.Commit]) -> str | None:
+    """The commit the task's commits `work` started from: the best common ancestor of all their parents. None
+    when there is none."""
+    if not all(c.parents for c in work):
+        return None
+    return commit_records.common_ancestor(root, list(dict.fromkeys(p for c in work for p in c.parents)))
+
+
+def _change_of(root: Path, rev: str, skip: tuple[str, ...], work: list[commit_records.Commit],
+               there: dict[str, _Entry], follow: bool) -> _Reviewed:
+    """`_reviewed_change`, of the task's commits `work`, in any order."""
+    did = [_Did(c, files, _entries(root, c.sha, files), {p: _entries(root, p, files) for p in c.parents})
+           for c, changed in zip(work, _commit_paths(root, work, every_parent=True))
+           if (files := frozenset(f for f in changed if not _left_out(f, skip)))]
+    if not did:
+        return _Reviewed({}, frozenset(), frozenset())
+    for d in did:
+        if d.files - d.left.keys() - {f for at in d.at.values() for f in at}:
+            raise HistoryUnreadable(f"git lists a file that commit {d.commit.sha[:9]} changed neither in it nor before it")
+    base = _before(root, [d.commit for d in did])
+    did, last_at = _in_line(root, rev, base, did)
+    steps: dict[str, list[tuple[_Entry | None, str]]] = {}      # {path: what a commit changed there, and its name then}
+    names: dict[str, set[str]] = {}                     # {path at R: its names in the task's commits}
+    gone: set[str] = set()                              # paths the task took away last, also ones it had made
+    unplaced: set[str] = set()
+    #: {(commit, path): what the file was before that commit and before each of the task's earlier ones there}
+    since: dict[tuple[str, str], set[_Entry | None]] = {}
+    earlier: dict[tuple[str, str], set[str]] = {}       # {(commit, path): the task's commits there it descends from}
+
+    def judge(ds: list[_Did], f: str, now: _Entry | None) -> None:
+        """Whether all the task had made of `f` by its commits `ds` still stands in `now`, which is the next thing
+        on a line from each: what the task's next commit there started from, or R. Where one took the file away and
+        a later one of `ds` descends from it, what that one made of the file is what has to stand."""
+        for d in ds:
+            if f in unplaced:
+                return
+            if f not in d.left:
+                lost = now is not None and not any(d.commit.sha in earlier[e.commit.sha, f] for e in ds)
+            else:
+                lost = now is None or any(_lost(root, was, d.left[f], now, _if_register(f, since[d.commit.sha, f]))
+                                              for was in since[d.commit.sha, f])
+            if lost:
+                unplaced.add(f)
+    for d in did:                                       # each after all it descends from
+        for f, was, name in _steps(root, d, skip):
+            steps.setdefault(f, []).append((was, name))
+            known = since.setdefault((d.commit.sha, f), set())
+            known.add(was)
+            for p in d.commit.parents:
+                for g in {f, name}:
+                    for e in last_at(p, g):
+                        known |= since[e.commit.sha, g]
+        for f in d.files:
+            before = earlier[d.commit.sha, f] = set()
+            for p, at in d.at.items():
+                judge(ds := last_at(p, f), f, at.get(f))
+                for e in ds:
+                    before |= {e.commit.sha, *earlier[e.commit.sha, f]}
+        # extra protection for new files that others made from it; finding one does not place anything
+        went = _copies(root, d.commit.sha, rev, {f: e for f, e in d.left.items() if follow and there.get(f) != e},
+                       there)
+        for f, to in went.items():
+            for new in to:
+                names.setdefault(new, set()).add(f)
+    for f in frozenset().union(*(d.files for d in did)):
+        if f in there:
+            names.setdefault(f, set()).add(f)
+        judge(ds := last_at(rev, f), f, there.get(f))
+        if f not in there and any(f not in d.left for d in ds):
+            gone.add(f)
+    for g, known in names.items():                      # and the names the task itself moved it from
+        ask = [g, *known]
+        while ask:
+            f = ask.pop()
+            known.add(f)
+            ask += [name for _, name in steps.get(f, ()) if name not in known]
+    old = _entries(root, base, set(names).union(*names.values())) if base else {}
+    files = {}
+    for g, known in names.items():
+        # a file somebody else deleted is not what one the task made was before, however alike (`_steps`)
+        befores = {old[f] for f in known if f in old} or {None}
+        befores |= {was for f in known for was, _ in steps.get(f, ())}
+        files[g] = (tuple(sorted(befores, key=lambda e: e or ("", ""))), there[g])
+    held = {(p, f) for d in did for p, at in d.at.items() for f in at if f in gone}
+    return _Reviewed(files, frozenset(gone), frozenset(unplaced), held=frozenset(held))
+
+
+def _in_line(root: Path, rev: str, base: str | None, did: list[_Did]) -> tuple[list[_Did], Callable]:
+    """`did`, all of them in the history of `rev` after commit `base`, each after those it descends from; and a
+    function that gives, for a commit and a path, those of `did` that changed the path and from which a line of
+    parents leads to the commit, itself included, without another one of them on it. Only parents say what comes
+    after what, no date and no order of a listing."""
+    mine = {d.commit.sha: d for d in did}
+    listed = commit_records.ids_with_parents(root, "--topo-order", rev, *([f"^{base}"] if base else []))
+    nearest: dict[str, frozenset[str]] = {}             # {commit: those of `mine` next to it on its lines}
+    order = []
+    for sha, parents in reversed(listed):               # the parents first
+        if sha in mine:
+            order.append(mine[sha])
+            nearest[sha] = frozenset((sha,))
+        else:
+            got = {n for p in parents if (n := nearest.get(p))}
+            nearest[sha] = got.pop() if len(got) == 1 else frozenset().union(*got)
+    if len(order) != len(mine) or rev not in nearest:
+        raise HistoryUnreadable(f"git did not list every commit up to {rev[:9]}")
+
+    def last_at(sha: str, f: str) -> list[_Did]:
+        found, met, ask = [], set(), [sha]
+        while ask:
+            for n in nearest.get(ask.pop(), frozenset()) - met:
+                met.add(n)
+                if f in mine[n].files:
+                    found.append(mine[n])
+                else:
+                    ask += mine[n].commit.parents
+        return found
+    return order, last_at
+
+
+def _steps(root: Path, d: _Did, skip: tuple[str, ...]) -> Iterator[tuple[str, _Entry | None, str]]:
+    """(path, its entry before, its name before) of what the task's commit `d` changed, against each parent. The
+    name is another one only when the commit itself, no merge, moved the file; the entry is None when it made it."""
+    for p, was in d.at.items():
+        made = [f for f in d.files if f in d.left and f not in was]
+        frm: dict[str, str] = {}
+        if made and len(d.at) == 1 and any(f not in d.left for f in was):
+            frm = {b: a for a, to in _moves(root, p, d.commit.sha, skip).items() for b in to}
+        for f in d.files:
+            if f in was:
+                yield f, was[f], f
+            elif f in d.left:
+                a = frm.get(f, f)
+                yield f, was.get(a), a
+    if not d.at:
+        yield from ((f, None, f) for f in d.files)
+
+
+_MOVES: dict[tuple, dict[str, list[str]]] = {}
+
+
+def _moves(root: Path, old: str, new: str, skip: tuple[str, ...]) -> dict[str, list[str]]:
+    """{path in commit `old`: its names in `new`} of the files git finds renamed between them, outside `skip`."""
+    key = (str(root), old, new, skip)
+    if key not in _MOVES:
+        got: dict[str, list[str]] = {}
+        for a, b in commit_records.moves(root, old, new, ":(top)",
+                                         *(f":(top,exclude,literal){s.rstrip('/')}" for s in skip)):
+            got.setdefault(a, []).append(b)
+        _MOVES[key] = got
+    return _MOVES[key]
+
+
+def _copies(root: Path, old: str, new: str, files: dict[str, _Entry], now: dict[str, _Entry]) -> dict[str, list[str]]:
+    """{one of `files`, entries of commit `old`: the paths that are new in `new`, whose listing is `now`, and that
+    git finds moved or copied from it}. Only `files` are considered as the source, so this finds more than git's own
+    list of renames."""
+    if not files:
+        return {}
+    added = sorted(now.keys() - _listing(root, old).keys())
+    size = commit_records.sizes(root, {*files.values(), *(now[b] for b in added)})
+    have = sorted({size[e[1]] for e in files.values()})
+
+    def alike(n: int) -> bool:          # git finds no likeness when one is more than twice as large as the other
+        i = bisect.bisect_left(have, n / 2)
+        return i < len(have) and have[i] <= n * 2
+    got: dict[str, list[str]] = {}
+    for b, frm in _made_from(root, old, new, files, [b for b in added if alike(size[now[b][1]])]).items():
+        for a in frm:
+            got.setdefault(a, []).append(b)
+    return got
+
+
+def _made_from(root: Path, old: str, new: str, sources: Iterable[str], files: list[str]) -> dict[str, list[str]]:
+    """{path: those of `sources` it is made from} of those of `files`, none of them in commit `old`, that git
+    finds in `new` to be a move or copy of one. git names one source, the most alike, of each group it is given."""
+    got: dict[str, list[str]] = {}
+    sources = list(sources)
+    for some in _batches(files, 200, 100_000):      # by name: git is slow to compare files nobody asks about
+        for frm in _batches(sources, 200, 100_000):
+            a_ok, b_ok = set(frm), set(some)
+            for a, b in commit_records.moves(root, old, new, *(f":(top,literal){f}" for f in (*frm, *some)),
+                                             unchanged=True):
+                if a in a_ok and b in b_ok:
+                    got.setdefault(b, []).append(a)
+    return got
+
+
+def _stale_fault(ctx: _Base, row: dict) -> tuple[str, str] | None:
+    """A green reviewed revision R. It stands while the exact reviewed change is still at HEAD, however history
+    got there (operator ruling 2026-12-26, T-5904). It is stale when
+
+        R is not in HEAD's history;
+      a commit after R is work of the task, which was never reviewed (T-5116), whatever became of it, a merge with
+        all that it differs in from any of its parents, and also one that changes no file at all; only one that
+        changes nothing but framework state (`_NOT_WORK`), release artifacts and the registers of the project
+        (`_PROJECT_REGISTERS`) is not, nor asked about any further; or it names the task and
+        changes a reviewed file, whatever became of that, or has or gets a file made from one, also from one that
+        the task took away. A file is made from one when git finds it alike and at R, or before the commit (in any of
+        its parents), or, for one taken away, just before that, it was not there, was more like another of them, or was
+        less like that one, or as much with other content when it is the commit that changed it. A reviewed file counts
+        as it was at R and as it was just before that commit. One that was as much like it at each of these was beside it;
+      a reviewed file is gone from its place, whatever it is called now;
+      a line the reviewed change added, or the place of one it removed, is not at HEAD as it was at R, together
+      with the lines directly next to it; in a register of the project, what is only added after the last line of
+        all that was reviewed there is not next to it;
+      up to R, others took away or changed work of the task in one of its files, wherever git finds it again, or
+      brought back a file it had taken away, or a commit that names the task and is not its own changed a file, or
+      no commit of the task's own changed or took away anything that ships; and anything at all changed since.
+
+    The reviewed change is the diff from before the task's first commit to R, and from before each of its commits
+    to R, at the paths these changed, a merge counted against every parent. Release artifacts (T-4779) and framework
+    state are left out of it; the registers are in it. Who made a commit is not asked (operator ruling 2026-12-25).
+    One question comes before all but the first of these: when everything outside release artifacts and framework
+    state is at HEAD exactly as at R, the green stands, and no commit after R is looked at. So an empty commit of the
+    task, or a change of the task's and its revert, makes it stale only when something else that ships has changed.
+    R is recorded as the whole id of a commit; what can come to mean another commit is refused.
+    What cannot be read is a refusal of its own type, Unreadable."""
     rev = str(row.get("revision") or "")
-    rc, out = _git_out(ctx.root, "log", f"{rev}..HEAD", f"--grep={ctx.task_id}", "--name-only",
-                       "--format=%x1e%H%x1f%B%x1d")
-    rc2, diff = _git_out(ctx.root, "diff", "--no-renames", "--name-only", rev, "HEAD") if rc == 0 else (rc, "")
-    artifacts = _RELEASE_ARTIFACTS + declared_release_artifacts(ctx.root)[0]  # T-5079
-    if rc != 0 or rc2 != 0:
-        return "stale-review", f"git cannot say what changed since reviewed revision {rev[:9]} — refusing"
-    changed = set(diff.splitlines())
-    for rec in out.split("\x1e"):
-        if "\x1d" not in rec:
+    try:
+        return _stale_since(ctx, rev)
+    # HistoryRecordError is one of RUN_ERRORS; named so that this does not rest on what it derives from.
+    # ValueError: what cannot be an argument, or is no text
+    except (HistoryUnreadable, commit_records.HistoryRecordError, *RUN_ERRORS, ValueError) as e:
+        return "stale-review", Unreadable(f"git cannot say what changed since reviewed revision {rev[:9]} "
+                                          f"({why_failed(e)}) — refusing")
+    except MemoryError:
+        return "stale-review", Unreadable(f"there is not enough memory to say what changed since reviewed revision "
+                                          f"{rev[:9]} — refusing")
+
+
+def _commit_id(root: Path, rev: str) -> str:
+    """The id of the commit `rev` names."""
+    found = commit_records.parse_ids(_git_raw(root, "rev-parse", "--verify", f"{rev}^{{commit}}"))
+    if len(found) != 1 or len(found[0]) != 1:
+        raise HistoryUnreadable(f"git did not name the commit of {rev[:9]}")
+    return found[0][0]
+
+
+_REVISION_RE = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
+
+
+def _recorded_id(root: Path, rev: str) -> str:
+    """`rev`, which a row records, when it is the whole id of a commit. Raises when it is anything else."""
+    if not _REVISION_RE.fullmatch(rev):
+        raise HistoryUnreadable(f"the recorded revision {ascii(rev[:40])} is not the whole id of a commit")
+    got = _commit_id(root, rev)
+    if got != rev:                          # the id of a tag, or the start of a longer id
+        raise HistoryUnreadable(f"the recorded revision {rev[:9]} names another commit, {got[:9]}")
+    return got
+
+
+def _stale_since(ctx: _Base, rev: str) -> tuple[str, str] | None:
+    """`_stale_fault` for revision `rev`. Raises when git cannot answer."""
+    root, tid = ctx.root, ctx.task_id
+    try:
+        commit_records.require_complete_history(root)
+    except commit_records.HistoryRecordError as e:      # say what is wrong with it
+        raise HistoryUnreadable(str(e))
+    rev = _recorded_id(root, rev)
+    again = "the verdict is about code that no longer ships; review again"
+    head = _commit_id(root, "HEAD")                     # one HEAD throughout
+    if not _is_ancestor(root, rev, head):
+        return "stale-review", f"reviewed revision {rev[:9]} is not in the history of HEAD — {again}"
+    after = _commits(root, f"{rev}..{head}")
+    if not after:
+        if rev != head:
+            raise HistoryUnreadable(f"git lists no commit after {rev[:9]}, which is not HEAD")
+        return None
+    there, now = _listing(root, rev), _listing(root, head)
+    commit_records.require_comparable(root, [e for at in (there, now) if (e := at.get(".framework.yaml"))])
+    then = declared_release_artifacts(root, rev)[0]     # T-5079
+    skip = _NOT_WORK + _RELEASE_ARTIFACTS + tuple(e for e in declared_release_artifacts(root, head)[0] if e in then)
+    changed = {f for f in _differ(root, rev, head, there, now) if not _left_out(f, skip)}
+    if not changed:                                     # all that ships is as it was reviewed
+        return None
+    commit_records.require_matchable(after)
+    named = []
+    for c, paths in _touched(root, [c for c in after if _concerns(c, tid)]):
+        files = [f for f in paths if not _left_out(f, skip)]
+        work = [f for f in files if f not in _PROJECT_REGISTERS]
+        # one that changed only what is left out, or registers, is the task's records, as the commit of the verdict
+        # itself, or a release that names what it ships. What it did to a reviewed entry is seen at HEAD, below
+        if paths and not work:
             continue
-        head, files = rec.split("\x1d", 1)
-        sha, _, msg = head.partition("\x1f")
-        # T-5116: the task's work is a commit whose SUBJECT opens with its id (the component
-        # count's rule, `_owns`), not any commit that mentions it: 055's green on T-645 went
-        # stale because a T-704 commit named T-645 in its body.
-        if not _owns(msg.lstrip().split("\n", 1)[0], ctx.task_id):
-            continue
-        work = [f for f in files.splitlines() if f.strip() and f in changed
-                and not f.startswith(_NOT_WORK + artifacts)]
-        if work:
-            return "stale-review", (f"{ctx.task_id} work changed after reviewed revision {rev[:9]} "
-                                    f"(commit {sha[:9]} touches {work[0]}) — the verdict is about "
-                                    f"code that no longer ships; review again")
+        if _is_task_work(c, tid):
+            what = f"touches {_shown(work[0])}" if work else "changes no file"
+            return "stale-review", (f"{tid} work changed after reviewed revision {rev[:9]} (commit {c.sha[:9]} "
+                                    f"{what}) — {again}")
+        if files:                                       # with the registers it changed besides
+            named.append((c, files))
+    states: dict[str, list[dict[str, _Entry]]] = {}
+    for follow in (False, True):                        # the answer that takes no time first
+        was = _reviewed_change(root, tid, rev, skip, there, follow)
+        if why := _named_since(root, tid, rev, named, was, there, states) or _not_at(root, rev, was, now):
+            return "stale-review", f"{why} — {again}"
+    if was.unplaced:                                    # last: the reasons above name what is not as reviewed
+        return "stale-review", (f"{_shown(min(was.unplaced))} did not keep all that {tid}, or a commit that names it, "
+                                f"made of it up to reviewed revision {rev[:9]}, so {_shown(min(changed))}, changed "
+                                f"since, may have that work — {again}")
+    if not was.found:                                   # nothing to compare with is not "nothing was lost"
+        return "stale-review", (f"no reviewed change of {tid} can be told in the history of reviewed revision "
+                                f"{rev[:9]}, and {_shown(min(changed))} changed since — {again}")
     return None
+
+
+def disregarded(root: Path, tid: str, rev: str) -> list[tuple[commit_records.Commit, list[str], bool]]:
+    """The commits after `rev` that are the task's own or name it, newest first, with the paths each changed and
+    whether it is the task's own: those that did not make a green at `rev`, which stands, stale. Raises when git
+    cannot answer."""
+    rev = _recorded_id(root, rev)
+    after = _commits(root, f"{rev}..{_commit_id(root, 'HEAD')}")
+    commit_records.require_matchable(after)
+    return [(c, paths, _is_task_work(c, tid)) for c, paths in _touched(root, [c for c in after if _concerns(c, tid)])]
+
+
+def _disregarded_text(root: Path, tid: str, rev: str, most: int = 5) -> str:
+    """`disregarded` for `verdict status`: every commit, the task's own apart from those that only name it, and up to
+    `most` of the paths of each. '' for none."""
+    try:
+        got = disregarded(root, tid, rev)
+    except (HistoryUnreadable, *RUN_ERRORS, ValueError) as e:
+        return f"; the commits of {tid} since the reviewed revision could not be read ({why_failed(e)})"
+    except MemoryError:
+        return f"; there is not enough memory to read the commits of {tid} since the reviewed revision"
+    text = ""
+    for own, what in ((True, "of"), (False, "that only name")):
+        said = [f"{c.sha[:9]} ({', '.join(map(_shown, paths[:most])) or 'no file'}"
+                + (f" and {len(paths) - most} more" if len(paths) > most else "") + ")"
+                for c, paths, its_own in got if its_own == own]
+        if said:
+            text += f"; {len(said)} commit(s) {what} {tid} since the reviewed revision not counted: {', '.join(said)}"
+    return text
+
+
+def _touched(root: Path, listed: list[commit_records.Commit]) -> Iterator[tuple[commit_records.Commit, list[str]]]:
+    """Each of `listed` with the paths it changed against any of its parents."""
+    return zip(listed, _commit_paths(root, listed, every_parent=True))
+
+
+_Named = tuple[commit_records.Commit, list[str]]
+
+
+def _named_since(root: Path, tid: str, rev: str, named: list[_Named], was: _Reviewed, there: dict[str, _Entry],
+                 states: dict[str, list[dict[str, _Entry]]]) -> str:
+    """Which of `named`, commits after `rev` that only name the task, with the paths each changed, touches a
+    reviewed file, a merge against any of its parents, or has or gets a file made from one, also from one that the
+    reviewed change took away and only a commit before it holds; '' when none does. Whether that file is as reviewed
+    at HEAD is not asked: the change may be somewhere else by now. `states` keeps what git said of the commits."""
+    def said(c: commit_records.Commit, f: str) -> str:
+        return f"commit {c.sha[:9]}, made after reviewed revision {rev[:9]}, touches {_shown(f)} and names {tid}"
+    reviewed = {*was.files, *was.removed}
+    same = {then for _, then in was.files.values()}
+    for c, files in named:                              # what takes no comparison
+        for f in files:
+            if f in reviewed or there.get(f) in same:
+                return said(c, f)
+    for c, files in named:
+        if c.sha not in states:
+            states[c.sha] = [_entries(root, x, files) for x in (*c.parents, c.sha)]
+            if {*files}.difference(*states[c.sha]):
+                raise HistoryUnreadable(f"git lists a file that commit {c.sha[:9]} changed neither in it nor before it")
+    every = {f for _, files in named for f in files}
+    held: dict[str, list[str]] = {}
+    for src, f in was.held:
+        held.setdefault(src, []).append(f)
+    # the reviewed files, and those taken away as each of the commits before had them; and what else was there at R, and
+    # for the latter also then: a file can have been like one that was taken away, and be another one at R
+    at_r = {f: e for f in every if (e := there.get(f))}
+    groups = [(same, [at_r], named)] if same and every else []
+    for src, gone in sorted(held.items()) if every else ():
+        have = _entries(root, src, gone)
+        if len(have) != len(gone):
+            raise HistoryUnreadable(f"git does not list in {src[:9]} a file that was taken away after it")
+        groups.append(({*have.values()}, [at_r, _entries(root, src, every)], named))
+    # a reviewed file that others changed since, as each of the commits found it: it may be no more like what it was
+    found: dict[str, frozenset[_Entry]] = {}
+    since: dict[frozenset[_Entry], list[_Named]] = {}
+    for c, files in named if was.files else ():
+        for p in c.parents:
+            if p not in found:
+                found[p] = frozenset(_entries(root, p, was.files).values())
+        if more := frozenset().union(*(found[p] for p in c.parents)) - same:
+            since.setdefault(more, []).append((c, files))
+    groups += [(more, [at_r], some) for more, some in since.items()]
+    for sources, had, asked in groups:
+        frm = commit_records.made_from(root, sources, {e for at in had for e in at.values()}.union(
+            *(at.values() for c, _ in asked for at in states[c.sha])))
+
+        def closer(now: _Entry | None, then: _Entry | None, changed: bool = False) -> bool:
+            """Whether `now` is made from one of `sources` and `then`, what was in its place, was not, or less so. With
+            `changed` also when git finds both as much alike, in whole per cent, and they hold something else: which
+            lines they share with the source is not known then. The last question: git calls one with the same lines
+            in another order wholly alike too."""
+            if not (a := frm.get(now)):
+                return False
+            b = frm.get(then)
+            return (not b or a[0] != b[0] or a[1] > b[1] or now in sources and then not in sources
+                    or changed and a[1] == b[1] and now[1] != then[1])
+        for c, files in asked:
+            *before, after = states[c.sha]
+            for f in files:
+                # a file that was as much like its source at every one of these was beside it, not made from it
+                new = not before or any(f not in at for at in before)
+                its = [at.get(f) for at in states[c.sha]]
+                if (any(e in frm and new or any(closer(e, at.get(f)) for at in had) for e in its)
+                        or any(closer(after.get(f), at.get(f), True) for at in (*had, *before))):
+                    return said(c, f)
+    return ""
+
+
+def _not_at(root: Path, rev: str, was: _Reviewed, now: dict[str, _Entry]) -> str:
+    """Where HEAD, which has `now`, does not have the reviewed change `was` any more; '' when it has all of it.
+    Every reviewed path is looked at, whatever is said to have changed."""
+    for f in sorted({*was.files, *was.removed}):
+        if f in was.removed:
+            if f in now:
+                return f"{_shown(f)}, which the change reviewed at {rev[:9]} took away, is there again"
+            continue
+        if f not in now:
+            return f"{_shown(f)}, reviewed at {rev[:9]}, is gone from there"
+        befores, then = was.files[f]
+        for before in befores:
+            if lost := _lost(root, before, then, now[f], _if_register(f, befores)):
+                return f"{_shown(f)} {lost} at {rev[:9]}"
+    return ""
 
 
 def _provenance_fault(root: Path, task_id: str, row: dict) -> str:
@@ -3728,7 +6277,7 @@ def _torn_for(root: Path, task_id: str, torn: list[str]) -> list[str]:
     """Torn lines that could concern `task_id`: it is named in them, or no task is legible."""
     hits = []
     for line in torn:
-        m = re.search(r'"task"\s*:\s*"(T-\d+)"', line)
+        m = re.search(r'"task"\s*:\s*"(T-[0-9]+)"', line)
         if m is None or m.group(1) == task_id:
             hits.append(line)
     return hits
@@ -3749,8 +6298,80 @@ def _note_torn(root: Path, task_id: str, lines: list[str]) -> None:
 _NO_VERDICT = "no verdict for the current criterion text"
 
 
+#: T-5846: what `fw reviewer verdict status` may answer for a criterion. A documented contract that
+#: other projects' checks read (docs/reports/T-5846-peer-json-contracts.md).
+VALID_GREEN, NO_ROW, INVALID = "valid-green", "none", "invalid"
+STATUS_OUTCOMES = (VALID_GREEN, AMBER, RED, ESCALATE, NO_ROW, INVALID)
+
+
+class Decision(NamedTuple):
+    """The ledger's one answer for one criterion (`criterion_decision`)."""
+    outcome: str                  # one of STATUS_OUTCOMES
+    reason: str
+    row: dict | None = None       # the row that decided it, when one did
+    torn: tuple = ()              # torn ledger lines that made it refuse
+    stale: bool = False           # only verdicts for an earlier criterion text exist
+    unreadable: str = ""          # why it rests on something that could not be read, when it does
+
+
 def satisfying_verdict(ctx: _Ctx, crit) -> tuple[dict | None, str]:
-    """(green row, '') that satisfies `crit`, else (None, why).
+    """(green row, '') that satisfies `crit`, else (None, why): `criterion_decision` as the close
+    gate reads it, plus the diagnostic refusal row for a torn ledger line."""
+    d = criterion_decision(ctx, crit)
+    if d.torn:
+        _note_torn(ctx.root, ctx.task_id, list(d.torn))
+    return _as_close(d)
+
+
+def _as_close(d: Decision) -> tuple[dict | None, str]:
+    """(green row, '') or (None, why); `why` is an Unreadable when something could not be read."""
+    if d.unreadable:
+        return None, d.unreadable
+    if d.outcome == VALID_GREEN:
+        return d.row, ""
+    return None, _NO_VERDICT if d.stale else d.reason
+
+
+def _answer(ctx: _Ctx, crit, torn: list[str]) -> tuple[dict | None, str, str, list[dict]]:
+    """What `apply` acts on: (green row, '', its green-degraded disclosure, its panel sources), or
+    (None, why, '', []). `why` is an Unreadable when anything asked here could not be read. `apply` asks
+    again after its first look, and that read can fail where the first did not: it then stops before it
+    writes (T-5892 round 6). WRITES NOTHING: the torn ledger lines it met are added to `torn`, for `apply`
+    to record once every criterion is decided (round 6b)."""
+    d = criterion_decision(ctx, crit)
+    torn += d.torn
+    if d.unreadable or d.outcome != VALID_GREEN:
+        return *_as_close(d), "", []
+    ctx.unreadable = []
+    try:
+        fault, deg, src = _panel_eval(ctx, crit, d.row, _votes_on(ctx, crit))
+    except (HistoryUnreadable, *RUN_ERRORS) as e:
+        return None, Unreadable(why_failed(e)), "", []
+    if ctx.unreadable:              # also without a fault: what was left out could have been one
+        return None, ctx.unreadable[0], "", []
+    if fault:                       # the same question had the other answer a moment ago
+        return None, Unreadable(f"git answered two ways: {fault}"), "", []
+    return d.row, "", _degraded_text(deg), src
+
+
+def criterion_decision(ctx: _Ctx, crit) -> Decision:
+    """What the ledger says about `crit` now (`_decide`). WRITES NOTHING. The single validator behind
+    `apply`, `check-render`, the judge (through `satisfying_verdict`) and `verdict status` (T-5846).
+    `unreadable` is set when something it needed could not be read and no valid vote stands against it: then
+    neither "does not count" (T-5892 round 5) nor "counts" (round 6b) is known to be the answer."""
+    ctx.unreadable = []
+    try:
+        d = _decide(ctx, crit)
+    except (HistoryUnreadable, *RUN_ERRORS) as e:
+        d = Decision(INVALID, f"unknown: {why_failed(e)}")
+        ctx.unreadable.append(Unreadable(why_failed(e)))
+    if ctx.unreadable and d.outcome == VALID_GREEN:
+        d = Decision(INVALID, f"unknown: {ctx.unreadable[0]}", d.row)
+    return d._replace(unreadable=ctx.unreadable[0]) if ctx.unreadable and d.outcome in (INVALID, NO_ROW) else d
+
+
+def _decide(ctx: _Ctx, crit) -> Decision:
+    """`criterion_decision` without what could not be read.
 
     Order matters (T-3581 round 3): the ledger's integrity first; then every row that could
     concern this criterion is VALIDATED before anything is selected by digest, so a malformed
@@ -3761,22 +6382,24 @@ def satisfying_verdict(ctx: _Ctx, crit) -> tuple[dict | None, str]:
     legible task all fail closed."""
     led = ctx.ledger
     if led.faults:
-        return None, f"ledger-integrity: {led.faults[0]}"
+        _note_unreadable(ctx, led.faults[0])
+        return Decision(INVALID, f"ledger-integrity: {led.faults[0]}")
     gone = [v for v, t in led.missing if t == ctx.task_id]
     if gone:
-        return None, (f"deleted-verdict: {gone[0]} was recorded for this task but is not in the "
-                      f"ledger — a verdict was removed before it was committed; refusing")
+        return Decision(INVALID, f"deleted-verdict: {gone[0]} was recorded for this task but is not in "
+                                 f"the ledger — a verdict was removed before it was committed; refusing")
     bad = _torn_for(ctx.root, ctx.task_id, led.torn)
     if bad:
-        _note_torn(ctx.root, ctx.task_id, bad)
-        return None, "the verdict ledger has an unparseable line — refusing until repaired"
+        return Decision(INVALID, "the verdict ledger has an unparseable line — refusing until repaired",
+                        torn=tuple(bad))
     dg = criterion_digest(crit)
     mine: list[dict] = []
+    earlier: list[dict] = []      # rows for another version of this criterion's text
     for row, intro in led.entries():
         t = row.get("task")
         if not isinstance(t, str) or not _ROW_ID_RE.match(t):
-            return None, (f"schema: row {row.get('id', '?')!r} names no legible task — "
-                          f"refusing until the ledger is repaired")
+            return Decision(INVALID, f"schema: row {row.get('id', '?')!r} names no legible task — "
+                                     f"refusing until the ledger is repaired", row)
         if t != ctx.task_id:
             continue
         a = row.get("ac")
@@ -3784,14 +6407,22 @@ def satisfying_verdict(ctx: _Ctx, crit) -> tuple[dict | None, str]:
             continue                                  # names another criterion of this task
         why = _structural_fault(row)
         if why:
-            return None, f"schema: malformed row {row.get('id', '?')!r} names this criterion — {why}"
+            return Decision(INVALID, f"schema: malformed row {row.get('id', '?')!r} names this "
+                                     f"criterion — {why}", row)
         if row["ac_digest"] != dg:
+            earlier.append(row)
             continue
         if intro is None:
-            return None, f"uncommitted: row {row['id']} for this criterion is not in the accepted history"
+            return Decision(INVALID, f"uncommitted: row {row['id']} for this criterion is not in the "
+                                     f"accepted history", row)
         mine.append(row)
     if not mine:
-        return None, _NO_VERDICT
+        old = next((r for r in reversed(earlier) if _counts(r)), None)
+        if old is not None:
+            return Decision(INVALID, f"stale: {old['id']} ({old['outcome']}) judged an earlier version of "
+                                     f"the criterion text (digest {old['ac_digest']}, now {dg}); no verdict "
+                                     f"for the current text", old, stale=True)
+        return Decision(NO_ROW, _NO_VERDICT)
     # T-3986: a not-evaluated row is no verdict, so the LATEST EVALUATED row decides. Every row
     # from that one to the end is still validated first: an invalid trailing not-evaluated row
     # is `unknown` like any invalid latest row, and cannot be skipped to reach an older green.
@@ -3803,27 +6434,32 @@ def satisfying_verdict(ctx: _Ctx, crit) -> tuple[dict | None, str]:
     for row in mine[k + 1:]:
         f = _fault(ctx, row, crit, led.intro(row["id"]))
         if f:
-            return None, f"unknown: the latest verdict {row.get('id')} is invalid — {f[0]}: {f[1]}"
+            return Decision(INVALID, f"unknown: the latest verdict {row.get('id')} is invalid — "
+                                     f"{f[0]}: {f[1]}", row)
     last = mine[k]
     # Validate BEFORE reading the outcome (T-3580 round 3): an invalid latest row is `unknown`,
     # whatever colour it claims, for every consumer (apply, check-render, judge, audit).
     f = _fault(ctx, last, crit, led.intro(last["id"]))
     if f:
-        return None, f"unknown: the latest verdict {last.get('id')} is invalid — {f[0]}: {f[1]}"
+        return Decision(INVALID, f"unknown: the latest verdict {last.get('id')} is invalid — "
+                                 f"{f[0]}: {f[1]}", last)
     if last.get("outcome") == NOT_EVALUATED:
-        return None, (f"not-evaluated: no reviewer has evaluated this criterion ({last.get('id')}: "
-                      f"{last.get('guidance', '')}) — reassign it to a seat kind that can")
+        return Decision(NO_ROW, f"not-evaluated: no reviewer has evaluated this criterion "
+                                f"({last.get('id')}: {last.get('guidance', '')}) — reassign it to a "
+                                f"seat kind that can", last)
     ok, reasons = vote_checker.checkable(last, render=_needs_view(ctx, crit))
     if not ok:
-        return None, (f"{NOT_CHECKABLE}: the latest vote {last.get('id')} ({last.get('outcome')}) "
-                      f"fails its check and counts neither green nor red — "
-                      f"{'; '.join(reasons)} — reassign it to another seat kind")
+        return Decision(INVALID, f"{NOT_CHECKABLE}: the latest vote {last.get('id')} "
+                                 f"({last.get('outcome')}) fails its check and counts neither green nor "
+                                 f"red — {'; '.join(reasons)} — reassign it to another seat kind", last)
     if last.get("outcome") != GREEN:
-        return None, f"latest verdict is {last.get('outcome')!r}"
-    why = _panel_fault(ctx, crit, last, mine)
+        return Decision(str(last["outcome"]), f"latest verdict is {last.get('outcome')!r}", last)
+    why, info = _panel_state(ctx, crit, last, mine)
     if why:
-        return None, why
-    return last, ""
+        # A panel kept open by a valid non-green seat vote is that seat's outcome, not an invalid row.
+        vote = info.get("dissent")
+        return Decision(str(vote["outcome"]), why, vote) if vote else Decision(INVALID, why, last)
+    return Decision(VALID_GREEN, "", last)
 
 
 def _counts(row: dict, ctx: "_Ctx | None" = None, crit=None) -> bool:
@@ -3840,10 +6476,6 @@ def not_checkable_reasons(row: dict, ctx: "_Ctx | None" = None, crit=None) -> li
     Without them the rule is not applied."""
     view = bool(ctx is not None and crit is not None and _needs_view(ctx, crit))
     return vote_checker.checkable(row, render=view)[1]
-
-
-def _panel_fault(ctx: _Ctx, crit, last: dict, mine: list[dict]) -> str:
-    return _panel_state(ctx, crit, last, mine)[0]
 
 
 def green_degraded_enabled(root: Path) -> bool:
@@ -3901,6 +6533,7 @@ def _unavailable_seat(ctx: _Ctx, run: dict, seat: str) -> tuple[str, str]:
         return "", f"dispatch {did!r} has no single signed runtime start — it never ran"
     hist = history_fault(root, COMPLETIONS)
     if hist:
+        _note_unreadable(ctx, hist)
         return "", f"completions: {hist}"
     comps = _completions_for(root, did)
     if len(comps) != 1:
@@ -3925,11 +6558,24 @@ def _unavailable_seat(ctx: _Ctx, run: dict, seat: str) -> tuple[str, str]:
 
 
 def green_degraded_of(ctx: _Ctx, crit, last: dict) -> str:
-    """The GREEN-DEGRADED disclosure for a satisfying green `last` ('' when its panel was whole)."""
-    mine = [r for r, _i in ctx.ledger.entries() if r.get("task") == ctx.task_id
-            and r.get("ac") == crit.index and r.get("ac_digest") == criterion_digest(crit)]
-    fault, deg = _panel_state(ctx, crit, last, mine)
-    if fault or not deg:
+    """The GREEN-DEGRADED disclosure for a satisfying green `last` ('' when its panel was whole, or cannot
+    be read: this is for display, `apply` asks `_answer`)."""
+    try:
+        fault, deg, _src = _panel_eval(ctx, crit, last, _votes_on(ctx, crit))
+    except (HistoryUnreadable, *RUN_ERRORS):
+        return ""
+    return "" if fault else _degraded_text(deg)
+
+
+def _votes_on(ctx: _Ctx, crit) -> list[dict]:
+    """The rows for `crit` at its current text, oldest first."""
+    dg = criterion_digest(crit)
+    return [r for r, _i in ctx.ledger.entries() if r.get("task") == ctx.task_id
+            and r.get("ac") == crit.index and r.get("ac_digest") == dg]
+
+
+def _degraded_text(deg: dict) -> str:
+    if not deg:
         return ""
     return (f"run {deg['run_id']} closed on {len(deg['green'])} green seat(s) of distinct vendors "
             f"({', '.join(f'{s} [{v}]' for s, v in deg['green'])}); unavailable: "
@@ -3945,39 +6591,30 @@ def green_degraded_of(ctx: _Ctx, crit, last: dict) -> str:
 
 def _producer_commits_between(root: Path, task_id: str, old: str, new: str) -> tuple[list[str], str]:
     """(commits, error): commits in old..new that `producers_checked` would count for `task_id` —
-    the message references the task and not every changed path is under .context/reviews/. `error`
-    is non-empty when git cannot say, or `old` is not an ancestor of `new` (no reuse either way)."""
+    it names the task and is not a review record (`_records_only`).
+    `error` is non-empty when there is no such range (a revision that is not here, or `old` not an
+    ancestor of `new`): no reuse. It is an Unreadable when git cannot say, which is no answer."""
     if not old or not new:
         return [], "no revision"
-    if old != new:
-        rc, _ = _git_out(root, "merge-base", "--is-ancestor", old, new)
-        if rc != 0:
+    try:
+        for rev in dict.fromkeys((old, new)):
+            if not _is_commit(root, rev):
+                return [], f"revision {rev[:9]} is not a commit of this repository"
+        if old != new and not _is_ancestor(root, old, new):
             return [], f"revision {old[:9]} is not an ancestor of {new[:9]}"
-    rc, out = _git_out(root, "log", f"{old}..{new}", f"--grep={task_id}", "--name-only",
-                       "--format=%x1e%H%x1f%B%x1d")
-    if rc != 0:
-        return [], f"git cannot list the commits between {old[:9]} and {new[:9]}"
-    ref = re.compile(rf"(?<![A-Za-z0-9-]){re.escape(task_id)}(?![0-9])")
-    found = []
-    for rec in out.split("\x1e"):
-        if "\x1d" not in rec:
-            continue
-        head, files = rec.split("\x1d", 1)
-        sha, _, msg = head.partition("\x1f")
-        if not ref.search(msg):
-            continue
-        paths = [f for f in files.splitlines() if f.strip()]
-        if paths and all(f.startswith(_REVIEW_DIR) for f in paths):
-            continue
-        found.append(sha)
-    return found, ""
+        listed = _commits(root, f"{old}..{new}")
+        commit_records.require_matchable(listed)
+        mine = [c for c in listed if task_commits.names(c, task_id)]
+        return [c.sha for c in mine if not _records_only(root, c, _commit_paths_of(root, c))], ""
+    except (HistoryUnreadable, *RUN_ERRORS) as e:
+        return [], Unreadable(f"git cannot list the commits between {old[:9]} and {new[:9]} ({why_failed(e)})")
 
 
 def _reuse_ineligible(root: Path, task_id: str, ac: int, run: dict, earlier: dict) -> str:
     """'' when a vote cast in run `earlier` may stand in `run`'s panel for criterion `ac`, else why
     not. Same task and criterion, both rung-5 panels with signed seat→kind bindings, the same
     registry blob, the earlier run at the same rung or higher, and no producer commit for the task
-    between the earlier run's pinned revision and this run's."""
+    between the earlier run's pinned revision and this run's. An Unreadable when that cannot be told."""
     if earlier.get("run_id") == run.get("run_id"):
         return "same run"
     if earlier.get("task") != task_id or ac not in (earlier.get("acs") or []):
@@ -3999,6 +6636,644 @@ def _reuse_ineligible(root: Path, task_id: str, ac: int, run: dict, earlier: dic
     return ""
 
 
+#: A verdict id as `record` gives it. Nothing that is printed, or put in a command, comes from a log or
+#: a command line without having this form (T-5879 round 8).
+_VERDICT_ID_RE = re.compile(r"V-[A-Za-z0-9_-]+")
+
+
+def _is_verdict_id(v) -> bool:
+    return isinstance(v, str) and bool(_VERDICT_ID_RE.fullmatch(v))
+
+
+def _plain(v) -> str:
+    """A value from a log as one line of printable text."""
+    return str(v) if str(v).isprintable() else ascii(str(v))
+
+
+class _Raised(NamedTuple):
+    """Where an escalation was raised, by the commit that brought its verdict row in."""
+    ac: int                     # the number of the criterion
+    then: tuple[str, ...]       # the digest of every Human criterion of the task file in that commit
+
+
+class _Astray(NamedTuple):
+    """An escalation whose own commit does not show the criterion it was raised on."""
+    digest: str                 # of the text it was raised on; '' when its row has none
+    where: str                  # the task file that does not show it
+
+
+#: Why nothing can be resolved for a verdict id.
+_NO_REVIEW = "only the applied log names it, no review"
+_NO_TEXT = ("no criterion has the text it was raised on any more, so there is nothing to resolve; a note of it "
+            "that is left is removed by hand")
+
+_RESOLVED = "it is resolved already"
+
+_VERDICT_ROWS: dict[tuple[str, str], list[tuple[str, dict, str]]] = {}
+_DIGESTS_AT: dict[tuple[str, str, str], tuple[str, ...]] = {}
+
+
+def _verdict_rows(root: Path, head: str) -> list[tuple[str, dict, str]]:
+    """(line, row, the commit that added it) of VERDICTS in the history of `head`. Raises Rewritten when
+    a commit did not keep its rows, else like `_versions`."""
+    key = (str(root), head)
+    if key not in _VERDICT_ROWS:
+        rows = [(ln, row, sha) for ln, sha in zip(*_origins(_versions(root, VERDICTS, head)))
+                if (row := _parse(ln)) is not None]
+        if len(_VERDICT_ROWS) >= 16:
+            _VERDICT_ROWS.clear()
+        _VERDICT_ROWS[key] = rows
+    return _VERDICT_ROWS[key]
+
+
+def _digests(text: str) -> tuple[str, ...]:
+    return tuple(criterion_digest(c) for c in human_criteria(text))
+
+
+def _digests_at(root: Path, sha: str, task_id: str) -> tuple[str, ...]:
+    """The digest of each Human criterion of the task file in commit `sha`; () when it holds none."""
+    key = (str(root), sha, task_id)
+    if key not in _DIGESTS_AT:
+        copies = _task_copies(root, sha, task_id)
+        if len(_DIGESTS_AT) >= 4096:
+            _DIGESTS_AT.clear()
+        _DIGESTS_AT[key] = _digests(_task_text(copies[0][1], "replace")) if copies else ()
+    return _DIGESTS_AT[key]
+
+
+#: What the committed task file does not show, in `_not_as_judged`.
+_OTHER_TEXT = "the text that was judged"
+
+
+def _not_as_judged(root: Path, task_id: str, ac: int, dg: str) -> str:
+    """'' when the task file at HEAD, which is the one a verdict committed now stands beside, shows criterion
+    `ac` with the digest `dg` that was judged, else why not and what to do (T-5879 round 10). An escalation
+    recorded beside another text could never be resolved (`_escalations`). Raises when git cannot answer."""
+    head = _head_checked(root)
+    now = _digests_at(root, head, task_id) if head else ()
+    if 1 <= ac <= len(now) and now[ac - 1] == dg:
+        return ""
+    return (f"the committed task file of {task_id} has no criterion #{ac} with {_OTHER_TEXT} (digest "
+            f"{dg}): commit the task file as it is meant to be, then have the criterion judged again")
+
+
+def _is_verdict(row: dict) -> bool:
+    """Whether a row of VERDICTS has the shape the recorder writes. One that has not is no verdict, and says
+    nothing against one either (T-5879 round 10). A missing digest is let pass."""
+    return _is_verdict_id(row.get("id")) and not _structural_fault({**row, "ac_digest": row.get("ac_digest") or "-"})
+
+
+def _escalations(root: Path, rev: str | None, task_id: str, text: str = ""
+                 ) -> dict[str, list[_Raised] | _Astray | str]:
+    """{verdict id: where it was raised, or why that is not known} of the escalations of `task_id` that the
+    verdict ledger holds in commit `rev`, one that HEAD reaches (T-5879 round 9). Only this binds an
+    escalation to a criterion: the row's number and text, as the task file had them in the commit that
+    brought the row in. No row of APPLIED does. A row that has not the shape the recorder writes is none; a
+    missing digest is let pass, since the commit has the text. An id that also stands on a row of another
+    task or outcome is known for neither. The signatures of the review are not looked at: their key is in no
+    clone, and every clone must answer alike.
+
+    `rev` None: there is no repository, so the working ledger and `text`, the present task file, are all
+    there is. Raises Rewritten when the ledger was rewritten, HistoryUnreadable when git cannot answer."""
+    if rev is None:
+        held = [(r, "") for r in _read(VERDICTS, root)]
+    else:
+        try:
+            was = _tree_entry(root, rev, VERDICTS)
+            if was is None:
+                return {}
+            left = Counter(_nonblank(was[1]))
+            held = []
+            for ln, row, sha in _verdict_rows(root, _head_checked(root)):
+                if left[ln] > 0:
+                    left[ln] -= 1
+                    held.append((row, sha))
+        except RUN_ERRORS as e:
+            raise HistoryUnreadable(f"{VERDICTS} could not be read: {type(e).__name__}: {why_failed(e)}") from e
+    out: dict[str, list[_Raised] | _Astray | str] = {}
+    for r, sha in held:
+        v = r.get("id")
+        if r.get("task") != task_id or r.get("outcome") != ESCALATE or not _is_verdict(r):
+            continue
+        then = _digests(text) if rev is None else _digests_at(root, sha, task_id)
+        ac, dg = r["ac"], r.get("ac_digest")
+        if not 1 <= ac <= len(then) or (dg and then[ac - 1] != dg):
+            out[v] = _CONFLICT if v in out else _Astray(
+                dg or "", f"the task file {f'in commit {sha[:9]}, which recorded it,' if sha else 'as it is now'} "
+                          f"has no criterion #{ac}")
+        elif isinstance(out.get(v), (_Astray, str)):
+            out[v] = _CONFLICT
+        else:
+            out.setdefault(v, []).append(_Raised(ac, then))
+    for r, _sha in held:
+        if isinstance(v := r.get("id"), str) and v in out and (r.get("task"), r.get("outcome")) != (task_id, ESCALATE) \
+                and _is_verdict(r):
+            out[v] = _CONFLICT
+    return out
+
+
+_CONFLICT = f"{VERDICTS} holds that id more than once, for different verdicts: an integrity fault, ask the operator"
+
+
+def _is_now(at: _Raised, now: tuple[str, ...]) -> tuple[list[int], bool]:
+    """(the criteria of a task file with digests `now` that may be the one of `at`, whether it is known to be
+    the only one). Its text finds it while no other criterion has, or had, the same text. Among such, its
+    number does, when every criterion up to the last of them stands as it did."""
+    dg = at.then[at.ac - 1]
+    was, here = ([i for i, d in enumerate(ds, 1) if d == dg] for ds in (at.then, now))
+    if not here:
+        return [], False
+    if len(was) == len(here) == 1:
+        return here, True
+    last = max(was + here)
+    return ([at.ac], True) if at.then[:last] == now[:last] else (here, False)
+
+
+def _home(v: str, raised: dict[str, list[_Raised] | _Astray | str], now: tuple[str, ...]) -> tuple[int, str]:
+    """(the number of the one criterion escalation `v` belongs to in a task file with digests `now`, ''), or
+    (0, why there is none, or it cannot be told). The one rule for the verb, the readers and what is
+    printed (T-5879 round 9). One raised beside another text needs its criterion reworded only while a
+    criterion has that text: afterwards the step is done, and the text is gone (round 10b)."""
+    at = raised.get(v, _NO_REVIEW)
+    if isinstance(at, str):
+        return 0, at
+    if isinstance(at, _Astray):
+        its = [f"#{i}" for i, d in enumerate(now, 1) if d == at.digest]
+        if at.digest and not its:
+            return 0, _NO_TEXT
+        have = " and ".join(its)
+        return 0, (f"{at.where} with the text it was raised on{f' (now {have})' if its else ''}, so it "
+                   f"cannot be resolved. Reword the criterion, commit the task file and have it judged again; a "
+                   f"note of it that is left is removed by hand")
+    found = [_is_now(x, now) for x in at]
+    if len({x.then[x.ac - 1] for x in at}) > 1 or len({(tuple(here), sure) for here, sure in found}) > 1:
+        return 0, _CONFLICT
+    here, sure = found[0]
+    if not here:
+        return 0, _NO_TEXT
+    if not sure:
+        return 0, (f"it cannot be told which criterion it was raised on: {' or '.join(f'#{i}' for i in here)} may be "
+                   f"it, since criteria with the same text were added, moved or removed. Give each its own text and "
+                   f"have it judged again; a note of it that is left is removed by hand")
+    return here[0], ""
+
+
+def _resolution_fault(row: dict) -> str:
+    """'' when an `escalation-resolved` row of APPLIED has the shape `resolve_escalation` writes."""
+    vids = row.get("verdict_ids")
+    if type(row.get("ac")) is not int:
+        return "its criterion number is not a number"
+    if not isinstance(vids, list) or not vids or not all(map(_is_verdict_id, vids)):
+        return "its verdict ids are not a list of ids"
+    if not all(isinstance(row.get(k), str) and row[k].strip() for k in ("ts", "task", "reason")):
+        return "its time, task or reason is not text"
+    if not isinstance(row.get("ac_digest", ""), str):
+        return "its criterion digest is not text"
+    return ""
+
+
+def _note_fault(body: bytes, row: dict, edited: bool = False) -> str:
+    """'' when a task file demonstrably carries no note of the escalations resolution `row` names, nor
+    any other under its criterion. Else what is in the way, with its line; text that cannot be read, or
+    no criterion of that number, is in the way too: it is no proof that the note is gone (T-5879 round
+    6). With `edited` the file is judged as the verb leaves it, without the notes under the criterion;
+    the lines are still those of `body`. A note of the same escalation anywhere else is in the way: it was
+    raised on one criterion, so the other is a copy, and taking one away proves nothing about whose it
+    was (round 9)."""
+    text, crit = _criterion_in(body, row["ac"])
+    if not text and body:
+        return "is not UTF-8 text, so it cannot be told whether it carries the escalation note"
+    crits = human_criteria(text)
+    for i, ln in enumerate(text.split("\n")):
+        m = _ESCALATION_RE.match(ln)
+        if not m:
+            continue
+        under = next((c for c in crits if c.start < i <= c.end), None)
+        if crit is not None and under is not None and under.index == crit.index:
+            if not edited:
+                the = "the" if m.group(1) in row["verdict_ids"] else "an"
+                return f"carries {the} escalation note under the criterion (line {i + 1})"
+        elif m.group(1) in row["verdict_ids"]:
+            where = f"under criterion #{under.index}" if under else "outside the Human criteria"
+            return f"carries the escalation note {where} (line {i + 1})"
+    if crit is None:
+        return f"has no criterion #{row['ac']}, so it cannot be told whether it carries the escalation note"
+    return ""
+
+
+def _task_copies(root: Path, rev: str, task_id: str) -> list[tuple[str, bytes]]:
+    """(name, content) of each copy of the task file at `rev`, the one the verbs work on (`_find_task`)
+    first. Raises when git cannot answer."""
+    out = _git_raw(root, "ls-tree", "-r", "-z", rev, "--", ".tasks/active", ".tasks/completed") if rev else b""
+    names = [n for n in (os.fsdecode(e.split(b"\t", 1)[1]) for e in out.split(b"\0")[:-1])
+             if (m := _TASK_FILE_RE.match(n)) and m.group(1) == task_id]
+    names.sort(key=lambda n: (not n.startswith(".tasks/active/"), n.endswith(f"/{task_id}.md"), n))
+    return [(n, was[1] if (was := _tree_entry(root, rev, n)) else b"") for n in names]
+
+
+def _still_noted(copies: list[tuple[str, bytes]], row: dict, edited: dict[str, bytes] | None = None) -> tuple[str, str]:
+    """('', '') when none of the `_task_copies` of a commit stands in the way of the row's resolution
+    (`_note_fault`), else (that copy, why). `edited` holds, for a copy the verb is about to edit, what
+    it edits."""
+    for name, body in copies:
+        mine = (edited or {}).get(name)
+        if why := _note_fault(body if mine is None else mine, row, mine is not None):
+            return name, why
+    return "", ""
+
+
+def _binding(root: Path, rev: str, copies: list[tuple[str, bytes]], row: dict) -> str:
+    """'' when, in the commit `rev`, the resolution `row` is one of the criterion it names, else why not
+    (T-5879 rounds 8 and 9). A digest in the row must be that of the criterion with its number, and every
+    escalation it names must belong to that criterion (`_home`). Raises when git cannot answer."""
+    if not copies:
+        return f"no file of {_plain(row['task'])} is committed, so its criterion cannot be verified"
+    text, crit = _criterion_in(copies[0][1], row["ac"])
+    if crit is None:
+        return f"{copies[0][0]} shows no criterion #{row['ac']}"
+    now, own = _digests(text), criterion_digest(crit)
+    if row.get("ac_digest", own) != own:
+        its = [f"#{i}" for i, d in enumerate(now, 1) if d == row["ac_digest"]]
+        return (f"the row's digest is not that of criterion #{crit.index} in {copies[0][0]}, but of "
+                f"{' and '.join(its) or 'none there'}")
+    try:
+        raised = _escalations(root, rev, row["task"])
+    except Rewritten as e:
+        return f"{VERDICTS} was rewritten ({e}), so no escalation can be verified"
+    for v in row["verdict_ids"]:
+        ac, why = _home(v, raised, now)
+        if why:
+            return f"{v}: {why}"
+        if ac != crit.index:
+            return f"{v} was raised on criterion #{ac}, not on #{crit.index}"
+    return ""
+
+
+def _in_the_way(root: Path, rev: str, row: dict, edited: dict[str, bytes] | None = None) -> tuple[str, str]:
+    """('', '') when, in commit `rev`, the resolution `row` is bound to its criterion (`_binding`) and no
+    note of its escalations is left (`_still_noted`); else (the task file at fault, or '' when it is the
+    binding, why). The verb asks it before it writes, what is printed asks it for the command, and every
+    reader asks it of the commit (T-5879 round 9)."""
+    copies = _task_copies(root, rev, row["task"])
+    name, noted = _still_noted(copies, row, edited)
+    return (name, noted) if name else ("", _binding(root, rev, copies, row))
+
+
+def _resolution_edit(then: bytes, now: bytes, row: dict) -> bool:
+    """Whether `now` is the task file `then` with the edit `resolve_escalation` makes for `row`, and the
+    row names every escalation whose note went."""
+    text, crit = _criterion_in(then, row["ac"])
+    return crit is not None and now == _operator_edit(then, row["ac"], False) \
+        and set(_without_escalations(text, crit)[1]) <= set(row["verdict_ids"])
+
+
+def _not_the_verbs_commit(root: Path, c: commit_records.Commit, task_id: str) -> str:
+    """'' when commit `c` is one `resolve_escalation` made for `task_id`, else why not. Decided from the
+    commit alone, so every clone answers alike (T-5879 round 5): it is by _OPERATOR_IDENTITY and names
+    the task; APPLIED is its parent's plus exactly the one row the verb writes; and the task file, the
+    only other file it may change, is its parent's with the verb's own edit and nothing else, the row
+    naming every note that went (`_resolution_edit`). The row is bound to the criterion it names, no copy
+    of the task file may still carry a note of the escalation, and one that cannot be read says nothing
+    (`_in_the_way`)."""
+    who = (_OPERATOR_IDENTITY, f"{_OPERATOR_IDENTITY}@aef.local")
+    at = f"commit {c.sha[:9]}"
+    if (c.author, c.author_email) != who or (c.committer, c.committer_email) != who:
+        return f"{at} was not made by the operator verb"
+    if not task_commits.mentions(c.body, task_id):
+        return f"{at} does not name {task_id}"
+    changes = _changes(root, c.sha)
+    other = [(x, _TASK_FILE_RE.match(x.path)) for x in changes if x.path != str(APPLIED)]
+    if len(other) > 1 or any(m is None or m.group(1) != task_id for _x, m in other):
+        return f"{at} changed other files too"
+    log = [x for x in changes if x.path == str(APPLIED)]
+    added = (_added_rows(root, log)[0] or b"") if log else b""
+    rows = _jsonl(added)
+    if len(rows) != 1 or added != _row_line(rows[0]).encode("utf-8"):
+        return f"{at} did more than add one row"
+    if not _is_resolution(rows[0]) or rows[0]["task"] != task_id:
+        return f"the row of {at} is not a resolution of {task_id}"
+    for x, _m in other:
+        body = _blobs(root, [x.old, x.new]) if x.old_mode == x.mode in _REGULAR else {}
+        if not body or not _resolution_edit(body[x.old], body[x.new], rows[0]):
+            return f"{at} changed the task file by more than the verb's own edit"
+    name, why = _in_the_way(root, c.sha, rows[0])
+    return f"{at} does not settle it: {f'{name} {why}' if name else why}" if why else ""
+
+
+def _rows_added(root: Path, changes: list[_Change]) -> list[dict]:
+    """The rows a commit appended to APPLIED; [] when it did not touch it or did anything else to it."""
+    log = [x for x in changes if x.path == str(APPLIED)]
+    return _jsonl(_added_rows(root, log)[0] or b"") if log else []
+
+
+def _is_resolution(row: dict) -> bool:
+    return row.get("kind") == "escalation-resolved" and not _resolution_fault(row)
+
+
+def _resolutions_by_commit(root: Path, task_id: str) -> list[tuple[str, dict]]:
+    """(commit, row) of each resolution of `task_id` that counts, by the whole rule: the log was never
+    rewritten, and the commit is the verb's (`_not_the_verbs_commit`). Raises HistoryUnreadable when
+    APPLIED was rewritten or its history cannot be read."""
+    try:
+        if not any(r.get("kind") == "escalation-resolved" and r.get("task") == task_id
+                   for r in _read(APPLIED, root)):
+            return []
+        if fault := history_fault(root, APPLIED):
+            raise HistoryUnreadable(f"{APPLIED}: {fault}")
+        return [(c.sha, r) for c in _commits(root, "--full-history", "HEAD", "--", str(APPLIED))
+                if not _not_the_verbs_commit(root, c, task_id)
+                for r in _rows_added(root, _changes(root, c.sha)) if _is_resolution(r) and r["task"] == task_id]
+    except RUN_ERRORS as e:
+        raise HistoryUnreadable(f"{APPLIED} could not be read: {type(e).__name__}: {why_failed(e)}") from e
+
+
+def _resolutions_checked(root: Path, task_id: str) -> list[dict]:
+    """`operator_resolutions`, for a caller that must tell "none" from "git cannot say": raises like
+    `_resolutions_by_commit`."""
+    return [r for _sha, r in _resolutions_by_commit(root, task_id)]
+
+
+def _rewritten(root: Path) -> str:
+    """Why no resolution counts while APPLIED's history shows a rewrite, or ''. Raises when git cannot
+    say whether it was rewritten."""
+    fault = history_fault(root, APPLIED)
+    if isinstance(fault, Unreadable):
+        raise HistoryUnreadable(f"{APPLIED}: {fault}")
+    return fault
+
+
+#: What to do when `_rewritten` names a rewrite.
+_REWRITTEN_ADVICE = ("Issuing one again does not help while that stands: restore the committed rows in the "
+                     "working file, or, when a commit rewrote them, ask the operator")
+
+
+#: What to do about a resolution row that is not committed. Whether anything is left to issue again shows
+#: only once it is (T-5879 round 10).
+_PENDING_ADVICE = f"Commit {APPLIED}, then run the ledger audit again"
+
+
+def _after_the_commit(root: Path, row: dict, sha: str) -> str:
+    """What the operator is told beside a resolution whose commit is not the checked one: what counts,
+    when commit `sha` counts, else the way out. '' when git cannot say: the state itself is already known."""
+    try:
+        if sha:
+            got = [r for c, r in _resolutions_by_commit(root, row["task"]) if c == sha]
+            return "".join(f". What counts: AC#{r['ac']} ({', '.join(r['verdict_ids'])}), reason {r['reason']!r}"
+                           for r in got)
+        if _rewritten(root):
+            return f". {_REWRITTEN_ADVICE}"
+        return _way_out(root, row, _resolutions_checked(root, row["task"]))
+    except (HistoryUnreadable, *RUN_ERRORS):
+        return ""
+
+
+def _written_row_fault(root: Path, c: commit_records.Commit, row: dict) -> str:
+    """'' when the resolution `row` the verb wrote counts through commit `c`, asked of the reader every
+    consumer uses (`_resolutions_by_commit`), else why not (T-5879 round 7). A row that says something
+    else beside the same criterion and escalations still resolves them. Raises when git cannot say."""
+    if fault := _rewritten(root):
+        return f"{APPLIED}: {fault}"
+    if why := _not_the_verbs_commit(root, c, row["task"]):
+        return why
+    got = [r for sha, r in _resolutions_by_commit(root, row["task"]) if sha == c.sha]
+    if any(r["ac"] == row["ac"] and set(row["verdict_ids"]) <= set(r["verdict_ids"]) for r in got):
+        return ""
+    held = "; ".join(f"AC#{r['ac']} ({', '.join(r['verdict_ids'])})" for r in got)
+    return (f"commit {c.sha[:9]} resolves {held or 'nothing that is read'}, not AC#{row['ac']} "
+            f"({', '.join(row['verdict_ids'])})")
+
+
+def operator_resolutions(root: Path, task_id: str, unread: list | None = None) -> list[dict]:
+    """The escalation resolutions of `task_id` that may change vote reuse (T-5879 round 3): each is
+    the one row a commit of the operator verb added to APPLIED (`_not_the_verbs_commit`). A
+    working-tree row, a row any other commit introduced and a malformed row are not among them, and
+    none is while APPLIED was ever rewritten or git cannot say. The identity is a name anyone with this
+    checkout can commit under (T-3581): this keeps accidents and other writers out, not a determined
+    forger. The reason goes to `unread` when git could not say; a rewrite is an answer."""
+    try:
+        return _resolutions_checked(root, task_id)
+    except HistoryUnreadable as e:
+        if unread is not None:
+            try:
+                rewritten = _rewritten(root)
+            except (HistoryUnreadable, *RUN_ERRORS):
+                rewritten = ""
+            if not rewritten:
+                unread.append(why_failed(e))
+        return []
+
+
+def _applied_origins(root: Path) -> dict[int, commit_records.Commit]:
+    """{line number of APPLIED at HEAD: the commit that added it}, by the line's content and occurrence
+    (`_origins`), so rows of merged branches keep their own commits. Raises when git cannot answer or
+    the history is incomplete, whether or not APPLIED is at HEAD."""
+    head = _head_checked(root)
+    if head:
+        commit_records.require_complete_history(root)
+    was = _tree_entry(root, head, APPLIED)
+    if not was:
+        return {}
+    lines, shas = _origins(_versions(root, APPLIED, head))
+    made = {c.sha: c for c in commit_records.read(root, list(dict.fromkeys(shas)), decode=False)}
+    numbered = [(i, ln) for i, raw in enumerate(_split_lines(was[1])) if (ln := _row_text(raw)).strip()]
+    if [ln for _i, ln in numbered] != lines:
+        raise HistoryUnreadable(f"the rows of {APPLIED} at HEAD could not be numbered")
+    return {i: made[sha] for (i, _ln), sha in zip(numbered, shas)}
+
+
+def _reissue(root: Path, task_id: str, ac: int, vids: list[str]) -> str:
+    """The command that issues a resolution of exactly `vids` again (T-5879 rounds 5 and 7). The ids and
+    the task come from a log, so they are quoted for the shell."""
+    from lib import fw_command  # stdlib only
+    named = " ".join(f"--verdict-id {shlex.quote(v)}" for v in vids)
+    verb = f'reviewer verdict resolve-escalation {shlex.quote(task_id)} --ac {ac} {named} --reason "…"'
+    return f"`{fw_command.user_command(verb, root)}`"
+
+
+def _open_ids(row: dict, counted: list[dict]) -> list[str]:
+    """The escalations of resolution `row` that none of `counted` resolves. An escalation belongs to one
+    criterion, so a resolution that counts settles it."""
+    done = {v for r in counted if r["task"] == row["task"] for v in r["verdict_ids"]}
+    return [v for v in dict.fromkeys(row["verdict_ids"]) if v not in done]
+
+
+def _settled(root: Path, task_id: str, text: str, ac: int, vids: list[str]) -> list[str]:
+    """Those of `vids` with nothing left to resolve: a resolution that counts names them, and no note of them
+    stands under criterion `ac` for the verb to take away (T-5879 round 10). Raises like `_resolved_ids`."""
+    crit = next((c for c in human_criteria(text) if c.index == ac), None)
+    noted = _without_escalations(text, crit)[1] if crit else []
+    loose = [v for v in dict.fromkeys(vids) if v not in noted]
+    done = _resolved_ids(root, task_id) if loose else set()
+    return [v for v in loose if v in done]
+
+
+def _ids_fault(root: Path, task_id: str, text: str, raised: dict, ac: int, vids: list[str]) -> str:
+    """'' when each of `vids` may be resolved on criterion `ac` of the present task file `text`, else why
+    not and what to do by hand. `raised` as `_escalations` has it."""
+    now, pending = _digests(text), _read(VERDICTS, root)
+    for v in vids:
+        its, why = _home(v, raised, now)
+        if why == _NO_REVIEW:
+            if any(r.get("id") == v and r.get("task") == task_id and r.get("outcome") == ESCALATE
+                   for r in pending):
+                why = f"its row in {VERDICTS} is not committed, or not of the shape the recorder writes"
+            elif v not in _applied_ids(root, task_id):
+                why = f"no escalation of {task_id}: no verdict raised it; a note of it is removed by hand"
+        if why:
+            return f"{v}: {why}"
+        if its != ac:
+            return (f"{v} was raised on criterion #{its} of {task_id}, not on #{ac}; a note of it under #{ac} is a "
+                    f"copy, remove that line by hand")
+    if where := _note_fault(text.encode("utf-8"), {"ac": ac, "verdict_ids": vids}, True):
+        return f"the task file {where}; that is a copy, remove that line by hand"
+    if done := _settled(root, task_id, text, ac, vids):
+        return f"{', '.join(done)}: {_RESOLVED}"
+    return ""
+
+
+def _resolution_plan(root: Path, head: str, rel: str, before: bytes, row: dict, log: bytes
+                     ) -> tuple[dict[str, bytes], str]:
+    """({path: content} the commit of resolution `row` is to hold, '' or why it would not count and what to
+    do first). `before` is the task file `rel` as it is, `log` APPLIED as committed. Writes nothing."""
+    files = {str(APPLIED): log + _row_line(row).encode("utf-8")}
+    was, edit = _tree_entry(root, head, rel), _operator_edit(before, row["ac"], False)
+    if was and edit is not None and edit != was[1] and was[0] == _mode_to_commit(root, rel) \
+            and _resolution_edit(was[1], edit, row):
+        files[rel] = edit
+    if fault := history_fault(root, APPLIED):
+        return files, f"{APPLIED}: {fault}, so no resolution can count"
+    name, noted = _in_the_way(root, head, row, {rel: before} if rel in files else None)
+    if noted and not name:
+        return files, (f"as committed, {noted}, so this resolution would not count. Commit the task file as it is "
+                       f"meant to be, then run this again")
+    if name:
+        advice = (f"{rel} holds other uncommitted changes (a changed file mode is one): commit them first"
+                  if name == rel and rel not in files else
+                  f"Settle that place in {name} (a copied note line is removed) and commit it")
+        return files, (f"{name} {noted}, as committed, so this resolution would not count. {advice}. Then run this "
+                       f"again")
+    return files, _filters_fault(root, files)
+
+
+def _filters_fault(root: Path, files: dict[str, bytes]) -> str:
+    return next((f"{f}: {why}" for f, body in files.items() if (why := _filter_fault(root, f, body))), "")
+
+
+def _advice(root: Path, task_id: str, ac: int, vids: list[str]) -> str:
+    """How to resolve `vids` on criterion `ac` now: the command, when the verb would take it and its commit
+    would count, else what stands in the way (T-5879 round 9). The notes under the criterion would go along,
+    so the command names them too. Those of `vids` that are resolved already are left out, or said to be that
+    when none is left (round 10)."""
+    path, sub = _find_task(root, task_id)
+    if sub != "active":
+        return f"{_plain(task_id)} is no active task, so there is nothing to resolve"
+    before = path.read_bytes()
+    try:
+        text = _task_text(before)
+    except UnicodeDecodeError:
+        return f"{path.relative_to(root)} is not UTF-8 text; make it so first"
+    crit = next((c for c in human_criteria(text) if c.index == ac), None)
+    if crit is None:
+        return f"{task_id} has no Human criterion #{ac}"
+    repo = _has_repository(root)
+    try:
+        done = _settled(root, task_id, text, ac, vids)
+        if not (still := [v for v in vids if v not in done]):
+            return f"{', '.join(done)}: {_RESOLVED}, so there is nothing to resolve"
+        ids = list(dict.fromkeys(still + _without_escalations(text, crit)[1]))
+        head = _head_checked(root) if repo else None
+        why = _ids_fault(root, task_id, text, _escalations(root, head, task_id, text), ac, ids)
+        if not why and repo:
+            row = {"ts": _now(), "task": task_id, "kind": "escalation-resolved", "ac": ac,
+                   "ac_digest": criterion_digest(crit), "verdict_ids": ids, "reason": "-"}
+            was = _tree_entry(root, head, APPLIED)
+            why = _resolution_plan(root, head, str(path.relative_to(root)), before, row, was[1] if was else b"")[1]
+    except Rewritten as e:
+        why = f"{VERDICTS} was rewritten ({e}); ask the operator"
+    except VerdictRefused as e:         # the applied log's history is broken
+        why = str(e)
+    return why or _reissue(root, task_id, ac, ids)
+
+
+def _way_out(root: Path, row: dict, counted: list[dict]) -> str:
+    """What to do about a resolution that does not count: for each criterion the command, naming only the
+    escalations still open, or what has to be done by hand first (`_advice`); and for an escalation that no
+    one criterion has, why there is nothing to do (`_home`; T-5879 rounds 8 and 9)."""
+    task, vids = row["task"], _open_ids(row, counted)
+    if not vids:
+        return ""
+    path, sub = _find_task(root, task) if _TASK_ID_RE.match(task) else (None, "")
+    if sub != "active":
+        return f". {_plain(task)} is no active task, so there is nothing to resolve"
+    text = _task_text(path.read_bytes(), "replace")
+    try:
+        raised = _escalations(root, _head_checked(root), task)
+    except Rewritten as e:
+        return f". {VERDICTS} was rewritten ({e}); ask the operator"
+    todo: dict[int, list[str]] = {}
+    out = ""
+    for v in vids:
+        ac, why = _home(v, raised, _digests(text))
+        if not why:
+            todo.setdefault(ac, []).append(v)
+        else:
+            out += f". {v}: {why}" + (", so there is nothing to resolve" if why == _NO_REVIEW else "")
+    for ac, ids in todo.items():
+        said = _advice(root, task, ac, ids)
+        out = (f". Issue it again: {said}" if said.startswith("`") else
+               f". Before {', '.join(ids)} can be resolved on AC#{ac}: {said}") + out
+    return out
+
+
+def uncounted_resolution_lines(root: Path) -> list[str]:
+    """One WARN per well-formed resolution row that changes nothing, with the reason and what to do
+    (T-5879 round 4). A row is judged by the line it stands on, not by its content: an uncommitted copy
+    of a row that counts is still uncommitted. A committed row whose escalations have all been resolved
+    by a row that counts is settled, and is not named. When the history of the log is broken, no row in
+    it counts and issuing one again helps nothing: that is one WARN, which says whether git showed a
+    rewrite or could not answer (round 6), or that there is no repository at all (round 7)."""
+    rows = [(i, r) for i, r in _numbered(APPLIED, root) if _is_resolution(r)]
+    if not rows:
+        return []
+
+    def line(r: dict, why: str, then: str) -> str:
+        return (f"WARN {APPLIED}: the resolution of {_plain(r['task'])} AC#{r['ac']} "
+                f"({', '.join(r['verdict_ids'])}) does not count: {why}{then}")
+    try:
+        if not _has_repository(root):
+            return [f"WARN {APPLIED}: no repository: a resolution counts through the commit that holds it, so "
+                    f"none of its {len(rows)} counts here. Where the project is kept in git, commit this file "
+                    f"there, then audit again: it names each one that must be issued again"]
+        if fault := _rewritten(root):
+            return [f"WARN {APPLIED}: none of its {len(rows)} resolution(s) counts, because its history was "
+                    f"rewritten: {fault}. {_REWRITTEN_ADVICE}"]
+        was = _tree_entry(root, _head_checked(root), APPLIED)
+        committed = len(_split_lines(was[1].removesuffix(b"\n"))) if was and was[1] else 0
+        came = _applied_origins(root)
+        counted = [r for t in dict.fromkeys(r["task"] for _i, r in rows) for r in _resolutions_checked(root, t)]
+        out = []
+        for i, r in rows:
+            if i >= committed:
+                out.append(line(r, "it is not committed", f". {_PENDING_ADVICE}"))
+            elif _open_ids(r, counted):
+                why = _not_the_verbs_commit(root, came[i], r["task"]) if i in came else ""
+                out.append(line(r, why or "the commit that brought it in did more than add rows",
+                                _way_out(root, r, counted)))
+        return out
+    except (HistoryUnreadable, *RUN_ERRORS) as e:
+        return [f"WARN {APPLIED}: unverifiable history ({why_failed(e)}): whether its {len(rows)} resolution(s) "
+                f"count cannot be said. Make the whole history readable (`git fsck`; `git fetch --unshallow` in "
+                f"a shallow clone), then audit again; no resolution needs anything else because of this"]
+
+
+def resolution_fault_lines(root: Path) -> list[str]:
+    """One WARN per malformed resolution row in APPLIED. It never counts, and the log is append-only,
+    so it can stay: a WARN, not a FAIL."""
+    return [f"WARN {APPLIED}: malformed escalation-resolved row for {r.get('task')!r} ignored: {why}"
+            for r in _read(APPLIED, root)
+            if r.get("kind") == "escalation-resolved" and (why := _resolution_fault(r))]
+
+
 def reusable_votes(ctx: _Ctx, crit, run: dict, mine: list[dict] | None = None) -> dict[str, dict]:
     """{worker kind: {'row', 'run_id'}} — for each kind, the latest COUNTED vote (green, amber,
     red or escalate) on `crit` at its current digest from an EARLIER run eligible under
@@ -4007,7 +7282,14 @@ def reusable_votes(ctx: _Ctx, crit, run: dict, mine: list[dict] | None = None) -
     Per kind, rows are read newest first: a not-evaluated or not-checkable row is passed over (it
     is never reused); an invalid row stops the search for that kind (an invalid latest vote never
     lets an older one through). Every kind is returned, on the panel or not, so the caller can
-    refuse a combined panel while any reusable vote is not green."""
+    refuse a combined panel while any reusable vote is not green.
+
+    An escalation the operator resolved (`operator_resolutions`) ends the reuse of its run and of
+    every run before it (T-5879): the next judge run seats a new panel. The resolution names the very vote,
+    and counts only for the criterion that was raised on (`_home`, round 9).
+
+    Raises HistoryUnreadable when git cannot say whether a vote stands: leaving it out could hide a red
+    one, or open a panel that is complete (T-5892 round 6)."""
     if not run.get("seat_kinds"):
         return {}
     root = ctx.root
@@ -4021,6 +7303,13 @@ def reusable_votes(ctx: _Ctx, crit, run: dict, mine: list[dict] | None = None) -
             runs[r["run_id"]] = r
     order = list(runs)
     here = order.index(run["run_id"]) if run.get("run_id") in runs else len(order)
+    unread: list[str] = []
+    resolved = {v for a in operator_resolutions(root, ctx.task_id, unread) for v in a["verdict_ids"]}
+    if unread:
+        raise HistoryUnreadable(unread[0])
+    run_of = {r["id"]: str((dispatch_record(root, str(r.get("dispatch_id") or ""))[0] or {}).get("run_id") or "")
+              for r in mine if r.get("id") in resolved and r.get("outcome") == ESCALATE}
+    settled = max((order.index(x) for x in run_of.values() if x in runs), default=-1)
     ok_runs: dict[str, bool] = {}
     out: dict[str, dict] = {}
     blocked: set[str] = set()
@@ -4029,21 +7318,31 @@ def reusable_votes(ctx: _Ctx, crit, run: dict, mine: list[dict] | None = None) -
         if drec is None:
             continue
         rid = str(drec.get("run_id") or "")
-        if rid not in runs or order.index(rid) >= here:
+        if rid not in runs or not settled < order.index(rid) < here:
             continue
         kind = str(drec.get("worker_kind") or "claude")
         if kind in out or kind in blocked:
             continue
         if rid not in ok_runs:
             er = runs[rid]
-            ok_runs[rid] = (_signed_ok(root, er)
-                            and not _reuse_ineligible(root, ctx.task_id, crit.index, run, er))
+            why = "unsigned" if not _signed_ok(root, er) else _reuse_ineligible(root, ctx.task_id, crit.index, run, er)
+            if isinstance(why, Unreadable):
+                raise HistoryUnreadable(why)
+            ok_runs[rid] = not why
         if not ok_runs[rid]:
             continue
-        if _fault(ctx, r, crit, ctx.ledger.intro(r["id"])):
+        if f := _fault(ctx, r, crit, ctx.ledger.intro(r["id"])):
+            if isinstance(f[1], Unreadable):
+                raise HistoryUnreadable(f[1])
             blocked.add(kind)
             continue
         if not _counts(r, ctx, crit):
+            continue
+        if r.get("outcome") == ESCALATE and not r.get("escalate_class"):
+            # T-5883: recorded before an escalate had to name its risk class, so it may only mean
+            # "I could not see it". It stands where it was cast but is never carried into a new
+            # run, and neither is an older vote of that kind: the seat votes again.
+            blocked.add(kind)
             continue
         out[kind] = {"row": r, "run_id": rid}
     return out
@@ -4259,13 +7558,6 @@ def reuse_plan(root: Path, task_id: str, run: dict) -> dict[int, dict[str, dict]
     return plan
 
 
-def panel_sources(ctx: _Ctx, crit, last: dict) -> list[dict]:
-    """Which run each counted seat of `last`'s panel came from — [] when nothing was reused."""
-    mine = [r for r, _i in ctx.ledger.entries() if r.get("task") == ctx.task_id
-            and r.get("ac") == crit.index and r.get("ac_digest") == criterion_digest(crit)]
-    return _panel_eval(ctx, crit, last, mine)[2]
-
-
 def _panel_state(ctx: _Ctx, crit, last: dict, mine: list[dict]) -> tuple[str, dict]:
     fault, deg, _src = _panel_eval(ctx, crit, last, mine)
     return fault, deg
@@ -4282,7 +7574,8 @@ def _panel_eval(ctx: _Ctx, crit, last: dict, mine: list[dict]) -> tuple[str, dic
 
 
 def _panel_core(ctx: _Ctx, crit, last: dict, mine: list[dict], sources: list[dict]) -> tuple[str, dict]:
-    """(fault, degraded). '' unless `last` belongs to a run whose requirements are not all met: every required seat
+    """(fault, degraded). A fault caused by a seat's valid non-green vote returns {"dissent": row} in
+    place of the degraded record (T-5846). '' unless `last` belongs to a run whose requirements are not all met: every required seat
     needs its own valid, completed green for this criterion, and the seats must span the run's
     required number of distinct vendors (a single-vendor panel cannot satisfy a three-vendor one).
     A vendor is derived from each seat's registered worker KIND through the one mapping in
@@ -4301,6 +7594,7 @@ def _panel_core(ctx: _Ctx, crit, last: dict, mine: list[dict], sources: list[dic
     if not run_rev or not pin.get("sha256"):
         return f"panel-unverified-vendor: run {run['run_id']} pins no revision or registry blob", {}
     if registry_pin(root, run_rev).get("sha256") != pin.get("sha256"):
+        _note_unreadable_at(ctx, run_rev, BACKENDS, ESTATE_BACKENDS)
         return (f"panel-unverified-vendor: the registry at run {run['run_id']}'s revision "
                 f"{run_rev[:9]} no longer hashes to the blob the run pinned ({pin.get('where')})"), {}
     table = verified_kind_vendors(root, run_rev)
@@ -4361,8 +7655,9 @@ def _panel_core(ctx: _Ctx, crit, last: dict, mine: list[dict], sources: list[dic
             if reused:
                 return (f"panel-incomplete: seat {s['seat']!r} of run {run['run_id']} reuses vote "
                         f"{r.get('id')} from run {reused['run_id']}, which is {r.get('outcome')!r} — "
-                        f"a reused vote stands whatever its colour (T-5486)"), {}
-            return f"panel-incomplete: seat {s['seat']!r} of run {run['run_id']} is {r.get('outcome')!r}", {}
+                        f"a reused vote stands whatever its colour (T-5486)"), {"dissent": r}
+            return (f"panel-incomplete: seat {s['seat']!r} of run {run['run_id']} is "
+                    f"{r.get('outcome')!r}"), {"dissent": r}
         drec, _ = dispatch_record(root, str(r["dispatch_id"]))
         kind = str((drec or {}).get("worker_kind") or "claude")
         # T-5486: a reused vote was cast at ITS run's pinned revision (eligibility proved nothing
@@ -4382,6 +7677,7 @@ def _panel_core(ctx: _Ctx, crit, last: dict, mine: list[dict], sources: list[dic
         # kinds the dispatcher can launch as committed there — never the working tree.
         v = table.get(kind, "")
         if not v or str((drec or {}).get("vendor") or "") != v:
+            _note_unreadable_at(ctx, run_rev, BACKENDS, ESTATE_BACKENDS, TERMLINK_SH)
             return (f"panel-unverified-vendor: seat {s['seat']!r} of run {run['run_id']} registered "
                     f"vendor {(drec or {}).get('vendor')!r} for worker kind {kind!r}, but "
                     f"{BACKENDS} as committed (for a launchable kind) maps it to {v or 'nothing'!r} "
@@ -4401,7 +7697,7 @@ def _panel_core(ctx: _Ctx, crit, last: dict, mine: list[dict], sources: list[dic
             return (f"panel-incomplete: run {run['run_id']} reuses earlier votes, and kind {k!r}'s "
                     f"latest counted vote {v['row'].get('id')} from run {v['run_id']} is "
                     f"{v['row'].get('outcome')!r} — a combined panel carries every reusable vote "
-                    f"(T-5486)"), {}
+                    f"(T-5486)"), {"dissent": v["row"]}
         if len(vendor_list) != len(set(vendor_list)):
             dup = sorted({x for x in vendor_list if vendor_list.count(x) > 1})
             return (f"panel-unverified-vendor: the combined panel of run {run['run_id']} counts vendor "
@@ -4448,20 +7744,78 @@ def _task_ctx(root: Path, task_id: str) -> _Ctx | None:
     path, sub = _find_task(root, task_id)
     if path is None or sub != "active":
         return None
-    return _Ctx(root, task_id, path, path.read_text(encoding="utf-8", errors="replace"))
+    return _Ctx(root, task_id, path, _task_text(path.read_bytes(), "replace"))
+
+
+@_refuses
+def _digest_lines(root: Path, task_id: str, ac: int) -> list[str]:
+    """What `digest` prints: the criterion's digest and, in a review seat, the path of its report
+    (T-5819: the seat is told it, it never builds it). [] when there is no such criterion."""
+    ctx = _task_ctx(root, task_id)
+    crit = next((c for c in human_criteria(ctx.text) if c.index == ac), None) if ctx else None
+    if crit is None:
+        return []
+    seat = seat_dispatch(root)
+    return [criterion_digest(crit)] + (
+        [f"report: {seat_report_path(task_id, ac, seat['dispatch_id'])}"] if seat is not None else [])
 
 
 # ── record ───────────────────────────────────────────────────────────────────
 
 
+def _gate_refusal(root: Path, e: str) -> str:
+    """T-5744: why the evidence commit gate would refuse `e` ('' when it would not, or when the
+    path is missing or not under .context/reviews/ — other checks own those cases)."""
+    from lib import evidence_gate  # stdlib only
+    rel = str(e).strip().removeprefix("./")
+    if not rel.startswith(evidence_gate.REVIEWS):
+        return ""
+    p = root / rel
+    if not p.is_file():
+        return ""
+    try:
+        data = p.read_bytes()
+    except OSError:
+        return ""
+    return evidence_gate.refusal(rel, data, new_path=False, cap_bytes=0) or ""
+
+
+def _fw_store_evidence_cmd(root: Path | None = None) -> str:
+    try:      # T-5854: absolute, the only form a review seat may run
+        return seat_launcher(root) + " reviewer verdict store-evidence"
+    except Exception:  # noqa: BLE001 - wording only
+        return "the `reviewer verdict store-evidence` verb"
+
+
+@_refuses
+def store_evidence(paths: list[str], root: Path | None = None) -> list[str]:
+    """T-5744: put each image into the evidence store; the repo-relative blob paths to cite
+    (one per segment). Raises ValueError for a missing file or one that is not an image."""
+    from lib import evidence_gate, evidence_store  # evidence_store needs PIL
+    root = root or _root()
+    out = []
+    for p in paths:
+        src = Path(p)
+        if not src.is_absolute():
+            src = Path.cwd() / src
+        if not src.is_file():
+            raise ValueError(f"{p}: no such file")
+        if not evidence_gate.is_image(str(src), src.read_bytes()[:32]):
+            raise ValueError(f"{p}: not an image")
+        out += [evidence_store.rel(b.path, root) for b in evidence_store.put(src, root)]
+    return out
+
+
+@_refuses
 def record(task_id: str, ac_index: int, outcome: str, *, reviewer: str, rung: str,
            guidance: str = "", evidence: list[str] | None = None,
            digest: str = "", dispatch_id: str = "", run_id: str = "",
            root: Path | None = None, structured: dict | None = None) -> dict:
     """Append a verdict for Human criterion `ac_index` of `task_id`, or raise VerdictRefused.
 
-    Every refusal is written to the refusal ledger before it is raised. `digest` is what the
-    reviewer read (`fw reviewer verdict digest`); it is required.
+    Every refusal is written to the refusal ledger before it is raised, except one for a check that
+    could not run (T-5854: git or a file failed, so the ledger may not be writable). `digest` is
+    what the reviewer read (`fw reviewer verdict digest`); it is required.
     """
     root = root or _root()
     evidence = [e for e in (evidence or []) if e and e.strip()]
@@ -4472,8 +7826,12 @@ def record(task_id: str, ac_index: int, outcome: str, *, reviewer: str, rung: st
                     dispatch_id=dispatch_id)
         raise VerdictRefused(reason)
 
-    if outcome not in OUTCOMES:
-        refuse("bad-outcome", f"outcome {outcome!r} is not one of {', '.join(OUTCOMES)}")
+    # T-5883: an escalate carries its risk class (`escalate:<class>`); settled below, once the
+    # structured vote is read.
+    as_cast = outcome
+    base, risk = verdict_format.split_vote(outcome)
+    if base not in OUTCOMES:
+        refuse("bad-outcome", f"outcome {outcome!r} is not one of {', '.join(verdict_format.VOTE_FORMS)}")
     if not (reviewer or "").strip():
         refuse("no-reviewer", "reviewer identity is required (session/model/vendor)")
     if not (rung or "").strip():
@@ -4525,8 +7883,33 @@ def record(task_id: str, ac_index: int, outcome: str, *, reviewer: str, rung: st
         if structured is None:
             refuse("verdict-format", why)
     elif structured is not None and (structured.get("ac") != ac_index
-                                     or (structured.get("criterion") or {}).get("vote") != outcome):
+                                     or not _same_vote(structured.get("criterion") or {}, outcome)):
         refuse("verdict-format", "the structured vote names another criterion or outcome than the row")
+
+    # T-5883: only an escalate that names one of the operator's risk classes is an escalation. Any
+    # other is recorded as not-evaluated, saying so, with the seat's own words kept after it.
+    outcome, downgrade = base, ""
+    if structured is not None:
+        sc = structured["criterion"]
+        outcome, risk = str(sc.get("vote") or ""), str(sc.get("escalate_class") or "")
+        downgrade, as_cast = str(sc.get("downgrade") or ""), _vote_form(sc)
+        if outcome == ESCALATE and risk not in verdict_format.ESCALATE_CLASSES:
+            refuse("verdict-format", "the structured escalate names no risk class")
+    elif outcome == ESCALATE and not risk:
+        outcome, downgrade = NOT_EVALUATED, verdict_format.downgrade_reason(as_cast)
+    if downgrade and (guidance or "").strip():      # no guidance: refused below, as ever
+        guidance = f"[{downgrade}] {guidance}"
+
+    # T-5744: a row may only cite evidence its commit can carry. The commit gate
+    # (lib/evidence_gate.py, T-5662) refuses every image under .context/reviews/ that is not a
+    # store blob; a row citing one was written, its evidence commit refused, and the row later
+    # committed without it (832, be.116): an audit FAIL that blocked every push. Same rule, here.
+    for e in evidence:
+        why = _gate_refusal(root, e)
+        if why:
+            refuse("evidence-outside-store",
+                   f"evidence {e!r}: {why}. Put the image into the store with "
+                   f"`{_fw_store_evidence_cmd(root)} <file>` and cite the blob path it prints")
 
     path, sub = _find_task(root, task_id)
     if path is None:
@@ -4574,6 +7957,22 @@ def record(task_id: str, ac_index: int, outcome: str, *, reviewer: str, rung: st
                f"commit the task before dispatching the review, so it is bound to a revision")
 
     try:
+        why = _not_as_judged(root, task_id, ac_index, dg)
+    except (HistoryUnreadable, *RUN_ERRORS) as e:       # no answer is not "another text" (T-5879 round 10b)
+        refuse("history-unreadable", f"{_NO_ANSWER} ({why_failed(e)}): nothing was recorded; record again once "
+                                     f"git answers")
+    if why:
+        refuse("not-as-committed", why)
+
+    # T-5624: a verdict on an outside-PR task (`prs:`) is bound to that pull request at its head,
+    # so the T-5586 process status can count it; a missing or moved head refuses the record.
+    rev_text = _task_text_at(root, revision, task_id)
+    pr_fields, why = pr_review_binding.binding(
+        frontmatter(text), frontmatter(rev_text) if rev_text is not None else None)
+    if pr_fields is None:
+        refuse("pr-binding", f"{task_id}: {why}")
+
+    try:
         jv = judge_verdict.verdict(_STATE[outcome], guidance,
                                    judged=f"{task_id}#AC{ac_index}", judge=reviewer.strip(),
                                    evidence=evidence)
@@ -4596,19 +7995,27 @@ def record(task_id: str, ac_index: int, outcome: str, *, reviewer: str, rung: st
         "dispatch_id": dispatch_id.strip(),
         "rung": rung.strip(),
         "evidence": evidence,
-        "evidence_sha256": {e: _hash_path((root / e).resolve()) for e in evidence
+        "evidence_sha256": {e: _evidence_hash(root, e) for e in evidence
                             if not _evidence_fault(root, e)},
         "judgement": jv,
         "worker": worker,
         "revision": revision,
     }
+    if outcome == ESCALATE:
+        rec["escalate_class"] = risk
+    if downgrade:
+        rec.update(downgraded_from=ESCALATE, vote_as_cast=as_cast, downgrade=downgrade)
     if run_id.strip():
         rec["run_id"] = run_id.strip()
+    rec.update(pr_fields)
     if structured is not None:
         rec["format"], rec["structured"] = verdict_format.FORMAT, structured
         # T-5293: measure what the vote cites and record it. Never changes whether it counts
         # (slice 3, T-5294), and a fault inside the checker never stops the recording.
         rec["check"] = _vote_check(root, drec, structured, revision, crit.title)
+    long = _restatement_over_limit(root, rec)
+    if long:
+        rec["restatement"] = long
     if wide is not None:
         rec["widened_by"], rec["ruling"] = wide["id"], str(wide.get("ruling") or "")
     # Not committed yet, and no completion yet: the runtime signs one when the worker exits.
@@ -4619,14 +8026,25 @@ def record(task_id: str, ac_index: int, outcome: str, *, reviewer: str, rung: st
         refuse("ledger-integrity", f"{ctx.ledger.faults[0]} — no row is appended to a ledger "
                                    f"whose history does not verify")
     _append(VERDICTS, rec, root)
-    _append(RECORDED, {"ts": _now(), "verdict_id": rec["id"], "task": task_id, "ac": ac_index,
-                       "outcome": outcome}, root)
-    if outcome != GREEN:
-        _refuse_row(root, task_id, f"verdict-{outcome}", jv["guidance"],
-                    ac=ac_index, reviewer=rec["reviewer"], verdict_id=rec["id"])
-    if outcome == ESCALATE:
-        _route_to_operator(root, path, text, crit, rec)
+    try:
+        _append(RECORDED, {"ts": _now(), "verdict_id": rec["id"], "task": task_id, "ac": ac_index,
+                           "outcome": outcome}, root)
+        if outcome != GREEN:
+            _refuse_row(root, task_id, f"verdict-{outcome}", jv["guidance"],
+                        ac=ac_index, reviewer=rec["reviewer"], verdict_id=rec["id"])
+        if outcome == ESCALATE:
+            _route_to_operator(root, path, text, crit, rec)
+    except RUN_ERRORS as e:      # T-5854: the row is on disk, so the refusal names it
+        raise VerdictRefused(f"verdict {rec['id']} appended, but a step after it failed "
+                             f"({type(e).__name__}: {why_failed(e)}); do not re-record") from e
     return rec
+
+
+def _restatement_over_limit(root: Path, row: dict) -> dict | None:
+    """T-5910: the needs-shorter-form mark for an amber whose PROPOSED RESTATEMENT is longer than
+    `fw reviewer restatement accept` writes. Imported here: restatement_cli imports this module."""
+    from lib.reviewer import restatement_cli
+    return restatement_cli.over_limit(row, root)
 
 
 def _route_to_operator(root: Path, path: Path, text: str, crit, rec: dict) -> None:
@@ -4643,8 +8061,8 @@ def _route_to_operator(root: Path, path: Path, text: str, crit, rec: dict) -> No
     if guidance != str(rec["guidance"]).strip():
         guidance += f" (verbatim: {VERDICTS} {rec['id']})"
     note = (f"  **Reviewer escalation ({rec['id']}, {rec['reviewer']}, rung {rec['rung']}):** "
-            f"{guidance}")
-    lines.insert(crit.end, note)
+            f"risk class {rec['escalate_class']}: {guidance}")
+    lines.insert(_note_at(lines, crit), note)
     out = "\n".join(lines)
     owner = str(frontmatter(text).get("owner") or "")
     if owner != "human":
@@ -4698,6 +8116,12 @@ def render_verdicts(task_id: str, root: Path | None = None) -> list[dict]:
 _ANNOT_RE = re.compile(r"^\s*\*\*Reviewer verdict:\*\* green (V-[\w-]+)", re.IGNORECASE)
 
 
+def _listed(row: dict, key: str) -> list:
+    """The list `row` holds under `key`; [] for anything else, so a malformed row cannot crash a reader."""
+    v = row.get(key)
+    return v if isinstance(v, list) else []
+
+
 def applied_ticks(root: Path, task_id: str) -> dict[int, str]:
     """{ac: verdict id} for every criterion the applied log says a reviewer verdict ticked and
     that nothing has since withdrawn or an operator released. Durable provenance: it does not
@@ -4706,12 +8130,12 @@ def applied_ticks(root: Path, task_id: str) -> dict[int, str]:
     for r in _read(APPLIED, root):
         if r.get("task") != task_id:
             continue
-        for w in r.get("withdrawn") or []:
-            if isinstance(w, dict):
+        for w in _listed(r, "withdrawn"):
+            if isinstance(w, dict) and isinstance(w.get("ac"), int):
                 state.pop(w.get("ac"), None)
-        if r.get("kind") == "operator-release":
+        if r.get("kind") == "operator-release" and isinstance(r.get("ac"), int):
             state.pop(r.get("ac"), None)
-        for t in (r.get("ticked") or []) + (r.get("recited") or []):
+        for t in _listed(r, "ticked") + _listed(r, "recited"):
             if isinstance(t, dict) and isinstance(t.get("ac"), int):
                 state[t["ac"]] = str(t.get("verdict_id"))
     return state
@@ -4738,9 +8162,11 @@ def provenance_mismatches(root: Path, task_id: str, text: str) -> list[dict]:
     return out
 
 
-def release(task_id: str, ac: int, reason: str, root: Path | None = None) -> dict:
+def release(task_id: str, ac: int, reason: str, root: Path | None = None, before_write=None) -> dict:
     """Operator action: convert a reviewer-derived tick into a manual approval. Removes the
-    annotation and records the release in the applied log. The CLI refuses agents."""
+    annotation and records the release in the applied log. The CLI refuses agents.
+    `before_write(row, text)` gets the complete row and the task text about to be written; it may
+    refuse."""
     root = root or _root()
     ctx = _task_ctx(root, task_id)
     if ctx is None:
@@ -4755,52 +8181,144 @@ def release(task_id: str, ac: int, reason: str, root: Path | None = None) -> dic
     vid = applied_ticks(root, task_id).get(ac) or (ann[1] if ann else "")
     if not vid:
         raise VerdictRefused(f"AC#{ac} of {task_id} is not reviewer-derived — nothing to release")
+    text = _without_annotation(ctx.text, crit)
+    row = {"ts": _now(), "task": task_id, "kind": "operator-release", "ac": ac,
+           "verdict_id": vid, "reason": reason.strip()}
+    if before_write:
+        before_write(row, text)
     if ann:
-        del lines[ann[0]]
-        ctx.path.write_text("\n".join(lines), encoding="utf-8")
-    _append(APPLIED, {"ts": _now(), "task": task_id, "kind": "operator-release", "ac": ac,
-                      "verdict_id": vid, "reason": reason.strip()}, root)
-    return {"task": task_id, "ac": ac, "verdict_id": vid, "released": True}
+        ctx.path.write_text(text, encoding="utf-8")
+    _append(APPLIED, row, root)
+    return {"task": task_id, "ac": ac, "verdict_id": vid, "released": True, "row": row}
 
 
 _ESCALATION_RE = re.compile(r"^\s*\*\*Reviewer escalation \((V-[\w-]+)", re.IGNORECASE)
 
 
-def resolve_escalation(task_id: str, ac: int, reason: str, root: Path | None = None) -> dict:
+def _applied_ids(root: Path, task_id: str) -> dict[str, set[int]]:
+    """{verdict id: criterion numbers} of the escalations of `task_id` that APPLIED speaks of. What it says
+    proves nothing: another writer may have put the row there."""
+    out: dict[str, set[int]] = {}
+    for r in _read(APPLIED, root):
+        ids = r["verdict_ids"] if _is_resolution(r) else [r.get("verdict_id")] if r.get("kind") == "escalate" else []
+        for v in ids:
+            if r.get("task") == task_id and type(r.get("ac")) is int and _is_verdict_id(v):
+                out.setdefault(v, set()).add(r["ac"])
+    return out
+
+
+def _resolved_ids(root: Path, task_id: str) -> set[str]:
+    """The escalations of the task that a resolution that counts names. Without a repository none can count,
+    and no history is asked about. Refuses when the log's history is broken."""
+    if not _has_repository(root):
+        return set()
+    if fault := history_fault(root, APPLIED):
+        raise VerdictRefused(f"{task_id}: no resolution of an earlier escalation can count: {fault}")
+    return {v for r in _resolutions_checked(root, task_id) for v in r["verdict_ids"]}
+
+
+def _ids_to_resolve(root: Path, task_id: str, text: str, crit, noted: list[str], named: list[str]) -> list[str]:
+    """The verdict ids a resolution names: those of the notes it removes, or the ones the operator named.
+    Never one the operator could not see or did not name (T-5879 round 7): the row settles what it names
+    for good. Nor one that does not belong to this criterion by the verdict ledger, whatever notes or the
+    applied log say (`_ids_fault`, round 9). Refuses, with the command for each id, when the operator has
+    to choose."""
+    ac, now = crit.index, _digests(text)
+    if odd := [v for v in noted + named if not _is_verdict_id(v)]:
+        raise VerdictRefused(f"{', '.join(map(ascii, odd))}: not a verdict id (V-…, letters, digits, - and _). "
+                             f"Nothing was changed")
+    raised = _escalations(root, _head_checked(root) if _has_repository(root) else None, task_id, text)
+    asked = list(dict.fromkeys(noted + named))
+    for v in asked:
+        if why := _ids_fault(root, task_id, text, raised, ac, [v]):
+            if why.endswith(_RESOLVED):     # say so of each one, and name every other for what it is (round 10b)
+                done = _settled(root, task_id, text, ac, asked)
+                rest = {o: _ids_fault(root, task_id, text, raised, ac, [o]) for o in asked if o not in done}
+                still = [o for o, fault in rest.items() if not fault]
+                raise VerdictRefused(
+                    f"{', '.join(done)}: {_RESOLVED} — "
+                    + ("" if still else f"nothing to resolve on AC#{ac} of {task_id}, and ") + "nothing was changed"
+                    + (f". Still open there: {', '.join(still)}: {_advice(root, task_id, ac, still)}" if still else "")
+                    + "".join(f". {fault}" for fault in rest.values() if fault))
+            its = _home(v, raised, now)[0]
+            there = ""
+            if its not in (0, ac):
+                said = _advice(root, task_id, its, [v])
+                there = f". To resolve it there: {said}" if said.startswith("`") else f". On #{its}: {said}"
+            raise VerdictRefused(f"{why} — nothing to resolve on AC#{ac} of {task_id}, and nothing was changed"
+                                 f"{there}")
+    if other := [v for v in noted if named and v not in named]:
+        raise VerdictRefused(f"AC#{ac} of {task_id} also carries the escalation note of {', '.join(other)}, "
+                             f"which this would remove too; name every one: {_advice(root, task_id, ac, named)}")
+    if noted and set(named) <= set(noted):
+        return noted
+    spoken = _applied_ids(root, task_id)
+    if named:
+        return list(dict.fromkeys(named))
+    done = _resolved_ids(root, task_id) if spoken else set()
+    known = [v for v in spoken if v not in done and _home(v, raised, now)[0] == ac]
+    doubt = "".join(f"; {v}: {why}" for v, acs in spoken.items() if ac in acs and v not in done
+                    and (why := _home(v, raised, now)[1]))
+    if not known:
+        raise VerdictRefused(f"AC#{ac} of {task_id} carries no reviewer escalation — nothing to resolve{doubt}")
+    each = "; ".join(f"{v}: {_advice(root, task_id, ac, [v])}" for v in known)
+    raise VerdictRefused(f"AC#{ac} of {task_id} carries no escalation note, and no resolution that counts names "
+                         f"these escalations. Name the ones you resolve; nothing was changed. {each}{doubt}")
+
+
+def resolve_escalation(task_id: str, ac: int, reason: str, root: Path | None = None,
+                       before_write=None, verdict_ids: list[str] | None = None) -> dict:
     """Operator action: mark a reviewer escalation resolved (T-3853). Removes every escalation
     note under the criterion and records the resolution in the applied log. Ownership and the
     tick are untouched — resolving the escalation is not answering the criterion. The CLI
-    refuses agents."""
+    refuses agents. With no note left, it issues again a resolution that does not count, of the
+    `verdict_ids` the operator names and no other (`_ids_to_resolve`). `before_write` as in
+    `release`."""
     root = root or _root()
     ctx = _task_ctx(root, task_id)
     if ctx is None:
         raise VerdictRefused(f"{task_id} is not an active task")
     if not (reason or "").strip():
         raise VerdictRefused("a reason is required")
-    lines = ctx.text.split("\n")
     crit = next((c for c in human_criteria(ctx.text) if c.index == ac), None)
     if crit is None:
         raise VerdictRefused(f"{task_id} has no Human criterion #{ac}")
-    hits = [(i, m.group(1)) for i in range(crit.start + 1, min(crit.end + 1, len(lines)))
-            for m in [_ESCALATION_RE.match(lines[i])] if m]
-    if not hits:
-        raise VerdictRefused(f"AC#{ac} of {task_id} carries no reviewer escalation — nothing to resolve")
-    for i, _vid in reversed(hits):
-        del lines[i]
-    ctx.path.write_text("\n".join(lines), encoding="utf-8")
-    vids = [v for _i, v in hits]
-    _append(APPLIED, {"ts": _now(), "task": task_id, "kind": "escalation-resolved", "ac": ac,
-                      "verdict_ids": vids, "reason": reason.strip()}, root)
-    return {"task": task_id, "ac": ac, "verdict_ids": vids, "resolved": True}
+    text, noted = _without_escalations(ctx.text, crit)
+    vids = _ids_to_resolve(root, task_id, ctx.text, crit, noted, list(verdict_ids or []))
+    row = {"ts": _now(), "task": task_id, "kind": "escalation-resolved", "ac": ac,
+           "ac_digest": criterion_digest(crit), "verdict_ids": vids, "reason": reason.strip()}
+    if before_write:
+        before_write(row, text)
+    ctx.path.write_text(text, encoding="utf-8")
+    _append(APPLIED, row, root)
+    return {"task": task_id, "ac": ac, "verdict_ids": vids, "resolved": True, "row": row}
+
+
+def _note_at(lines: list[str], crit) -> int:
+    """Where a note the framework writes under `crit` goes: directly after the criterion's own lines,
+    before any `#` template line, where `human_ac_ticks` reads it (T-5908)."""
+    return criterion_block.block_end(lines, crit.start, crit.end)
 
 
 def _annotation(lines: list[str], crit) -> tuple[int, str] | None:
-    """(line index, verdict id) of the reviewer-verdict annotation under `crit`, if any."""
-    for i in range(crit.start + 1, min(crit.end + 1, len(lines))):
+    """(line index, verdict id) of the reviewer-verdict annotation under `crit`, if any. The
+    criterion's own block comes first; the rest of the parsed span is read after it, because notes
+    written before T-5908 can stand behind `#` template lines, and a tick must not lose its note."""
+    own = _note_at(lines, crit)
+    for i in (*range(crit.start + 1, own), *range(own, min(crit.end + 1, len(lines)))):
         m = _ANNOT_RE.match(lines[i])
         if m:
             return i, m.group(1)
     return None
+
+
+def _without_annotation(text: str, crit) -> str:
+    """The task text without the reviewer-verdict annotation under `crit`."""
+    lines = text.split("\n")
+    ann = _annotation(lines, crit)
+    if ann:
+        del lines[ann[0]]
+    return "\n".join(lines)
 
 
 def _step_down_of(root: Path, r: dict) -> str:
@@ -4832,6 +8350,34 @@ def _widened_fields(wide: dict | None, crit) -> dict:
             "criterion": crit.title.strip()[:120]}
 
 
+def _unreadable_history(ctx: _Ctx) -> str:
+    """Why git cannot say whether a verdict counts, when a criterion of the task needs one: open and
+    judged by a reviewer, or ticked by a verdict. '' otherwise. That is no answer, so it neither
+    withdraws a tick nor lets a close go on (T-5892 round 4). A rewrite git does show is an answer. A
+    project that never was in a repository (`commit_records.no_repository`) and whose task carries no
+    verdict has no history that could be damaged."""
+    lines = ctx.text.split("\n")
+    crits = human_criteria(ctx.text)
+    noted = any(_annotation(lines, c) for c in crits)
+    for c in crits:
+        if c.ticked:
+            needs = _annotation(lines, c) is not None
+        else:
+            cl, wide, _why = ctx.judged(c)
+            needs = cl.delegation_class == REVIEWER_JUDGES or wide is not None
+        if not needs:
+            continue
+        why = next((f for f in ctx.ledger.faults if isinstance(f, Unreadable)), "") or ctx.prod[1]
+        try:
+            if why and not noted and commit_records.no_repository(ctx.root):
+                return ""
+        except RUN_ERRORS:
+            pass
+        if why := why or criterion_decision(ctx, c).unreadable:
+            return why
+    return ""
+
+
 def apply(task_id: str, root: Path | None = None) -> dict:
     """Revalidate every reviewer-derived tick, then tick what a valid green satisfies.
 
@@ -4841,7 +8387,11 @@ def apply(task_id: str, root: Path | None = None) -> dict:
     missing evidence, a torn ledger. Ticks are never permanent (T-3581). Hand-ticked
     criteria carry no annotation and are not touched.
 
-    Reads the ledger, writes only the task file and the applied ledger. Idempotent.
+    When a criterion needs a verdict and git cannot read the history, nothing is written and
+    `unreadable` says why; the close refuses (T-5892 round 4). That holds at every look: each answer
+    below is complete before the first write (round 6), the record of a torn ledger line included.
+
+    Reads the ledger, writes only the task file, the applied ledger and that record. Idempotent.
     """
     root = root or _root()
     result = {"task": task_id, "ticked": [], "withdrawn": [], "refused": [], "recited": [], "not_applied": [],
@@ -4863,15 +8413,23 @@ def apply(task_id: str, root: Path | None = None) -> dict:
         result["skipped"] = "inception: decision gates are outside this slice (T-3580)"
         return result
 
+    def undecided(why: str) -> dict:
+        return {**result, "ticked": [], "withdrawn": [], "recited": [], "not_applied": [], "unreadable": why}
+
+    if why := _unreadable_history(ctx):
+        return undecided(why)
+
+    torn: list[str] = []
     lines = text.split("\n")
     # 1. withdraw stale reviewer-derived ticks (bottom-up: indices stay valid)
     for c in sorted(human_criteria(text), key=lambda c: -c.start):
         ann = _annotation(lines, c)
         if ann is None or not c.ticked:
             continue
-        r, why = satisfying_verdict(ctx, c)
+        r, why, deg, _src = _answer(ctx, c, torn)
+        if isinstance(why, Unreadable):
+            return undecided(why)
         if r is not None:
-            deg = green_degraded_of(ctx, c, r)
             wide = _widening_of(ctx, c)
             wnote = delegation_widening.widened_note(wide) if wide else ""
             if r["id"] != ann[1] or (f"{GREEN_DEGRADED}:" in lines[ann[0]]) != bool(deg) \
@@ -4898,16 +8456,20 @@ def apply(task_id: str, root: Path | None = None) -> dict:
         cl, wide, _why = ctx.judged(c)
         if cl.delegation_class != REVIEWER_JUDGES and wide is None:
             continue
-        r, why = satisfying_verdict(ctx, c)
+        r, why, deg, src = _answer(ctx, c, torn)
+        if isinstance(why, Unreadable):
+            return undecided(why)
         if r:
-            hits.append((c, r, green_degraded_of(ctx, c, r), wide, panel_sources(ctx, c, r)))
+            hits.append((c, r, deg, wide, src))
         elif why and not why.startswith(_NO_VERDICT):
             # T-5117: a verdict exists for this criterion but does not count (stale, invalid,
             # red, not evaluated). Say why; silence left 055 with an open box and no reason.
             result["not_applied"].append({"ac": c.index, "why": why})
+    if torn:
+        _note_torn(root, task_id, torn)
     for c, r, deg, wide, src in sorted(hits, key=lambda h: -h[0].start):
         lines[c.start] = re.sub(r"\[ \]", "[x]", lines[c.start], count=1)
-        lines.insert(c.end, _cite(r, root, deg, wide))
+        lines.insert(_note_at(lines, c), _cite(r, root, deg, wide))
         result["ticked"].append({"ac": c.index, "verdict_id": r["id"], "reviewer": r["reviewer"],
                                  **({"green_degraded": deg} if deg else {}),
                                  # T-5486: which run each counted seat came from, when any was reused
@@ -4934,7 +8496,260 @@ def apply(task_id: str, root: Path | None = None) -> dict:
     return result
 
 
+#: T-5852: who commits an `apply`. That commit touches the task file, so its author becomes a
+#: producer of the task: it must never be a reviewer's identity, or the verdict would void itself.
+_APPLY_IDENTITY = "verdict-apply"
+
+
+def apply_and_commit(task_id: str, root: Path | None = None) -> dict:
+    """`apply`, then commit the applied log and the task file it changed (T-5852), all under the
+    ledger lock. Adds `commit` (sha) or `commit_error` to the result; a refused commit leaves the
+    tick in the working tree and is journalled to COMMIT_ERRORS.
+
+    A task file that already had uncommitted changes is left uncommitted and named in
+    `task_file_uncommitted`: committing it would take another writer's edit along."""
+    root = root or _root()
+    with _ledger_lock(root):
+        path, _sub = _find_task(root, task_id)
+        rel = str(path.relative_to(root)) if path else ""
+        dirty = bool(rel) and _uncommitted(root, rel)
+        res = apply(task_id, root)
+        if not (res["ticked"] or res["withdrawn"] or res["recited"]):
+            return res
+        paths = [str(APPLIED)] + ([] if dirty else [rel])
+        if dirty:
+            res["task_file_uncommitted"] = rel
+        did = ", ".join(f"{k} AC#{x['ac']}" for k in ("ticked", "withdrawn", "recited") for x in res[k])
+        sha, err = _commit_rows(root, paths, _APPLY_IDENTITY,
+                                f"{task_id}: reviewer verdict applied ({did})",
+                                email=f"{_APPLY_IDENTITY}@aef.local", task=task_id, what="apply")
+    if err:
+        res["commit_error"] = err.removesuffix(_ROW_ADVICE)
+    else:
+        res["commit"] = sha
+    return res
+
+
+#: T-5879: who commits `release` and `resolve-escalation`. Like _APPLY_IDENTITY it becomes a
+#: producer of the task (the commit touches the task file), so it is never a reviewer's name.
+_OPERATOR_IDENTITY = "verdict-operator"
+
+
+def _has_repository(root: Path) -> bool:
+    """Whether `root` is in a git repository, judged by the files, so a repository git cannot read
+    is never taken for none."""
+    here = _resolved(root)
+    return bool(os.environ.get("GIT_DIR")) or any(os.path.lexists(d / ".git") for d in (here, *here.parents))
+
+
+def _mode_to_commit(root: Path, rel: str) -> str:
+    """The mode git would commit for the tracked file `rel`: the working file's when core.fileMode is on,
+    else the index's; '' when it is no regular file (a link has execute bits of its own). Raises when
+    git cannot answer."""
+    st = os.lstat(root / rel).st_mode
+    if not stat.S_ISREG(st):
+        return ""
+    if _git_raw(root, "config", "--type=bool", "--default=true", "core.fileMode").strip() == b"true":
+        return "100755" if st & 0o100 else "100644"
+    return _git_raw(root, "ls-files", "-s", "-z", "--", rel).split(b" ", 1)[0].decode()
+
+
+def operator_verb_and_commit(verb, task_id: str, ac: int, reason: str, root: Path | None = None,
+                             **named) -> dict:
+    """`release` or `resolve_escalation`, then commit the row it appended to APPLIED and the task
+    file it changed (T-5879): `commit` or `commit_error`, and `task_file_uncommitted` for a task
+    file that holds anything uncommitted besides the verb's own edit, a changed file mode included.
+
+    Refused before anything is written when its commit could not hold exactly the verb's own row and
+    edit, or could not count: APPLIED differs from its committed content or its history is broken, a
+    content filter would change what git stores, a committed copy of the task file would keep the note,
+    or the task file is not UTF-8 text. These checks read the very row and text the verb then writes.
+    Afterwards nothing is committed unless APPLIED is, byte for byte, its committed content plus that
+    row; the verb stands either way, and the reason is journalled to COMMIT_ERRORS. A resolution is
+    reported as committed exactly when the reader every consumer uses counts the row it wrote (rounds 6
+    and 7); `commit_note` says so when the commit holds something else than was checked. `named` goes to
+    the verb (`verdict_ids` of `resolve_escalation`).
+
+    Without a repository there is no history to protect: nothing in APPLIED refuses the verb, an
+    unfinished last line is ended so that the new row is a line of its own, and the missing commit is
+    reported."""
+    root = root or _root()
+    with _ledger_lock(root):
+        path, _sub = _find_task(root, task_id)
+        rel = str(path.relative_to(root)) if path else ""
+        before = path.read_bytes() if path else b""
+        repo = _has_repository(root)
+        files: dict[str, bytes] = {}                    # what the commit is to hold
+        if repo:
+            head = _head_checked(root)
+            then, held, why = _append_state(root, APPLIED, head)
+            if why:
+                raise VerdictRefused(f"{APPLIED}: {why}. Restore its committed rows first; nothing was changed")
+            if held != then:
+                pending = _jsonl(held[len(then):])
+                rows = ", ".join(_plain(f"{r.get('kind')} {r.get('task')}" + (f" AC#{r['ac']}" if "ac" in r else ""))
+                                 for r in pending)
+                step = (f"{_PENDING_ADVICE}: it says what else a resolution among them needs"
+                        if any(map(_is_resolution, pending)) else "Commit that file first, then run this again")
+                raise VerdictRefused(f"{APPLIED} holds uncommitted rows of an earlier step ({rows}). {step}; "
+                                     f"nothing was changed")
+
+        def check(row: dict, text: str) -> None:
+            edit, resolves = text.encode("utf-8"), _is_resolution(row)
+            if edit != _operator_edit(before, ac, not resolves):
+                raise VerdictRefused(f"{rel} is not UTF-8 text, or was changed meanwhile; nothing was changed")
+            if not repo:
+                log = root / APPLIED
+                if log.is_file() and (body := log.read_bytes()) and not body.endswith(b"\n"):
+                    with log.open("ab") as fh:
+                        fh.write(b"\n")
+                return
+            if resolves:
+                plan, why = _resolution_plan(root, head, rel, before, row, then)
+            else:
+                plan = {str(APPLIED): then + _row_line(row).encode("utf-8")}
+                was = _tree_entry(root, head, rel)
+                if was and edit != was[1] and was[0] == _mode_to_commit(root, rel) \
+                        and edit == _operator_edit(was[1], ac, True):
+                    plan[rel] = edit
+                why = _filters_fault(root, plan)
+            if why:
+                raise VerdictRefused(f"{why}; nothing was changed")
+            files.update(plan)
+
+        res = verb(task_id, ac, reason, root, check, **named)
+        row = res.pop("row", None)
+        done = "released" if res.get("released") else "escalation resolved"
+        vids = ", ".join(res.get("verdict_ids") or [res["verdict_id"]])
+        what, sha, err = done.replace(" ", "-"), "", ""
+        try:
+            _then, now, bad = _append_state(root, APPLIED, _head_checked(root))
+            if bad or now != files.get(str(APPLIED)):
+                err = f"{APPLIED} changed while the verb ran ({bad or 'it is not this row alone'})"
+                _journal_commit_error(root, err, _OPERATOR_IDENTITY, task=task_id, what=what)
+            else:
+                if rel in files and path.read_bytes() != files[rel]:
+                    del files[rel]
+                if rel not in files and _uncommitted(root, rel):
+                    res["task_file_uncommitted"] = rel
+                sha, err = _commit_checked(
+                    root, files, _OPERATOR_IDENTITY,
+                    f"{task_id}: reviewer verdict {done} by the operator (AC#{ac}, {vids})", task=task_id, what=what,
+                    counts=None if res.get("released") else lambda c: _written_row_fault(root, c, row))
+                if err.startswith((COMMITTED_COUNTS, COMMITTED_OTHER, COMMITTED_VOID)) and not res.get("released"):
+                    err += _after_the_commit(root, row, sha)
+        except (HistoryUnreadable, *RUN_ERRORS) as e:   # the verb is done: a failed commit, not a refusal
+            err = f"{type(e).__name__}: {why_failed(e)}"
+            _journal_commit_error(root, err, _OPERATOR_IDENTITY, task=task_id, what=what)
+            sha = ""
+    if sha:
+        res["commit"] = sha
+        if err:
+            res["commit_note"] = err
+    else:
+        res["commit_error"] = err.removesuffix(_ROW_ADVICE)
+    return res
+
+
+def _task_text(body: bytes, errors: str = "strict") -> str:
+    """The text of a task file, every line end a newline. The verbs and the checks on what they write
+    both read it here, so they cannot disagree about a line end (T-5879 round 7)."""
+    return body.decode("utf-8", errors).replace("\r\n", "\n").replace("\r", "\n")
+
+
+def _criterion_in(body: bytes, ac: int):
+    """(text, criterion) of a task file; the criterion is None when there is no such one or the file is
+    not UTF-8."""
+    try:
+        text = _task_text(body)
+    except UnicodeDecodeError:
+        return "", None
+    return text, next((c for c in human_criteria(text) if c.index == ac), None)
+
+
+def _operator_edit(before: bytes, ac: int, released: bool) -> bytes | None:
+    """The task file `release` or `resolve_escalation` writes over `before`; None when it has no such
+    criterion or is not UTF-8."""
+    text, crit = _criterion_in(before, ac)
+    if crit is None:
+        return None
+    return (_without_annotation(text, crit) if released else _without_escalations(text, crit)[0]).encode("utf-8")
+
+
+def _print_uncommitted(res: dict, task_id: str) -> None:
+    """Name on stderr what apply / release / resolve-escalation left for the caller to commit."""
+    if res.get("commit_note"):
+        print(f"{task_id}: {res['commit_note']}", file=sys.stderr)
+    if str(res.get("commit_error") or "").startswith((COMMITTED_OTHER, COMMITTED_VOID, RUN_UNKNOWN)):
+        print(f"{task_id}: {res['commit_error']}", file=sys.stderr)
+    elif res.get("commit_error"):
+        print(f"NOT COMMITTED: {APPLIED} and the task file of {task_id} — "
+              f"{res['commit_error']}", file=sys.stderr)
+    elif res.get("task_file_uncommitted"):
+        print(f"NOT COMMITTED: {res['task_file_uncommitted']} holds other uncommitted changes, "
+              f"so it was left for you to commit; {APPLIED} is committed", file=sys.stderr)
+
+
+def status(task_id: str, ac: int | None = None, root: Path | None = None) -> dict:
+    """T-5846: `fw reviewer verdict status` — each Human criterion's verdict, open or ticked, as the
+    close gate would count it now. WRITES NOTHING. Both checks are the ones `apply` runs:
+    `provenance_mismatches` for a reviewer-derived tick, `criterion_decision` for the ledger."""
+    root = root or _root()
+    ctx = _task_ctx(root, task_id)
+    if ctx is None:
+        raise VerdictRefused(f"{task_id} is not an active task")
+    crits = [c for c in human_criteria(ctx.text) if ac is None or c.index == ac]
+    if ac is not None and not crits:
+        raise VerdictRefused(f"{task_id} has no Human criterion #{ac}")
+    mism = {m["ac"]: m for m in provenance_mismatches(root, task_id, ctx.text)}
+    out = []
+    for c in crits:
+        d = criterion_decision(ctx, c)
+        outcome, reason, row = d.outcome, d.reason, d.row or {}
+        vid = row.get("id")
+        if c.index in mism:
+            outcome, vid = INVALID, mism[c.index]["verdict_id"]
+            reason = f"annotation-mismatch: {mism[c.index]['why']}"
+        elif outcome == VALID_GREEN:
+            deg = green_degraded_of(ctx, c, row)
+            reason = (f"green by {row['reviewer']} (rung {row['rung']}) for the current criterion text"
+                      + (f"; {GREEN_DEGRADED}: {deg}" if deg else "")
+                      + _disregarded_text(root, task_id, str(row.get("revision") or "")))
+        elif outcome in _NON_GREEN and row.get("guidance"):
+            reason += f": {row['guidance']}"
+            long = _restatement_over_limit(root, row)
+            if long:
+                reason += f" [{long['status']}: {long['reason']}]"
+        out.append({"ac": c.index, "outcome": outcome, "reason": reason,
+                    "verdict_id": None if vid is None else str(vid),
+                    "ac_digest_current": criterion_digest(c)})
+    return {"task": task_id, "criteria": out}
+
+
 # ── audit (fw audit) ─────────────────────────────────────────────────────────
+
+
+def _entry_fault(row: dict, entry) -> str:
+    """'' when `entry` of an apply row's `ticked` or `recited` names its task, criterion and verdict."""
+    if not isinstance(entry, dict):
+        return "it is not an object"
+    if not isinstance(row.get("task"), str):
+        return "its task is not text"
+    if type(entry.get("ac")) is not int:
+        return "its criterion number is not a number"
+    return "" if isinstance(entry.get("verdict_id"), str) else "its verdict id is not text"
+
+
+def _applied_entries(root: Path) -> list[tuple[dict, object, str]]:
+    """(row, entry, fault) of every criterion the applied log says was ticked or re-cited."""
+    return [(a, t, _entry_fault(a, t)) for a in _read(APPLIED, root)
+            for t in _listed(a, "ticked") + _listed(a, "recited")]
+
+
+def malformed_entry_lines(root: Path) -> list[str]:
+    """One WARN per entry the readers below skip. The log is append-only, so it can stay: a WARN."""
+    return [f"WARN {APPLIED}: malformed ticked/recited entry of {str(a.get('task'))[:40]!r} ignored: {why}"
+            for a, _t, why in _applied_entries(root) if why]
 
 
 def green_degraded_lines(root: Path) -> list[str]:
@@ -4943,11 +8758,10 @@ def green_degraded_lines(root: Path) -> list[str]:
     a seat that is always unavailable shows up as a weekly count that never drops, so it gets
     fixed rather than routed around."""
     seen: dict[tuple, str] = {}
-    for a in _read(APPLIED, root):
-        for t in (a.get("ticked") or []) + (a.get("recited") or []):
-            if isinstance(t, dict) and t.get("green_degraded"):
-                seen.setdefault((a.get("task"), t.get("ac"), t.get("verdict_id")),
-                                f"{a.get('ts', '')}\x1f{t['green_degraded']}")
+    for a, t, bad in _applied_entries(root):
+        if not bad and t.get("green_degraded"):
+            seen.setdefault((a["task"], t["ac"], t["verdict_id"]),
+                            f"{a.get('ts', '')}\x1f{t['green_degraded']}")
     out, weeks = [], {}
     for (task, ac, vid), v in seen.items():
         ts, what = v.split("\x1f", 1)
@@ -4966,14 +8780,31 @@ def widened_lines(root: Path) -> list[str]:
     """T-5180: one `WARN widened:` line per criterion a widening let a reviewer close (from the
     applied log, once per task/criterion/verdict), naming the widening and the project's ruling."""
     seen: dict[tuple, str] = {}
-    for a in _read(APPLIED, root):
-        for t in (a.get("ticked") or []) + (a.get("recited") or []):
-            if isinstance(t, dict) and t.get("widened_by"):
-                seen[(a.get("task"), t.get("ac"), t.get("verdict_id"))] = (
-                    f"widened by {t['widened_by']} (ruling {t.get('ruling')}): "
-                    f"\"{t.get('criterion', '')}\"")  # latest apply wins (review #3: recited)
+    for a, t, bad in _applied_entries(root):
+        if not bad and t.get("widened_by"):
+            seen[(a["task"], t["ac"], t["verdict_id"])] = (
+                f"widened by {t['widened_by']} (ruling {t.get('ruling')}): "
+                f"\"{t.get('criterion', '')}\"")  # latest apply wins (review #3: recited)
     return [f"WARN widened: {task} AC#{ac} {vid}: {what}"
             for (task, ac, vid), what in seen.items()]
+
+
+def _unmatchable_lines(root: Path) -> list[str]:
+    """A WARN for every commit whose declared encoding can hide a task id. While there is one, no
+    verdict counts (`_every_commit`), so each row fails besides. [] when the history cannot be read:
+    the rows, or the ledger's own check, say that."""
+    try:
+        if _all_commit_index(root) is not None:
+            return []
+    except HistoryUnreadable:
+        pass
+    try:
+        odd = commit_records.unmatchable(_commits(root, "--all"))
+    except (HistoryUnreadable, *RUN_ERRORS):
+        return []
+    return [f"WARN commit {c.sha[:9]} declares the text encoding {c.declared!r}: which tasks it names cannot be told "
+            f"from its bytes, so who produced a task, and what it changed, is refused for every task"
+            for c in odd]
 
 
 def audit(root: Path | None = None) -> tuple[int, list[str]]:
@@ -4996,15 +8827,23 @@ def audit(root: Path | None = None) -> tuple[int, list[str]]:
              if run.get("kind") == "run" and review_policy.is_step_down(run.get("ceiling_decision"))]
     downs += green_degraded_lines(root)
     downs += widened_lines(root)
+    downs += malformed_entry_lines(root)
+    downs += resolution_fault_lines(root)
+    downs += uncounted_resolution_lines(root)
     # T-5079: a declared release-artifact list exempts paths from the staleness check; show it.
     _arts, _refused = declared_release_artifacts(root)
     if _arts:
         downs.append(f"INFO release artifacts declared ({_ARTIFACT_KEY}, exempt from verdict "
                      f"staleness): " + " ".join(_arts))
     downs += [f"WARN {_ARTIFACT_KEY} entry {e!r} ignored: {why}" for e, why in _refused]
+    odd = _unmatchable_lines(root)
+    downs += odd
+    # the last line is the one `fw audit` always shows
+    odd_too = f"; {len(odd)} commit(s) in an encoding that can hide a task id: " \
+              + ", ".join(ln.split()[2] for ln in odd) if odd else ""
     if not n and not led.torn and not led.faults and not led.missing \
             and not _read(APPLIED, root) and not comps_exist:
-        return 0, downs + ["verdict ledger: empty or absent (path is off until a review dispatch writes rows)"]
+        return AUDIT_WARN if odd else 0, downs + ["verdict ledger: empty or absent (path is off until a review dispatch writes rows)" + odd_too]
     out, bad, acked, voided, unchecked = [], 0, 0, 0, 0
     acks, ack_lines = _committed_acks(root)
     for ln in ack_lines:
@@ -5030,7 +8869,9 @@ def audit(root: Path | None = None) -> tuple[int, list[str]]:
         out.append(f"FAIL torn/non-object line in verdicts.jsonl: {ln[:80]!r}")
     for vid, task in led.missing:
         bad += 1
-        out.append(f"FAIL {vid} ({task}): deleted verdict — recorded but absent from the ledger")
+        out.append(f"FAIL {vid} ({task}): deleted verdict — recorded but absent from the ledger "
+                   f"(operator: `reviewer verdict discard {vid} --reason \"…\"` accounts for an "
+                   f"orphan receipt, T-5746)")
     for task in sorted({str(r.get("task")) for r in _read(APPLIED, root) if r.get("task")}):
         tp, sub = _find_task(root, task)
         if tp is None or sub != "active":
@@ -5083,12 +8924,12 @@ def audit(root: Path | None = None) -> tuple[int, list[str]]:
             out.append(f"WARN {NOT_CHECKABLE}: {rid} ({task}) AC#{r.get('ac')} {r.get('outcome')} "
                        f"never counts — " + "; ".join(nc))
     out += downs
-    code = 2 if bad else AUDIT_WARN if acked or voided or unchecked else 0
+    code = 2 if bad else AUDIT_WARN if acked or voided or unchecked or odd else 0
     # T-4979 (ring20): the exit code is a three-way contract, so the summary names it. Exit 3 is
     # not a failure: test `rc -eq 2` for "a row does not verify".
     out.append(f"verdict ledger: {n} row(s), {bad} failure(s), {acked} acknowledged refusal(s), "
                f"{voided} void/provisional row(s)"
-               + (f", {unchecked} not-checkable vote(s)" if unchecked else "")
+               + (f", {unchecked} not-checkable vote(s)" if unchecked else "") + odd_too
                + f" — exit {code}: {AUDIT_EXIT_MEANING[code]}")
     return code, out
 
@@ -5113,10 +8954,9 @@ def _committed_acks(root: Path) -> tuple[list[dict], list[str]]:
     hist = history_fault(root, ACKS)
     if hist:
         return [], [f"FAIL acknowledgement integrity: {hist}"]
-    rc, blob = _git_out(root, "show", f"HEAD:{ACKS}")
+    rc, blob = _show_bytes(root, f"HEAD:{ACKS}")
     committed = _nonblank(blob) if rc == 0 else []
-    cur = _nonblank((root / ACKS).read_text(encoding="utf-8", errors="replace")) \
-        if (root / ACKS).is_file() else []
+    cur = _log_lines(root / ACKS)
     lines, acks = [], []
     if len(cur) > len(committed):
         lines.append(f"WARN {len(cur) - len(committed)} uncommitted acknowledgement(s) in {ACKS} — "
@@ -5169,10 +9009,23 @@ def discard(row_id: str, *, reason: str, root: Path | None = None, i_am_human: b
                                  f"acknowledge it instead if a fixed defect refuses it")
         row = next((r for r in led.pending if r.get("id") == row_id), None)
         if row is None:
-            raise VerdictRefused(f"no uncommitted row {row_id!r} in {VERDICTS}")
+            # T-5746: an ORPHAN receipt — recorded.jsonl names the id, the ledger has no row for
+            # it (removed outside this API, e.g. a seat restoring verdicts.jsonl before a retry).
+            # The audit FAILs it as a deleted verdict forever unless the operator accounts for it
+            # here; the ledger itself is not touched.
+            receipt = next((j for j in _read(RECORDED, root) if j.get("verdict_id") == row_id), None)
+            if receipt is not None and (row_id, str(receipt.get("task"))) in led.missing:
+                rec = {"ts": _now(), "row": {"id": row_id, "task": receipt.get("task"),
+                                              "ac": receipt.get("ac"), "outcome": receipt.get("outcome")},
+                       "orphan_receipt": True, "receipt": receipt, "reason": reason.strip(),
+                       "commit_error": commit_error_for(root, row_id),
+                       "by": "agent-override" if os.environ.get("CLAUDECODE") == "1" else "operator"}
+                _append(DISCARDED, rec, root)
+                return {"discarded": row_id, **rec}
+            raise VerdictRefused(f"no uncommitted row {row_id!r} in {VERDICTS}, and no orphan "
+                                 f"receipt for it in {RECORDED}")
         p = root / VERDICTS
-        kept = [ln for ln in p.read_text(encoding="utf-8", errors="replace").splitlines()
-                if ln.strip() and (_parse(ln) or {}).get("id") != row_id]
+        kept = [ln for ln in _log_lines(p) if (_parse(ln) or {}).get("id") != row_id]
         rec = {"ts": _now(), "row": row, "reason": reason.strip(),
                "commit_error": commit_error_for(root, row_id),
                "by": "agent-override" if os.environ.get("CLAUDECODE") == "1" else "operator"}
@@ -5204,8 +9057,7 @@ def acknowledge(row_id: str, *, fixed_by: str, reason: str, root: Path | None = 
         raise VerdictRefused(f"no row {row_id!r} in {VERDICTS}")
     row, intro = hit
     if intro is None:
-        raise VerdictRefused(f"{row_id} is uncommitted — commit it or remove it; only a committed "
-                             f"refusal is acknowledged")
+        raise VerdictRefused(f"only a committed refusal is acknowledged: {_uncommitted_why(root, row)}")
     why = _structural_fault(row)
     task = str(row.get("task", ""))
     if why:
@@ -5235,6 +9087,13 @@ def acknowledge(row_id: str, *, fixed_by: str, reason: str, root: Path | None = 
 # ── CLI ──────────────────────────────────────────────────────────────────────
 
 
+def _outcome_arg(v: str) -> str:
+    """`--outcome`: an escalate with an unknown class is a plain `escalate`, which `record` settles
+    (T-5883), rather than a usage error that would leave the seat with no row at all."""
+    base, risk = verdict_format.split_vote(v)
+    return f"{base}:{risk}" if risk else base if base == ESCALATE else v
+
+
 def _cli(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="fw reviewer verdict")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -5242,15 +9101,20 @@ def _cli(argv: list[str] | None = None) -> int:
     r = sub.add_parser("record", help="record an independent reviewer's verdict on a Human criterion")
     r.add_argument("task_id")
     r.add_argument("--ac", type=int, required=True, help="Human criterion number")
-    r.add_argument("--outcome", required=True, choices=OUTCOMES)
-    r.add_argument("--reviewer", required=True, help="identity: session/model/vendor")
+    r.add_argument("--outcome", required=True, type=_outcome_arg,
+                   choices=(*OUTCOMES, *verdict_format.ESCALATE_FORMS),
+                   help="an escalate names its risk class; without one it is recorded as "
+                        "not-evaluated (T-5883)")
+    r.add_argument("--reviewer", default="", help="identity: session/model/vendor; inside a review "
+                   "seat the default comes from its signed environment (T-5819)")
     r.add_argument("--rung", required=True, help="independence rung, e.g. cross-vendor")
     r.add_argument("--guidance", default="", help="mandatory unless green")
     r.add_argument("--evidence", action="append", default=[], help="repo path; repeatable")
     r.add_argument("--digest", default="", required=True,
                    help="digest of the criterion the reviewer read (`verdict digest`)")
     r.add_argument("--dispatch-id", default="", help="id of the review dispatch that produced this "
-                   "verdict — must be in the dispatch registry with task-type review")
+                   "verdict — must be in the dispatch registry with task-type review; inside a "
+                   "review seat the default comes from its signed environment (T-5819)")
     r.add_argument("--commit", action="store_true",
                    help="T-3940: commit exactly this row (and its evidence) under the ledger lock, "
                         "as the reviewer named by $FW_SIDECAR_AGENT_ID; default inside a review worker")
@@ -5330,6 +9194,13 @@ def _cli(argv: list[str] | None = None) -> int:
     c = sub.add_parser("check-render", help="exit 0 when a green verdict satisfies the render gate")
     c.add_argument("task_id")
 
+    se = sub.add_parser("store-evidence", help="(T-5744) put screenshots into the evidence store "
+                        "and print the blob path(s) to cite with `record --evidence`")
+    se.add_argument("files", nargs="+")
+    wr = sub.add_parser("write-report", help="(review seat only, T-5819) write the seat's own "
+                        "evidence report, read from standard input, to the path `digest` prints")
+    wr.add_argument("task_id")
+    wr.add_argument("--ac", type=int, required=True)
     d = sub.add_parser("digest", help="print the digest of a Human criterion's current text "
                        "(the reviewer submits it with `record --digest`)")
     d.add_argument("task_id")
@@ -5346,6 +9217,8 @@ def _cli(argv: list[str] | None = None) -> int:
     re_.add_argument("task_id")
     re_.add_argument("--ac", type=int, required=True)
     re_.add_argument("--reason", required=True)
+    re_.add_argument("--verdict-id", action="append", default=[], metavar="V-…",
+                     help="resolve this escalation (repeat for more); needed when its note is already gone")
     re_.add_argument("--i-am-human", action="store_true")
 
     ak = sub.add_parser("acknowledge", help="record that a refused ledger row was caused by a "
@@ -5365,8 +9238,16 @@ def _cli(argv: list[str] | None = None) -> int:
                    f"{AUDIT_WARN} when the only findings are acknowledged, void or provisional rows "
                    "(warnings, not failures), 2 when a row does not verify")
 
-    ls = sub.add_parser("list", help="verdicts recorded for a task")
+    ls = sub.add_parser("list", help="raw ledger rows recorded for a task, NOT validated "
+                        "(use `status` to know whether a verdict counts)")
     ls.add_argument("task_id")
+
+    st = sub.add_parser("status", help="(read-only) does each Human criterion have a verdict that "
+                        "counts now? One of: " + ", ".join(STATUS_OUTCOMES))
+    st.add_argument("task_id")
+    st.add_argument("--ac", type=int, default=None, help="only this Human criterion")
+    st.add_argument("--json", action="store_true",
+                    help="keys: docs/reports/T-5846-peer-json-contracts.md")
 
     xc = sub.add_parser("exception-check", help="(T-4013) how each judge-relevant framework file is "
                         "trusted: committed / approved-exception / untrusted")
@@ -5400,6 +9281,28 @@ def _cli(argv: list[str] | None = None) -> int:
         print(f"commit {FRAMEWORK_YAML} for the exception to count", file=sys.stderr)
         return 0
     if args.cmd == "record":
+        # T-5819: a seat's command carries no `$VAR` (Claude Code refuses one it cannot check), so
+        # the verb takes the seat's identity from its signed environment. R1: always, and a value
+        # given explicitly must be that one, so no seat records as another.
+        try:
+            seat = seat_dispatch(_root())
+            if seat is not None:
+                did = seat["dispatch_id"]
+                who = f"{worker_identity(did)}:{seat.get('seat') or 'reviewer'}"
+                for flag, given, own in (("--dispatch-id", args.dispatch_id, did),
+                                         ("--reviewer", args.reviewer, who)):
+                    if given and given != own:
+                        raise VerdictRefused(f"{flag} {given!r} is not this review seat's own "
+                                             f"({own!r}); leave the flag out")
+                args.dispatch_id, args.reviewer = did, who
+                fault = _seat_evidence_fault(_root(), seat, args.task_id, args.ac, args.evidence)
+                if fault:
+                    raise VerdictRefused(fault)
+        except VerdictRefused as e:
+            print(f"REFUSED: {e}", file=sys.stderr)
+            return 1
+        if seat is None and not args.reviewer:
+            ap.error("record: --reviewer is required outside a review seat")
         kw = dict(reviewer=args.reviewer, rung=args.rung, guidance=args.guidance,
                   evidence=args.evidence, digest=args.digest, dispatch_id=args.dispatch_id,
                   run_id=args.run_id)
@@ -5418,15 +9321,21 @@ def _cli(argv: list[str] | None = None) -> int:
             print(f"REFUSED: {e}", file=sys.stderr)
             return 1
         print(json.dumps({k: rec[k] for k in ("id", "task", "ac", "ac_digest", "outcome")}))
+        if rec.get("restatement"):
+            print(f"NOTE: {rec['restatement']['reason']}", file=sys.stderr)
         return 0
     if args.cmd == "register-dispatch":
-        row = register_dispatch(args.dispatch_id, args.task, args.task_type,
-                                issuer_session=args.issuer_session,
-                                issuer_identity=args.issuer_identity,
-                                revision=args.revision, wdir=args.wdir,
-                                worker_kind=args.worker_kind, ttl=args.ttl,
-                                run_id=args.run_id, seat=args.seat, worker_bin=args.worker_bin,
-                                model=args.model)
+        try:
+            row = register_dispatch(args.dispatch_id, args.task, args.task_type,
+                                    issuer_session=args.issuer_session,
+                                    issuer_identity=args.issuer_identity,
+                                    revision=args.revision, wdir=args.wdir,
+                                    worker_kind=args.worker_kind, ttl=args.ttl,
+                                    run_id=args.run_id, seat=args.seat, worker_bin=args.worker_bin,
+                                    model=args.model)
+        except ValueError as e:
+            print(f"REFUSED: {e}", file=sys.stderr)
+            return 1
         print(json.dumps({k: row[k] for k in ("dispatch_id", "task", "task_type", "revision",
                                               "worker_kind", "vendor")}))
         return 0
@@ -5487,13 +9396,23 @@ def _cli(argv: list[str] | None = None) -> int:
         except VerdictRefused as e:
             print(f"REFUSED: {e}", file=sys.stderr)
             return 1
+        # T-5852: the signed row stands whether or not its commit succeeds; a refusal is named.
+        try:
+            _sha, err = commit_completion(c["dispatch_id"], c["task"])
+        except Exception as e:  # noqa: BLE001 - never lose the signature run.sh is waiting for
+            err = f"{type(e).__name__}: {why_failed(e)}"
+        if err:
+            print(f"NOT COMMITTED: completion of {c['dispatch_id']} in {COMPLETIONS} — {err}",
+                  file=sys.stderr)
         print(json.dumps({"dispatch_id": c["dispatch_id"], "exit_code": c["exit_code"],
                           "verdicts": len(c["verdicts"]), "seat_state": c["seat_state"],
                           "sig": c["sig"]}))
         return 0
     if args.cmd == "apply":
-        res = apply(args.task_id)
+        res = apply_and_commit(args.task_id)
         print(json.dumps(res))
+        # T-5852: the tick is on disk either way; what is still to be committed is named.
+        _print_uncommitted(res, args.task_id)
         # T-4779: a withdrawal rewrites the task file even when the close is then refused; say so
         # on its own line, not only inside the JSON.
         for w in res.get("withdrawn") or []:
@@ -5502,6 +9421,10 @@ def _cli(argv: list[str] | None = None) -> int:
         # T-5117: a verdict that exists but does not count is named, never silent.
         for n in res.get("not_applied") or []:
             print(f"NOT APPLIED: {args.task_id} AC{n['ac']} — {n['why']}", file=sys.stderr)
+        if res.get("unreadable"):
+            print(f"REFUSED: {args.task_id} has a criterion a reviewer verdict decides, and the git "
+                  f"history that verdict rests on cannot be read: {res['unreadable']}", file=sys.stderr)
+            return 1
         if res.get("refused"):
             print("REFUSED: reviewer-derived tick(s) no longer match the applied log — restore the "
                   "annotation, or an operator runs `fw reviewer verdict release`", file=sys.stderr)
@@ -5513,7 +9436,9 @@ def _cli(argv: list[str] | None = None) -> int:
                   "action (--i-am-human)", file=sys.stderr)
             return 1
         try:
-            print(json.dumps(release(args.task_id, args.ac, args.reason)))
+            res = operator_verb_and_commit(release, args.task_id, args.ac, args.reason)
+            print(json.dumps(res))
+            _print_uncommitted(res, args.task_id)
         except VerdictRefused as e:
             print(f"REFUSED: {e}", file=sys.stderr)
             return 1
@@ -5524,7 +9449,10 @@ def _cli(argv: list[str] | None = None) -> int:
                   file=sys.stderr)
             return 1
         try:
-            print(json.dumps(resolve_escalation(args.task_id, args.ac, args.reason)))
+            res = operator_verb_and_commit(resolve_escalation, args.task_id, args.ac, args.reason,
+                                           verdict_ids=args.verdict_id)
+            print(json.dumps(res))
+            _print_uncommitted(res, args.task_id)
         except VerdictRefused as e:
             print(f"REFUSED: {e}", file=sys.stderr)
             return 1
@@ -5537,13 +9465,36 @@ def _cli(argv: list[str] | None = None) -> int:
         print(f"green verdict {v['id']} by {v['reviewer']} (rung {v['rung']}) on "
               f"AC#{v['ac']} of {args.task_id}")
         return 0
+    if args.cmd == "store-evidence":
+        try:
+            seat = seat_dispatch(_root())
+            fault = _seat_store_fault(_root(), seat, args.files) if seat is not None else ""
+            if fault:
+                raise VerdictRefused(fault)
+            for p in store_evidence(args.files):
+                print(p)
+        except Exception as e:  # noqa: BLE001 - one line for the seat, never a traceback
+            print(f"store-evidence: {why_failed(e)}", file=sys.stderr)
+            return 1
+        return 0
+    if args.cmd == "write-report":
+        try:
+            body = b"" if sys.stdin.isatty() else sys.stdin.buffer.read()
+            print(f"report: {write_seat_report(_root(), args.task_id, args.ac, body)}")
+        except (VerdictRefused, OSError) as e:
+            print(f"REFUSED: {why_failed(e)}", file=sys.stderr)
+            return 1
+        return 0
     if args.cmd == "digest":
-        ctx = _task_ctx(_root(), args.task_id)
-        crit = next((c for c in human_criteria(ctx.text) if c.index == args.ac), None) if ctx else None
-        if crit is None:
+        try:
+            lines = _digest_lines(_root(), args.task_id, args.ac)
+        except VerdictRefused as e:
+            print(f"REFUSED: {e}", file=sys.stderr)
+            return 1
+        if not lines:
             print(f"no active Human criterion #{args.ac} on {args.task_id}", file=sys.stderr)
             return 1
-        print(criterion_digest(crit))
+        print("\n".join(lines))
         return 0
     if args.cmd == "acknowledge":
         try:
@@ -5562,13 +9513,31 @@ def _cli(argv: list[str] | None = None) -> int:
             print(f"REFUSED: {e}", file=sys.stderr)
             return 1
         print(json.dumps(rec, sort_keys=True))
-        print(f"removed {args.row_id} from {VERDICTS}; logged to {DISCARDED} — commit both "
-              f"(git add -f {VERDICTS} {DISCARDED})", file=sys.stderr)
+        if rec.get("orphan_receipt"):
+            print(f"accounted for the orphan receipt {args.row_id} (no ledger row); logged to "
+                  f"{DISCARDED} — commit it (git add -f {DISCARDED})", file=sys.stderr)
+        else:
+            print(f"removed {args.row_id} from {VERDICTS}; logged to {DISCARDED} — commit both "
+                  f"(git add -f {VERDICTS} {DISCARDED})", file=sys.stderr)
         return 0
     if args.cmd == "audit":
         code, lines = audit()
         print("\n".join(lines))
         return code
+    if args.cmd == "status":
+        try:
+            res = status(args.task_id, args.ac)
+        except VerdictRefused as e:
+            print(f"REFUSED: {e}", file=sys.stderr)
+            return 1
+        if args.json:
+            print(json.dumps(res, indent=2))
+            return 0
+        for c in res["criteria"]:
+            print(f"{res['task']} AC#{c['ac']}  {c['outcome']:<11}  {c['verdict_id'] or '-'}  {c['reason']}")
+        if not res["criteria"]:
+            print(f"{res['task']}: no Human criteria")
+        return 0
     if args.cmd == "list":
         for row in _read(VERDICTS, _root()):
             if row.get("task") == args.task_id:
@@ -5578,4 +9547,8 @@ def _cli(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(_cli())
+    try:
+        sys.exit(_cli())
+    except commit_records.HistoryRecordError as _e:     # a refusal, not a crash (T-5892 round 4)
+        print(f"REFUSED: {_e}", file=sys.stderr)
+        sys.exit(1)

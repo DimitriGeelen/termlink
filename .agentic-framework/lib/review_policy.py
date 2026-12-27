@@ -108,7 +108,9 @@ def impact(fm: dict, bodies: list[str]) -> dict:
     # T-5364: CONTRIBUTING.md "Pull Request Process" step 6 - a change from outside is
     # reviewed one risk level higher than the same change made internally. Declared at
     # intake as the task tag `outside-contributor`.
-    inputs["outside_contributor"] = "outside-contributor" in tags
+    # T-5602: a task the PR intake recorded an outside pull request on (`prs:`) is outside work
+    # even when nobody added the tag.
+    inputs["outside_contributor"] = "outside-contributor" in tags or bool(fm.get("prs"))
     if inputs["outside_contributor"]:
         reason = "outside contributor (CONTRIBUTING step 6): one level higher"
         if tier == "low":
@@ -155,11 +157,25 @@ def _protected_reasons(fm: dict) -> list[str]:
     pr = [] if pr is None else pr
     comps = fm.get("components") or []
     comps = comps if isinstance(comps, list) else [comps]
+    # T-5602: the intake records non-plain git modes (`pr_modes:`) and an incomplete read
+    # (`pr_paths_error:`). A mode map that is not a mapping, or any read error, cannot be decided
+    # and counts as protected.
+    modes = fm.get("pr_modes") if "pr_modes" in fm else {}
+    modes = {} if modes is None else modes
+    out = []
+    if fm.get("pr_paths_error"):
+        out.append(f"pull request paths ({pp.CANNOT_CLASSIFY}; intake: "
+                   f"{str(fm['pr_paths_error'])[:200]})")
+    if not isinstance(modes, dict):
+        out.append(f"pr_modes ({pp.CANNOT_CLASSIFY})")
+        modes = {}
+    modes = {k: str(v) for k, v in modes.items() if isinstance(k, str)}
     if not isinstance(pr, list):
         report = pp.assess(pr)
     else:
-        report = pp.assess(list(pr) + [str(c) for c in comps if "/" in str(c) or "." in str(c)])
-    return [f"{i['path']} ({i['reason']})" for i in report["protected"]]
+        report = pp.assess(list(pr) + [str(c) for c in comps if "/" in str(c) or "." in str(c)],
+                           modes)
+    return out + [f"{i['path']} ({i['reason']})" for i in report["protected"]]
 
 
 def required_rung(fm: dict, bodies: list[str]) -> tuple[int, str]:
@@ -434,15 +450,20 @@ def ceiling_decision(root: Path, due: int, reason: str = "", now: datetime | Non
     return dec
 
 
-def verify_ceiling_decision(root: Path, dec, run_ts: str = "") -> str:
+def verify_ceiling_decision(root: Path, dec, run_ts: str = "", outside_why: str = "") -> str:
     """'' when `dec` (the ceiling decision in a signed run registered at `run_ts`) re-derives: its
     clock IS the run's registration time; its cost-ledger commit is an ancestor of HEAD and the
     ledger is append-only against git; the spend recomputed from exactly those committed lines at
     that clock matches; and `apply_ceiling` with the ceiling configured NOW (finite, >= floor)
     grants exactly the recorded rung. Else why not. A raised ceiling therefore withdraws a
-    step-down: the review is again owed at full strength."""
+    step-down: the review is again owed at full strength.
+
+    T-5587 (R-21): `outside_why` non-empty (the task is, or cannot be shown not to be, outside
+    work) refuses any step-down, whatever the ledger says."""
     if not isinstance(dec, dict):
         return "the run records no ceiling decision"
+    if outside_why and is_step_down(dec):
+        return f"{outside_why} ({R21})"
     try:
         due, granted, n = int(dec["due"]), int(dec["granted"]), int(dec["spend_lines"])
         now = datetime.strptime(str(dec["as_of"]), _TS).replace(tzinfo=timezone.utc)
@@ -479,6 +500,52 @@ def verify_ceiling_decision(root: Path, dec, run_ts: str = "") -> str:
         return (f"with spend {spent:g} and the configured ceiling {ceil:g}, rung {due} is granted "
                 f"{got}, not the recorded {granted}")
     return ""
+
+
+# ── R-21: a review of outside work never steps down (T-5587) ───────────────────
+#
+# The ceiling may lower a rung only for internal work. A review of an outside contribution is
+# always held at the full due rung, at registration (`hold_for_outside`) and at every re-check
+# (`verify_ceiling_decision(..., outside_why=...)`). Whether a task is outside work is read from
+# every version of it the ledger can see (verdict_ledger.outside_work_reason); a version that
+# cannot be read or classified counts as outside, so a doubt never buys a step-down.
+
+OUTSIDE_TAG = "outside-contributor"
+R21 = "R-21: a review of outside work is never stepped down by the spend ceiling"
+
+
+def outside_status(fm) -> tuple[bool | None, str]:
+    """(True, why) for outside work, (False, '') for internal, (None, why) when it cannot be
+    decided. Outside = the `outside-contributor` tag or an intake `prs:` record — the same test
+    `impact()` rates one level higher. A frontmatter that is not a mapping, has no `id`/`name`
+    (an unparsed or fallback-parsed file), or `tags:` that are neither a list nor a string, is
+    undecidable."""
+    if not isinstance(fm, dict) or not fm.get("id") or not fm.get("name"):
+        return None, "task frontmatter is missing or unreadable, so outside status is undecidable"
+    tags = fm.get("tags")
+    if tags is None:
+        tags = []
+    elif isinstance(tags, str):
+        tags = [t.strip() for t in tags.strip("[]").split(",")]
+    elif not isinstance(tags, list):
+        return None, f"tags: {type(tags).__name__} cannot be read, so outside status is undecidable"
+    if OUTSIDE_TAG in [str(t).strip().lower() for t in tags]:
+        return True, f"tagged {OUTSIDE_TAG}"
+    if fm.get("prs"):
+        return True, "an outside pull request is recorded on it (prs:)"
+    return False, ""
+
+
+def hold_for_outside(dec: dict, outside_why: str) -> dict:
+    """The ceiling decision `dec` with R-21 applied: for outside work (`outside_why` non-empty)
+    the granted rung is the due rung. The reason is kept on the decision (`outside_work`)."""
+    if not outside_why or not isinstance(dec, dict):
+        return dec
+    out = dict(dec, outside_work=outside_why)
+    if is_step_down(dec):
+        out.update(granted=int(dec["due"]), note="",
+                   why=f"no step-down: {outside_why} ({R21})")
+    return out
 
 
 def is_step_down(dec) -> bool:

@@ -8,8 +8,8 @@ This file sits beside contracts v2 but is **not part of the frozen set**: it is 
 
 ## What the relation is
 
-The designer's validator (`vendor/designer/validate-workflow-0.55.0-be.1.py`, 832's, pinned at
-0.55.0-be.1, byte-identical to 0.54.0, 0.53.0 and 0.52.0 — T-5538, T-5451, T-5441, T-5419; 0.49.0 was byte-identical to 0.48.1 and 0.47.0 — T-5408, T-5398; first mapped against 0.43.0, whose 80 codes 0.52.0 still emits, plus W-WORKFLOW-SCOPE and W-XML-WORKFLOW-SCOPE added in 0.52.0 — T-5363, T-5419) checks a **map** at design time. The runtime refuses a **proposal** against a live
+The designer's validator (`vendor/designer/validate-workflow-0.55.0.py`, 832's, pinned at
+0.55.0 stable, byte-identical to 0.55.0-be.4 — T-5898; 0.55.0-be.4 emits three codes 0.55.0-be.2 did not: W-XML-IO-UNWRAPPED, W-TERMINAL-KIND and W-XML-TERMINAL-KIND, all mapped below as in 832's file — T-5828, T-5699; 0.55.0-be.2 was byte-identical to 0.55.0-be.1, 0.54.0, 0.53.0 and 0.52.0 — T-5601, T-5538, T-5451, T-5441, T-5419; 0.49.0 was byte-identical to 0.48.1 and 0.47.0 — T-5408, T-5398; first mapped against 0.43.0, whose 80 codes 0.52.0 still emits, plus W-WORKFLOW-SCOPE and W-XML-WORKFLOW-SCOPE added in 0.52.0 — T-5363, T-5419) checks a **map** at design time. The runtime refuses a **proposal** against a live
 instance and writes a refusal record (`refusal.schema.json`, v2). The two never meet as
 records: a validator finding has no instance, no requester and no ledger position, so it can
 never be a refusal record, and a refusal record can never be produced by the validator.
@@ -27,7 +27,7 @@ cause of that refusal. Fixing the finding removes that cause before anything run
   "Why" column names the part that stays runtime-only.
 
 Coverage: 18 reason_codes (the v2 enum, `privilege_exceeds_profile` included) and every
-code the validator can emit: 38 `E-`, 40 `W-`, and the 2 `I-` (info) codes, which the
+code the validator can emit: 38 `E-`, 45 `W-`, and the 2 `I-` (info) codes, which the
 validator emits too and are listed so the set is complete. Codes are emitted as literals
 only (checked: every `err`/`warn`/`info` call passes a string constant); `--strict` raises
 some `W-` codes to errors but keeps their names, so it adds no codes.
@@ -73,6 +73,8 @@ against the validator's own rule texts; their verdicts are applied below and rec
 | `W-XML-NO-WORKFLOWMETA` | no <aef:workflowMeta>: no id of its own and no kind | design-only |
 | `W-WORKFLOW-SCOPE` | workflow scope is not in {framework, project} (YAML) | design-only |
 | `W-XML-WORKFLOW-SCOPE` | workflow scope is not in {framework, project} (XML) | design-only |
+| `W-TERMINAL-KIND` | an end's terminalKind is not in {success, error} (YAML) | design-only |
+| `W-XML-TERMINAL-KIND` | an end's terminalKind is not in {success, error} (XML) | design-only |
 | `E-LANES-EMPTY` | no lane declared (YAML) | design-only |
 | `E-XML-LANES-EMPTY` | no <bpmn:lane> declared (XML) | design-only |
 | `E-LANE-FIELD` | a lane is not a mapping or misses a required field | design-only |
@@ -116,6 +118,7 @@ against the validator's own rule texts; their verdicts are applied below and rec
 | `E-XML-IO-EXPECT-CONTRADICTS` | an aef:expect requires a value the attribute's own rule forbids | `missing_typed_input` |
 | `E-XML-IO-MATCH-MISSING` | an instance-changing operation names no match field (acts on every instance) | `missing_typed_input` |
 | `W-XML-IO-MISSING` | steps carry no io at all, so nothing they read or write is recorded | design-only |
+| `W-XML-IO-UNWRAPPED` | an aef:input or aef:output sits outside aef:io, where the designer neither shows nor edits it | design-only |
 | `W-XML-IO-EXPECT-REDUNDANT` | an aef:expect repeats the catalog's own pattern | design-only |
 | `W-GW-AMBIGUOUS` | an exclusive gateway has more than one unconditioned outgoing edge (YAML) | design-only |
 | `W-XML-GW-AMBIGUOUS` | an exclusive gateway has more than one unconditioned outgoing flow (XML) | design-only |

@@ -669,10 +669,12 @@ check_rca_for_bugfix() {
     task_type=$(grep '^workflow_type:' "$TASK_FILE" | head -1 | sed 's/workflow_type:[[:space:]]*//' | tr -d '"' | tr -d "'" || true)
     task_tags=$(grep '^tags:' "$TASK_FILE" | head -1 | sed 's/tags:[[:space:]]*//' || true)
 
-    # Non-bug workflow types never gate on RCA, regardless of title keywords
-    # (T-2132: "fix request" / "feature request" tasks are not bug fixes).
+    # Non-bug workflow types never gate on RCA, regardless of title keywords.
+    # Only declared types (status-transitions.yaml) belong here (T-5634); the
+    # "feature request" / "fix request" wording is handled by the tag rule and
+    # title stripping below (T-2132). Pinned by tests/unit/t5634_rca_exempt_types.bats.
     case "$task_type" in
-        inception|specification|design|request|feature|enhancement|decommission) return 0 ;;
+        inception|specification|design|decommission) return 0 ;;
     esac
 
     # Explicit feature/request tags also suppress bug-class (T-2132).
@@ -1664,15 +1666,18 @@ try:
     sys.path.insert(0, os.environ["T4024_FW"])
     from lib import task_commits
     files = []
+    unknown = ""
     for _, _, paths in task_commits.owned_commits(os.environ["T4024_ROOT"], t, all_refs=False, timeout=30):
         for l in paths:
             if l not in files:
                 files.append(l)
-except Exception:
-    files = []
+except Exception as e:
+    files, unknown = [], "%s: %s" % (type(e).__name__, e)
 row = {"task": t, "source": os.environ["T4024_SRC"], "reason": os.environ["T4024_REASON"],
        "workflow_type": os.environ["T4024_WF"], "files": files[:200],
        "ts": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "state": "open"}
+if unknown:
+    row["files_unknown"] = unknown[:300]  # T-5892: git could not say; not the same as no files
 with open(os.environ["T4024_LEDGER"], "a") as f:
     f.write(json.dumps(row) + "\n")
 ' 2>/dev/null || echo -e "  ${YELLOW}WARNING: could not append to verification-servicing.jsonl (close continues).${NC}"
@@ -2015,6 +2020,8 @@ NEW_TAGS=""
 ADD_TAGS=""
 ADD_RELATED=""   # T-4192: --related T-YYY[,..] appends to related_tasks:
 ADD_UNLOCKS=""   # T-4192: --unlocks T-AAA:decision-id[,..] appends to unlocks_inception_decision:
+WRITE_SET_OP=""  # T-5889: set | clear — the write_set: field
+WRITE_SET=""
 NEW_HORIZON=""
 NEW_TYPE=""
 REASON=""
@@ -2061,6 +2068,16 @@ while [[ $# -gt 0 ]]; do
         --add-tag) ADD_TAGS="$2"; shift 2 ;;
         --related) ADD_RELATED="${ADD_RELATED:+$ADD_RELATED,}$2"; shift 2 ;;
         --unlocks) ADD_UNLOCKS="${ADD_UNLOCKS:+$ADD_UNLOCKS,}$2"; shift 2 ;;
+        --write-set|--clear-write-set)
+            if [ -n "$WRITE_SET_OP" ]; then
+                echo "ERROR: give --write-set or --clear-write-set once, not both" >&2; exit 1
+            fi
+            if [ "$1" = "--clear-write-set" ]; then
+                WRITE_SET_OP=clear; shift
+            else
+                [ $# -ge 2 ] || { echo "ERROR: --write-set needs a value (globs, or none)" >&2; exit 1; }
+                WRITE_SET_OP=set; WRITE_SET="$2"; shift 2
+            fi ;;
         --horizon) NEW_HORIZON="$2"; shift 2 ;;
         --type|-t) NEW_TYPE="$2"; shift 2 ;;
         --reason|-r) REASON="$2"; shift 2 ;;
@@ -2150,7 +2167,9 @@ while [[ $# -gt 0 ]]; do
             echo "  --tags        Replace tags (comma-separated)"
             echo "  --add-tag     Add tag(s) to existing (comma-separated)"
             echo "  --related T-YYY[,..]   Append to related_tasks (refuses ids that do not resolve; T-4192)"
-            echo "  --unlocks T-AAA:id[,..] Append to unlocks_inception_decision (refuses unknown decisions; T-4192)"
+            echo "  --unlocks T-AAA:id[,..] Append to unlocks_inception_decision (refuses unknown decisions; T-4192). Bare T-AAA only for a GO inception without inception_decisions (T-5886)"
+            echo "  --write-set \"g1,g2\"    Set or replace write_set (globs relative to the project root); none = writes nothing (T-5889)"
+            echo "  --clear-write-set      Remove write_set (back to undeclared)"
             echo "  --horizon     Priority horizon: now, next, later"
             echo "  --reason, -r  Reason for status change (logged in Updates)"
             echo "  --happiness N Retrieval-happiness signal, -5..-1 or +1..+5 (T-1719 A2)"
@@ -2214,6 +2233,14 @@ if [ -n "${FW_TASK_UPDATE_IN_CLOSE:-}" ] && [ "$FW_TASK_UPDATE_IN_CLOSE" = "$TAS
     echo "Fix: point the verification/test at a throwaway fixture task instead of the task under close" >&2
     echo "(pattern: tests/unit/t1719_happiness_signal.bats setup/teardown fixture)." >&2
     exit 1
+fi
+
+# T-5889: a bad --write-set refuses the whole invocation before anything is written.
+if [ "$WRITE_SET_OP" = set ]; then
+    if ! python3 "$FRAMEWORK_ROOT/lib/write_set.py" validate "$WRITE_SET"; then
+        echo -e "${RED}Refused: nothing written to $TASK_ID (T-5889).${NC}" >&2
+        exit 1
+    fi
 fi
 
 # ── T-1719 A2: retrieval-happiness signal ────────────────────────────────────
@@ -3071,6 +3098,22 @@ if [ -n "$NEW_TAGS" ] || [ -n "$ADD_TAGS" ]; then
     fw_link_workflow_map "$TASK_FILE"
 fi
 
+# T-5889: set, replace or remove write_set: (lib/write_set.py, the same setter create uses).
+if [ -n "$WRITE_SET_OP" ]; then
+    _ws_args=("$WRITE_SET_OP" "$TASK_FILE")
+    [ "$WRITE_SET_OP" = clear ] || _ws_args+=("$WRITE_SET")
+    if ! _ws_out=$(python3 "$FRAMEWORK_ROOT/lib/write_set.py" "${_ws_args[@]}"); then
+        echo -e "${RED}ERROR: write_set of $TASK_ID not changed (T-5889, see above).${NC}" >&2
+        exit 1
+    fi
+    if [ -n "$_ws_out" ]; then
+        echo "Writes:  $_ws_out"
+        CHANGES+=("$_ws_out")
+    else
+        echo "Writes:  write_set already as requested, no change"
+    fi
+fi
+
 # Update last_update timestamp
 _sed_i "s/^last_update:.*/last_update: $TIMESTAMP/" "$TASK_FILE"
 
@@ -3318,21 +3361,42 @@ if [ -n "$NEW_STATUS" ] && [ "$NEW_STATUS" = "work-completed" ] && [ "$OLD_STATU
         # let T-318 collect T-3186's commits. lib/task_commits.py is the one
         # definition, shared with the render gate and the review-rung count.
         RESOLVED_COMPONENTS=""
-        ALL_PATHS=$(python3 "$FRAMEWORK_ROOT/lib/task_commits.py" files "$TASK_ID" --root "$PROJECT_ROOT" 2>/dev/null || true)
-        if [ -n "$ALL_PATHS" ]; then
-            for path in $ALL_PATHS; do
+        # T-5892: NUL-ended paths, so no file name reads as two. When git cannot say, the
+        # field is left as it is and `components_unknown:` beside it says that it was not
+        # resolved, and why; a later close that can say removes the mark. The review-strength
+        # check reads the components from git itself and refuses there.
+        ALL_PATHS_FILE=$(mktemp)
+        COMPONENTS_UNKNOWN=""
+        if ! python3 "$FRAMEWORK_ROOT/lib/task_commits.py" files "$TASK_ID" -z --root "$PROJECT_ROOT" > "$ALL_PATHS_FILE"; then
+            echo -e "${YELLOW}WARNING: git could not say which files $TASK_ID changed; components: left unchanged and marked components_unknown.${NC}" >&2
+            COMPONENTS_UNKNOWN="git could not say which files this task changed (close of $(date -u +%Y-%m-%dT%H:%M:%SZ))"
+        else
+            while IFS= read -r -d '' path; do
                 # Skip metadata paths
                 case "$path" in
                     .context/*|.tasks/*|.fabric/*|docs/*) continue ;;
                 esac
-                # T-1374 (G-054 root cause): `|| true` prevents the pipeline's grep-no-match
-                # exit 1 (under pipefail) from killing the script via set -e, which otherwise
-                # aborted before the Episodic Generation block ran.
-                comp_id=$({ grep "^${path}=" "$LOC_TO_ID_FILE" 2>/dev/null || true; } | head -1 | cut -d= -f2- || true)
+                # T-1374 (G-054 root cause): `|| true` keeps a failed lookup from killing the
+                # script via set -e before the Episodic Generation block runs.
+                comp_id=$(FW_LOC="$path=" awk 'index($0, ENVIRON["FW_LOC"]) == 1 && !hit { print substr($0, length(ENVIRON["FW_LOC"]) + 1); hit = 1 }' "$LOC_TO_ID_FILE" 2>/dev/null || true)
                 if [ -n "$comp_id" ]; then
                     RESOLVED_COMPONENTS="${RESOLVED_COMPONENTS:+$RESOLVED_COMPONENTS, }${comp_id}"
                 fi
-            done
+            done < "$ALL_PATHS_FILE"
+        fi
+        rm -f "$ALL_PATHS_FILE"
+        if [ -n "$COMPONENTS_UNKNOWN" ] || grep -q '^components_unknown:' "$TASK_FILE"; then
+            python3 - "$COMPONENTS_UNKNOWN" "$TASK_FILE" <<'PYMARK'
+import json, re, sys
+why, path = sys.argv[1:]
+with open(path) as f:
+    head, sep, body = f.read().partition("\n---\n")
+head = re.sub(r"\ncomponents_unknown:[^\n]*", "", head)
+if why:
+    head += "\ncomponents_unknown: " + json.dumps(why)
+with open(path, "w") as f:
+    f.write(head + sep + body)
+PYMARK
         fi
 
         # Update components field if we found any

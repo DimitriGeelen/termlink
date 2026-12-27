@@ -189,8 +189,12 @@ fw_config_int() {
 # Distinguishes "hook crashed" (exit 1) from "hook blocked" (exit 2).
 # Uses EXIT (not ERR) so it only fires when the script actually exits,
 # not on every intermediate command failure.
+# With "block" as second argument the crash itself exits 2 (T-5930): Claude Code
+# lets the tool call run on any other non-zero status, so a gate that must fail
+# closed cannot leave with the status of the error that stopped it.
 fw_hook_crash_trap() {
     local hook_name="${1:-unknown}"
+    local on_crash="${2:-}"
     local crash_log="${PROJECT_ROOT:-.}/.context/working/.hook-crashes.log"
     # shellcheck disable=SC2154 # _exit is assigned by $? inside the trap
     trap '
@@ -204,6 +208,10 @@ fw_hook_crash_trap() {
             echo "║  Action: Report to human, run fw doctor         ║" >&2
             echo "╚══════════════════════════════════════════════════╝" >&2
             echo "[$(date -u +%Y-%m-%dT%H:%M:%SZ)] CRASH: '"$hook_name"' exit=$_exit" >> "'"$crash_log"'" 2>/dev/null
+            if [ "'"$on_crash"'" = block ]; then
+                echo "  The command was BLOCKED: this check could not finish (fails closed)." >&2
+                exit 2
+            fi
         fi
     ' EXIT
 }
@@ -280,12 +288,20 @@ fw_consumer_yamls() {
 FW_CONFIG_REGISTRY=(
     "CONTEXT_WINDOW|800000|Context window size for budget enforcement (tokens)"
     "PORT|3000|Watchtower web UI listen port"
+    "ESTATE||Estate this project belongs to (T-3773): review backends in the project's committed, non-vendored .context/estate/review-backends.yaml carry estate: <id> and are refused at use (fw review credential, isolated-run, review dispatch) unless this matches. Empty = no estate: only the shipped generic backends. An id: lowercase letters, digits, dashes."
     "UX_SHOT_WIDTHS|1024,1440,1920|Comma-separated viewport widths for fw ux shots (agents/ux-review/ux_shots.py). T-4202: a render-surface state is screenshotted at every width here; at least 3 entries, each 320-7680, no duplicates, validated at capture. Read by the check-visual-verification gate's width minimum. T-4212."
+    "UX_SHOT_FULL_WIDTH|1440|Width shot at full page height by fw ux shots (T-5725). One width per capture; when it is not in UX_SHOT_WIDTHS the nearest configured width is used. Integer 320-7680."
+    "UX_SHOT_BAND_SEGMENTS|2|Viewport-height bands (1000 px each) fw ux shots captures at every width except UX_SHOT_FULL_WIDTH (T-5725). A page taller than that is cut short and the cut is named in the output and the capture manifest; a steps file ending in a crop step captures its whole band at every width. Integer 1-20."
+    "SCREENSHOT_FORMAT|webp-lossless|Format new screenshots are stored in by lib/screenshots.py save() and fw screenshots compact (T-5726): webp-lossless (default; pixels kept exactly), webp, jpeg (both lossy, use SCREENSHOT_QUALITY) or png. Run fw screenshots check-quality before choosing a lossy format. Review evidence under .context/reviews/ is never re-encoded."
+    "SCREENSHOT_QUALITY|95|Quality 1-100 for the lossy SCREENSHOT_FORMAT values webp and jpeg (T-5726); ignored by webp-lossless and png. Default 95: q90 lost OCR digits on a game font in T-5723, q97 matched."
+    "EVIDENCE_FILE_CAP_MB|8|Per-file cap in MB for a NEW file under .context/reviews/ (T-5663): pre-commit and fw audit refuse a new file above it, and any image that is not a store blob (.context/reviews/evidence/blobs/<sha256>.webp, lib/evidence_store.py). Files in the gate baseline commit are grandfathered. Positive number; anything else means the default. T-5663."
+    "EVIDENCE_WEEKLY_BUDGET_MB|100|Weekly review-evidence budget in MB (T-5663): fw audit reports MB added under .context/reviews/evidence/ per ISO week and WARNs for a week whose additions after the gate baseline exceed it. Positive number; anything else means the default. T-5663."
     "RELEASE_ARTIFACT_PATHS||Directories (ending in /, at least two levels deep, outside source and framework-state trees) that this project's release commit generates. A release commit touching only these does not make a reviewer verdict stale. Read only from .framework.yaml as committed; refused entries are ignored and WARNed by fw audit (T-5079, 832)"
     "ABSENT_COMPONENTS||Optional components this project leaves out on purpose, space- or comma-separated: termlink node bats shellcheck pi ollama litellm playwright. fw doctor reports each as OK (absent by choice) instead of WARN; a workflow that needs one still WARNs, and an unknown name WARNs (T-4355, GitHub #98)"
     "HOST|127.0.0.1|Watchtower bind address (env FW_HOST, read by web/config.py). Default 127.0.0.1: this machine only, because Watchtower has no login and can record Human decisions (T-4239). 0.0.0.0 or :: opens it to every interface (fw config set HOST 0.0.0.0); another specific address makes the shell side probe and advertise it (T-4041, GitHub #88)"
     "WATCHTOWER_OPEN_FIREWALL|0|1 = Watchtower start may add a UFW allow rule for its port when UFW is active and the bind is not loopback. 0 (default) never changes the firewall; it prints the exact ufw command instead. A loopback bind never touches UFW (T-4297)"
     "WATCHTOWER_ENSURE|1|1 = keep this project's Watchtower alive: session start and the cron keep-alive (bin/watchtower.sh ensure) start it when it is down and record the outage. 0 disables the keep-alive for this project. A Watchtower managed by a systemd .service unit is always left to systemd (T-4706, T-4711)"
+    "TERMINAL_ENABLED|0|1 = Watchtower serves its web terminal (/terminal, its socket and /api/sessions). 0 (default): the terminal is off: /terminal shows a notice saying so, /api/sessions answers 403, the socket is refused and the menu entry is hidden; fw doctor WARNs while it is 1, because Watchtower has no access control of its own yet (T-5637, T-5635)"
     "WATCHTOWER_WARM_BEFORE_SERVE|0|1 = Watchtower finishes its startup cache warm-up (T-4363) before it serves, so the first request is warm; for a watchdog that can only probe a page. 0 (default) serves at once and warms in the background; probe /health instead, which never waits for the corpus and reports the warm-up state. The cold build can take tens of seconds, so raise WATCHTOWER_START_TIMEOUT with it (T-4854)"
     "WATCHTOWER_START_TIMEOUT|60|Seconds watchtower start waits for the launched server to answer /api/_identity as this project's Watchtower. On expiry the start stops that server, clears the pid/port/url triple and exits 1, so no server runs without a url file (T-4460)"
     "PORT_SCAN_BASE|3000|First port tried when a project has no PORT set: fw serve scans 100 ports up from here, skips any held by another service, and records the chosen port as PORT in .framework.yaml (T-3662)"
@@ -400,6 +416,8 @@ FW_CONFIG_REGISTRY=(
     # T-5051: on some consumers (050) a push to the remote deploys production, so
     # the handover push must be switchable off per project, on every --commit path.
     "HANDOVER_PUSH|1|0 = handover commits locally and never pushes; for projects where a push deploys (050, T-5051)."
+    # T-3541: legacy path-form slot 3 of the five-part address (migration option B).
+    "AEF_PATH_FORM_UNTIL|2027-02-09|Last day (YYYY-MM-DD, inclusive) a legacy path-form project= in an AEF address is still accepted, with a WARN that fw audit reports; after it the address is refused. Slot 3 carries the project id. T-3541."
     # T-5009: the isolated test host controller (fw testhost, lib/testhost.py).
     "TESTHOST_BACKEND|stub|Hypervisor backend for fw testhost: stub (a temp dir and a child process, for tests) or proxmox (phase 4, refuses until the operator chooses the node). T-5009."
     "TESTHOST_TIMEOUT|1800|Wall-clock seconds a fw testhost run may take before the controller stops the VM and records state timeout. T-5009."
@@ -423,6 +441,7 @@ FW_CONFIG_REGISTRY=(
     # card stays offerable: web/blueprints/approvals.py EXPIRY_SECONDS, T-3079).
     "TIER0_APPROVAL_TTL|300|Seconds a granted Tier 0 approval admits the command, for BOTH the 'fw tier0 approve' and Watchtower legs (agents/context/check-tier0.sh). Legacy TIER0_WATCHTOWER_TTL still wins when explicitly set. NOT the pending-request staleness window. T-3080."
     "APPROVAL_PENDING_WARN_HOURS|24|Hours a pending Tier 0 approval card (.context/approvals/pending-*.yaml) may sit unanswered before fw doctor and fw audit WARN (lib/approval_queue_age.py). The request-staleness alarm, not the grant clock (TIER0_APPROVAL_TTL). Origin T-3079: three cards sat unseen for up to 3.5 months because only pull surfaces read them."
+    "UPSTREAM_LEFTOVER_WARN_DAYS|14|Days a <file>.upstream template copy (written by fw upgrade beside a consumer-customised template, lib/upgrade_template_sync.py) may sit in a project before fw doctor WARNs (lib/doctor-upstream-leftovers.sh); younger copies are INFO, none prints nothing. Advisory, never FAIL; binds consumers (the framework repo has none). Origin T-5623: 150-skills-manager's be.94/be.97 copies sat unmerged until committed by accident."
     "SCRATCH_WARN_GB|10|Size of .context/scratch (git-ignored scratch clones and work dirs) in GB above which fw doctor WARNs and names the largest subdirs (lib/scratch-size.sh). Release lanes are pruned after each release (lib/release.sh:release_scratch_prune); this catches the rest. Origin T-4703: 28 GB of old release clones sat there unmeasured."
     "TMP_USE_WARN_PCT|85|Use percent of the filesystem holding \$TMPDIR above which fw doctor and the structure audit WARN (never FAIL) and name its largest top-level entries (lib/tmp-hygiene.sh). Origin T-4846: /tmp, a 32 GB RAM tmpfs shared by every project on the host, filled to 0 MB and writes failed quietly."
     # T-3127. AUDIT_TIMEOUT (section-scoped default 600, full-run default 3000
@@ -460,10 +479,12 @@ FW_CONFIG_REGISTRY=(
     "BOUNDARY_EXTRA_READ_PATHS||Colon-separated absolute paths the project-boundary gate (agents/context/check-project-boundary.sh) lets Bash commands READ, on top of its built-in allowlist (which already covers \$HOME/.local and \$HOME/.claude of the running account). Writes are not widened. Relative entries and / are ignored. T-4361, GitHub #104."
     # T-4832: designer field catalog (GET /api/field-catalog, web/blueprints/designer_api.py).
     "DESIGNER_FIELD_CATALOG||Path, relative to the project root, of the field catalog JSON the designer ref picker reads through GET /api/field-catalog (832 T-1312 contract: {version:1, attributes:[{ref,...}]}). Empty = no catalog: the endpoint answers 404 and the designer shows no picker. A path that resolves outside the project root (symlinks included) is refused. T-4832."
+    "DESIGNER_SOURCE_ORIGIN||Read-only git origin (ssh or https URL) fw designer sync --from-tag and check-currency fetch the pinned Workflow Designer from (T-5896). Empty = the untracked .context/settings.yaml key designer_source_origin is read; with neither, sync --from-tag refuses and check-currency SKIPs. fw config set writes .framework.yaml, which is usually committed: for an internal address use .context/settings.yaml. fw designer install needs no origin."
     "DESIGNER_FIELD_CATALOG_MAX_BYTES|10485760|Largest field catalog file GET /api/field-catalog reads (bytes, default 10 MiB). A larger file is refused whole with 422, never truncated. A resource limit, not a contract cap: about 20k rows or 5 MB is the point to ask 832 for a server-search mode. T-4832."
     "REVIEW_SEAT_UNAVAILABLE_AFTER|3|Consecutive non-verdict outcomes (no verdict, harness error, timeout, format refusal after its T-5448 correction round) after which a worker kind is unavailable for rung-5 review seating; its seat goes to the next registry kind of a vendor not on the panel (three vendors stay mandatory, no rung downgrade). Computed from the signed dispatch and completion records; a vote of any outcome resets it. Integer >= 1, else the default (lib/review_seat_health.py). T-5449."
     "REVIEW_SEAT_RECOVERY_DAYS|7|Days after an unavailable review seat kind's last failure before it is seated again for one probe dispatch (T-5449). A change to its committed registry entry brings it back at once. Integer >= 1, else the default (lib/review_seat_health.py)."
     "REVIEW_ROUND_CAP|5|Review rounds (runs) on one Human criterion's CURRENT text digest that may end without a green before fw reviewer judge stops dispatching it: at the cap it dispatches nothing for that criterion, reports \"round cap reached (N rounds without green)\", and fw operator pending lists it with the verdict history (seats, outcomes, guidance per round). A restated criterion (new digest) restarts the count; a green ends it. Reassigned (T-3852) and format-correction (T-5448) runs count with the round that started them; a reused vote (T-5486) is not a round. The cap stops dispatches only; it never changes what counts as a vote. Integer >= 1, else the default (lib/verdict_ledger.py). T-5502."
+    "EVIDENCE_SWEEP_GRACE_DAYS|14|Days after a task closes (frontmatter date_finished) before fw evidence sweep may delete its raw captures (.context/visual/<task>/) and review working copies (.context/working/judge-evidence/<task>/) that no review ledger cites by path or SHA-256. Integer >= 0, else the default (lib/evidence_sweep.py). T-5724."
     "REVIEW_GREEN_DEGRADED|1|1 (default) lets a rung-5 review panel whose only missing seats were provably UNAVAILABLE (dispatched, started and completed by the signed runtime with no verdict) close a REVIEWER-JUDGES criterion as GREEN-DEGRADED when at least two seats of distinct vendors judged green and none dissented. Never for tier-0-or-bypass, act-in-the-world, act-outcome-observable (T-5482) or sovereignty criteria. Each close is written on the criterion and WARNed by fw audit with a per-ISO-week count. Set 0 to opt out; any value other than 1/true/yes/on also means off (lib/verdict_ledger.py). T-4490."
 )
 

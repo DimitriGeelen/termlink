@@ -23,7 +23,7 @@ When agent ACs are complete and human ACs remain:
 
 *(truncated — see CLAUDE.md for full section)*
 
-## Dependencies (9)
+## Dependencies (13)
 
 | Component | Relationship | Description |
 |-----------|--------------|-------------|
@@ -33,21 +33,23 @@ When agent ACs are complete and human ACs remain:
 | [inception](/docs/generated/web-blueprints-inception) | calls | Blueprint 'inception' — routes: /inception |
 | [inception](/docs/generated/web-blueprints-inception) | registers | Blueprint 'inception' — routes: /inception |
 | [review](/docs/generated/lib-review) | calls | fw task review helper: emit Watchtower URL, QR code, and research artifact links for human review presentation. |
-| [shared](/docs/generated/web-shared) | uses | Shared helpers for all web blueprints — path resolution, navigation groups, ambient status strip, render_page (htmx/full page rendering) |
-| [tasks](/docs/generated/web-blueprints-tasks) | uses | Flask blueprint: Tasks |
-| [inception](/docs/generated/web-blueprints-inception) | uses | Blueprint 'inception' — routes: /inception |
+| [shared](/docs/generated/web-shared) | imports | Shared helpers for all web blueprints — path resolution, navigation groups, ambient status strip, render_page (htmx/full page rendering) |
+| [tasks](/docs/generated/web-blueprints-tasks) | imports | Flask blueprint: Tasks |
+| [inception](/docs/generated/web-blueprints-inception) | imports | Blueprint 'inception' — routes: /inception |
+| [_review_error](/docs/generated/web-templates-_review_error) | renders | htmx partial: review error message — displayed when task review action fails (task not found, validation error). |
+| [_review_error](/docs/generated/web-templates-_review_error) | imports | htmx partial: review error message — displayed when task review action fails (task not found, validation error). |
+| [review](/docs/generated/web-templates-review) | renders | Full page template: task review — recommendation, evidence, AC list, approval/reject actions. |
+| [_review_acs](/docs/generated/web-templates-_review_acs) | renders | htmx partial: acceptance criteria list — renders agent/human AC sections with checkboxes for review page. |
 
-## Used By (7)
+## Used By (5)
 
 | Component | Relationship | Description |
 |-----------|--------------|-------------|
-| [__init__](/docs/generated/web-blueprints-__init__) | called_by | Flask blueprint:   Init |
-| [__init__](/docs/generated/web-blueprints-__init__) | registered_by | Flask blueprint:   Init |
-| [_review_error](/docs/generated/web-templates-_review_error) | used-by | htmx partial: review error message — displayed when task review action fails (task not found, validation error). |
-| [_review_error](/docs/generated/web-templates-_review_error) | used-by_by | htmx partial: review error message — displayed when task review action fails (task not found, validation error). |
-| [test_review](/docs/generated/tests-playwright-test_review) | tests_by | Playwright tests for Review page (T-970, T-982) |
 | [test_review_acs](/docs/generated/tests-playwright-test_review_acs) | called_by | Playwright tests for /review/<task_id>/acs fragment endpoint (T-1026). |
-| [__init__](/docs/generated/web-blueprints-__init__) | uses_by | Flask blueprint:   Init |
+| [__init__](/docs/generated/web-blueprints-__init__) | called_by | Flask blueprint:   Init |
+| [__init__](/docs/generated/web-blueprints-__init__) | imported_by | Flask blueprint:   Init |
+| [__init__](/docs/generated/web-blueprints-__init__) | registered_by | Flask blueprint:   Init |
+| [test_review](/docs/generated/tests-playwright-test_review) | tested_by | Playwright tests for Review page (T-970, T-982) |
 
 ---
 *Auto-generated from Component Fabric. Card: `web-blueprints-review.yaml`*

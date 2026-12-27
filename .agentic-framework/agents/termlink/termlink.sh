@@ -22,6 +22,9 @@ source "$FRAMEWORK_ROOT/lib/config.sh"
 # T-2917: fw_worker_git_identity_env — default git identity for direct
 # `fw termlink dispatch` (see cmd_dispatch below).
 source "$FRAMEWORK_ROOT/lib/git-identity.sh"
+# T-5948: _emit_user_command, the printed-command builder (T-5304); functions are
+# not inherited from bin/fw, so the cleanup KEPT line and the update hint need it.
+declare -F _emit_user_command >/dev/null 2>&1 || source "$FRAMEWORK_ROOT/lib/fw-command.sh" 2>/dev/null || true
 
 # Colors
 RED='\033[0;31m'
@@ -438,7 +441,7 @@ cmd_check() {
 }
 
 cmd_spawn() {
-    local task="" name="" task_type=""
+    local task="" name="" task_type="" identity_file="" project_dir="${PROJECT_ROOT:-$(pwd)}"
 
     # T-4730: --help is parsed before ensure_termlink, so usage works without the binary.
     while [[ $# -gt 0 ]]; do
@@ -446,14 +449,18 @@ cmd_spawn() {
             --task) task="$2"; shift 2 ;;
             --name) name="$2"; shift 2 ;;
             --task-type) task_type="$2"; shift 2 ;;
+            --identity-file) identity_file="$2"; shift 2 ;;
+            --project) project_dir="$2"; shift 2 ;;
             -h|--help)
                 cat <<'USAGE'
-Usage: fw termlink spawn [--task T-XXX] [--name N] [--task-type TYPE]
+Usage: fw termlink spawn [--task T-XXX] [--name N] [--task-type TYPE] [--identity-file KEY] [--project DIR]
 
 Open a tagged TermLink terminal session.
   --task T-XXX       task the session works under (tagged task:T-XXX)
   --name N           session name (default worker-<epoch>)
   --task-type TYPE   workflow type tag (default: the task's workflow_type)
+  --identity-file K  TermLink key the session registers and signs with (created if missing)
+  --project DIR      project whose id the session publishes as pid=<id> (default: this project)
   -h, --help         this text
 USAGE
                 return 0 ;;
@@ -487,7 +494,17 @@ USAGE
     if [ -n "$task_type" ]; then
         [ -n "$tags" ] && tags="$tags,task-type:$task_type" || tags="task-type:$task_type"
     fi
+    # T-5952: the immutable project id, so the hub learns it from the registration itself. No
+    # fw-project= here: that tag marks a session the sidecar may type peer mail into.
+    local pid_tag=""
+    # shellcheck source=/dev/null
+    source "$FRAMEWORK_ROOT/lib/project_identity.sh"
+    pid_tag=$(fw_project_pid_tag "$project_dir") || pid_tag=""
+    [ -n "$pid_tag" ] && tags="${tags:+$tags,}$pid_tag"
     [ -n "$tags" ] && spawn_args+=(--tags "$tags")
+    # T-5951: the session registers under its own key. --env, because the tmux server the session
+    # starts on does not inherit this process's environment (T-4811).
+    [ -n "$identity_file" ] && spawn_args+=(--env "TERMLINK_IDENTITY_FILE=$identity_file")
     spawn_args+=(--shell)
 
     # T-4222: also TASKS_DIR/CONTEXT_DIR (inherited ones steered fw writes into another project).
@@ -1155,6 +1172,34 @@ DISPATCH_WORKER_KINDS="claude ollama-loop codex opencode antigravity vibe"
 # Mirrors REVIEW_ENV_ALLOW in lib/verdict_ledger.py (pinned equal by t3580_round7/8 tests).
 REVIEW_ENV_ALLOW=""
 
+# T-5951 (T-3287 D1): every dispatched worker signs with its OWN key, one per dispatch, never the
+# project key or the host key. It lives in the worker's dispatch dir and is named after the worker:
+# <wdir>/<name>$WORKER_KEY_SUFFIX. That dir is git-ignored, inside the project, unique to the run
+# and removed with it. lib/sidecar/identity.py recognises the suffix (WORKER_KEY_SUFFIX, pinned
+# equal by t5951 bats) to drop a worker key that leaked into a process of the project.
+WORKER_KEY_SUFFIX=".worker-identity.key"
+
+# _mint_worker_identity <key-file> — create the worker's keypair and print its fingerprint; prints
+# nothing when termlink cannot say (termlink then creates the key itself on first use).
+_mint_worker_identity() {
+    # shellcheck source=/dev/null
+    ( umask 077; source "$FRAMEWORK_ROOT/lib/rail-identity.sh" >/dev/null 2>&1 \
+        && rail_identity_fingerprint "$1" < /dev/null 2>/dev/null ) || true
+}
+
+# _record_worker_identity <name> <task> <task-type> <fingerprint> — one line per dispatch in
+# <dispatch root>/identities.jsonl, which outlives the worker dir (prune removes dirs only), so a
+# ledger row naming the dispatch id can be joined to the key that signed. Best-effort.
+_record_worker_identity() {
+    mkdir -p "$DISPATCH_DIR" 2>/dev/null || true
+    python3 -c 'import json,sys,datetime
+print(json.dumps({"ts": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+  "dispatch_id": sys.argv[1], "task": sys.argv[2], "task_type": sys.argv[3],
+  "identity_fingerprint": sys.argv[4] or None}))' "$1" "$2" "$3" "$4" \
+        >> "$DISPATCH_DIR/identities.jsonl" 2>/dev/null \
+        || echo "  WARNING: worker identity of '$1' not recorded in $DISPATCH_DIR/identities.jsonl" >&2
+}
+
 # T-3580 round 5: the VENDOR each worker kind runs comes from ONE mapping — `worker_kind` +
 # `vendor` in policy/review-backends.yaml, read through lib/verdict_ledger.py kind-vendors. The
 # ledger derives every review dispatch's vendor from the same mapping; this is only a printer.
@@ -1284,6 +1329,34 @@ Example:
 USAGE
 }
 
+# T-5820: on WSL, PATH usually carries the Windows npm install under /mnt/<drive>/. That claude
+# sees the repo as \\wsl.localhost\... and git refuses it ("dubious ownership"), so a seat that
+# runs it never gives a verdict. Assigned here, never read from the environment: a test
+# overrides it after sourcing, a dispatch caller cannot.
+_WIN_MOUNT_RE='^/mnt/[a-z]/'
+
+# True when the path itself, or the file it resolves to, is on a Windows mount.
+_on_windows_mount() {
+    [[ "$1" =~ $_WIN_MOUNT_RE ]] || [[ "$(readlink -f "$1" 2>/dev/null || true)" =~ $_WIN_MOUNT_RE ]]
+}
+
+# Print the claude a review worker runs: the first one on PATH that is not on a Windows mount,
+# then ~/.local/bin/claude. Prints nothing when there is no claude at all (the caller's own
+# "cannot resolve" refusal covers that); dies when every candidate is a Windows one.
+_resolve_claude_bin() {
+    local cand rejected=""
+    while IFS= read -r cand; do
+        [ -n "$cand" ] && [ -x "$cand" ] || continue
+        if _on_windows_mount "$cand"; then
+            [ -n "$rejected" ] || rejected="$cand"
+            continue
+        fi
+        printf '%s\n' "$cand"
+        return 0
+    done < <(type -ap claude 2>/dev/null || true; [ -z "${HOME:-}" ] || printf '%s\n' "$HOME/.local/bin/claude")
+    [ -z "$rejected" ] || die "review dispatch: the only claude found is the Windows install $rejected, which cannot work in this repo (git 'dubious ownership'). Install the Linux claude inside WSL (it goes to ~/.local/bin/claude), or put the Linux one on PATH, then dispatch again."
+}
+
 cmd_dispatch() {
     local task="" name="" prompt="" prompt_file="" project_dir="" timeout="$TERMLINK_WORKER_TIMEOUT" model="" task_type="" tools="" worker_kind="" permission_mode="" mcp_config="" strict_mcp="" allowed_tools="" review_revision="" review_run="" review_seat=""
     # T-1700: workflow `env:` plumb-through. Repeatable --env KEY=VAL pairs are
@@ -1319,6 +1392,10 @@ cmd_dispatch() {
                 if [[ ! "$2" =~ ^[A-Z_][A-Z0-9_]*= ]]; then
                     die "--env expects KEY=VALUE with KEY matching [A-Z_][A-Z0-9_]* (got: $2)"
                 fi
+                case "${2%%=*}" in
+                    TERMLINK_IDENTITY_FILE|TERMLINK_AGENT_ID|TERMLINK_IDENTITY_DIR)
+                        die "--env ${2%%=*} refused: every dispatched worker signs with its own TermLink key, set by the dispatcher (T-5951)" ;;
+                esac
                 envs+=("$2"); shift 2 ;;
             --tools)
                 # T-1703: comma-separated tool list passed to claude -p --tools.
@@ -1436,6 +1513,11 @@ cmd_dispatch() {
         # Never the route cache, DISPATCH_MODEL_* config or a caller --model; the ledger signs
         # it into the registration and start checks run.sh was given exactly it.
         [ -n "$review_revision" ] || review_revision=$(git -C "${project_dir:-$(pwd)}" rev-parse -q --verify HEAD 2>/dev/null || true)
+        # T-3773: a backend bound to another estate is refused before anything is pinned.
+        local _estate_err
+        _estate_err=$(PROJECT_ROOT="${project_dir:-$(pwd)}" FRAMEWORK_ROOT="$FRAMEWORK_ROOT" python3 \
+            "$FRAMEWORK_ROOT/lib/review_cost.py" estate-check --kind "${worker_kind:-claude}" 2>&1 >/dev/null) \
+            || die "review dispatch refused: ${_estate_err#ERROR: }"
         local _pinned
         _pinned=$(PROJECT_ROOT="${project_dir:-$(pwd)}" python3 "$FRAMEWORK_ROOT/lib/verdict_ledger.py" \
             kind-model --kind "${worker_kind:-claude}" --revision "$review_revision") \
@@ -1486,6 +1568,17 @@ cmd_dispatch() {
     _clear_reused_wdir "$wdir" "$name"
     mkdir -p "$wdir"
 
+    # T-5951: this run's own signing key. A reused name gets a new one (the old run's files were
+    # just moved aside): the identity is the instance's, not the role's (T-3287 D1).
+    local identity_file="$wdir/$name$WORKER_KEY_SUFFIX" identity_fp identity_fp_json="null"
+    identity_fp=$(_mint_worker_identity "$identity_file")
+    if [[ "$identity_fp" =~ ^[0-9a-f]+$ ]]; then
+        identity_fp_json="\"$identity_fp\""
+    else
+        identity_fp=""
+        echo "  WARNING: cannot read the worker's TermLink fingerprint — recorded as unknown; the worker still gets its own key" >&2
+    fi
+
     # T-3580 round 7: a review worker runs the binary resolved HERE, by absolute path (run.sh
     # never looks it up on PATH), and the caller's brief is kept verbatim in brief.md so the
     # ledger can check it is the one the review run registered for the seat.
@@ -1504,7 +1597,7 @@ cmd_dispatch() {
                 || die "review dispatch: no valid committed policy/review-backends.yaml to pin the $worker_kind binary"
             [ -n "$worker_bin" ] || die "review dispatch: policy/review-backends.yaml (committed at ${review_revision:0:9}) pins no binary for worker kind $worker_kind"
         else
-            worker_bin=$(command -v claude 2>/dev/null || true)
+            worker_bin=$(_resolve_claude_bin) || exit 1   # T-5820: never a Windows-mount claude
         fi
         [ -n "$worker_bin" ] && worker_bin=$(readlink -f "$worker_bin" 2>/dev/null || true)
         case "$worker_bin" in
@@ -1746,10 +1839,12 @@ $prompt"
   "strict_mcp": $strict_mcp_json,
   "allowed_tools": $allowed_tools_json,
   "subscription": "$subscription",
+  "identity_fingerprint": $identity_fp_json,
   "started": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
   "status": "running"
 }
 METAEOF
+    _record_worker_identity "$name" "$task" "$task_type" "$identity_fp"
     # T-5202 (T-5190 S3): run.sh starts from an env allow-list, so the machine quota ledger's
     # path (FW_QUOTA_LEDGER > XDG_STATE_HOME > ~/.local/state) is resolved HERE, in the caller's
     # environment, and handed to the runtime as a file. Best-effort: no file means no row.
@@ -2053,6 +2148,14 @@ else
 [ -f "$WDIR/env.sh" ] && . "$WDIR/env.sh"
 fi
 
+# T-5951 (T-3287 D1): the worker, and this runtime's own termlink calls, sign with the key
+# cmd_dispatch made for this run (suffix: WORKER_KEY_SUFFIX in termlink.sh). Set HERE, after the
+# environment is loaded, so nothing loaded can choose another key; for a review worker it is
+# derived from the registered name and wdir and needs no entry in the signed env.json. A missing
+# file is created by termlink on first use, so this never falls back to the project or host key.
+unset TERMLINK_AGENT_ID TERMLINK_IDENTITY_DIR
+export TERMLINK_IDENTITY_FILE="$WDIR/$WORKER_NAME.worker-identity.key"
+
 # T-1065: Build model flag if specified
 MODEL_FLAG=""
 if [ -n "$MODEL" ]; then
@@ -2158,20 +2261,41 @@ if [ "$WORKER_KIND" = "ollama-loop" ]; then
         [ ! -f "$WDIR/exit_code" ] && echo "$EXIT_CODE" > "$WDIR/exit_code"
     fi
 elif [ -n "$HARNESS" ]; then
-    # T-3582: a harness reviewer (codex / opencode / antigravity) runs READ-ONLY in a `git archive`
-    # export of the reviewed revision, never in the shared working tree: what it loads (AGENTS.md,
+    # T-3582: a harness reviewer (codex / opencode / antigravity) runs READ-ONLY in an exact export
+    # (T-5585, lib/review_export.py) of the reviewed revision, never in the shared working tree: what it loads (AGENTS.md,
     # project config) IS the reviewed revision, a concurrent session's dirty file cannot reach it,
     # and the antigravity user (who cannot read the root-owned project) can read it. Binary and
     # model are the registered ones; no caller flag or env reaches the command line. It PRINTS
     # its verdicts; result.md is normalised to the final text, and the runtime records them below.
     EXIT_CODE=1
     TREE="$WDIR/tree"
+    # T-5585: the export holds exactly the reviewed commit's files (minus .context/), byte for byte.
+    # `git archive` applied the reviewed tree's own .gitattributes, so a commit could change or hide
+    # what its own reviewers read. lib/review_export.py writes raw blobs from git objects (no
+    # attributes, filters or substitution), then checks the export against the commit (paths, blob
+    # ids, executable bit, link targets) BEFORE the evidence copy and before the seat starts. A
+    # missing module, a refused export or any difference stops the seat: no fallback to git archive.
+    _fw_seat_export() {
+        local mod="$FRAMEWORK_ROOT/lib/review_export.py" rev="${FW_REVIEW_REVISION:-HEAD}"
+        if [ ! -f "$mod" ]; then
+            echo "FATAL: $mod missing, so the $WORKER_KIND export cannot be built and checked (T-5585); run fw upgrade" >> "$WDIR/stderr.log"
+            return 1
+        fi
+        if ! python3 "$mod" export "$PROJECT_DIR" "$rev" "$TREE" >> "$WDIR/stderr.log" 2>&1; then
+            echo "FATAL: cannot export revision $rev for the $WORKER_KIND worker (T-5585)" >> "$WDIR/stderr.log"
+            return 1
+        fi
+        if ! python3 "$mod" verify "$PROJECT_DIR" "$rev" "$TREE" >> "$WDIR/stderr.log" 2>&1; then
+            echo "FATAL: the $WORKER_KIND export does not match revision $rev (T-5585) — the seat was not started" >> "$WDIR/stderr.log"
+            return 1
+        fi
+    }
     if [ "$TASK_TYPE" != "review" ] || [ -z "$WORKER_BIN" ]; then
         echo "FATAL: $WORKER_KIND worker not launched (a harness kind runs only as a started review dispatch)" >> "$WDIR/stderr.log"
     elif ! _fw_seat_github_probe "$WORKER_KIND" "$WDIR"; then
         :   # T-5579: reason already in stderr.log; EXIT_CODE stays 1
-    elif ! { mkdir -p "$TREE" && git -C "$PROJECT_DIR" archive --format=tar "${FW_REVIEW_REVISION:-HEAD}" -- . ':(exclude).context' | tar -x -C "$TREE"; }; then
-        echo "FATAL: cannot export revision ${FW_REVIEW_REVISION:-HEAD} for the $WORKER_KIND worker" >> "$WDIR/stderr.log"
+    elif ! _fw_seat_export; then
+        :   # T-5585: reason already in stderr.log; EXIT_CODE stays 1
     else
         # T-4933: the export has no `.context/`, so the screenshots the brief cites were not
         # there, and opencode refuses reads outside its directory: every render judge ended
@@ -2188,7 +2312,8 @@ elif [ -n "$HARNESS" ]; then
         if [ "$WORKER_KIND" = "codex" ] && [ -f "$WDIR/attached-images.json" ]; then
             mapfile -d '' CODEX_IMAGE_ARGS < <(python3 "$FRAMEWORK_ROOT/lib/review_seat_evidence.py" --codex-args "$WDIR/attached-images.json" 2>> "$WDIR/stderr.log")
         fi
-        chmod -R a+rX "$WDIR" 2>/dev/null
+        # T-5951: everything but the worker's private key (symlinks skipped, as chmod -R does).
+        find "$WDIR" ! -type l ! -name '*.worker-identity.key' -exec chmod a+rX {} + 2>/dev/null
         # T-3986 (832 T-1082): a seat whose sandbox could not write a temp file could not run a
         # browser harness, and voted on what it never saw. Every harness seat gets a writable
         # per-run temp dir inside its own run dir (sticky + world-writable for the antigravity
@@ -2558,7 +2683,7 @@ RUNEOF
 
     # Spawn terminal session — propagate task_type so the long-lived session
     # carries the task-type:X tag (T-1643/W2).
-    cmd_spawn ${task:+--task "$task"} ${task_type:+--task-type "$task_type"} --name "$name"
+    cmd_spawn ${task:+--task "$task"} ${task_type:+--task-type "$task_type"} --name "$name" --identity-file "$identity_file" --project "$project_dir"
 
     # Inject worker script via pty inject (fire-and-forget, NOT interact — claude takes minutes)
     sleep 1

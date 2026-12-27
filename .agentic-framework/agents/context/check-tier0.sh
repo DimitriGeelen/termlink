@@ -53,13 +53,16 @@
 # Spec: 011-EnforcementConfig.md §Tier 0 (Unconditional Enforcement)
 
 set -uo pipefail
+# T-5930: an unexpected error must block. Claude Code runs the command on any status
+# but 2, so until the full crash trap is installed below, every failure becomes 2.
+trap '[ $? -eq 0 ] || exit 2' EXIT
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 FRAMEWORK_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$FRAMEWORK_ROOT/lib/paths.sh"
 source "$FRAMEWORK_ROOT/lib/config.sh"
 source "$FRAMEWORK_ROOT/lib/watchtower.sh"
-fw_hook_crash_trap "check-tier0"
+fw_hook_crash_trap "check-tier0" block
 APPROVAL_FILE="$PROJECT_ROOT/.context/working/.tier0-approval"
 
 # Read stdin JSON from Claude Code
@@ -542,7 +545,23 @@ def pr_code_risks(raw, dq):
             return [PR_UNDECIDED]
         return []
 
+# T-5636 (150-skills-manager be.107): a plainly spelled withdraw is judged WITHOUT its
+# --reason value. Withdraw removes a pending request and approves nothing (T-5621), and
+# the reason is data: naming the gate in it filed a new request while withdrawing one.
+# Whole command, fail closed: optional cd PATH &&, a fw path, the 12- or 64-hex id, and
+# ONE reason argument (single-quoted, double-quoted with no dollar, backtick or
+# backslash, or a plain word), nothing else. Any other shape is judged as before.
+WITHDRAW_PLAIN = re.compile(
+    r'(?P<head>(?:cd\s+[A-Za-z0-9._/-]+\s+&&\s+)?(?:[A-Za-z0-9._/-]*/)?fw\s+approvals\s+withdraw\s+'
+    r'[0-9a-f]{12}(?:[0-9a-f]{52})?)\s+--reason\s+(?:'
+    + SQ + '[^' + SQ + r'\n\r]*' + SQ + '|'
+    + DQ + '[^' + DQ + DOLLAR + BTICK + BS * 2 + r'\n\r]*' + DQ + '|'
+    + r'[A-Za-z0-9._:=@+%,/-]+)')
+
 def matches(raw):
+    w = WITHDRAW_PLAIN.fullmatch(raw.strip())
+    if w:
+        raw = w.group('head') + ' --reason x'
     t = strip_comments(strip_quotes(raw))
     dq = dequote(raw)
     found = ([d for p, d in PATTERNS if re.search(p, t)]
@@ -577,9 +596,52 @@ def read_only_pipe(raw, found):
     left = re.sub(r'[ \t]+2>&1[ \t]*' + chr(36), '', s[:bar].rstrip())
     return bool(TIER0_READONLY.fullmatch(left) and READ_FILTER.fullmatch(s[bar:]))
 
+# T-5636: a command refused ONLY by the word rule, whose every occurrence of the word
+# sits inside a quoted argument (a commit message, an echo, a grep pattern, bash -c),
+# is still refused but files no card: the operator would be asked to approve a
+# message. Test: neutralise the word inside single-quoted strings and inside
+# double-quoted strings with no dollar, backtick or backslash (nothing there runs or
+# reassembles), then the WHOLE matcher must find nothing. A word built across quotes
+# (tier quote-quote 0), ANSI-C quoting, a substitution or an unbalanced quote keeps
+# the card: fail closed, the card is what every refusal did before.
+def neutralise_quoted(raw):
+    out, i, n = [], 0, len(raw)
+    while i < n:
+        c = raw[i]
+        if c == BS:
+            out.append(raw[i:i + 2])
+            i += 2
+            continue
+        if c == SQ or c == DQ or (c == DOLLAR and raw[i + 1:i + 2] == SQ):
+            q = SQ if c == DOLLAR else c
+            j = i + (2 if c == DOLLAR else 1)
+            esc = c != SQ
+            while j < n and raw[j] != q:
+                j += 2 if esc and raw[j] == BS else 1
+            if j >= n:
+                return None
+            seg = raw[(i + 2 if c == DOLLAR else i + 1):j]
+            if c == SQ or (c == DQ and not any(x in seg for x in (DOLLAR, BTICK, BS))):
+                seg = re.sub(TIER0_WORD, 'tierX', seg)
+            out.append((DOLLAR + SQ if c == DOLLAR else q) + seg + q)
+            i = j + 1
+            continue
+        out.append(c)
+        i += 1
+    return ''.join(out)
+
+def quoted_word_only(cmd, found):
+    if found != [SELF_APPROVAL_WORD]:
+        return False
+    neutral = neutralise_quoted(strip_heredocs(cmd))
+    return neutral is not None and neutral != strip_heredocs(cmd) and not matches(neutral)
+
 found = matches(strip_heredocs(command))
 if found and read_only_pipe(command, found):
     print('READ-REFUSED|' + found[0])
+    sys.exit(0)
+if found and quoted_word_only(command, found):
+    print('QUOTED-REFUSED|' + found[0])
     sys.exit(0)
 if found:
     # Every matching risk is shown, not only the first: a force push that also
@@ -639,6 +701,32 @@ print(json.dumps({"ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         echo ""
         echo "  Only the plain forms run unattended: 'fw <gate> status', 'list' or 'help',"
         echo "  with nothing after them. Re-run it without the pipe and read the output."
+        echo "  No approval was requested; the operator's queue is untouched."
+        echo ""
+    } >&2
+    exit 2
+fi
+
+# T-5636: refused only because a quoted argument names the gate word. Still blocked,
+# but no approval card and no pending hash: the fix is to rephrase, not to approve.
+if [ "${MATCH_RESULT#QUOTED-REFUSED|}" != "$MATCH_RESULT" ]; then
+    T0_READ_LOG="$PROJECT_ROOT/.context/working/tier0-read-refusals.jsonl"
+    mkdir -p "${T0_READ_LOG%/*}" 2>/dev/null
+    T0_CMD="$COMMAND" python3 -c '
+import json, os, sys, time
+print(json.dumps({"ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                  "command": os.environ["T0_CMD"][:300], "card": False,
+                  "reason": "gate word only inside a quoted argument (T-5636)"}))
+' >> "$T0_READ_LOG" 2>/dev/null || true
+    {
+        echo ""
+        echo "  TIER 0: refused because a quoted argument names the gate (T-5636)"
+        echo "  Risk: ${MATCH_RESULT#QUOTED-REFUSED|}"
+        echo "  Command: ${COMMAND:0:120}"
+        echo ""
+        echo "  The word appears only inside quotes (a message, pattern or bash -c text)."
+        echo "  Write 'Tier 0' or name the file instead, and run it again. A withdraw"
+        echo "  spelled plainly (fw approvals withdraw <id> --reason \"...\") passes as is."
         echo "  No approval was requested; the operator's queue is untouched."
         echo ""
     } >&2
@@ -713,54 +801,138 @@ _t0_mark_consumed() { echo "$COMMAND_HASH $(date +%s) ${T0_CALL_ID:-}" > "$CONSU
 # Round 5 (codex MEDIUM): fail closed. The lock is flock(2) on fd 8, taken by
 # python3 (which this hook already requires) rather than util-linux flock, so a
 # host without flock (macOS) still locks. The lock belongs to the open file
-# description bash holds, so it outlives the python child. If it cannot be
-# taken within TIER0_LOCK_TIMEOUT seconds (default 10), T0_LOCKED stays 0 and
-# both legacy check-and-consume legs below are SKIPPED: an exact-text approval
-# is never consumed unlocked, and the command blocks. The action path has its
-# own lock inside lib/tier0_action.py and is unaffected.
+# description bash holds, so it outlives the python child. T-5930 round 3: the
+# lock covers every way an approval is given, used or revoked (lib/tier0_request.py),
+# the action path included. If it cannot be taken, T0_LOCKED stays 0, no approval
+# of any kind is looked at, and the command blocks.
+# ONE DEADLINE: taking the lock prints a deadline, TIER0_LOCK_TIMEOUT seconds away
+# (default 10, never more than 20). Every later wait of this hook and its children
+# ends at the same moment, so the waits cannot add up to the hook's own timeout,
+# which would let the command through.
 # The lock is released before anything is spawned in the background and before
 # the block path, so no child can inherit fd 8 and hold it.
+T0_REQUEST_PY="$FRAMEWORK_ROOT/lib/tier0_request.py"
 T0_LOCKED=0
 T0_LOCK_FAILED=1
+T0_CONSUME_FAILED=0
+T0_BLOCK_NOTE=""
+# T-5930: an admitted run whose bypass-log entry could not be written is reported
+# on stderr and, because stderr of an exit-0 hook is shown to nobody, as a hook
+# systemMessage, which the operator sees.
+_t0_report_log_failure() {
+    [ -n "$1" ] || return 0
+    printf '%s\n' "$1" >&2
+    T0_MSG="$1" python3 -c 'import json, os; print(json.dumps({"systemMessage": os.environ["T0_MSG"]}))' 2>/dev/null \
+        || echo '{"systemMessage": "Tier 0: an approved run was admitted, but recording it failed. See the hook output."}'
+}
+# The bypass-log entry of an exact-text run, written by the same writer and under the
+# same lock as the action path's entries. Synchronous: a background writer cannot report.
+# It is written BEFORE the approval is used up, so a hook that is stopped at any point
+# after that has left the entry, or the event that says it is missing. When the run is
+# blocked after all, _t0_log_blocked takes the entry back.
+T0_LOG_PROBLEM=""
+T0_ADMITTED_AT=""
+# _t0_log_entry record_admitted|record_not_admitted MECHANISM — stdout: what went wrong.
+# Data passed via env vars to avoid shell interpolation into source code (T-595)
+_t0_log_entry() {
+    T0_LIB="$FRAMEWORK_ROOT/lib" \
+        T0_ROOT="$PROJECT_ROOT" \
+        T0_DESCRIPTION="$DESCRIPTION" \
+        T0_COMMAND_PREVIEW="${COMMAND:0:120}" \
+        T0_COMMAND_HASH="$COMMAND_HASH" \
+        T0_ADMITTED_AT="$T0_ADMITTED_AT" \
+        T0_WHAT="$1" \
+        T0_MECHANISM="$2" \
+        python3 -c "
+import os, sys
+sys.path.insert(0, os.environ['T0_LIB'])
+import tier0_action
+
+root = os.environ['T0_ROOT']
+entry = {
+    'timestamp': os.environ['T0_ADMITTED_AT'],
+    'tier': 0,
+    'risk': os.environ['T0_DESCRIPTION'],
+    'command_preview': os.environ['T0_COMMAND_PREVIEW'],
+    'command_hash': os.environ['T0_COMMAND_HASH'],
+    'authorized_by': 'human',
+    'mechanism': os.environ['T0_MECHANISM'],
+    'match_path': 'command-hash',
+}
+if os.environ['T0_WHAT'] == 'record_admitted':
+    problem = tier0_action.record_admitted(root, entry)
+else:
+    problem = tier0_action.record_not_admitted(root, entry)
+    print(problem, file=sys.stderr)
+sys.exit(1 if problem else 0)
+" 2>&1 >/dev/null
+}
+# _t0_log_admitted MECHANISM — a failure is kept in T0_LOG_PROBLEM and shown once the run
+# really is admitted.
+_t0_log_admitted() {
+    local err
+    T0_ADMITTED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+    err=$(_t0_log_entry record_admitted "$1") && return 0
+    case "$err" in
+        "Tier 0: "*) ;;
+        *)  # The writer itself could not run, so it reported nothing: do it here.
+            err="Tier 0: an approved run was admitted but its bypass-log entry could not be written. ${err##*$'\n'}"
+            { printf '{"command_hash": "%s", "error": "the bypass-log writer could not run", "event": "bypass-log-failed", "ts": "%s"}\n' \
+                "$COMMAND_HASH" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+                >> "$PROJECT_ROOT/.context/working/tier0-action-events.jsonl"; } 2>/dev/null \
+                || err="$err The event could not be recorded either." ;;
+    esac
+    T0_LOG_PROBLEM="$err"
+}
+# _t0_log_blocked MECHANISM — the run just logged is blocked after all.
+_t0_log_blocked() {
+    local err
+    err=$(_t0_log_entry record_not_admitted "$1") && return 0
+    T0_BLOCK_NOTE="${T0_BLOCK_NOTE:+$T0_BLOCK_NOTE }${err##*$'\n'}"
+}
 _t0_unlock() {
-    if [ "$T0_LOCKED" = 1 ]; then exec 8>&-; T0_LOCKED=0; fi
+    if [ "$T0_LOCKED" = 1 ]; then exec 8>&-; T0_LOCKED=0; unset TIER0_LOCK_FD; fi
     return 0
 }
 mkdir -p "${APPROVAL_FILE%/*}" 2>/dev/null
+unset TIER0_LOCK_FD TIER0_DEADLINE
 if { exec 8>"${APPROVAL_FILE}.lock"; } 2>/dev/null; then
-    if T0_LOCK_TIMEOUT="${TIER0_LOCK_TIMEOUT:-10}" python3 -c '
-import fcntl, os, sys, time
-deadline = time.time() + float(os.environ["T0_LOCK_TIMEOUT"])
-while True:
-    try:
-        fcntl.flock(8, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        sys.exit(0)
-    except BlockingIOError:
-        if time.time() >= deadline:
-            sys.exit(1)
-        time.sleep(0.05)
-    except Exception:
-        sys.exit(1)
-' 2>/dev/null; then
+    if T0_DEADLINE=$(python3 "$T0_REQUEST_PY" acquire 8 2>/dev/null); then
         T0_LOCKED=1
         T0_LOCK_FAILED=0
+        export TIER0_LOCK_FD=8  # children that change approvals run under this lock
     else
         exec 8>&-
     fi
 fi
+export TIER0_DEADLINE="${T0_DEADLINE:-0}"  # 0: later waits take a free lock or none
 if _t0_same_call; then
     exit 0
 fi
+
+APPROVAL_DIR="$PROJECT_ROOT/.context/approvals"
+RESOLVED_FILE="$APPROVAL_DIR/resolved-${COMMAND_HASH:0:12}.yaml"
 
 # ── T-3593: ACTION approval path ─────────────────────────────────────────────
 # Tried first when the command mapped to actions. All-or-nothing: every action
 # needs a live, unused approval or nothing is consumed and the legacy hash path
 # below still gets its turn (so a Watchtower card approved for this exact text
 # keeps working). Push verbs are ADMITTED here and CONSUMED by git pre-push.
-if [ -n "$ACTIONS_JSON" ] && [ -f "$T0_ACTION_PY" ]; then
-    if PROJECT_ROOT="$PROJECT_ROOT" python3 "$T0_ACTION_PY" use text-gate "$ACTIONS_JSON" "${COMMAND:0:120}" "$T0_CALL_ID" 2>/dev/null; then
+# T-5930: only under the approval lock, and `use` closes the page's request before it
+# admits the run. Status 1 is "no live approval"; anything else means a lock or a
+# record failed, and then nothing else may admit this command either.
+if [ "$T0_LOCKED" = 1 ] && [ -n "$ACTIONS_JSON" ] && [ -f "$T0_ACTION_PY" ]; then
+    T0_USE_ERR=$(PROJECT_ROOT="$PROJECT_ROOT" python3 "$T0_ACTION_PY" use text-gate "$ACTIONS_JSON" "${COMMAND:0:120}" "$T0_CALL_ID" "$COMMAND_HASH" 2>&1 >/dev/null)
+    T0_USE_STATUS=$?
+    if [ "$T0_USE_STATUS" = 0 ]; then
         _t0_mark_consumed
+        _t0_report_log_failure "$T0_USE_ERR"
         exit 0
+    fi
+    T0_BLOCK_NOTE="$T0_USE_ERR"
+    if [ "$T0_USE_STATUS" != 1 ]; then
+        [ -n "$T0_USE_ERR" ] || T0_CONSUME_FAILED=1  # it was stopped before it could say
+        _t0_unlock  # the note says what failed; the legs below need the lock
     fi
 fi
 
@@ -769,64 +941,42 @@ fi
 if [ "$T0_LOCKED" = 1 ] && [ -f "$APPROVAL_FILE" ]; then
     APPROVAL_HASH=$(awk '{print $1}' "$APPROVAL_FILE" 2>/dev/null)
     APPROVAL_TIME=$(awk '{print $2}' "$APPROVAL_FILE" 2>/dev/null)
+    APPROVAL_REQUEST=$(awk '{print $3}' "$APPROVAL_FILE" 2>/dev/null)
     CURRENT_TIME=$(date +%s)
 
     if [ "$APPROVAL_HASH" = "$COMMAND_HASH" ]; then
         AGE=$((CURRENT_TIME - ${APPROVAL_TIME:-0}))
         if [ "$AGE" -lt "$APPROVAL_TTL" ]; then
-            # Valid approval — consume it and allow
-            rm -f "$APPROVAL_FILE"
-            # T-1508 / round 4: sentinel so the duplicate fire of THIS call passes.
-            _t0_mark_consumed
-            _t0_unlock
-
-            # Log to bypass-log for audit trail (fire-and-forget)
-            # Data passed via env vars to avoid shell interpolation into source code (T-595)
-            T0_LOG_FILE="$PROJECT_ROOT/.context/bypass-log.yaml" \
-            T0_DESCRIPTION="$DESCRIPTION" \
-            T0_COMMAND_PREVIEW="${COMMAND:0:120}" \
-            T0_COMMAND_HASH="$COMMAND_HASH" \
-            python3 -c "
-import yaml, datetime, os
-
-log_file = os.environ['T0_LOG_FILE']
-entry = {
-    'timestamp': datetime.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ'),
-    'tier': 0,
-    'risk': os.environ['T0_DESCRIPTION'],
-    'command_preview': os.environ['T0_COMMAND_PREVIEW'],
-    'command_hash': os.environ['T0_COMMAND_HASH'],
-    'authorized_by': 'human',
-    'mechanism': 'fw tier0 approve',
-    'match_path': 'command-hash',
-}
-try:
-    if os.path.exists(log_file):
-        with open(log_file) as f:
-            data = yaml.safe_load(f) or {}
-    else:
-        data = {}
-    data.setdefault('bypasses', []).append(entry)
-    # T-100191: same-dir temp + os.replace — atomic write (L-493 class)
-    tmp_path = log_file + '.tmp'
-    with open(tmp_path, 'w') as f:
-        yaml.dump(data, f, default_flow_style=False, sort_keys=False)
-    os.replace(tmp_path, log_file)
-except:
-    pass
-" 2>/dev/null &
-            exit 0
+            # Valid approval — consume it, then allow. T-5930: allowed only once
+            # the record is really gone; an approval that cannot be used up is
+            # not single-use, so it admits nothing.
+            # Its request is closed first: a grant whose request is already used or
+            # rejected (status 4) admits nothing and is removed below.
+            T0_USE_ERR=$(PROJECT_ROOT="$PROJECT_ROOT" python3 "$T0_REQUEST_PY" live "$COMMAND_HASH" "$APPROVAL_REQUEST" 2>&1 >/dev/null)
+            T0_USE_STATUS=$?
+            if [ "$T0_USE_STATUS" = 0 ]; then
+                _t0_log_admitted "fw tier0 approve"
+                T0_USE_ERR=$(PROJECT_ROOT="$PROJECT_ROOT" python3 "$T0_REQUEST_PY" close "$COMMAND_HASH" "$APPROVAL_REQUEST" "fw tier0 approve" 2>&1 >/dev/null)
+                T0_USE_STATUS=$?
+                if [ "$T0_USE_STATUS" = 0 ] && rm -f "$APPROVAL_FILE" 2>/dev/null && [ ! -e "$APPROVAL_FILE" ]; then
+                    # T-1508 / round 4: sentinel so the duplicate fire of THIS call passes.
+                    _t0_mark_consumed
+                    _t0_unlock
+                    _t0_report_log_failure "$T0_LOG_PROBLEM"
+                    exit 0
+                fi
+                _t0_log_blocked "fw tier0 approve"
+            fi
+            T0_BLOCK_NOTE="$T0_USE_ERR${T0_BLOCK_NOTE:+ $T0_BLOCK_NOTE}"
+            [ "$T0_USE_STATUS" = 4 ] || T0_CONSUME_FAILED=1
         fi
     fi
 
     # Stale or mismatched approval — clean up
-    rm -f "$APPROVAL_FILE"
+    rm -f "$APPROVAL_FILE" 2>/dev/null
 fi
 
 # ── Check for Watchtower approval in .context/approvals/ (T-612) ──
-APPROVAL_DIR="$PROJECT_ROOT/.context/approvals"
-RESOLVED_FILE="$APPROVAL_DIR/resolved-${COMMAND_HASH:0:12}.yaml"
-
 if [ "$T0_LOCKED" = 1 ] && [ -f "$RESOLVED_FILE" ]; then
     WT_RESULT=$(T0_RESOLVED="$RESOLVED_FILE" T0_TTL="$APPROVAL_TTL" T0_HASH="$COMMAND_HASH" python3 -c "
 import yaml, time, os, sys
@@ -869,61 +1019,18 @@ except:
 " 2>/dev/null)
 
     if [ "$WT_RESULT" = "APPROVED" ]; then
-        # Valid Watchtower approval — consume it and allow
-        # Mark as consumed (single-use, keep file for audit trail)
-        T0_RESOLVED="$RESOLVED_FILE" python3 -c "
-import yaml, os
-from datetime import datetime, timezone
-
-f = os.environ['T0_RESOLVED']
-with open(f) as fh:
-    data = yaml.safe_load(fh) or {}
-data['status'] = 'consumed'
-data.setdefault('response', {})['consumed_at'] = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
-# T-100191: same-dir temp + os.replace — atomic write (L-493 class)
-tmp_path = f + '.tmp'
-with open(tmp_path, 'w') as fh:
-    yaml.dump(data, fh, default_flow_style=False, sort_keys=False)
-os.replace(tmp_path, f)
-" 2>/dev/null
-        _t0_mark_consumed
-        _t0_unlock
-
-        # Log to bypass-log for audit trail (fire-and-forget)
-        T0_LOG_FILE="$PROJECT_ROOT/.context/bypass-log.yaml" \
-        T0_DESCRIPTION="$DESCRIPTION" \
-        T0_COMMAND_PREVIEW="${COMMAND:0:120}" \
-        T0_COMMAND_HASH="$COMMAND_HASH" \
-        python3 -c "
-import yaml, datetime, os
-
-log_file = os.environ['T0_LOG_FILE']
-entry = {
-    'timestamp': datetime.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ'),
-    'tier': 0,
-    'risk': os.environ['T0_DESCRIPTION'],
-    'command_preview': os.environ['T0_COMMAND_PREVIEW'],
-    'command_hash': os.environ['T0_COMMAND_HASH'],
-    'authorized_by': 'human',
-    'mechanism': 'watchtower',
-    'match_path': 'command-hash',
-}
-try:
-    if os.path.exists(log_file):
-        with open(log_file) as f:
-            data = yaml.safe_load(f) or {}
-    else:
-        data = {}
-    data.setdefault('bypasses', []).append(entry)
-    # T-100191: same-dir temp + os.replace — atomic write (L-493 class)
-    tmp_path = log_file + '.tmp'
-    with open(tmp_path, 'w') as f:
-        yaml.dump(data, f, default_flow_style=False, sort_keys=False)
-    os.replace(tmp_path, log_file)
-except:
-    pass
-" 2>/dev/null &
-        exit 0
+        # Valid Watchtower approval — mark it consumed (single-use, file kept for
+        # the audit trail), then allow. T-5930: this card is the only record of a
+        # Watchtower approval, and it admits the run only once it is marked.
+        _t0_log_admitted "watchtower"
+        if PROJECT_ROOT="$PROJECT_ROOT" python3 "$T0_REQUEST_PY" close-approved "$COMMAND_HASH" 2>/dev/null; then
+            _t0_mark_consumed
+            _t0_unlock
+            _t0_report_log_failure "$T0_LOG_PROBLEM"
+            exit 0
+        fi
+        _t0_log_blocked "watchtower"
+        T0_CONSUME_FAILED=1
     fi
 fi
 
@@ -982,8 +1089,19 @@ echo "  (no quotes, variables, pipes, redirections or wrappers) map to actions."
 fi
 if [ "$T0_LOCK_FAILED" = 1 ]; then
 echo "" >&2
-echo "  NOTE: the approval lock could not be taken, so no exact-text approval was" >&2
-echo "  checked or consumed (fail closed). Retry when no other hook holds it." >&2
+echo "  NOTE: the approval lock could not be taken, so no approval was checked or" >&2
+echo "  used (fail closed). Run the command again when nothing else holds it." >&2
+fi
+if [ "$T0_CONSUME_FAILED" = 1 ]; then
+echo "" >&2
+echo "  NOTE: an approval exists but could not be marked as used, so this run is" >&2
+echo "  blocked (fail closed). The approval may be used up all the same: if the" >&2
+echo "  command is blocked again, a new approval is needed. Check that .context/ is" >&2
+echo "  writable." >&2
+fi
+if [ -n "$T0_BLOCK_NOTE" ]; then
+echo "" >&2
+echo "  NOTE: $T0_BLOCK_NOTE" >&2
 fi
 echo "" >&2
 echo "  What this gate can and cannot see (T-2742, T-3593):" >&2
@@ -1010,25 +1128,25 @@ else
     echo "  No Watchtower reachable for this project (start one with: $(_emit_user_command "serve"))." >&2
 fi
 echo "" >&2
+# T-5621: the requester can take back a request it did not mean (a refused probe).
+echo "  Did not mean it? Withdraw the request (removes it, approves nothing):" >&2
+echo "    $(_emit_user_command "approvals withdraw ${COMMAND_HASH:0:12} --reason \"why\"")" >&2
+echo "" >&2
 echo "  Policy: 011-EnforcementConfig.md §Tier 0" >&2
 echo "══════════════════════════════════════════════════════════" >&2
 echo "" >&2
 
-# Write the pending command hash so 'fw tier0 approve' can pick it up
-echo "$COMMAND_HASH $(date +%s) PENDING" > "${APPROVAL_FILE}.pending"
-# T-3593: and the pending ACTIONS, which 'fw tier0 approve' prefers when present.
-if [ -n "$ACTIONS_JSON" ] && [ -f "$T0_ACTION_PY" ]; then
-    PROJECT_ROOT="$PROJECT_ROOT" python3 "$T0_ACTION_PY" write-pending text-gate "$ACTIONS_JSON" "${COMMAND:0:200}" "$COMMAND_HASH" 2>/dev/null || true
-else
-    rm -f "$PROJECT_ROOT/.context/working/.tier0-action.pending.json"
-fi
-
 # Also write a human-readable YAML for Watchtower approval surface (T-611)
-APPROVAL_DIR="${APPROVAL_DIR:-$PROJECT_ROOT/.context/approvals}"
 mkdir -p "$APPROVAL_DIR" 2>/dev/null
 APPROVAL_YAML="$APPROVAL_DIR/pending-${COMMAND_HASH:0:12}.yaml"
-T0_RISK="$DESCRIPTION" T0_CMD="$COMMAND" T0_HASH="$COMMAND_HASH" T0_ROOT="$PROJECT_ROOT" T0_FRAMEWORK_ROOT="$FRAMEWORK_ROOT" python3 - "$APPROVAL_YAML" 2>/dev/null <<'PY' || true
-import yaml, sys, os, subprocess, datetime
+# T-5930: one request, filed under the approval lock: the card, and with the same id the
+# questions 'fw tier0 approve' answers (the exact text, and the ACTIONS it prefers).
+if ! T0_RISK="$DESCRIPTION" T0_CMD="$COMMAND" T0_HASH="$COMMAND_HASH" T0_ROOT="$PROJECT_ROOT" T0_FRAMEWORK_ROOT="$FRAMEWORK_ROOT" \
+    T0_ACTIONS="$ACTIONS_JSON" T0_RESOLVED="$RESOLVED_FILE" python3 - "$APPROVAL_YAML" 2>/dev/null <<'PY'
+import yaml, sys, os, datetime, json, time
+
+sys.path.insert(0, os.environ['T0_FRAMEWORK_ROOT'] + '/lib')
+import tier0_request
 
 # ── Provenance (T-3078) ─────────────────────────────────────────────────────
 # Derived in lib/tier0_origin.py, not here: the classification needs its own
@@ -1042,7 +1160,6 @@ import yaml, sys, os, subprocess, datetime
 # explanation break the enforcement.
 def _origin():
     try:
-        sys.path.insert(0, os.environ.get('T0_FRAMEWORK_ROOT', '') + '/lib')
         import tier0_origin
         return tier0_origin.derive(os.environ.get('T0_ROOT', ''))
     except Exception:
@@ -1057,13 +1174,37 @@ data = {
     'status': 'pending',
     'origin': _origin(),
 }
-# T-100191: same-dir temp + os.replace — atomic create; the approval consumer
-# (fw tier0 approve / Watchtower) must never read a half-written file.
-tmp_path = sys.argv[1] + '.tmp'
-with open(tmp_path, 'w') as f:
-    yaml.dump(data, f, default_flow_style=False, allow_unicode=True)
-os.replace(tmp_path, sys.argv[1])
+
+root = os.environ['T0_ROOT']
+with tier0_request.approval_lock(root):
+    # The request's identity. A decision names it, and it is decided once. A retry
+    # while the request is still open is the same request and keeps its id.
+    prior = tier0_request.read_card(sys.argv[1])
+    request_id = prior.get('request_id')
+    if not request_id or prior.get('status') != 'pending' or prior.get('command_hash') != data['command_hash'] \
+            or request_id == tier0_request.read_card(os.environ['T0_RESOLVED']).get('request_id'):
+        request_id = tier0_request.new_id()
+    else:  # a grant already given for it keeps protecting it from expiry and clean-up
+        data.update({k: prior[k] for k in ('granted_at', 'granted_until') if k in prior})
+    data['request_id'] = request_id
+    # The old questions go first, so a failure below cannot leave one that names a
+    # request which was replaced.
+    tier0_request.clear_questions(root)
+    tier0_request.write_card(sys.argv[1], data)
+    if os.environ.get('T0_ACTIONS'):
+        import tier0_action
+        tier0_action.write_pending(root, json.loads(os.environ['T0_ACTIONS']), 'text-gate',
+                                   os.environ.get('T0_CMD', ''), data['command_hash'], request_id)
+    # Renamed into place: the terminal verb reads it without the lock.
+    asked = tier0_request.hash_pending_path(root)
+    with open(asked + '.tmp', 'w') as f:
+        f.write(f"{data['command_hash']} {int(time.time())} PENDING {request_id}\n")
+    os.replace(asked + '.tmp', asked)
 PY
+then
+    echo "  NOTE: the request could not be filed, or only in part, so there may be" >&2
+    echo "  nothing to approve yet. Run the command again to file it." >&2
+fi
 
 # Push notification for Tier 0 block (T-709)
 if [ -f "$FRAMEWORK_ROOT/lib/notify.sh" ]; then

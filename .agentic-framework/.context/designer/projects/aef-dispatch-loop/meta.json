@@ -21,9 +21,19 @@
       "v": 4,
       "note": "T-5415: scope=framework (ships to consumers; designer 0.52.0, 832 T-1528); otherwise identical to the previous version",
       "ts": 1795791871
+    },
+    {
+      "v": 5,
+      "note": "T-5917: data in and out, required and resulting states, branch conditions from the code; ids, flows and layout unchanged",
+      "ts": 1798234986
+    },
+    {
+      "v": 6,
+      "note": "T-5937: a worker run is one record (leaves done or failed); io names are roles; ids, flows and layout unchanged",
+      "ts": 1798243901
     }
   ],
-  "latest": 3,
-  "updated": 1785967450,
+  "latest": 6,
+  "updated": 1798243901,
   "uuid": "e32a518c-01de-4243-aafc-691cc99caf0d"
 }

@@ -807,7 +807,12 @@ GAPS_FILE="$CONTEXT_DIR/project/concerns.yaml"
 [ -f "$GAPS_FILE" ] || GAPS_FILE="$CONTEXT_DIR/project/gaps.yaml"
 WATCHING_GAPS=0
 if [ -f "$GAPS_FILE" ]; then
-    WATCHING_GAPS=$(grep -c 'status: watching' "$GAPS_FILE" 2>/dev/null) || WATCHING_GAPS=0
+    # T-5783: an unreadable register is said, not read as zero watching
+    WATCHING_GAPS=$(grep -c 'status: watching' "$GAPS_FILE" 2>/dev/null); _t5783_rc=$?
+    if [ "$_t5783_rc" -gt 1 ]; then
+        echo -e "${YELLOW}Concerns register unreadable: $GAPS_FILE${NC}" >&2
+        WATCHING_GAPS=0
+    fi
     if [ "$WATCHING_GAPS" -gt 0 ]; then
         echo -e "${CYAN}Concerns register: $WATCHING_GAPS watching${NC}"
     fi
@@ -915,6 +920,24 @@ else
     RECOVERED_BANNER=""
 fi
 
+# T-5666 (T-5016 slice 2): the operator-owned focus anchor leads the handover, and
+# when it has goals the Suggested First Action is derived from them (first active
+# task serving goal 1, then 2, 3; or it says none does). Rendered now, never stored
+# counts. An empty anchor adds one line and leaves the mechanical fallback as it was.
+ANCHOR_BRIEF=$(PROJECT_ROOT="$PROJECT_ROOT" PYTHONPATH="$FRAMEWORK_ROOT" \
+    timeout 30 python3 "$FRAMEWORK_ROOT/lib/run_module.py" lib.anchor brief 2>/dev/null || true)
+[ -n "$ANCHOR_BRIEF" ] && ANCHOR_BRIEF="${ANCHOR_BRIEF}
+
+"
+ANCHOR_FIRST_RC=0
+ANCHOR_FIRST=$(PROJECT_ROOT="$PROJECT_ROOT" PYTHONPATH="$FRAMEWORK_ROOT" \
+    timeout 30 python3 "$FRAMEWORK_ROOT/lib/run_module.py" lib.anchor first-action 2>/dev/null) \
+    || ANCHOR_FIRST_RC=$?
+# 0 = a task serves a goal, 1 = none serves (say so); anything else = use the fallback
+if [ "$ANCHOR_FIRST_RC" -gt 1 ] || [ -z "$ANCHOR_FIRST" ]; then
+    ANCHOR_FIRST=""
+fi
+
 cat > "$HANDOVER_FILE" << EOF
 ---
 session_id: $SESSION_ID
@@ -953,7 +976,7 @@ session_narrative: ""
 
 # Session Handover: $SESSION_ID
 
-${DISCARD_MANIFEST_LINE}${RECOVERED_BANNER}## Where We Are
+${ANCHOR_BRIEF}${DISCARD_MANIFEST_LINE}${RECOVERED_BANNER}## Where We Are
 
 ${BRANCH_DIVERGENCE}
 
@@ -1046,7 +1069,8 @@ fi
 # date at all. Same absent-or-empty silence contract.
 UNDATED_FILE="$PROJECT_ROOT/.context/working/.revisits-undated.txt"
 if [ -s "$UNDATED_FILE" ]; then
-    _undated_n=$(grep -c . "$UNDATED_FILE" 2>/dev/null || echo 0)
+    # T-5783: the file is non-empty (checked above), so count its lines directly
+    _undated_n=$(wc -l < "$UNDATED_FILE" | tr -d '[:space:]')
     echo "## Deferred With No Revisit Date"
     echo ""
     echo "$_undated_n task(s) recorded a DEFER decision but carry no \`revisit_at\`, so"
@@ -1150,9 +1174,10 @@ def extract_verdict(content):
 def is_bug_class(name, wf, tags):
     """T-4169: same rule as the RCA gate (update-task.sh check_rca_section):
     bug/bugfix/hotfix/rca/incident tag, or a defect word in the title that is
-    not part of a hyphenated compound. Non-bug workflow types never qualify."""
-    if wf in ('inception', 'specification', 'design', 'request', 'feature',
-              'enhancement', 'decommission'):
+    not part of a hyphenated compound. Non-bug workflow types never qualify.
+    T-5649: the exempt list matches check_rca_for_bugfix's (T-5634); pinned by
+    tests/unit/t5634_rca_exempt_types.bats."""
+    if wf in ('inception', 'specification', 'design', 'decommission'):
         return False
     if re.search(r'\b(feature|request|enhancement)\b', tags, re.I):
         return False
@@ -1776,7 +1801,7 @@ ${VECIDX_LINE}
 
 ${MERGEBACK_NUDGE}
 
-$(python3 -c "
+$(if [ -n "$ANCHOR_FIRST" ]; then printf '%s\n' "$ANCHOR_FIRST"; else python3 -c "
 import glob, re, os
 import yaml
 tasks_dir = '$TASKS_DIR/active'
@@ -1876,7 +1901,7 @@ if _why:
           ' filled. Confirm against the task before acting on it._')
 else:
     print('See active tasks')
-" 2>/dev/null || echo "See active tasks")
+" 2>/dev/null || echo "See active tasks"; fi)
 
 ## Files Changed This Session
 

@@ -11,6 +11,127 @@
 
 set -euo pipefail
 
+# T-5655: what `fw vendor` copies, defined here at the top so the fast path below
+# can print it before anything else in this file runs (fw upgrade runs it from a
+# sparse clone that holds only bin/ and the designer pin at that point). do_vendor
+# reads its includes[] from this function: one list, two readers.
+_fw_vendor_includes() {
+    local -a _inc=(
+    bin
+    lib
+    agents
+    web
+    docs
+    policy
+    .tasks/templates
+    .tasks/workflow     # T-3974: WM-001..003, seeded into consumers by init/upgrade
+    # T-2805: FRAMEWORK.md is NOT in this list any more — it is copied last,
+    # after every other write below, because it is the completeness sentinel
+    # the router and this CLI both test for. Eighth of twelve here meant a
+    # vendor could carry it and still be missing a third of its files.
+    metrics.sh
+    # T-2656 (832 T-276 finding 2): secret-scan DATA files. The scanner
+    # script ships in agents/ but reads its pattern catalogue from the
+    # project root with an .agentic-framework/ fallback — without these
+    # two, a vendored consumer's scanner runs patternless (silent no-op
+    # one layer below the T-2647 missing-scanner class).
+    .secret-scan-patterns
+    .secret-scan-allowlist
+    # T-2674: enum single-source-of-truth. Consumers' FRAMEWORK_ROOT is
+    # .agentic-framework/, so lib/enums.sh reads THIS vendored copy —
+    # omitting it froze consumer enums at vendor-seed time (same
+    # enumeration-divergence class as T-2656). Surfaced when adding
+    # `agent` to owners: a stale vendored copy would make the new
+    # creation-side owner gate reject fw work-on's default owner.
+    status-transitions.yaml
+    # T-2942 (OBS-235): the corpus reader. `fw corpus explain <map>` execs
+    # tools/corpus_explain.py, so without this a consumer gets
+    #   python3: can't open file '<proj>/.agentic-framework/tools/corpus_explain.py'
+    # Third instance of the T-2656 / T-2674 class above — the script ships
+    # and the thing it reads does not, except here it was the reader itself.
+    # Load-bearing for onboarding: arc-017's curriculum is built to ROUTE to
+    # corpus maps rather than embed them, and its eleven operator sections
+    # carry 10 `fw corpus explain` calls. All 10 were dead in every consumer
+    # from the day Half A shipped, because the routes resolve here — in the
+    # only tree they were ever exercised in.
+    tools
+    # T-2942: and the maps the reader reads. corpus_explain resolves its
+    # store from `Path(__file__).parents[1]/.context/designer/projects`, so
+    # a vendored tools/ looks for a vendored store beside it — vendoring one
+    # without the other swaps "no such file" for "no such map".
+    #
+    # Framework-relative, not PROJECT_ROOT-relative, and deliberately so:
+    # the aef-* maps describe the FRAMEWORK's own lifecycles, which is why a
+    # consumer wants them at all. That is the direction audit's T-2648 check
+    # requires for framework-owned assets. A consumer's own maps live in its
+    # own .context/designer/projects and are untouched by this.
+    .context/designer/projects
+    )
+    printf '%s\n' "${_inc[@]}"
+}
+
+# T-5856: the text of policy/designer-pin.yaml. A clone whose first sparse phase left the
+# pin out (832: /bin/ and /lib/ only) has it in HEAD, not on disk, so read it from git; a
+# partial clone fetches that one file. "HEAD:./" is relative to <root>, so a tree nested in
+# another repo never reads that repo's own pin. Non-zero when neither place has it.
+_fw_vendor_pin_text() {
+    local _root="$1" _pin=policy/designer-pin.yaml
+    if [ -f "$_root/$_pin" ]; then cat "$_root/$_pin"; return; fi
+    env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE GIT_TERMINAL_PROMPT=0 \
+        git -C "$_root" show "HEAD:./$_pin" </dev/null
+}
+
+# T-5655: one value (vendored_path, validator_path) from the designer pin's text.
+_fw_vendor_pin_path() {
+    local _text="$1" _key="$2" _line _rel
+    _line="$(grep -E "^${_key}:" <<<"$_text" | head -1 || true)"
+    _rel="${_line#"${_key}":}"
+    _rel="${_rel%%#*}"
+    printf '%s' "$_rel" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's/^"//' -e 's/"$//'
+}
+
+# T-5655: every path do_vendor copies out of a framework source, one per line,
+# relative to that source: the includes, FRAMEWORK.md (copied last, T-2805) and
+# the designer files the pin names (T-3064, T-4836). With --upgrade, also the
+# files fw upgrade itself reads from its source and does not vendor: the hook
+# template .claude/settings.json (step 5 compares the consumer's hooks with it) and VERSION
+# (the version fallback when the clone has no tag). fw upgrade checks out exactly
+# this list (lib/upgrade.sh _upgrade_sparse_checkout). A path do_vendor copies
+# that is not printed here fails tests/unit/t5655_upgrade_sparse_clone.bats.
+# T-5856: when the pin cannot be read it prints no path and returns 1. A list without the
+# designer files looks complete, and the upgrade made from it has no designer.
+_fw_vendor_print_includes() {
+    local _root="$1" _upgrade="${2:-}" _k _rel _pin_text
+    if ! _pin_text="$(_fw_vendor_pin_text "$_root")"; then
+        echo "ERROR: fw vendor --print-includes: cannot read policy/designer-pin.yaml in $_root, on disk or from its git HEAD; no list printed, because it would lack the designer files. In a sparse clone, add /policy/designer-pin.yaml to the first sparse-checkout set and check out again." >&2
+        return 1
+    fi
+    _fw_vendor_includes
+    echo FRAMEWORK.md
+    for _k in vendored_path validator_path; do
+        _rel="$(_fw_vendor_pin_path "$_pin_text" "$_k")"
+        if [ -n "$_rel" ]; then echo "$_rel"; fi
+    done
+    if [ "$_upgrade" = --upgrade ]; then
+        echo .claude/settings.json
+        echo VERSION
+    fi
+    return 0
+}
+
+# T-5655: `fw vendor --print-includes [--upgrade]` answers here, before path
+# resolution or any lib is sourced: it must run from a clone holding only bin/ (git
+# supplies the designer pin when it is not on disk, T-5856).
+if [ "${1:-}" = vendor ] && [[ " ${*:2} " == *" --print-includes "* ]]; then
+    _fw_pi_root="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+    if [[ " ${*:2} " == *" --upgrade "* ]]; then
+        _fw_vendor_print_includes "$_fw_pi_root" --upgrade || exit 1
+    else
+        _fw_vendor_print_includes "$_fw_pi_root" || exit 1
+    fi
+    exit 0
+fi
+
 # T-4993 (050 field report, be.20): agent shells may run with no HOME, and every `$HOME`
 # below is fatal under `set -u` (fw upgrade died mid-run, fw doctor too). Default it once,
 # here, to the running account's home from the passwd database and export it, so every
@@ -724,6 +845,55 @@ _fw_vp_cleanup() {
     return 0
 }
 
+# T-5856: is pinned file <rel> in the HEAD of framework source <src> but not checked out?
+# True only for a sparse or partial clone that is itself the top of its work tree. In a
+# plain full clone a missing file was deleted by someone, and a source nested in another
+# repo (<project>/.agentic-framework) would resolve HEAD:<rel> to that repo's own file.
+# Reads only the tree (ls-tree), so it fetches no file contents.
+_vendor_git() {  # <src> <git args...> — no inherited repo variables, no prompts
+    local _src="$1"; shift
+    env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE GIT_TERMINAL_PROMPT=0 \
+        git -C "$_src" --literal-pathspecs "$@" </dev/null
+}
+_vendor_pinned_unchecked() {
+    local _src="$1" _rel="$2" _cdup
+    [ ! -e "$_src/$_rel" ] || return 1
+    if ! [[ "$_rel" =~ ^[A-Za-z0-9._][A-Za-z0-9._/-]*$ ]] || [[ "/$_rel/" == */../* ]]; then return 1; fi
+    _cdup="$(_vendor_git "$_src" rev-parse --is-inside-work-tree --show-cdup 2>/dev/null)" || return 1
+    [ "$_cdup" = true ] || return 1   # "true" + an empty cdup line: src is the top level
+    [ "$(_vendor_git "$_src" config --bool core.sparseCheckout 2>/dev/null)" = true ] \
+        || _vendor_git "$_src" config --get-regexp '^(extensions\.partialclone|remote\..*\.promisor)$' >/dev/null 2>&1 \
+        || return 1
+    [ "$(_vendor_git "$_src" ls-tree --name-only HEAD -- "$_rel" 2>/dev/null)" = "$_rel" ]
+}
+
+# T-5856: check out that one file from HEAD. A sparse clone reused from an earlier tag keeps
+# that tag's patterns, and a pin bump renames the designer files, so the new ones never
+# reach the disk (832, be.121). HEAD and every other path stay as they are: the pattern is
+# appended to info/sparse-checkout, not set with `git sparse-checkout add`, which re-applies
+# the whole set and may remove other files. Cone patterns name directories, and
+# vendor/designer/ holds other builds, so in cone mode the file is checked out without one.
+# Returns non-zero, with the source unchanged, when the file could not be fetched.
+_vendor_checkout_pinned() {
+    local _src="$1" _rel="$2" _sc
+    _vendor_pinned_unchecked "$_src" "$_rel" || return 1
+    # Fetch the content first: a checkout whose blob cannot be fetched leaves an empty file,
+    # which would then be vendored as the pinned build.
+    _vendor_git "$_src" cat-file blob "HEAD:$_rel" >/dev/null 2>&1 || return 1
+    _vendor_git "$_src" checkout -q --ignore-skip-worktree-bits HEAD -- "$_rel" >/dev/null 2>&1 || return 1
+    [ -f "$_src/$_rel" ] || return 1
+    _vendor_git "$_src" update-index --no-skip-worktree -- "$_rel" >/dev/null 2>&1 || true
+    if [ "$(_vendor_git "$_src" config --bool core.sparseCheckout 2>/dev/null)" = true ] \
+            && [ "$(_vendor_git "$_src" config --bool core.sparseCheckoutCone 2>/dev/null)" != true ]; then
+        _sc="$(_vendor_git "$_src" rev-parse --git-path info/sparse-checkout 2>/dev/null)" || return 0
+        case "$_sc" in /*) ;; *) _sc="$_src/$_sc" ;; esac
+        if [ -f "$_sc" ] && ! grep -qxF "/$_rel" "$_sc"; then
+            { [ -z "$(tail -c1 "$_sc")" ] || echo; echo "/$_rel"; } >> "$_sc" 2>/dev/null || true
+        fi
+    fi
+    return 0
+}
+
 do_vendor() {
     local dry_run=false
     local target="${PROJECT_ROOT:-.}"
@@ -754,6 +924,9 @@ do_vendor() {
                 echo "              would be deleted or overwritten (logged Tier-2, backed up)"
                 echo "  --precheck  Only run the local-file check; exit non-zero where the real"
                 echo "              run would refuse. Writes nothing (used by fw upgrade, T-4278)"
+                echo "  --print-includes [--upgrade]"
+                echo "              Print every path vendor copies from its source, one per line;"
+                echo "              --upgrade adds the files fw upgrade reads from it (T-5655)"
                 echo "  -h, --help  Show this help"
                 echo ""
                 echo "Local files (T-3850): list them in .fwvendor-preserve.yaml at the project"
@@ -802,58 +975,11 @@ do_vendor() {
         fi
     fi
 
-    # What to copy (everything needed for development)
-    local includes=(
-        bin
-        lib
-        agents
-        web
-        docs
-        policy
-        .tasks/templates
-        .tasks/workflow     # T-3974: WM-001..003, seeded into consumers by init/upgrade
-        # T-2805: FRAMEWORK.md is NOT in this list any more — it is copied last,
-        # after every other write below, because it is the completeness sentinel
-        # the router and this CLI both test for. Eighth of twelve here meant a
-        # vendor could carry it and still be missing a third of its files.
-        metrics.sh
-        # T-2656 (832 T-276 finding 2): secret-scan DATA files. The scanner
-        # script ships in agents/ but reads its pattern catalogue from the
-        # project root with an .agentic-framework/ fallback — without these
-        # two, a vendored consumer's scanner runs patternless (silent no-op
-        # one layer below the T-2647 missing-scanner class).
-        .secret-scan-patterns
-        .secret-scan-allowlist
-        # T-2674: enum single-source-of-truth. Consumers' FRAMEWORK_ROOT is
-        # .agentic-framework/, so lib/enums.sh reads THIS vendored copy —
-        # omitting it froze consumer enums at vendor-seed time (same
-        # enumeration-divergence class as T-2656). Surfaced when adding
-        # `agent` to owners: a stale vendored copy would make the new
-        # creation-side owner gate reject fw work-on's default owner.
-        status-transitions.yaml
-        # T-2942 (OBS-235): the corpus reader. `fw corpus explain <map>` execs
-        # tools/corpus_explain.py, so without this a consumer gets
-        #   python3: can't open file '<proj>/.agentic-framework/tools/corpus_explain.py'
-        # Third instance of the T-2656 / T-2674 class above — the script ships
-        # and the thing it reads does not, except here it was the reader itself.
-        # Load-bearing for onboarding: arc-017's curriculum is built to ROUTE to
-        # corpus maps rather than embed them, and its eleven operator sections
-        # carry 10 `fw corpus explain` calls. All 10 were dead in every consumer
-        # from the day Half A shipped, because the routes resolve here — in the
-        # only tree they were ever exercised in.
-        tools
-        # T-2942: and the maps the reader reads. corpus_explain resolves its
-        # store from `Path(__file__).parents[1]/.context/designer/projects`, so
-        # a vendored tools/ looks for a vendored store beside it — vendoring one
-        # without the other swaps "no such file" for "no such map".
-        #
-        # Framework-relative, not PROJECT_ROOT-relative, and deliberately so:
-        # the aef-* maps describe the FRAMEWORK's own lifecycles, which is why a
-        # consumer wants them at all. That is the direction audit's T-2648 check
-        # requires for framework-owned assets. A consumer's own maps live in its
-        # own .context/designer/projects and are untouched by this.
-        .context/designer/projects
-    )
+    # What to copy (everything needed for development). T-5655: the list lives in
+    # _fw_vendor_includes at the top of this file, so `fw vendor --print-includes`
+    # (which fw upgrade uses for its sparse clone) reads the very same array.
+    local -a includes=()
+    mapfile -t includes < <(_fw_vendor_includes)
 
     # What to exclude within copied dirs.
     #
@@ -1014,6 +1140,9 @@ do_vendor() {
                     else
                         echo -e "  ${GREEN}+${NC} $_vdd_rel (pinned designer validator)"
                     fi
+                elif [ -n "$_vdd_rel" ] && _vendor_pinned_unchecked "$vendor_source" "$_vdd_rel"; then
+                    # T-5856: the real run checks it out first; a dry run only says so.
+                    echo -e "  ${GREEN}+${NC} $_vdd_rel (pinned designer file; not checked out at source, would be checked out from its HEAD)"
                 fi
             done
         fi
@@ -1145,6 +1274,9 @@ do_vendor() {
             _vd_what="pinned designer validator"
             if [ "$_vd_key" = vendored_path ]; then
                 _vd_what="pinned designer build"
+            fi
+            if [ -n "$_vd_rel" ] && _vendor_checkout_pinned "$vendor_source" "$_vd_rel"; then
+                echo -e "  ${GREEN}✓${NC} checked out $_vd_rel from the source's HEAD (its sparse checkout did not include it, T-5856)"
             fi
             if [ -n "$_vd_rel" ] && [ -f "$vendor_source/$_vd_rel" ]; then
                 mkdir -p "$(dirname "$dest/$_vd_rel")"
@@ -1773,6 +1905,19 @@ source "$FW_LIB_DIR/compat.sh" 2>/dev/null || true
 # resolve the SAME function — VERSION is a resetting tag counter, so `sort -V`
 # cannot order it and must not be re-derived per site.
 source "$FW_LIB_DIR/version-relation.sh" 2>/dev/null || true
+# T-5615: be-tag display helpers (display only; never read by a comparison).
+source "$FW_LIB_DIR/version-tag.sh" 2>/dev/null || true
+
+# Print "<FW_VERSION> (<be-tag>)", or FW_VERSION alone when no be-tag applies.
+_fw_build_label() {
+    local _tag=""
+    if declare -f fw_version_tag >/dev/null 2>&1; then
+        _tag="$(fw_version_tag "$FRAMEWORK_ROOT" "${PROJECT_ROOT:-}" "$FW_VERSION")" || _tag=""
+        fw_version_display "$FW_VERSION" "$_tag"
+    else
+        echo "$FW_VERSION"
+    fi
+}
 
 # --- Printed fw command builder (T-5303, T-5304) ---
 # Every command bin/fw PRINTS for a person or agent goes through _emit_user_command
@@ -1811,6 +1956,7 @@ show_help() {
     echo -e "  ${GREEN}tier0${NC} <cmd>          Tier 0 enforcement (approve, status)"
     echo -e "  ${GREEN}approvals${NC} <cmd>      Approval queue (pending, status, expire)"
     echo -e "  ${GREEN}review-queue${NC}         List tasks awaiting human review (with verdicts)"
+    echo -e "  ${GREEN}anchor${NC} show|check      Operator-owned focus anchor: goals, asks, parked (T-5665)"
     echo -e "  ${GREEN}issues${NC} <cmd>         Inbound GitHub issues: sync (ingest, T-4078), comment, approve (T-4077)"
     echo -e "  ${GREEN}testhost${NC} <cmd>       Isolated test host: run (--pr N | --commit SHA), watch, list (T-5009)"
     echo -e "  ${GREEN}verify-queue${NC}         Re-run stored Verification for that queue (--all, --task, --json)"
@@ -1825,6 +1971,8 @@ show_help() {
     echo -e "  ${GREEN}prompt${NC} <cmd>           Reusable agent prompts (create, list, show, copy)"
     echo -e "  ${GREEN}note${NC} [text]          Lightweight observation capture"
     echo -e "  ${GREEN}notify${NC} <cmd>          Push notifications (setup, test, enable, disable, status)"
+    echo -e "  ${GREEN}screenshots${NC} compact|check-quality  Store screenshots in SCREENSHOT_FORMAT (lib/screenshots.py save/find); compact an archive"
+    echo -e "  ${GREEN}evidence${NC} sweep        Delete closed tasks' uncited review screenshots (dry-run unless --apply)"
     echo -e "  ${GREEN}runme${NC} <cmd>           Operator handoff as one logged script line (new, watch, path)"
     echo -e "  ${GREEN}operator${NC} pending      Live list of what waits on the operator (decided items never listed)"
     echo -e "  ${GREEN}cron${NC} <cmd>            Cron registry management (generate, status)"
@@ -1934,6 +2082,7 @@ show_help() {
     echo -e "  ${GREEN}quota status${NC} ${CYAN}[--need N] [--subscription ID] [--json]${NC}  free / tight / at limit until, per subscription; exit 0/1/2 (T-5204)"
     echo -e "  ${GREEN}gpu${NC} <cmd>             GPU coordination (recover)"
     echo -e "  ${GREEN}whoami${NC} ${CYAN}[--register]${NC} Which project this is (id, name, root) and which instance you are"
+    echo -e "  ${GREEN}project${NC} id ${CYAN}[--json]${NC}  This project's immutable id (pid-...), read-only; exit 1 with a reason when it has none (T-5952)"
     echo -e "  ${GREEN}gaps${NC}                 Show spec-reality gaps being watched"
     echo -e "  ${GREEN}provisions${NC} ${CYAN}[--tail N]${NC} Show the auto-provision audit trail (arc-020 S7)"
     echo -e "  ${GREEN}traceability${NC} baseline Set traceability baseline (imported projects)"
@@ -2006,6 +2155,8 @@ show_version() {
         echo "Commit:    (none — vendored copy; VERSION file is the only identity)"
     fi
 
+    # T-5615: the be-tag this build sits on (line 1 above stays byte-identical).
+    echo "Build:     $(_fw_build_label)"
     echo "Framework: $FRAMEWORK_ROOT"
     echo "Mode:      $(_detect_fw_mode)"
     echo "Project:   $PROJECT_ROOT"
@@ -2281,6 +2432,8 @@ do_doctor() {
             _doctor_warn_host "Active mode: $_mode ($FRAMEWORK_ROOT)"
             ;;
     esac
+    # T-5615: show the build, with the be-tag it sits on (informational only).
+    echo -e "  ${CYAN}INFO${NC}  Version: $(_fw_build_label)"
 
     # Check 1c (T-3242): VERSION vs latest release tag parity — tag-as-canonical.
     # VERSION was synced from a resetting commit counter and DECREASED across
@@ -2696,10 +2849,10 @@ for kind, path in broken_list:
             while read -r hb_kind hb_path; do
                 [ -n "$hb_kind" ] && echo -e "        missing: $hb_path"
             done <<< "$hook_broken_lines"
-            if echo "$hook_broken_lines" | grep -q '^fw '; then
+            if grep -q '^fw ' <<<"$hook_broken_lines"; then   # T-5833: here-string, no SIGPIPE miss
                 echo -e "        Run: $(_emit_user_command "upgrade") (regenerates hooks with portable paths)"
             fi
-            if echo "$hook_broken_lines" | grep -q '^file '; then
+            if grep -q '^file ' <<<"$hook_broken_lines"; then
                 echo -e "        Fix: create the missing script, or correct or remove that hook in .claude/settings.json (fw upgrade does not manage project hooks)"
             fi
             issues=$((issues + 1))
@@ -3627,6 +3780,13 @@ PY
         fi
     fi
 
+    # Check: Watchtower terminal setting (T-5637). INFO when off, WARN when on.
+    if [ -f "$FRAMEWORK_ROOT/lib/doctor-terminal.sh" ]; then
+        # shellcheck source=/dev/null
+        source "$FRAMEWORK_ROOT/lib/doctor-terminal.sh"
+        doctor_check_terminal_setting
+    fi
+
     # Check: Session supervision (T-2499) — is the auto-restart loop armed?
     # The arc-012 continuous-run loop (budget-critical → auto-handover →
     # .restart-requested → claude-fw restart → directive re-injection) only fires
@@ -4265,6 +4425,13 @@ else:
         fi
     fi
 
+    # T-5623: <file>.upstream template copies left by earlier fw upgrade runs.
+    # Consumers only in practice (the framework repo has none); WARN, never FAIL.
+    if [ -f "$FRAMEWORK_ROOT/lib/doctor-upstream-leftovers.sh" ]; then
+        source "$FRAMEWORK_ROOT/lib/doctor-upstream-leftovers.sh"
+        doctor_upstream_leftovers "$PROJECT_ROOT" "$(fw_config UPSTREAM_LEFTOVER_WARN_DAYS)"
+    fi
+
     # T-4846: /tmp here is a RAM tmpfs shared by every project on the host; it
     # filled to 0 MB and writes failed quietly. One df; du only when over.
     if [ -f "$FRAMEWORK_ROOT/lib/tmp-hygiene.sh" ]; then
@@ -4809,6 +4976,18 @@ except Exception:
             warnings=$((warnings + 1))
         fi
     fi
+    # Check: this estate's review backends declared locally (T-3773). One line: the non-vendored
+    # .context/estate/review-backends.yaml, its entry count and estate id; WARN when ESTATE is
+    # set but the file is missing or empty, or the file's estate is not this project's.
+    if [ -f "$FRAMEWORK_ROOT/lib/review_cost.py" ]; then
+        local _est_lvl="" _est_msg=""
+        IFS=$'\t' read -r _est_lvl _est_msg < <(PROJECT_ROOT="$PROJECT_ROOT" FRAMEWORK_ROOT="$FRAMEWORK_ROOT" python3 "$FRAMEWORK_ROOT/lib/review_cost.py" estate-status 2>/dev/null) || true
+        case "$_est_lvl" in
+            PASS) echo -e "  ${GREEN}OK${NC}  $_est_msg" ;;
+            WARN) echo -e "  ${YELLOW}WARN${NC}  $_est_msg"; warnings=$((warnings + 1)) ;;
+            *) echo -e "  ${YELLOW}WARN${NC}  estate review backends: status unavailable (python3 lib/review_cost.py estate-status)"; warnings=$((warnings + 1)) ;;
+        esac
+    fi
 
     # Check: subscription registry (T-5200): neutral ids only, never account data. Silent when
     # policy/subscriptions.yaml is absent; lib/subscriptions.py is the only parser.
@@ -5250,6 +5429,16 @@ print(sum(1 for e in entries if (e.get('status') or 'pending') == 'pending'))
         warnings=$((warnings + 1))
     done < <(fw_config_case_mismatches "$PROJECT_ROOT/.framework.yaml")
 
+    # T-5102: mail_hub (TermLink format V-7) — shape only, no network. Silent when
+    # absent or well-formed; one WARN per malformed field (lib/mail_hub.py decides).
+    local _mh_line
+    while IFS= read -r _mh_line; do
+        [ -n "$_mh_line" ] || continue
+        echo -e "  ${YELLOW}WARN${NC}  .framework.yaml $_mh_line"
+        echo -e "         Fix: $(_emit_user_command "config set-mail-hub --id <16 lowercase hex> --address <host:port>")  (TermLink P-11 reads this key)"
+        warnings=$((warnings + 1))
+    done < <(python3 "$FRAMEWORK_ROOT/lib/mail_hub.py" check "$PROJECT_ROOT/.framework.yaml" 2>/dev/null)
+
     # Check: Cron registry drift (T-1112/T-1114)
     # Catches the class of divergence where cron-registry.yaml and the
     # installed /etc/cron.d/ file are out of sync — the root cause of
@@ -5366,6 +5555,21 @@ print(sum(1 for e in entries if (e.get('status') or 'pending') == 'pending'))
                 echo -e "        T-1331 orphan-prevention may be partially disabled. Run: $(_emit_user_command "cron install")"
                 warnings=$((warnings + 1))
             fi
+        fi
+    fi
+
+    # T-5962: "in sync" compares registry with crontab, so a registry that lost its
+    # audit jobs still agrees with the crontab made from it. Ask separately whether
+    # any audit is scheduled at all.
+    if [ -f "$cron_registry" ] && [ "$_fw_is_wt" != "1" ]; then
+        source "$FRAMEWORK_ROOT/lib/cron-seed.sh"
+        local _cron_no_audit
+        _cron_no_audit=$(cron_defaults_any_audit "$cron_registry" "$PROJECT_ROOT") || _cron_no_audit=""
+        if [ -n "$_cron_no_audit" ]; then
+            echo -e "  ${YELLOW}WARN${NC}  Cron registry schedules no framework audits — nothing audits this project unattended"
+            echo -e "        Default set: $_cron_no_audit"
+            echo -e "        Preview the default schedule: $(_emit_user_command "cron restore-defaults")"
+            warnings=$((warnings + 1))
         fi
     fi
 
@@ -5522,8 +5726,24 @@ if len(rows) > 5:
     fi
     fi
 
+    # T-5775: a consumer's .agentic-framework/tests/ is not vendored and never refreshed by
+    # fw upgrade, so any such tree is a stale leftover; graded against current code it fails
+    # (150, be.119: a March tree blocked every push). Name it; removal is the operator's call.
+    local _t5775_line=""
+    if [ -f "$FRAMEWORK_ROOT/lib/stale-vendored-tests.sh" ]; then
+        source "$FRAMEWORK_ROOT/lib/stale-vendored-tests.sh"
+        if _t5775_line="$(fw_stale_vendored_tests "${PROJECT_ROOT:-}")"; then
+            echo -e "  ${YELLOW}WARN${NC}  Stale vendored tests: $_t5775_line"
+            warnings=$((warnings + 1))
+        fi
+    fi
+
     # Doc-drift check: fw subcommands vs CLAUDE.md Quick Reference (T-1147/T-1104/T-1421)
-    if [ -f "$FRAMEWORK_ROOT/CLAUDE.md" ]; then
+    # #58: framework repo only. In a consumer this file is the vendored copy, not the
+    # project's own CLAUDE.md, and the project cannot fix it (fw upgrade overwrites it).
+    if [ "$FRAMEWORK_ROOT" != "$PROJECT_ROOT" ]; then
+        echo -e "  ${CYAN}SKIP${NC}  Doc drift (consumer project — Quick Reference coverage is checked in the framework repo)"
+    elif [ -f "$FRAMEWORK_ROOT/CLAUDE.md" ]; then
         local _qr_cmds _fw_cmds _missing _miss_count _prose_list
         # T-1421: extract the verb from any `fw VERB...` backtick context. Old
         # regex only matched `` `fw x` `` / `` `fw x y` `` with closing backtick,
@@ -5544,7 +5764,7 @@ if len(rows) > 5:
         _miss_count=0
         while IFS= read -r cmd; do
             [ -z "$cmd" ] && continue
-            if ! echo "$_qr_cmds" | grep -qw "$cmd" && ! echo "$_prose_list" | grep -qw "$cmd"; then
+            if ! grep -qw "$cmd" <<<"$_qr_cmds" && ! grep -qw "$cmd" <<<"$_prose_list"; then   # T-5833
                 _missing="${_missing} ${cmd}"
                 _miss_count=$((_miss_count + 1))
             fi
@@ -5746,7 +5966,7 @@ if len(rows) > 5:
             local _bh_devname
             _bh_devname=$(_fw_bh_dev_name "$PROJECT_ROOT")
             echo -e "         Cleanup: git branch -d <name> (merged); $(_emit_user_command "integrate run ${_bh_devname}") (overdue merge-back)"
-            if printf '%s\n' "$_bh_out" | grep -q '^diverged-fork '; then
+            if grep -q '^diverged-fork ' <<<"$_bh_out"; then   # T-5833: here-string, no SIGPIPE miss
                 # T-100195 (RCA T-100194): a fork needs reconcile-while-small, NOT
                 # a one-way `fw integrate` — that cannot absorb what the target has.
                 echo -e "         ${YELLOW}FORK${NC}: a diverged-fork branch is BOTH ahead and behind — a go-live \`git merge origin/${_bh_devname}\` will conflict. Reconcile now while small (merge origin/${_bh_devname} INTO the branch and resolve, or reset if the unique commits already landed). Do NOT use \`fw integrate\` on a fork (one-way). See T-100195."
@@ -6838,6 +7058,7 @@ PYTASK_VERIFY
             echo '  fw task create --name "Fix bug" --type build --owner human'
             echo '  fw task update T-XXX --status issues --reason "API timeout"'
             echo '  fw task update T-XXX --add-tag "watchtower,ui"'
+            echo '  fw task update T-XXX --write-set "lib/a.py,tests/unit/a_*"   (none = writes nothing; --clear-write-set = undeclared)'
             echo '  fw task update T-XXX --status work-completed'
             echo '  fw task verify T-XXX  # Run verification commands from task'
             echo '  fw task review T-631  # Print URL + QR for Human AC review'
@@ -7318,7 +7539,9 @@ case "$cmd" in
             echo "  fw reviewer probe-vision codex|opencode|antigravity [--json]      Can this seat read a screenshot? (T-5176)"
             echo "  fw reviewer verdict record T-XXX --ac N --outcome green|amber|red|escalate --reviewer ID --rung R --dispatch-id ID --digest D"
             echo "                    [--guidance '...'] [--evidence PATH]... [--digest D]   (T-3579)"
-            echo "  fw reviewer verdict apply|check-render|list|digest|audit          Independent verdict ledger"            echo "  fw reviewer audit [--pass-a [--baseline [--force]] | --pass-b]"
+            echo "  fw reviewer verdict apply|check-render|list|digest|audit          Independent verdict ledger"
+            echo "  fw reviewer verdict status T-XXX [--ac N] [--json]               Read-only: does each criterion's verdict count now? (T-5846)"
+            echo "  fw reviewer audit [--pass-a [--baseline [--force]] | --pass-b]"
             echo "                    [--limit N] [--quiet] [--timeout N]"
             echo "                                                               Layer 3 daily corpus re-scan"
             echo "                                                               (default: static-scan;"
@@ -7456,7 +7679,12 @@ case "$cmd" in
                 shift
                 # Width list comes from the UX_SHOT_WIDTHS registry key; FW_UX_SHOT_WIDTHS env overrides it.
                 _ux_widths="$(source "$FRAMEWORK_ROOT/lib/config.sh" && PROJECT_ROOT="$PROJECT_ROOT" fw_config UX_SHOT_WIDTHS)"
+                # T-5725: the full-height width and the band count at the other widths.
+                _ux_full="$(source "$FRAMEWORK_ROOT/lib/config.sh" && PROJECT_ROOT="$PROJECT_ROOT" fw_config UX_SHOT_FULL_WIDTH)"
+                _ux_bands="$(source "$FRAMEWORK_ROOT/lib/config.sh" && PROJECT_ROOT="$PROJECT_ROOT" fw_config UX_SHOT_BAND_SEGMENTS)"
                 exec env PROJECT_ROOT="$PROJECT_ROOT" FW_UX_SHOT_WIDTHS="${FW_UX_SHOT_WIDTHS:-$_ux_widths}" \
+                    FW_UX_SHOT_FULL_WIDTH="${FW_UX_SHOT_FULL_WIDTH:-$_ux_full}" \
+                    FW_UX_SHOT_BAND_SEGMENTS="${FW_UX_SHOT_BAND_SEGMENTS:-$_ux_bands}" \
                     python3 "$AGENTS_DIR/ux-review/ux_shots.py" "$@"
                 ;;
             *)
@@ -8295,6 +8523,53 @@ print(f'  Run \"fw cron generate\" to update the crontab file')
                     exit 1
                 fi
                 ;;
+            restore-defaults)
+                # T-5962: add the default audit jobs the registry lacks (lib/cron-seed.sh)
+                _rd_apply=false
+                while [ $# -gt 0 ]; do
+                    case "$1" in
+                        --apply) _rd_apply=true; shift ;;
+                        --dry-run) _rd_apply=false; shift ;;
+                        -h|--help)
+                            echo "Usage: fw cron restore-defaults [--apply]"
+                            echo "Lists the default audit jobs missing from .context/cron-registry.yaml."
+                            echo "--apply adds them; existing jobs are never changed. Nothing runs until 'fw cron install'."
+                            exit 0 ;;
+                        *) echo -e "${RED}ERROR:${NC} unknown option: $1 (usage: fw cron restore-defaults [--apply])" >&2; exit 2 ;;
+                    esac
+                done
+                _cron_registry="$PROJECT_ROOT/.context/cron-registry.yaml"
+                if [ ! -f "$_cron_registry" ]; then
+                    echo -e "${RED}ERROR:${NC} No cron registry found at $_cron_registry" >&2
+                    echo "Create it (an older crontab is imported): $(_emit_user_command "upgrade")" >&2
+                    exit 1
+                fi
+                source "$FRAMEWORK_ROOT/lib/cron-seed.sh"
+                source "$FRAMEWORK_ROOT/lib/cron-registry.sh"
+                # lock names carry the main checkout's slug, also from a linked worktree
+                _rd_root=$(cron_project_root "$PROJECT_ROOT")
+                _rd_dry=1; $_rd_apply && _rd_dry=""
+                _rd_out=$(CRON_SEED_DRY_RUN="$_rd_dry" cron_defaults_restore "$_cron_registry" "$_rd_root") || {
+                    echo -e "${RED}ERROR:${NC} nothing written to $_cron_registry" >&2
+                    exit 1
+                }
+                _rd_added=$(grep -c '^ADDED ' <<< "$_rd_out" || true)
+                if $_rd_apply; then
+                    echo "$_rd_out"
+                else
+                    sed 's/^ADDED /MISSING /' <<< "$_rd_out"
+                fi
+                echo ""
+                if [ "$_rd_added" -eq 0 ]; then
+                    echo "All default audit jobs are in the registry. Nothing to add."
+                elif $_rd_apply; then
+                    echo "Added $_rd_added job(s) to $_cron_registry. They do not run until installed:"
+                    echo "  $(_emit_user_command "cron install")"
+                else
+                    echo "(dry-run: nothing written) $_rd_added job(s) missing. Add them:"
+                    echo "  $(_emit_user_command "cron restore-defaults --apply")"
+                fi
+                ;;
             ""|help|-h|--help)
                 echo -e "${BOLD}fw cron${NC} — Cron registry management (T-448)"
                 echo ""
@@ -8306,6 +8581,7 @@ print(f'  Run \"fw cron generate\" to update the crontab file')
                 echo "  run <id>          Run a job immediately"
                 echo "  pause <id>        Pause a job (comments out in crontab)"
                 echo "  resume <id>       Resume a paused job"
+                echo "  restore-defaults [--apply]  List (or add) missing default audit jobs"
                 echo ""
                 echo "Registry: .context/cron-registry.yaml"
                 echo "Web UI:   Watchtower /cron page (fw serve to start)"
@@ -9289,6 +9565,14 @@ EOF
         # (T-3402), delivery leg (T-3404) and TermLink transport (T-3405).
         exec python3 "$FW_LIB_DIR/sidecar_cli.py" "$@"
         ;;
+    anchor)
+        # T-5665 (T-5016 slice 1): the operator-owned focus anchor. show|check|history
+        # read; goal|drop-goal|park|unpark|never|close-ask|confirm|question|set are the
+        # operator's and refused under agent control (agents may --dry-run).
+        exec env PROJECT_ROOT="$PROJECT_ROOT" FRAMEWORK_ROOT="$FRAMEWORK_ROOT" \
+            PYTHONPATH="$FRAMEWORK_ROOT" \
+            python3 "$FRAMEWORK_ROOT/lib/run_module.py" lib.anchor "$@"
+        ;;
     promote)
         source "$FW_LIB_DIR/promote.sh"
         do_promote "$@"
@@ -9590,9 +9874,6 @@ DEPLOYEOF
         TIER0_TTL_HUMAN=$(_fw_humanize_seconds "$TIER0_TTL_RESOLVED")
         case "$tier0_subcmd" in
             approve)
-                PENDING_FILE="$PROJECT_ROOT/.context/working/.tier0-approval.pending"
-                APPROVAL_FILE="$PROJECT_ROOT/.context/working/.tier0-approval"
-                ACTION_PENDING="$PROJECT_ROOT/.context/working/.tier0-action.pending.json"
                 T0_ACTION_PY="$FRAMEWORK_ROOT/lib/tier0_action.py"
                 # T-3593: human-only, structurally. An agent approving its own
                 # Tier 0 block is the exact authority the gate withholds.
@@ -9607,11 +9888,16 @@ DEPLOYEOF
                     echo "  cd $PROJECT_ROOT && $_t0_fw tier0 approve" >&2
                     exit 1
                 fi
-                if [ -f "$ACTION_PENDING" ] && [ -f "$T0_ACTION_PY" ]; then
+                # T-5930: ONE read gives the request's kind, its ref (id and content) and the
+                # text shown below. The ref is handed back when granting, which is refused
+                # when another request is waiting by then.
+                _t0_shown=$(PROJECT_ROOT="$PROJECT_ROOT" python3 "$T0_ACTION_PY" pending-show) || _t0_shown=""
+                { IFS= read -r _t0_kind; IFS= read -r _t0_ref; } <<<"$_t0_shown"$'\n' || true
+                if [ "$_t0_kind" = "action" ]; then
                     echo -e "${BOLD}Tier 0 Approval — action(s)${NC}"
                     echo ""
                     echo "  You are approving, each ONCE, for ${TIER0_TTL_HUMAN} (${TIER0_TTL_RESOLVED}s):"
-                    PROJECT_ROOT="$PROJECT_ROOT" python3 "$T0_ACTION_PY" pending-show | sed 's/^/    - /'
+                    sed '1,2d;s/^/    - /' <<<"$_t0_shown"
                     echo ""
                     echo "  A retry in the same plain shape (flag order, spacing, a cd prefix)"
                     echo "  matches; a different ref, remote, branch or path does not."
@@ -9619,34 +9905,37 @@ DEPLOYEOF
                     _t0_override=""
                     [ "$_t0_human" = true ] && _t0_override="--i-am-human"
                     # shellcheck disable=SC2086  # empty or one flag, by construction
-                    if ! _t0_hash=$(PROJECT_ROOT="$PROJECT_ROOT" python3 "$T0_ACTION_PY" approve-pending "$TIER0_TTL_RESOLVED" $_t0_override 2>&1 >/dev/null); then
-                        echo -e "${RED}Approval failed — nothing was approved:${NC} ${_t0_hash}" >&2
+                    if ! _t0_err=$(PROJECT_ROOT="$PROJECT_ROOT" python3 "$T0_ACTION_PY" approve-pending "$TIER0_TTL_RESOLVED" "$_t0_ref" $_t0_override 2>&1 >/dev/null); then
+                        echo -e "${RED}Approval failed — nothing was approved:${NC} ${_t0_err}" >&2
                         exit 1
                     fi
-                    _t0_hash=$(printf '%s\n' "$_t0_hash" | tail -1)
-                    # The same block's legacy hash request is superseded by the action approval.
-                    if [ -f "$PENDING_FILE" ] && [ -n "$_t0_hash" ] && [ "$(awk '{print $1}' "$PENDING_FILE")" = "$_t0_hash" ]; then
-                        rm -f "$PENDING_FILE"
-                    fi
+                    # T-5930: an event that could not be recorded is shown.
+                    [ -z "$_t0_err" ] || printf '%s\n' "$_t0_err" >&2
                     echo -e "${GREEN}Approved.${NC} Logged to .context/working/tier0-action-events.jsonl. Retry now."
                     exit 0
                 fi
-                if [ ! -f "$PENDING_FILE" ]; then
+                if [ "$_t0_kind" != "exact" ]; then
                     echo -e "${YELLOW}No pending Tier 0 block to approve${NC}"
                     echo "A Tier 0 block must occur first before you can approve it."
                     exit 1
                 fi
-                PENDING_HASH=$(awk '{print $1}' "$PENDING_FILE")
                 echo -e "${BOLD}Tier 0 Approval${NC}"
                 echo ""
-                echo -e "  Approving command with hash: ${CYAN}${PENDING_HASH:0:16}...${NC}"
+                echo "  You are approving this exact command text:"
+                sed '1,2d;s/^/    /' <<<"$_t0_shown"
                 echo ""
                 echo -e "  ${YELLOW}This allows a blocked destructive command to execute once.${NC}"
                 echo -e "  The approval expires in ${TIER0_TTL_HUMAN} (${TIER0_TTL_RESOLVED}s) and is logged for audit."
                 echo ""
-                # Write the approval (hash + current timestamp)
-                echo "$PENDING_HASH $(date +%s)" > "$APPROVAL_FILE"
-                rm -f "$PENDING_FILE"
+                # T-5930: given under the approval lock, for the request that was blocked;
+                # refused when that request was already used, rejected or replaced.
+                _t0_override=""
+                [ "$_t0_human" = true ] && _t0_override="--i-am-human"
+                # shellcheck disable=SC2086  # empty or one flag, by construction
+                if ! _t0_err=$(PROJECT_ROOT="$PROJECT_ROOT" python3 "$T0_ACTION_PY" approve-exact "$TIER0_TTL_RESOLVED" "$_t0_ref" $_t0_override 2>&1 >/dev/null); then
+                    echo -e "${RED}Approval failed — nothing was approved:${NC} ${_t0_err}" >&2
+                    exit 1
+                fi
                 echo -e "${GREEN}Approved.${NC} Retry the command now."
                 ;;
             status)
@@ -9830,56 +10119,38 @@ print(f'              {risk}')
                 fi
                 echo ""
                 ;;
+            withdraw)
+                # T-5621: withdraw ONE pending request (the requester's own, e.g. a
+                # refused probe). Removes the request only; never approves anything.
+                # Agent-usable on purpose; refuses approved/resolved/unknown requests.
+                # T-5630: --help / -h answer before any id parsing.
+                for _wd_arg in "$@"; do
+                    case "$_wd_arg" in
+                        --help|-h)
+                            echo "Usage: fw approvals withdraw <card-id|command-hash> --reason \"why\""
+                            echo "  Withdraws one pending Tier 0 request you caused (e.g. a refused probe)."
+                            echo "  Removes the request only, never approves anything; logged to"
+                            echo "  .context/working/tier0-withdrawals.jsonl."
+                            exit 0 ;;
+                    esac
+                done
+                if [ $# -lt 1 ]; then
+                    echo "Usage: fw approvals withdraw <card-id|command-hash> --reason \"why\"" >&2
+                    exit 2
+                fi
+                PROJECT_ROOT="$PROJECT_ROOT" exec python3 "$FRAMEWORK_ROOT/lib/approval_withdraw.py" withdraw "$@"
+                ;;
             expire)
                 # Manually expire stale pending approvals
                 if [ ! -d "$APPROVAL_DIR" ]; then
                     echo "No approvals directory"
                     exit 0
                 fi
-                now=$(date +%s)
-                ttl="${TIER0_WATCHTOWER_TTL:-3600}"
-                expired_count=0
-                for f in "$APPROVAL_DIR"/pending-*.yaml; do
-                    [ -f "$f" ] || continue
-                    is_expired=$(T0_FILE="$f" T0_NOW="$now" T0_TTL="$ttl" python3 -c "
-import yaml, re, os, sys
-from datetime import datetime, timezone
-f = os.environ['T0_FILE']
-now = int(os.environ['T0_NOW'])
-ttl = int(os.environ['T0_TTL'])
-try:
-    with open(f) as fh:
-        data = yaml.safe_load(fh) or {}
-except yaml.YAMLError:
-    with open(f) as fh:
-        raw = fh.read()
-    data = {}
-    for key in ('timestamp', 'status', 'command_hash', 'risk', 'command_preview', 'type'):
-        m = re.search(rf'^{key}:\s*[\"'']?(.+?)[\"'']?\s*$', raw, re.MULTILINE)
-        if m:
-            data[key] = m.group(1)
-ts = data.get('timestamp', '')
-if ts:
-    try:
-        dt = datetime.fromisoformat(str(ts).replace('Z', '+00:00'))
-        age = now - dt.timestamp()
-        if age > ttl:
-            data['status'] = 'expired'
-            chash = str(data.get('command_hash', ''))[:12]
-            resolved = f.replace('pending-', 'resolved-')
-            with open(resolved, 'w') as fh2:
-                yaml.dump(data, fh2, default_flow_style=False, sort_keys=False)
-            os.unlink(f)
-            print('1')
-            sys.exit(0)
-    except:
-        pass
-print('0')
-" 2>/dev/null)
-                    if [ "$is_expired" = "1" ]; then
-                        expired_count=$((expired_count + 1))
-                    fi
-                done
+                # T-5930: read, changed and moved under the approval lock.
+                if ! expired_count=$(PROJECT_ROOT="$PROJECT_ROOT" python3 "$FRAMEWORK_ROOT/lib/tier0_request.py" expire "${TIER0_WATCHTOWER_TTL:-3600}"); then
+                    echo "Nothing more was expired; run it again." >&2
+                    exit 1
+                fi
                 echo -e "Expired ${YELLOW}${expired_count}${NC} pending approval(s)"
                 ;;
             ""|help|-h|--help)
@@ -9889,6 +10160,8 @@ print('0')
                 echo "  pending    Show outstanding approval requests"
                 echo "  status     Show recent approval history (approved/rejected/expired)"
                 echo "  expire     Manually expire stale pending approvals (TTL: 1hr)"
+                echo "  withdraw   Withdraw one pending request you caused: withdraw <id|hash> --reason \"why\""
+                echo "             (removes the request only, never approves; logged)"
                 echo ""
                 echo "Approvals are created when check-tier0.sh blocks a destructive command."
                 echo "They can be approved via 'fw tier0 approve' (CLI) or via Watchtower web UI."
@@ -10881,6 +11154,26 @@ with open('$BYPASS_LOG', 'w') as f:
         # (.context/provisions.jsonl, written via lib/aef_provision_log.py).
         PROJECT_ROOT="$PROJECT_ROOT" python3 "$FRAMEWORK_ROOT/lib/aef_provision_log.py" "$@"
         ;;
+    project)
+        # T-5952: read-only, machine-readable project id — for TermLink's hub cross-check
+        # and tests. `fw whoami` is the human form; `whoami --register` mints.
+        case "${1:-}" in
+            id)
+                exec env PROJECT_ROOT="$PROJECT_ROOT" \
+                    python3 "$FRAMEWORK_ROOT/lib/run_module.py" lib.aef_project_root "$@"
+                ;;
+            ""|-h|--help|help)
+                echo "Usage: fw project id [--json]"
+                echo "  Print this project's immutable id (pid-<16 hex>). Read-only."
+                echo "  --json  {\"project_id\": \"pid-…\", \"root\": \"…\"}; without an id, project_id is null"
+                echo "          with \"error\" and \"reason\", and the exit code is 1."
+                ;;
+            *)
+                echo "ERROR: unknown subcommand '$1' (usage: fw project id [--json])" >&2
+                exit 2
+                ;;
+        esac
+        ;;
     whoami)
         # T-3534: answer "who am I and where" from any cwd inside the project.
         # Origin: another project's agent had to ask the OPERATOR which project it
@@ -10915,6 +11208,14 @@ with open('$BYPASS_LOG', 'w') as f:
                 echo    "  Forking to a NEW project is a different action and is not this verb."
             else
                 echo -e "  ${GREEN}registered:${NC} $_wai_new  (written to .framework.yaml)"
+            fi
+            # T-3541 (D2 amended): slot 3 of an AEF address carries the project id;
+            # this host resolves it to a local root through a per-host index.
+            # Registering puts this checkout in it (idempotent).
+            if _wai_idx=$(python3 "$FRAMEWORK_ROOT/lib/aef_project_root.py" register "$PROJECT_ROOT" 2>&1); then
+                echo -e "  ${GREEN}host index:${NC} this root resolves $_wai_idx on this host ($(python3 "$FRAMEWORK_ROOT/lib/aef_project_root.py" index-path))"
+            else
+                echo -e "  ${YELLOW}host index:${NC} not updated — $_wai_idx"
             fi
         fi
         exit 0
@@ -11756,14 +12057,19 @@ PYSEARCH
                 echo "  --check --paths p1 p2…  only the named repo-relative paths"
                 echo ""
                 echo "Refreshes vendored classes from \$FRAMEWORK_ROOT:"
-                echo "  - .agentic-framework/lib/                 ← lib/*.sh           (T-2095 V1-D)"
+                echo "  - .agentic-framework/lib/                 ← lib/     whole     (T-2095 V1-D)"
                 echo "  - .agentic-framework/.tasks/templates/    ← .tasks/templates/  (T-2241)"
-                echo "  - .agentic-framework/policy/              ← policy/{value-drivers.yaml,bvp-scoring-rubric.md} (T-2263)"
-                echo "  - .agentic-framework/bin/                 ← bin/fw             (T-2264)"
-                echo "  - .agentic-framework/agents/              ← agents/**/*.{sh,py} (T-2266)"
-                echo "  - .agentic-framework/web/                 ← web/**/*.{sh,py}    (T-2267)"
-                echo "  - .agentic-framework/tools/               ← tools/** (no __pycache__) (T-4392)"
+                echo "  - .agentic-framework/policy/              ← policy/  whole     (T-2263)"
+                echo "  - .agentic-framework/bin/                 ← bin/     whole     (T-2264)"
+                echo "  - .agentic-framework/agents/              ← agents/  whole     (T-2266)"
+                echo "  - .agentic-framework/web/                 ← web/     whole     (T-2267)"
+                echo "  - .agentic-framework/tools/               ← tools/   whole     (T-4392)"
                 echo "  - .agentic-framework/vendor/designer/     ← the ONE pinned build   (T-3064)"
+                echo ""
+                echo "lib/ agents/ web/ policy/ sync every file, whatever its extension, minus what"
+                echo "'fw vendor' excludes for consumers (__pycache__, *.pyc, .DS_Store, node_modules,"
+                echo "the lib/ts sources) and minus gitignored files (lib/self-vendor-files.sh, T-5823)."
+                echo "bin/ and tools/ sync every file except Python bytecode."
                 echo ""
                 echo "T-1217 / T-2078 §F2 / T-2095 V1-D / T-2241. Extracted from do_upgrade so it can be"
                 echo "invoked explicitly (cron, pre-push, manual) without firing the full upgrade flow."
@@ -11870,7 +12176,9 @@ PYSEARCH
             [ -n "$_vs_out" ] && printf '%s\n' "$_vs_out"
             [ "$_vs_check" = true ] || _fw_stale_wrapper_notice "$PROJECT_ROOT"
             if [ "$_vs_check" = true ]; then
-                if printf '%s' "$_vs_out" | grep -q "would sync"; then
+                # T-5833: a here-string. `printf … | grep -q` under pipefail can miss a match
+                # in long output (SIGPIPE → 141) and report drift as "in sync" at pre-push.
+                if grep -q "would sync" <<<"$_vs_out"; then
                     echo "Self-vendor: DRIFT — vendored .agentic-framework/ is out of sync. Run: $(_emit_user_command "vendor self")  to sync." >&2
                     exit 1
                 fi
@@ -12605,6 +12913,20 @@ PYPREDICT
             pending) shift 2>/dev/null || true
                      exec python3 "$FRAMEWORK_ROOT/lib/operator_pending.py" pending "$@" ;;
             *) echo "Usage: fw operator pending [--json]" >&2; exit 2 ;;
+        esac
+        ;;
+    screenshots)
+        # T-5726: screenshot format setting, archive compaction, lossy readability check
+        _shot_fmt="$(source "$FRAMEWORK_ROOT/lib/config.sh" && PROJECT_ROOT="$PROJECT_ROOT" fw_config SCREENSHOT_FORMAT)"
+        _shot_q="$(source "$FRAMEWORK_ROOT/lib/config.sh" && PROJECT_ROOT="$PROJECT_ROOT" fw_config SCREENSHOT_QUALITY)"
+        exec env PROJECT_ROOT="$PROJECT_ROOT" FW_SCREENSHOT_FORMAT="$_shot_fmt" FW_SCREENSHOT_QUALITY="$_shot_q" \
+            python3 "$FRAMEWORK_ROOT/lib/screenshots.py" "${@:-help}" ;;
+    evidence)
+        # T-5724: reference-aware sweep of closed tasks' screenshots (dry-run unless --apply)
+        case "${1:-}" in
+            sweep) shift
+                   exec env PROJECT_ROOT="$PROJECT_ROOT" python3 "$FRAMEWORK_ROOT/lib/evidence_sweep.py" "$@" ;;
+            *) echo "Usage: fw evidence sweep [--apply] [--task T-XXX] [--grace-days N] [--json]" >&2; exit 2 ;;
         esac
         ;;
     runme)

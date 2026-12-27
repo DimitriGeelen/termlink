@@ -17,6 +17,10 @@ Rules this file enforces:
     sanitised, schema-checked; no path is taken from it and nothing from it is executed;
   - the VM is destroyed on every exit path (also on Ctrl-C, SIGTERM and timeout), and the run
     is infra-error when the pool is not empty afterwards;
+  - one run at a time (T-5829): the Proxmox node has 15 GB of memory and a clone takes 12 GB
+    (ring20, 2026-12-23), so a second clone would exhaust it. run() holds a lock from before the
+    clone until after cleanup, and the Proxmox backend refuses while any VM in its block exists
+    (that also covers other checkouts, other hosts and a clone left by a crashed run);
   - the guest gets a git bundle of two synthetic commits (the tree of the merge-base, then the
     tree of the head on top), so `git diff base...HEAD` inside the guest names exactly the files
     the change touched, without shipping the repository's history.
@@ -28,6 +32,7 @@ command, tests). Config (env FW_<KEY> > .framework.yaml > default): TESTHOST_BAC
 TESTHOST_TIMEOUT, TESTHOST_SERIAL_CAP_BYTES.
 """
 import argparse
+import fcntl
 import json
 import os
 import re
@@ -338,6 +343,12 @@ class Collector:
         self.frame = None            # (sha256, bytes, base64 text)
         self.frame_error = "no result block on the serial line"
         self._cur = None             # [sha, nbytes, [lines], size]
+        # T-5825: the guest's test service failing (systemd's console line) ends the run at
+        # once as infra-error instead of waiting out the wall clock. The stream is hostile, so
+        # a forged line can only turn a run into infra-error, never into a pass. The last OOM
+        # kill seen is kept for the reason (the 2026-12-22 runs: shellcheck at 4.5 GB).
+        self.guest_failed = None     # the systemd failure line, once seen
+        self.last_oom = None
         self.thread = threading.Thread(target=self._run, daemon=True)
 
     def _frame_line(self, fh, line: str) -> bool:
@@ -394,6 +405,19 @@ class Collector:
             self.written += len(data)
         fh.flush()
 
+    def _watch(self, line: str) -> None:
+        """T-5825: note the guest test service failing, and the last OOM kill."""
+        if "Out of memory: Killed process" in line:
+            self.last_oom = line.strip()[:200]
+        if self.guest_failed is None and "Failed to start aef-testho" in line:
+            self.guest_failed = line.strip()[:200]
+
+    def guest_failure_reason(self):
+        if self.guest_failed is None:
+            return None
+        why = f"; last OOM kill: {self.last_oom}" if self.last_oom else ""
+        return f"guest test service failed ({self.guest_failed}){why}; VM stopped"
+
     def _run(self):
         buf = b""
         fd = self.stream.fileno()
@@ -413,10 +437,12 @@ class Collector:
                     else:
                         line, buf = buf[:LINE_MAX], buf[LINE_MAX:]
                     clean = sanitize_line(line.rstrip(b"\r"))
+                    self._watch(clean)
                     if not self._frame_line(fh, clean):
                         self._emit(fh, clean + "\n")
             if buf:
                 clean = sanitize_line(buf.rstrip(b"\r"))
+                self._watch(clean)
                 if not self._frame_line(fh, clean):
                     self._emit(fh, clean + "\n")
             if self._cur is not None:
@@ -532,10 +558,64 @@ def _append_row(row: dict):
         fh.write(json.dumps(row, sort_keys=True) + "\n")
 
 
+def lock_path(backend) -> Path:
+    """T-5829: one lock per checkout. A stub run with a private state dir (the tests) locks
+    there, so a test suite and a real run never block each other."""
+    if getattr(backend, "name", None) == "stub" and os.environ.get("FW_TESTHOST_DIR"):
+        return state_dir() / "testhost-run.lock"
+    return _project_root() / ".context" / "working" / "testhost-run.lock"
+
+
+class RunLock:
+    """Exclusive, non-blocking flock. The kernel drops it when the process dies, so a crashed
+    run never leaves it held; the file stays (unlinking it would let two runs hold "the" lock)."""
+
+    def __init__(self):
+        self.fd = None
+
+    def acquire(self, path: Path, run_id: str):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o644)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            try:
+                h = json.loads(os.read(fd, 4096).decode("utf-8"))
+                who = f"pid {h['pid']}, started {h['started']}, run {h['run_id']}"
+            except (ValueError, KeyError, TypeError):
+                who = "holder not recorded"
+            os.close(fd)
+            e = TesthostError(f"another test-host run is in progress ({who}); one run at a time. "
+                              f"Wait for it to end. Lock: {path}")
+            e.refused_before_clone = True
+            raise e
+        except BaseException:
+            os.close(fd)
+            raise
+        self.fd = fd
+        os.ftruncate(fd, 0)
+        os.write(fd, (json.dumps({"pid": os.getpid(), "started": _now(), "run_id": run_id})
+                      + "\n").encode("utf-8"))
+
+    def release(self):
+        if self.fd is not None:
+            fd, self.fd = self.fd, None
+            os.close(fd)                 # closing the only descriptor drops the lock
+
+
 def run(pr=None, commit=None, base="origin/bleeding-edge", timeout=None, backend=None,
         backend_name=None, on_started=None) -> dict:
     """Run the checks once. Always returns a row (also appended to runs.jsonl) unless the
-    input cannot be prepared before any VM exists (then TesthostError)."""
+    input cannot be prepared before any VM exists (then TesthostError). A run refused because
+    another one is in progress is an infra-error row too (T-5829)."""
+    lock = RunLock()
+    try:
+        return _run(lock, pr, commit, base, timeout, backend, backend_name, on_started)
+    finally:
+        lock.release()
+
+
+def _run(lock, pr, commit, base, timeout, backend, backend_name, on_started) -> dict:
     timeout = timeout or _int_config("TESTHOST_TIMEOUT")
     cap = _int_config("TESTHOST_SERIAL_CAP_BYTES")
     head = resolve_head(pr=pr, commit=commit)
@@ -548,10 +628,12 @@ def run(pr=None, commit=None, base="origin/bleeding-edge", timeout=None, backend
     started, t0 = _now(), time.monotonic()
     state, reason, result, collector, vm_id, boot_s = None, "", None, None, None, None
     nonce = secrets.token_hex(16)
+    refused = False
     try:
+        backend = backend or get_backend(backend_name or config("TESTHOST_BACKEND"))
+        lock.acquire(lock_path(backend), run_id)
         meta = make_input(head, base, input_dir)
         (input_dir / "nonce").write_text(nonce + "\n")
-        backend = backend or get_backend(backend_name or config("TESTHOST_BACKEND"))
         vm_id = backend.clone()
         backend.attach_input(vm_id, input_dir)
         backend.attach_output(vm_id)
@@ -565,6 +647,11 @@ def run(pr=None, commit=None, base="origin/bleeding-edge", timeout=None, backend
         while backend.state(vm_id) == "running":
             if time.monotonic() > deadline:
                 state, reason = "timeout", f"wall clock {timeout}s exceeded; VM stopped"
+                backend.stop(vm_id)
+                break
+            failed = collector.guest_failure_reason()
+            if failed:  # T-5825: do not wait out the wall clock for a dead guest
+                state, reason = "infra-error", failed
                 backend.stop(vm_id)
                 break
             time.sleep(0.2)
@@ -585,6 +672,7 @@ def run(pr=None, commit=None, base="origin/bleeding-edge", timeout=None, backend
         state, reason = "infra-error", "interrupted (Ctrl-C / SIGTERM); VM destroyed"
     except Exception as e:  # noqa: BLE001 — every failure is an infra-error, then destroy
         state, reason = "infra-error", f"{type(e).__name__}: {str(e)[:300]}"
+        refused = getattr(e, "refused_before_clone", False)
     finally:
         if vm_id is not None and backend is not None:
             try:
@@ -598,7 +686,7 @@ def run(pr=None, commit=None, base="origin/bleeding-edge", timeout=None, backend
             collector.join(timeout=5)
         shutil.rmtree(input_dir, ignore_errors=True)
         leftover = []
-        if backend is not None:
+        if backend is not None and not refused:    # refused: what is in the pool is not ours
             try:
                 leftover = backend.list_pool()
             except Exception as e:  # noqa: BLE001

@@ -129,8 +129,12 @@ do_init() {
     source "$(dirname "${BASH_SOURCE[0]}")/fs-root-guard.sh"
     fw_refuse_fs_root "fw init target" "$target_dir" || return 1
 
-    # Check if already initialized
-    if [ -f "$target_dir/.framework.yaml" ] && [ "${force:-false}" != true ]; then
+    # Check if already initialized. A .fw-init-incomplete marker (T-2801) means the
+    # earlier init recorded itself as unfinished: .framework.yaml is written long
+    # before the marker is cleared, so its presence alone does not mean "finished".
+    # A plain re-run then completes that init instead of refusing it (T-5721).
+    if [ -f "$target_dir/.framework.yaml" ] && [ "${force:-false}" != true ] \
+        && [ ! -f "$target_dir/.fw-init-incomplete" ]; then
         echo -e "${YELLOW}Project already initialized at $target_dir${NC}"
         echo "Use --force to reinitialize"
         return 1
@@ -367,6 +371,10 @@ CRONREGEOF
         # T-3673: framework-owned jobs a consumer needs (sidecar-sweep-5m)
         source "$FRAMEWORK_ROOT/lib/cron-seed.sh"
         cron_seed_ensure_jobs "$target_dir/.context/cron-registry.yaml" "$target_dir" >/dev/null || true
+        # T-5968 (operator 2026-12-26): a new project starts with the default audit
+        # schedule. Only here, where init creates the registry; nothing runs until the
+        # project's operator runs `fw cron install`. Upgrade never adds these itself.
+        cron_defaults_restore "$target_dir/.context/cron-registry.yaml" "$target_dir" >/dev/null || true
     fi
 
     #@init: yaml-5rc .context/bypass-log.yaml bypasses
@@ -855,13 +863,14 @@ CYAML
         fi
     fi
 
-    # --- Done ---
-    # T-2801: last write of the function, deliberately. Everything above can be
+    # --- Done (marker) ---
+    # T-2801: the marker is cleared AFTER the bootstrap commit below, as the last
+    # write of the function. Everything up to and including that commit can be
     # interrupted; clearing the marker is the single act that says it wasn't.
-    # Validation above is allowed to report errors without blocking this — a
-    # project that validated badly is still a finished init, and leaving the
-    # marker would send `fw` to the global install forever.
-    rm -f "$_init_incomplete_marker"
+    # Review panel 2026-12-11: clearing it before the commit let a kill during
+    # git add/commit leave no marker and an unborn HEAD (T-2821), which re-run
+    # then refused as "already initialized". The commit excludes the marker from
+    # staging, so the bootstrap tree never holds it.
 
     # --- Bootstrap commit: give the project a resolvable HEAD (T-2821) ---
     #
@@ -929,7 +938,9 @@ CYAML
         local _bootstrap_err _bootstrap_n
         # Stage what init created. `add -A` honours any .gitignore init wrote
         # (currently none), so this stays the framework's own tracking surface.
-        git -C "$target_dir" add -A >/dev/null 2>&1 || true
+        # T-2801: never the incomplete-init marker, which is still present here
+        # and is cleared only after this commit.
+        git -C "$target_dir" add -A -- . ':(exclude).fw-init-incomplete' >/dev/null 2>&1 || true
         _bootstrap_n=$(git -C "$target_dir" diff --cached --name-only 2>/dev/null | wc -l | tr -d ' ')
         # T-4427: the pre-commit secret scan records its own time here (outside
         # the project, so it is never staged); printed below so a field test
@@ -965,6 +976,12 @@ CYAML
             rm -f "$_scan_timing"
         fi
     fi
+
+    # T-2801: last write of the function (see "Done (marker)" above). Cleared
+    # whether or not the bootstrap commit succeeded: a finished init whose commit
+    # failed is still finished, and leaving the marker would send `fw` to the
+    # global install forever. Only an interrupted init leaves it behind.
+    rm -f "$_init_incomplete_marker"
 
     # T-2818 / OBS-170: a fresh machine has no global git identity, so `git commit`
     # dies RC=128 "Author identity unknown" *before any framework hook runs* — which
@@ -1253,6 +1270,10 @@ generate_claude_code_config() {
           },
           {
             "type": "command",
+            "command": "$fw_prefix hook check-task-ac-structure"
+          },
+          {
+            "type": "command",
             "command": "$fw_prefix hook check-onboarding-gate"
           },
           {
@@ -1416,6 +1437,17 @@ generate_claude_code_config() {
           {
             "type": "command",
             "command": "$fw_prefix hook audit-task-tools"
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$fw_prefix hook mcp-egress-post"
           }
         ]
       }

@@ -19,20 +19,25 @@ and retire it once the focus passes. Cap of 5 free (9 total); add-one-drop-one
 when full. The cap is a forcing function for focus, not a budget to ration.
 Distinction that earns a free driver its slot:
 
-## Used By (10)
+## Used By (15)
 
 | Component | Relationship | Description |
 |-----------|--------------|-------------|
-| [bvp](/docs/generated/lib-bvp) | reads | lib/bvp.sh — Business Value Points (BVP) read-only CLI |
-| [audit-yaml-validator](/docs/generated/audit-yaml-validator) | reads | Validate all project YAML files parse correctly. Part of the audit structure section. Added as regression test after T-206 silent corruption. |
-| [estimator](/docs/generated/agents-termlink-bvp-estimator-estimator) | reads | BVP estimator worker implementation (T-1922, v1-heuristic, deterministic): applies a rubric-based classifier to task bodies and writes bvp_scores_proposed under M3 v2-delta semantics. |
-| [bvp](/docs/generated/web-blueprints-bvp) | reads | BVP scatter blueprint — T-1928 (arc-006, value-prioritisation, T-NEW-12a). |
-| [resolver](/docs/generated/lib-resolver) | reads | Resolver — workflow lookup, prompt assembly, variant selection, telemetry. |
-| [init](/docs/generated/lib-init) | writes | fw init - Bootstrap a new project with the Agentic Engineering Framework |
-| [upgrade](/docs/generated/lib-upgrade) | writes | fw upgrade - Sync framework improvements to a consumer project |
 | [estimator](/docs/generated/agents-termlink-bvp-estimator-estimator) | called_by | BVP estimator worker implementation (T-1922, v1-heuristic, deterministic): applies a rubric-based classifier to task bodies and writes bvp_scores_proposed under M3 v2-delta semantics. |
 | [resolver](/docs/generated/lib-resolver) | called_by | Resolver — workflow lookup, prompt assembly, variant selection, telemetry. |
 | [bvp](/docs/generated/web-blueprints-bvp) | called_by | BVP scatter blueprint — T-1928 (arc-006, value-prioritisation, T-NEW-12a). |
+| [audit-yaml-validator](/docs/generated/audit-yaml-validator) | read_by | Validate all project YAML files parse correctly. Part of the audit structure section. Added as regression test after T-206 silent corruption. |
+| [audit-yaml-validator](/docs/generated/audit-yaml-validator) | read_by | Validate all project YAML files parse correctly. Part of the audit structure section. Added as regression test after T-206 silent corruption. |
+| [estimator](/docs/generated/agents-termlink-bvp-estimator-estimator) | read_by | BVP estimator worker implementation (T-1922, v1-heuristic, deterministic): applies a rubric-based classifier to task bodies and writes bvp_scores_proposed under M3 v2-delta semantics. |
+| [fw](/docs/generated/bin-fw) | read_by | Single entry point for all framework operations. Reads .framework.yaml from the project directory to resolve FRAMEWORK_ROOT, then routes commands to the appropriate agent. Supports both in-repo and shared tooling modes. |
+| [bvp-scorability](/docs/generated/lib-bvp-scorability) | read_by | lib/bvp-scorability.sh — T-3428 (OBS-463 leg 3), arc-006. |
+| [bvp](/docs/generated/lib-bvp) | read_by | lib/bvp.sh — Business Value Points (BVP) read-only CLI |
+| [init](/docs/generated/lib-init) | read_by | fw init - Bootstrap a new project with the Agentic Engineering Framework |
+| [resolver](/docs/generated/lib-resolver) | read_by | Resolver — workflow lookup, prompt assembly, variant selection, telemetry. |
+| [upgrade](/docs/generated/lib-upgrade) | read_by | fw upgrade - Sync framework improvements to a consumer project |
+| [bvp](/docs/generated/web-blueprints-bvp) | read_by | BVP scatter blueprint — T-1928 (arc-006, value-prioritisation, T-NEW-12a). |
+| [init](/docs/generated/lib-init) | written_by | fw init - Bootstrap a new project with the Agentic Engineering Framework |
+| [upgrade](/docs/generated/lib-upgrade) | written_by | fw upgrade - Sync framework improvements to a consumer project |
 
 ---
 *Auto-generated from Component Fabric. Card: `policy-value-drivers.yaml`*

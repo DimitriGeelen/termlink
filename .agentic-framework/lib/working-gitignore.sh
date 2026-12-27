@@ -11,7 +11,7 @@
 #
 # Deliberately NOT listed — these are records a project keeps in git:
 # .gate-bypass-log.yaml, feedback-stream.yaml, reviewer-overrides.yaml,
-# delegations.jsonl, tier0-action-events.jsonl, happiness.jsonl,
+# delegations.jsonl, tier0-action-events.jsonl, tier0-withdrawals.jsonl, happiness.jsonl,
 # pending-updates.yaml, arc-focus.yaml, .next-directive.yaml,
 # .continuous-mode.yaml, .onboarding-complete, consolidation-report.yaml,
 # qa_feedback.db, observations/ (fw_working_keep_tracked below; T-4689).
@@ -46,6 +46,7 @@ fw_working_ignore_rules() {
         '.handover-in-progress' \
         '.compact-log' \
         '.loop-detect.json' \
+        'evidence-gate-cache.json' \
         '.dispatch-flag' \
         '.dispatch-approval' \
         '.approval-notified' \
@@ -104,7 +105,8 @@ fw_working_ignore_rules() {
         'vendor-backup/' \
         'agent-notices.jsonl' \
         'watchtower-extensions.json' \
-        'watchtower.host'
+        'watchtower.host' \
+        'mail-waiting/'
 }
 
 # fw_working_keep_tracked
@@ -119,6 +121,7 @@ fw_working_keep_tracked() {
         'reviewer-overrides.yaml' \
         'delegations.jsonl' \
         'tier0-action-events.jsonl' \
+        'tier0-withdrawals.jsonl' \
         'happiness.jsonl' \
         'pending-updates.yaml' \
         'arc-focus.yaml' \

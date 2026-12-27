@@ -24,7 +24,7 @@
 # PL-078 still applies: when you change the CONTENT of any hook template below,
 # bump this constant AND the `# VERSION=` literal in the commit-msg heredoc
 # together, so consumers' next install-hooks redeploys all four.
-COMMIT_MSG_HOOK_VERSION="1.24"
+COMMIT_MSG_HOOK_VERSION="1.25"
 
 # T-2813: verify a hook actually landed by reading state back from disk,
 # rather than trusting that the `cat`/`chmod` calls that wrote it didn't
@@ -305,7 +305,7 @@ do_install_hooks() {
 # commit-msg hook - Task Reference Enforcement
 # Installed by: ./agents/git/git.sh install-hooks
 # Part of: Agentic Engineering Framework
-# VERSION=1.24
+# VERSION=1.25
 
 COMMIT_MSG_FILE="$1"
 COMMIT_MSG=$(cat "$COMMIT_MSG_FILE")
@@ -811,6 +811,33 @@ if [ -f "$LARGE_FILE_SCANNER" ]; then
     fi
 fi
 
+# FW-HOOK-BLOCK: t5663-evidence-gate
+# T-5663 (T-5657 slice 3): review evidence stays small by structure. A staged
+# added/changed file under .context/reviews/ that is an image outside the store
+# format (.context/reviews/evidence/blobs/<sha256>.webp, lib/evidence_store.py),
+# or a NEW file above EVIDENCE_FILE_CAP_MB, is refused. Only runs when such a
+# path is staged, so every other commit pays one git diff.
+EVIDENCE_GATE="$FRAMEWORK_ROOT/lib/evidence_gate.py"
+if [ -f "$EVIDENCE_GATE" ] && command -v python3 >/dev/null 2>&1 \
+    && [ -n "$(git diff --cached --name-only --diff-filter=AM -- .context/reviews/ 2>/dev/null)" ]; then
+    _eg_rc=0
+    _eg_out=$(PROJECT_ROOT="$PROJECT_ROOT" python3 "$EVIDENCE_GATE" scan-staged --root "$PROJECT_ROOT" 2>&1) || _eg_rc=$?
+    if [ "$_eg_rc" -ne 0 ]; then
+        echo "" >&2
+        echo "ERROR: Commit blocked — review evidence outside the store format or above the cap:" >&2
+        echo "" >&2
+        echo "$_eg_out" | sed 's/^/  /' >&2
+        echo "" >&2
+        echo "Store images through the evidence store (one lossless WebP per content):" >&2
+        echo "  python3 -c 'import sys; sys.path.insert(0, \"lib\"); import evidence_store as s; print(s.put(sys.argv[1]))' <image>" >&2
+        echo "then unstage the original (git restore --staged <path>) and record the store path." >&2
+        echo "Per-file cap: EVIDENCE_FILE_CAP_MB (fw config set EVIDENCE_FILE_CAP_MB N)." >&2
+        echo "Bypass: git commit --no-verify   (Tier 0, logged; fw audit still FAILs the tree)" >&2
+        echo "Origin: T-5663 / T-5657 (1.5 GB of PNG evidence in the tree)." >&2
+        exit 1
+    fi
+fi
+
 # FW-HOOK-BLOCK: t4379-dead-negation
 # T-4379 (T-4398 prevention): a `! cmd` that is not the last statement of a bats
 # test is inert under set -e, and reads exactly like a working assertion. The lint
@@ -1091,8 +1118,9 @@ if [ -d "$FABRIC_DIR" ]; then
     UNREG_COUNT=0
     while IFS= read -r file; do
         [ -z "$file" ] && continue
+        # T-5612: .agentic-framework/ is the vendored framework, carded upstream, not here.
         case "$file" in
-            .context/*|.fabric/*|.tasks/*|.claude/*|.git/*|docs/*|*.md|*.yaml|*.yml|*.json) continue ;;
+            .agentic-framework/*|.context/*|.fabric/*|.tasks/*|.claude/*|.git/*|docs/*|*.md|*.yaml|*.yml|*.json) continue ;;
         esac
         if [ -z "${_FAB_LOC[$file]:-}" ]; then
             UNREG_COUNT=$((UNREG_COUNT + 1))
@@ -1450,23 +1478,19 @@ fi
 # So the dry-run stays as the cheap DETECTOR, and these two helpers decide
 # whether the drift it found actually exists in the COMMITTED tree.
 #
-# _t3125_vendor_class mirrors the classes `fw vendor self --check` syncs
-# (lib/bin/agents/web/policy/.tasks-templates/designer). It is a deliberate
-# read-only MIRROR, not a shared list: bin/fw and agents/audit/audit.sh own the
-# canonical filters and their mismatch is a separate open defect (T-2607) which
-# this task does not touch. Getting the mirror wrong is safe in one direction
-# only — a class listed here that vendor-self does not sync could hold a real
-# push, so keep it conservative. VERSION is excluded on purpose: it is
-# sync-only, outside --check, and is rewritten on every commit.
+# _t3125_vendor_class mirrors the subtrees `fw vendor self --check` syncs. T-5823:
+# bin/ lib/ agents/ web/ policy/ tools/ count whole, minus the do_vendor excludes
+# lib/self-vendor-files.sh honours; the extension lists that stood here let a
+# committed-stale web/requirements.txt through. It stays a MIRROR because it judges
+# paths in a ref, not files on disk. A class listed here that vendor-self does not
+# sync could hold a real push, so keep it conservative. VERSION is excluded on
+# purpose: it is sync-only, outside --check, and is rewritten on every commit.
 _t3125_vendor_class() {
     case "$1" in
-        bin/*.pyc)                                  return 1 ;;
-        bin/*)                                      return 0 ;;
-        lib/*.sh|lib/*.py|lib/*.md)                 return 0 ;;
-        agents/*.sh|agents/*.py|agents/*.md)        return 0 ;;
-        web/*.sh|web/*.py|web/*.html|web/*.css|web/*.js|web/*.svg|web/*.j2|web/*.jinja2) return 0 ;;
+        *.pyc|*/.DS_Store|*/__pycache__/*|*/node_modules/*) return 1 ;;
+        lib/ts/src/*|lib/ts/tsconfig.json|lib/ts/package.json|lib/ts/package-lock.json) return 1 ;;
+        bin/*|lib/*|agents/*|web/*|policy/*|tools/*) return 0 ;;
         .tasks/templates/*.md)                      return 0 ;;
-        policy/value-drivers.yaml|policy/bvp-scoring-rubric.md|policy/capability-overlay/tool-set.yaml|policy/anti-patterns.yaml|policy/escalation-patterns.yaml|policy/designer-pin.yaml) return 0 ;;
     esac
     # Designer class: only the build the ref's own pin names. The vendored tree
     # deliberately prunes superseded builds, so matching vendor/designer/*.html
@@ -1496,6 +1520,13 @@ _t3125_committed_drift() {
         case "$_path" in .agentic-framework/*) continue ;; esac
         _t3125_vendor_class "$_path" || continue
         if [ "${_t3125_blob[.agentic-framework/$_path]:-}" != "${_t3125_blob[$_path]}" ]; then
+            # T-5823: a copy the ref lacks because .gitignore covers it (*.png and
+            # web/static/logo.png) is never committed by a sync, so it would hold
+            # every push. Not drift.
+            if [ -z "${_t3125_blob[.agentic-framework/$_path]:-}" ] \
+                && git -C "$PROJECT_ROOT" check-ignore -q ".agentic-framework/$_path" 2>/dev/null; then
+                continue
+            fi
             printf '%s\n' "$_path"
         fi
     done

@@ -46,6 +46,22 @@ def _ws(s: str) -> str:
     return re.sub(r"\s+", " ", s or "").strip()
 
 
+#: T-5894: markdown emphasis delimiters — a run of `*` or `_` that opens (no word character
+#: before it, a non-space after) or closes (a non-space before, no word character after).
+#: A `_` or `*` between two word characters (snake_case_name, a*b) is content and is kept.
+_EMPH_OPEN = re.compile(r"(?<!\w)[*_]+(?=\S)")
+_EMPH_CLOSE = re.compile(r"(?<=\S)[*_]+(?!\w)")
+
+
+def _plain(s: str) -> str:
+    """T-5894: `s` as a reader sees it rendered: backticks and markdown emphasis delimiters
+    removed, then whitespace normalised. Seats quote rendered text (`- Chose: A.` for
+    `- **Chose:** A.`); applied to both sides, so different words never match."""
+    s = (s or "").replace("`", "")
+    s = _EMPH_CLOSE.sub("", _EMPH_OPEN.sub("", s))
+    return _ws(s)
+
+
 # ── reading files at the reviewed revision ────────────────────────────────────────────────────
 
 def _git(root: Path, *args: str) -> tuple[int, bytes]:
@@ -95,8 +111,32 @@ def read_cited(root: Path, revision: str, path: str, extra_roots: list[Path] | N
                 return f.read_bytes(), ("working tree" if base == Path(root) else f"seat tree {base}")
             except OSError as e:
                 return None, f"{rel} unreadable: {e}"
+    row = _migrated(Path(root), rel)
+    if row is not None:
+        data = _migration().read_bytes(Path(root), row)
+        if data is not None:
+            return data, "evidence store (migrated, T-5664)"
     where = f"revision {revision[:12]} or the working tree" if revision else "the working tree"
     return None, f"{rel} is not in {where}"
+
+
+def _migration():
+    """lib/evidence_migration (T-5664), imported on first use."""
+    import sys
+    parent = str(Path(__file__).resolve().parents[1])
+    if parent not in sys.path:
+        sys.path.insert(0, parent)
+    from lib import evidence_migration
+    return evidence_migration
+
+
+def _migrated(root: Path, rel: str) -> dict | None:
+    """The migration mapping row for `rel` when it was moved into the evidence store and is gone
+    from the tree (store blobs verified); None otherwise."""
+    try:
+        return _migration().mapped(root, rel)
+    except Exception:  # noqa: BLE001 - no mapping module or unreadable mapping: not migrated
+        return None
 
 
 # ── quotes and file:line locations ────────────────────────────────────────────────────────────
@@ -167,6 +207,13 @@ def check_quote(quote: str, location: str, root: Path, revision: str,
         res["normalised"] = "found-elsewhere"
     else:
         res["normalised"] = "not-found"
+    pq = _plain(quote)
+    if pq and res["location_exists"] and pq in _plain(at):
+        res["plain"] = "found-at-location"
+    elif pq and pq in _plain(text):
+        res["plain"] = "found-elsewhere"
+    else:
+        res["plain"] = "not-found"
     return res
 
 
@@ -188,48 +235,43 @@ def image_size(data: bytes) -> tuple[int, int] | None:
     return None
 
 
-def _write_atomic(path: Path, data: bytes) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = f"{path}.tmp.{os.getpid()}-{os.urandom(4).hex()}"
-    try:
-        with open(tmp, "wb") as fh:
-            fh.write(data)
-        os.replace(tmp, path)
-    finally:
-        if os.path.exists(tmp):
-            os.unlink(tmp)
+def _store():
+    """lib/evidence_store (T-5661), imported on first use: this module stays import-light."""
+    import sys
+    parent = str(Path(__file__).resolve().parents[1])
+    if parent not in sys.path:
+        sys.path.insert(0, parent)
+    from lib import evidence_store
+    return evidence_store
 
 
 def write_crop(data: bytes, region: tuple[int, int, int, int], image_name: str, out_dir: Path,
-               root: Path) -> tuple[str, str]:
-    """Crop `region` (x, y, w, h) of the image and write it as PNG into `out_dir` as
-    `<stem>-<x>_<y>_<w>_<h>-crop.png`. An existing crop with other bytes is never overwritten:
-    the new one gets a content hash in its name. Returns (root-relative path, '') or ('', why)."""
+               root: Path) -> tuple[str, str, str]:
+    """Crop `region` (x, y, w, h) of the image and store it through lib/evidence_store.put
+    (lossless WebP at .context/reviews/evidence/blobs/<sha256>.webp, T-5683): no PNG is written
+    beside the evidence, so the T-5663 gate accepts the judge's commit. `image_name` and
+    `out_dir` are kept for callers; the store names the file by its content.
+    Returns (root-relative store path, sha256 of the stored bytes, '') or ('', '', why)."""
     try:
         from io import BytesIO
 
         from PIL import Image
-    except ImportError:
-        return "", "PIL is not available: no crop written"
+        store = _store()
+    except ImportError as e:
+        return "", "", f"PIL / evidence store not available: no crop written ({e})"
     x, y, w, h = region
     try:
         with Image.open(BytesIO(data)) as im:
             crop = im.crop((x, y, x + w, y + h))
             buf = BytesIO()
             crop.save(buf, format="PNG")
+        blobs = store.put(buf.getvalue(), root=Path(root))
     except Exception as e:  # noqa: BLE001
-        return "", f"crop failed: {e}"
-    png = buf.getvalue()
-    stem = Path(image_name).stem
-    dst = out_dir / f"{stem}-{x}_{y}_{w}_{h}-crop.png"
-    if dst.exists() and dst.read_bytes() != png:
-        dst = out_dir / f"{stem}-{x}_{y}_{w}_{h}-{hashlib.sha256(png).hexdigest()[:8]}-crop.png"
-    if not (dst.exists() and dst.read_bytes() == png):
-        _write_atomic(dst, png)
-    try:
-        return str(dst.resolve().relative_to(Path(root).resolve())), ""
-    except ValueError:
-        return str(dst), ""
+        return "", "", f"crop failed: {e}"
+    if len(blobs) != 1:          # a crop wider/taller than 16,383 px: the store segments it
+        return "", "", f"crop is {w}x{h}: larger than one store blob; no crop recorded"
+    sha, path = blobs[0]
+    return store.rel(path, Path(root)), sha, ""
 
 
 def _location_agrees(img: str, spec: str, lm) -> bool:
@@ -256,6 +298,8 @@ def seat_copy_path(name: str, task: str, root, dispatch_id: str | None = None) -
         return None
     base = Path(root) / REPORT_DIR / task
     f = base / name
+    if not os.path.lexists(f) and _migrated(Path(root), f"{REPORT_DIR}/{task}/{name}") is not None:
+        return f"{REPORT_DIR}/{task}/{name}"        # T-5664: moved into the evidence store
     try:
         if not f.is_file() or f.resolve().parent != base.resolve():
             return None
@@ -371,8 +415,10 @@ def check_image(evidence: str, location: str, root: Path, revision: str, *, task
             res["region_inside"] = w > 0 and h > 0 and x + w <= size[0] and y + h <= size[1]
             if res["region_inside"] and write_crops:
                 out_dir = Path(root) / REPORT_DIR / (task or "_unknown")
-                crop, why = write_crop(data, (x, y, w, h), img, out_dir, Path(root))
+                crop, crop_sha, why = write_crop(data, (x, y, w, h), img, out_dir, Path(root))
                 res["crop"] = crop or None
+                if crop_sha:
+                    res["crop_sha256"] = crop_sha
                 if why:
                     res["crop_why"] = why
     elif sm:
@@ -813,7 +859,7 @@ def _rule_check(rule: str, criterion_text: str | None) -> dict:
     if q:
         r["quoted"] = q[0][:200]
         r["quote_in_criterion"] = (None if criterion_text is None
-                                   else _ws(q[0]).lower() in _ws(criterion_text).lower())
+                                   else _plain(q[0]).lower() in _plain(criterion_text).lower())
     return r
 
 
@@ -980,9 +1026,11 @@ FORMAT = "verdict/1"   # verdict_format.FORMAT (not imported: this module stays 
 
 
 def _found(item: dict) -> bool:
-    """A quote is found when it is in the cited file, verbatim or with whitespace normalised."""
+    """A quote is found when it is in the cited file, verbatim, with whitespace normalised, or
+    as rendered text (markdown emphasis removed on both sides, T-5894)."""
     return (item.get("result") in ("found-at-location", "found-elsewhere")
-            or item.get("normalised") in ("found-at-location", "found-elsewhere"))
+            or item.get("normalised") in ("found-at-location", "found-elsewhere")
+            or item.get("plain") in ("found-at-location", "found-elsewhere"))
 
 
 #: T-5327 (R-040): the reason a render vote in a single-seat run is not checkable.

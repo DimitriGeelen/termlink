@@ -12,7 +12,7 @@
 #
 # Sections: structure, compliance, quality, traceability, enforcement,
 #           learning, episodic, observations, gaps, handover, graduation,
-#           research, oe-research, discovery, discovery-trends, deployment
+#           research, oe-research, discovery, discovery-trends, workflow-maps, deployment
 # Default (no --section): all except deployment, which is opt-in (T-275, T-4410)
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -275,7 +275,7 @@ CRONEOF
                 local_latest=$(find "$CONTEXT_DIR/audits/cron/" -maxdepth 1 -name '*.yaml' -type f -print0 2>/dev/null | xargs -r -0 ls -t 2>/dev/null | head -1)
                 if [ -n "$local_latest" ]; then
                     echo "Latest cron audit: $(basename "$local_latest")"
-                    grep -E "^  (pass|warn|fail):" "$local_latest" 2>/dev/null | sed 's/^/  /'
+                    grep -E "^[[:space:]]*(pass|warn|fail):" "$local_latest" 2>/dev/null | sed 's/^/  /'
                 else
                     echo "No cron audit reports yet."
                 fi
@@ -328,7 +328,7 @@ while [[ $# -gt 0 ]]; do
             echo "Sections: structure, compliance, quality, traceability, enforcement,"
             echo "          learning, episodic, observations, gaps, handover, graduation,"
             echo "          oe-research, oe-fast, oe-hourly, oe-daily, oe-weekly,"
-            echo "          discovery, discovery-trends, deployment"
+            echo "          discovery, discovery-trends, workflow-maps, deployment"
             echo "          (deployment is opt-in: it runs only with --section deployment)"
             echo ""
             echo "Subcommands:"
@@ -1159,6 +1159,21 @@ pass_over() {
     fi
 }
 
+# T-5788: 0 when the audited project is the framework repo; otherwise prints one
+# INFO naming the check as framework-repo only and returns 1. For checks that scan
+# framework-owned source at the project root: a consumer keeps that source in
+# .agentic-framework/, so their candidate set there is empty by construction and
+# pass_over's empty-set WARN could never clear.
+# "Is this the framework repo" is _fw_cmd's rule (FRAMEWORK.md + bin/fw at the
+# root, lib/fw-command.sh), not _t3443_project_is_framework_root: that one compares
+# paths, and the framework repo audited through its own vendored copy would read
+# as a consumer (the T-5434 case) and lose these guards.
+_audit_framework_source_only() {
+    [ "$(_fw_cmd "$PROJECT_ROOT")" = "bin/fw" ] && return 0
+    info "$1: framework-repo only — the source it scans lives in .agentic-framework/ here (T-5788)"
+    return 1
+}
+
 # --- T-3126 scope predicates -------------------------------------------------
 #
 # Three helpers, all fail-safe: when they cannot answer, they answer "ref", so an
@@ -1355,6 +1370,15 @@ else
          ".tasks/templates/default.md not found" \
          "Re-run fw init to reseed it, or copy .tasks/templates/default.md from the framework repo"
 fi
+
+# T-5102: mail_hub (TermLink format V-7) — shape only, no network. Silent when
+# absent or well-formed; one FAIL per malformed field (lib/mail_hub.py decides).
+while IFS= read -r _mh_line; do
+    [ -n "$_mh_line" ] || continue
+    fail ".framework.yaml $_mh_line" \
+         "mail_hub tells TermLink (reader P-11) which hub carries this project's mail; a malformed value reaches it unchecked" \
+         "Rewrite it: $(_emit_user_command "config set-mail-hub --id <16 lowercase hex> --address <host:port>"), or delete the mail_hub block"
+done < <(python3 "$FRAMEWORK_ROOT/lib/mail_hub.py" check "$PROJECT_ROOT/.framework.yaml" 2>/dev/null)
 
 # T-1279 (G-052) / T-3107 (slice 2 of 3): duplicate task IDs, over the WHOLE
 # corpus rather than the main checkout alone.
@@ -1766,6 +1790,7 @@ fi
 # through a different mechanism and are not checked here.
 seed_ref_missing=0
 seed_ref_checked=0
+if _audit_framework_source_only "Onboarding-seed corpus references"; then
 if [ -d "$PROJECT_ROOT/lib/seeds/tasks" ] && [ -d "$PROJECT_ROOT/.context/designer/projects" ]; then
     while IFS= read -r _line; do
         [ -z "$_line" ] && continue
@@ -1788,6 +1813,7 @@ if [ "$seed_ref_missing" -eq 0 ]; then
          "All onboarding-seed corpus references resolve to existing maps" \
          "" "No 'fw corpus explain <id>' reference was found in lib/seeds/tasks — either the seeds stopped routing to maps, or lib/seeds/tasks is absent"
 fi
+fi  # framework-repo only (T-5788)
 
 # T-2985 (arc-014, designer-corpus): corpus-lint findings reach the daily audit.
 #
@@ -2559,6 +2585,7 @@ splitroot_evidence=""
 splitroot_pattern='PROJECT_ROOT[[:space:]]*/[[:space:]]*["'\''](lib|agents|policy|bin|web)["'\'']'
 # T-3105: population = the Python files this scan walks (see arc_tag_only above).
 splitroot_scanned=0
+if _audit_framework_source_only "No PROJECT_ROOT resolution of framework-owned assets"; then
 for scan_dir in web lib; do
     [ -d "$PROJECT_ROOT/$scan_dir" ] || continue
     splitroot_scanned=$((splitroot_scanned + $(find "$PROJECT_ROOT/$scan_dir" -name '*.py' -type f 2>/dev/null | wc -l)))
@@ -2588,6 +2615,7 @@ else
          "$(printf '%b' "$splitroot_evidence" | head -5)" \
          "Resolve via FRAMEWORK_ROOT (web/shared.py) or Path(__file__)-derived root in lib/. If the file is genuinely per-project state, extend the allowlist in this check WITH a stated reason. See OBS-097 / T-2645 / T-2648."
 fi
+fi  # framework-repo only (T-5788)
 
 # T-1975 (L-417 prevention): stale-slice-reference scan.
 # When a slice ships, satellite text/tests referencing "ship in T-NNNN"
@@ -2609,6 +2637,7 @@ stale_slice_count=0
 stale_slice_evidence=""
 # T-3105: population = the files this scan walks (see arc_tag_only above).
 stale_slice_scanned=0
+if _audit_framework_source_only "No stale-slice-references"; then
 for scan_dir in web/templates web/blueprints lib; do
     [ -d "$PROJECT_ROOT/$scan_dir" ] || continue
     stale_slice_scanned=$((stale_slice_scanned + $(find "$PROJECT_ROOT/$scan_dir" \
@@ -2646,6 +2675,7 @@ else
          "$(printf '%b' "$stale_slice_evidence" | head -5)" \
          "Update the satellite to describe the live behaviour (origin: L-417, T-1971/T-1972/T-1973/T-1974)"
 fi
+fi  # framework-repo only (T-5788)
 
 # T-2096 (OBS-036, sibling to L-417/T-1975): GO-scope-not-propagated scan.
 # Forwards-pointing companion to the L-417 detector above. L-417 catches
@@ -2685,7 +2715,13 @@ GO_SCOPE_REPORT_DIR="$AUDITS_DIR/go-scope-unpropagated"
 mkdir -p "$GO_SCOPE_REPORT_DIR" 2>/dev/null || true
 GO_SCOPE_REPORT_PATH="$GO_SCOPE_REPORT_DIR/LATEST.md"
 go_scope_summary=$(python3 -c "
-import os, re
+import os, re, sys
+
+# T-5886: the recorded-GO predicate and the bare-link rule live in one place,
+# shared with the write-time hook. An import failure yields no summary line,
+# which is reported below as not evaluated.
+sys.path.insert(0, os.path.join('$FRAMEWORK_ROOT', 'lib'))
+from inception_decisions import GO_DECISION_RE as GO_RE, bare_link_error
 
 project_root = '$PROJECT_ROOT'
 report_path = '$GO_SCOPE_REPORT_PATH'
@@ -2693,10 +2729,6 @@ completed_dir = os.path.join(project_root, '.tasks', 'completed')
 active_dir = os.path.join(project_root, '.tasks', 'active')
 
 WORKFLOW_RE = re.compile(r'^workflow_type: inception\$', re.M)
-# Structural GO marker: the field 'fw inception decide' writes into ## Decision.
-# Anchored on the field, so NO-GO / DEFER / SUPERSEDED cannot match, and no
-# prose phrasing is consulted.
-GO_RE = re.compile(r'^\*\*Decision\*\*:[ \t]*GO\b', re.M)
 EMPTY_RT_RE = re.compile(r'^related_tasks: \[\]', re.M)
 HAS_RT_RE = re.compile(r'^related_tasks:', re.M)
 ID_RE = re.compile(r'^(T-\d+)')
@@ -2749,6 +2781,7 @@ def no_related_tasks(content):
 total_inceptions = 0
 go_inceptions = 0
 candidates = []   # (t_id, path)
+cand_content = {}  # T-5886: candidate id -> text, to judge bare links against
 cand_created = {}  # T-3469: candidate id -> created date, for the at-or-after test
 completed_cache = []
 for path, fn, t_id, content in task_files(completed_dir):
@@ -2761,6 +2794,7 @@ for path, fn, t_id, content in task_files(completed_dir):
     go_inceptions += 1
     if no_related_tasks(content):
         candidates.append((t_id, path))
+        cand_content[t_id] = content
         cm = CREATED_RE.search(content)
         if cm:
             cand_created[t_id] = cm.group(1)
@@ -2770,6 +2804,17 @@ for path, fn, t_id, content in task_files(completed_dir):
 # unlocks_inception_decision: entry. Self-references do not count as
 # propagation.
 referenced = set()
+bare_ok = {}   # T-5886: task id -> may a bare T-XXX entry link to it
+
+
+def bare_link_counts(tid):
+    # A bare entry covers an inception only when the validator would accept it:
+    # against one that lists inception_decisions it does not say which decision
+    # was built. Non-candidates are never findings, so they do not matter here.
+    if tid not in bare_ok:
+        text = cand_content.get(tid)
+        bare_ok[tid] = text is not None and bare_link_error(tid, text) is None
+    return bare_ok[tid]
 
 
 def harvest(owner_id, content):
@@ -2779,8 +2824,12 @@ def harvest(owner_id, content):
                 referenced.add(tm.group(0))
     for m in UNLOCKS_RE.finditer(content):
         for tm in TID_RE.finditer(m.group(0)):
-            if tm.group(0) != owner_id:
-                referenced.add(tm.group(0))
+            tid = tm.group(0)
+            if tid == owner_id:
+                continue
+            with_id = m.group(0)[tm.end():tm.end() + 1] == ':'
+            if with_id or bare_link_counts(tid):
+                referenced.add(tid)
 
 
 # T-3469: the same two walks also collect body-level followers, so classifying
@@ -2867,6 +2916,8 @@ lines.append('2. the ## Decision block records a GO')
 lines.append('3. related_tasks: is empty or absent')
 lines.append('4. no task in active/ or completed/ names it on a related_tasks: line')
 lines.append('5. no task declares unlocks_inception_decision: pointing at it')
+lines.append('   (T-XXX:decision-id, or a bare T-XXX when the inception lists no')
+lines.append('   inception_decisions:, T-5886)')
 lines.append('')
 lines.append('## Population examined')
 lines.append('')
@@ -2963,7 +3014,7 @@ else
     else
         warn "$_gs_count GO'd inception(s) have NO declared build link — whether they were built is UNKNOWN (${_gs_cand:-0} not even mentioned by a later task; ${_gs_flight:-0} mentioned by an open task; ${_gs_linked:-0} mentioned only by closed tasks; of ${_gs_go:-0} GO-recorded completed inception(s) examined). A mention is not a build (T-3562)." \
              "$_gs_sample" \
-             "For each: find the task that builds it and declare unlocks_inception_decision: [T-XXXX:<decision-id>] on it, or record that it was never built. The tiers are mentions only; the unmentioned ones are the likeliest abandoned, but a mention proves nothing either way (T-3475 was mentioned and unbuilt). Triage per tier: cat $GO_SCOPE_REPORT_PATH (origin: T-2078, T-2091, T-3099; tiers T-3469/OBS-535; wording T-3562)"
+             "For each: find the task that builds it and declare unlocks_inception_decision: [T-XXXX:<decision-id>] on it (a bare [T-XXXX] when the inception lists no inception_decisions:, T-5886), or record that it was never built. The tiers are mentions only; the unmentioned ones are the likeliest abandoned, but a mention proves nothing either way (T-3475 was mentioned and unbuilt). Triage per tier: cat $GO_SCOPE_REPORT_PATH (origin: T-2078, T-2091, T-3099; tiers T-3469/OBS-535; wording T-3562)"
     fi
 fi
 # end GO-scope-not-propagated scan (T-3099)
@@ -3276,6 +3327,18 @@ elif [ -f "$_cron_registry" ]; then
     fi
 fi
 
+# T-5962: separate from the in-sync checks above, which a registry that lost all its
+# audit jobs passes (its crontab was generated from it). Same check as `fw doctor`.
+if [ -f "$_cron_registry" ] && ! fw_is_linked_worktree "$PROJECT_ROOT"; then
+    source "$FRAMEWORK_ROOT/lib/cron-seed.sh"
+    _cron_no_audit=$(cron_defaults_any_audit "$_cron_registry" "$PROJECT_ROOT") || _cron_no_audit=""
+    if [ -n "$_cron_no_audit" ]; then
+        warn "Cron registry schedules no framework audits — nothing audits this project unattended" \
+             "$_cron_registry holds none of the default set: $_cron_no_audit" \
+             "Preview the default schedule: fw cron restore-defaults (adds nothing without --apply)"
+    fi
+fi
+
 # T-3581: the reviewer-verdict ledger is a SOVEREIGNTY-relevant close path (a green row
 # ticks a Human criterion and hands ownership to the agent), so it needs a consumer that
 # is not the closer. Every row is cross-checked for schema, a signed review-dispatch
@@ -3316,6 +3379,10 @@ _audit_collect() {
     _audit_prefetch am env PROJECT_ROOT="$PROJECT_ROOT" python3 "$FRAMEWORK_ROOT/lib/accepted_miss.py" audit
 [ -f "$FRAMEWORK_ROOT/lib/outside_commits.py" ] && \
     _audit_prefetch oc env PROJECT_ROOT="$PROJECT_ROOT" python3 "$FRAMEWORK_ROOT/lib/outside_commits.py" audit
+[ -f "$FRAMEWORK_ROOT/lib/security_analysis_guard.py" ] && \
+    _audit_prefetch sag env PROJECT_ROOT="$PROJECT_ROOT" python3 "$FRAMEWORK_ROOT/lib/security_analysis_guard.py" audit
+[ -f "$FRAMEWORK_ROOT/lib/evidence_gate.py" ] && \
+    _audit_prefetch eg env PROJECT_ROOT="$PROJECT_ROOT" python3 "$FRAMEWORK_ROOT/lib/evidence_gate.py" audit --root "$PROJECT_ROOT"
 [ -f "$FRAMEWORK_ROOT/lib/watchtower_decision_revert.py" ] && \
     _audit_prefetch wdr python3 -I "$FRAMEWORK_ROOT/lib/watchtower_decision_revert.py" --repo "$PROJECT_ROOT"
 [ -f "$FRAMEWORK_ROOT/lib/index_reconcile.py" ] && \
@@ -3490,6 +3557,62 @@ if [ -f "$FRAMEWORK_ROOT/lib/outside_commits.py" ]; then
         fail "Outside commits: check could not run (rc=$_oc_rc) — outside commits UNVERIFIED" \
              "$(echo "$_oc_out" | tail -2 | tr '\n' ';')" \
              "Run: python3 lib/outside_commits.py audit"
+    fi
+fi
+
+# T-5578 (D-1143): a security analysis stays out of the public repo until its fix lands. At
+# pre-push the hook's FW_PUSH_RANGE (inherited by the prefetch) makes the guard judge every file
+# the pushed commits add or change (location .context/private/, name, front-matter marker);
+# otherwise the tracked tree is judged by location and marker. Could not decide = FAIL.
+# T-5618: the ruling binds the framework's own public repo. In a consumer (often private, and
+# free to keep threat models) every finding is a WARN, so this rule never blocks its pushes.
+_sag_fw_real=$(cd "$FRAMEWORK_ROOT" 2>/dev/null && pwd -P)
+_sag_pr_real=$(cd "$PROJECT_ROOT" 2>/dev/null && pwd -P)
+if [ -z "$_sag_fw_real" ] || [ "$_sag_fw_real" != "$_sag_pr_real" ]; then
+    _sag_report() { warn "$1" "${2:-}" "${3:-} (consumer project: advisory only, T-5618)"; }
+else
+    _sag_report() { fail "$@"; }
+fi
+if [ -f "$FRAMEWORK_ROOT/lib/security_analysis_guard.py" ]; then
+    _audit_collect sag
+    _sag_out=$_PF_OUT
+    _sag_rc=$_PF_RC
+    if [ "$_sag_rc" -eq 0 ]; then
+        pass "$(echo "$_sag_out" | tail -1)"
+    elif [ "$_sag_rc" -eq 2 ]; then
+        _sag_report "$(echo "$_sag_out" | tail -1)" \
+             "$(echo "$_sag_out" | grep '^FAIL' | head -3 | tr '\n' ';')" \
+             "Move it to .context/private/security/ (git rm --cached; amend or revert the commit); operator release: FW_ALLOW_SECURITY_ANALYSIS_PUSH=1 (logged Tier-2)"
+    else
+        _sag_report "Security analyses: check could not run (rc=$_sag_rc) — push UNVERIFIED" \
+             "$(echo "$_sag_out" | tail -2 | tr '\n' ';')" \
+             "Run: python3 lib/security_analysis_guard.py audit"
+    fi
+else
+    _sag_report "Security analyses: lib/security_analysis_guard.py is missing — publishing UNVERIFIED" \
+         "detector code unavailable" \
+         "Restore it: bin/fw vendor self (or fw upgrade)"
+fi
+
+# T-5663 (T-5657 slice 3): review evidence stays small by structure. A file under
+# .context/reviews/ committed after the gate baseline that is an image outside the store
+# format, or a new file above EVIDENCE_FILE_CAP_MB, FAILs; evidence MB per ISO week is
+# reported and a week above EVIDENCE_WEEKLY_BUDGET_MB WARNs. No baseline = WARN.
+if [ -f "$FRAMEWORK_ROOT/lib/evidence_gate.py" ]; then
+    _audit_collect eg
+    _eg_out=$_PF_OUT
+    _eg_rc=$_PF_RC
+    echo "$_eg_out" | grep '^WEEK ' | sed 's/^WEEK /  Review evidence week /' || true
+    if [ "$_eg_rc" -eq 0 ]; then
+        pass "$(echo "$_eg_out" | tail -1)"
+    elif [ "$_eg_rc" -eq 1 ]; then
+        warn "$(echo "$_eg_out" | tail -1)" \
+             "$(echo "$_eg_out" | grep '^WARN' | head -3 | tr '\n' ';')" \
+             "Run: python3 lib/evidence_gate.py audit (no baseline: python3 lib/evidence_gate.py arm, then commit it)"
+    else
+        fail "$(echo "$_eg_out" | tail -1)" \
+             "$(echo "$_eg_out" | grep '^FAIL' | head -3 | tr '\n' ';')" \
+             "Store evidence images with lib/evidence_store.py put() and git rm the originals; run: python3 lib/evidence_gate.py audit"
     fi
 fi
 
@@ -3960,9 +4083,18 @@ check_self_vendor_drift() {
     local _sv_git_ok=0
     _t3126_git_ok "$FRAMEWORK_ROOT" && _sv_git_ok=1
 
-    # libs class: .agentic-framework/{bin,lib,agents,web}/* vs source
+    # T-5823: the file set `fw vendor self` syncs (shared with lib/upgrade.sh).
+    declare -F _sv_source_files >/dev/null 2>&1 || \
+        source "$FRAMEWORK_ROOT/lib/self-vendor-files.sh" 2>/dev/null || true
+    declare -F _sv_source_files >/dev/null 2>&1 || \
+        warn "Self-vendor drift: files MISSING from the copy NOT CHECKED (lib/self-vendor-files.sh not loadable, T-5823)" \
+             "Only files already present in .agentic-framework/ were compared" \
+             "Restore lib/self-vendor-files.sh, then re-run"
+
+    # libs class: .agentic-framework/{bin,lib,agents,web,policy,tools}/* vs source.
+    # A file the copy lacks is drift too (T-5823); cmp fails on it.
     while IFS= read -r _vf; do
-        [ -f "$_vf" ] || continue
+        [ -n "$_vf" ] || continue
         local _rel="${_vf#$FRAMEWORK_ROOT/.agentic-framework/}"
         local _src="$FRAMEWORK_ROOT/$_rel"
         if [ -f "$_src" ] && ! cmp -s "$_vf" "$_src" 2>/dev/null; then
@@ -3994,7 +4126,16 @@ check_self_vendor_drift() {
     # are extensionless and matched none of *.sh/*.py/fw/claude-fw/*.md, so both
     # sat outside this gate AND outside _self_vendor_shim's sync set. Parity with
     # lib/upgrade.sh:_self_vendor_shim, which now enumerates bin/ the same way.
-    done < <(
+    # T-5823: the scans below start from the COPY, so they cannot see a file it lacks,
+    # and the lib/agents/web one has a name filter. The source-side enumeration covers
+    # both; `sort -u` counts a file found by both once. A class with no directory in
+    # the copy is skipped, as the _self_vendor_* helpers do.
+    done < <({
+        for _svcls in bin lib agents web policy tools; do
+            [ -d "$FRAMEWORK_ROOT/.agentic-framework/$_svcls" ] || continue
+            _sv_source_files "$FRAMEWORK_ROOT" "$_svcls" 2>/dev/null \
+                | awk -v r="$FRAMEWORK_ROOT/" '{ print r ".agentic-framework/" substr($0, length(r) + 1) }'
+        done
         find "$FRAMEWORK_ROOT/.agentic-framework/bin" -type f ! -name "*.pyc" 2>/dev/null
         find "$FRAMEWORK_ROOT/.agentic-framework/lib" "$FRAMEWORK_ROOT/.agentic-framework/agents" "$FRAMEWORK_ROOT/.agentic-framework/web" -type f \( -name "*.sh" -o -name "*.py" -o -name "fw" -o -name "claude-fw" -o -name "*.md" \) 2>/dev/null
         # T-4392: tools/ scanned whole (minus *.pyc), parity with _self_vendor_tools.
@@ -4005,7 +4146,7 @@ check_self_vendor_drift() {
         for _svrd in .secret-scan-patterns .secret-scan-allowlist status-transitions.yaml metrics.sh; do
             printf '%s\n' "$FRAMEWORK_ROOT/.agentic-framework/$_svrd"
         done
-    )
+    } | sort -u)
 
     # templates class: .agentic-framework/.tasks/templates/*.md vs source
     if [ -d "$FRAMEWORK_ROOT/.agentic-framework/.tasks/templates" ]; then
@@ -4379,6 +4520,20 @@ PY
     [ -n "$_us_cron_cmd" ] && _us_rerun="$_us_cron_cmd"
     local _report="${FW_UNIT_SUITE_REPORT:-$CONTEXT_DIR/audits/${_us_kind}/LATEST.yaml}"
     local _baseline="${FW_UNIT_SUITE_BASELINE:-$CONTEXT_DIR/audits/${_us_kind}/baseline.yaml}"
+    if [ ! -f "$_report" ] && [ -z "$_us_cron_cmd" ]; then
+        # T-5781 (ring20, msg d6660dd1): no registry entry means no nightly job, and
+        # the by-hand default exits 3 on a consumer without FW_UNIT_SUITE_DIR
+        # (T-5775) — name the job to register instead of a command that refuses.
+        local _us_fwdir=""
+        if [ -n "${FRAMEWORK_ROOT:-}" ] && [ -n "${PROJECT_ROOT:-}" ] \
+            && [ "$FRAMEWORK_ROOT" != "$PROJECT_ROOT" ] && [ "${FRAMEWORK_ROOT#"$PROJECT_ROOT"/}" != "$FRAMEWORK_ROOT" ]; then
+            _us_fwdir="${FRAMEWORK_ROOT#"$PROJECT_ROOT"/}/"
+        fi
+        warn "$_us_name NOT CHECKED — no $_us_cron job registered and no report at $_us_rel (T-3302, T-5781)" \
+             "Nothing schedules this project's $_us_noun, so their reds stay invisible" \
+             "Register it: add a job with id: $_us_cron to .context/cron-registry.yaml, command: FW_UNIT_SUITE_DIR=<your tests dir> PROJECT_ROOT=<project root> <project root>/${_us_fwdir}${_us_rerun} — then ${_us_fwdir}bin/fw cron generate and ${_us_fwdir}bin/fw cron install (installing cron is the operator's)"
+        return 0
+    fi
     if [ ! -f "$_report" ]; then
         warn "$_us_name NOT CHECKED — no report at $_us_rel (T-3302)" \
              "The scheduled runner ($_us_cron) has not produced a report; its reds are invisible until it does" \
@@ -4861,6 +5016,19 @@ check_integration_suite_report() {
         info "Integration suite not graded at pre-push — graded by the */30 and daily audits (T-4634)"
         return 0
     fi
+    # T-5782 (ring20, msg ccfe7661): a project that declares no integration corpus
+    # — no integration-suite-nightly registry entry, no report, no test files under
+    # its own tests/integration — has nothing to run, so a WARN could never clear.
+    # Once any of the three exists the grader below runs as before.
+    local _is_report="${FW_INTEGRATION_SUITE_REPORT:-$CONTEXT_DIR/audits/integration-suite/LATEST.yaml}"
+    if [ ! -f "$_is_report" ] \
+        && ! grep -qE '^[[:space:]]*-?[[:space:]]*id:[[:space:]]*["'"'"']?integration-suite-nightly["'"'"']?[[:space:]]*$' \
+            "$CONTEXT_DIR/cron-registry.yaml" 2>/dev/null \
+        && [ -z "$(find "${PROJECT_ROOT:-.}/tests/integration" -maxdepth 2 -type f \
+            \( -name '*.bats' -o -name 'test_*.py' -o -name '*_test.py' \) -print -quit 2>/dev/null)" ]; then
+        info "Integration suite: no integration corpus declared (no integration-suite-nightly job, no tests/integration) — nothing to grade (T-5782)"
+        return 0
+    fi
     FW_UNIT_SUITE_KIND=integration FW_UNIT_SUITE_REPORT="${FW_INTEGRATION_SUITE_REPORT:-}" \
         FW_UNIT_SUITE_BASELINE="" check_unit_suite_report
 }
@@ -5105,13 +5273,18 @@ check_inbox_files_ignored
 check_silent_zero_store_greps() {
     [ -f "$FRAMEWORK_ROOT/lib/silent_zero_scan.py" ] || return 0
     local _out _n
-    _out=$(python3 "$FRAMEWORK_ROOT/lib/silent_zero_scan.py" --root "$FRAMEWORK_ROOT" 2>&1) || {
+    # T-5783 (ring20, msg a36eca2e): scan the PROJECT's own lib/ agents/ bin/. In a
+    # consumer FRAMEWORK_ROOT is the vendored .agentic-framework/, which the
+    # consumer cannot fix (a patch is lost on upgrade) and which the scanner skips
+    # under PROJECT_ROOT; the framework repo grades its own files (same dir there).
+    local _sz_root="${PROJECT_ROOT:-$FRAMEWORK_ROOT}"
+    _out=$(python3 "$FRAMEWORK_ROOT/lib/silent_zero_scan.py" --root "$_sz_root" 2>&1) || {
         warn "Silent-zero store greps: scanner did not run" "$(echo "$_out" | head -1)" \
-             "Run: python3 lib/silent_zero_scan.py --root \"$FRAMEWORK_ROOT\""
+             "Run: python3 $FRAMEWORK_ROOT/lib/silent_zero_scan.py --root \"$_sz_root\""
         return 0
     }
     if [ -z "$_out" ]; then
-        pass "Silent-zero store greps: none (no fixed-indent or zero-fallback store greps in lib/ agents/ bin/)"
+        pass "Silent-zero store greps: none (no fixed-indent or zero-fallback store greps in this project's lib/ agents/ bin/)"
         return 0
     fi
     _n=$(echo "$_out" | grep -c .)
@@ -5212,7 +5385,7 @@ check_sidecar_ledger() {
         else
             _ur_counts=$(python3 -c 'import json,sys; s=json.load(sys.stdin); o=s["outbound"]; i=s["inbound"]; print(len(o), sum(1 for r in o if r.get("downgraded")), len(i), sum(1 for r in i if r.get("downgraded")), len(s["open_dead_letters"]))' <<<"$_ur_json" 2>/dev/null)
             read -r _ur_out _ur_outdg _ur_in _ur_indg _ur_dead <<<"${_ur_counts:-0 0 0 0 0}"
-            info "Sidecar urgent (7 d): $_ur_out sent ($_ur_outdg downgraded), $_ur_in received ($_ur_indg downgraded) — list: python3 -m lib.sidecar.urgent audit"
+            info "Sidecar urgent (7 d): $_ur_out sent ($_ur_outdg downgraded), $_ur_in received ($_ur_indg downgraded) — list: python3 $FRAMEWORK_ROOT/lib/run_module.py lib.sidecar.urgent audit"
             while IFS= read -r _ur_line; do
                 [ -n "$_ur_line" ] && info "  urgent: $_ur_line"
             done < <(cd "$FRAMEWORK_ROOT" && PROJECT_ROOT="$PROJECT_ROOT" python3 -m lib.sidecar.urgent audit 2>/dev/null)
@@ -5827,12 +6000,54 @@ check_fabric_edge_shape() {
         pass "Fabric: every card edge is a {target, type} mapping"
         return 0
     fi
-    _first=$({ grep -v '^##' <<<"$_raw" || true; } | head -1 | sed 's/^ *! //')
+    _first=$({ grep '^  ! ' <<<"$_raw" || true; } | head -1 | sed 's/^ *! //')
     warn "Fabric: $_n malformed edge(s) (not {target, type})" \
          "every fabric reader skips them${_first:+ — e.g. $_first}" \
          "Run: python3 agents/fabric/lib/edge_shape.py .fabric/components --fix"
 }
 check_fabric_edge_shape
+
+# T-5608 (T-5563 GO). Edge kinds and node types come from one declared list
+# (agents/fabric/lib/vocabulary.py), and depended_by is generated from the
+# forward edges. FAIL on an undeclared kind or node type, or a depended_by that
+# differs from the generated one (a hand edit, or a writer outside the list).
+# Same predicate as `fw fabric vocab-check`. Silent without .fabric/components/.
+check_fabric_vocabulary() {
+    local _cdir="$PROJECT_ROOT/.fabric/components"
+    [ -d "$_cdir" ] || return 0
+    local _scanner="$FRAMEWORK_ROOT/agents/fabric/lib/normalize.py"
+    [ -f "$_scanner" ] || return 0
+    local _raw _rc=0 _n _first
+    _raw=$(python3 "$_scanner" "$_cdir" --lint --limit 3 2>&1) || _rc=$?
+    _n=$(sed -n 's/^##VOCAB_FINDINGS=\([0-9]*\)##$/\1/p' <<<"$_raw")
+    if [ -z "$_n" ]; then
+        fail "Fabric vocabulary check did not run" \
+             "normalize.py --lint exited $_rc without a result line" \
+             "Run: bin/fw fabric vocab-check"
+        return 0
+    fi
+    if [ "$_n" -eq 0 ]; then
+        pass "Fabric: every edge kind and node type is declared; depended_by matches the forward edges"
+        return 0
+    fi
+    _first=$({ grep '^  ! ' <<<"$_raw" || true; } | head -1 | sed 's/^ *! //')
+    # T-5616: the core vocabulary binds the framework's own fabric. A consumer may
+    # describe its own domain (ring20: ct, vm, host, mesh-uplink) and has no way yet to
+    # declare it, so there the finding is a WARN, never a pre-push FAIL.
+    local _fw_real _pr_real
+    _fw_real=$(cd "$FRAMEWORK_ROOT" 2>/dev/null && pwd -P)
+    _pr_real=$(cd "$PROJECT_ROOT" 2>/dev/null && pwd -P)
+    if [ -n "$_fw_real" ] && [ "$_fw_real" = "$_pr_real" ]; then
+        fail "Fabric: $_n vocabulary finding(s)" \
+             "undeclared edge kind/node type or hand-edited depended_by${_first:+ — e.g. $_first}" \
+             "Run: bin/fw fabric normalize (dry run), then bin/fw fabric normalize --apply"
+    else
+        warn "Fabric: $_n vocabulary finding(s) against the AEF core vocabulary" \
+             "undeclared edge kind/node type or hand-edited depended_by${_first:+ — e.g. $_first}; a project's own domain kinds land here until it can declare them" \
+             "Inspect: $(_emit_user_command "fabric vocab-check") — fix drift with $(_emit_user_command "fabric normalize"); domain kinds need no action"
+    fi
+}
+check_fabric_vocabulary
 
 # Design-conformance register (T-3691 items 3 + 5, T-3694)
 # Predicate: lib/design_register.py — the same module fw doctor, /approvals and the
@@ -5981,6 +6196,131 @@ fi
 
 echo ""
 fi # end tree
+
+# ============================================
+# WORKFLOW MAPS (T-5914, inception T-5912)
+# ============================================
+# Runs 832's pinned validator with the project's field catalog over the newest version of
+# every map, and reports what each map declares. The validator judges what is present, so a
+# map with no data, conditions or state changes passes it; the coverage line is what makes
+# that absence visible. Predicate and counts: lib/workflow_map_check.py.
+#
+# Its own section, not part of `structure`, for one reason: validator errors FAIL here, and
+# `structure` is what pre-push runs, so an error in one draft map would refuse every push of
+# unrelated work. Cost is not the reason (under a second on 18 maps). A full audit runs it;
+# on demand: `fw audit --section workflow-maps`.
+if should_run_section "workflow-maps"; then
+section_mark "workflow-maps"
+echo "=== WORKFLOW MAPS ==="
+
+check_workflow_maps() {
+    local _store="$PROJECT_ROOT/.context/designer/projects"
+    local _mod="$FRAMEWORK_ROOT/lib/workflow_map_check.py"
+    if [ ! -d "$_store" ]; then
+        info "Workflow maps: this project has no map store (.context/designer/projects), nothing to check"
+        return 0
+    fi
+    local _out _rc=0 _err
+    _err=$(mktemp "${TMPDIR:-/tmp}/fw-audit-maps.XXXXXX")
+    _out=$(_audit_bounded -t 120 python3 "$_mod" --root "$PROJECT_ROOT" --framework "$FRAMEWORK_ROOT" \
+           --catalog "$(fw_config DESIGNER_FIELD_CATALOG "" 2>/dev/null)" 2>"$_err") || _rc=$?
+    if [ "$_rc" -ne 0 ]; then
+        fail "Workflow maps NOT CHECKED: the map check could not run (rc=$_rc)" \
+             "$(tail -3 "$_err")" \
+             "The evidence names the cause. A missing or mismatched validator: fw designer install"
+        rm -f "$_err"
+        return 0
+    fi
+    rm -f "$_err"
+
+    local _k _a _b _c _d _e _f _g _validator="" _catalog="no field catalog" _stale="" _errors=0 _warns=0 _gaps=0 _maps=0
+    while IFS=$'\t' read -r _k _a _b _c _d _e _f _g; do
+        case "$_k" in
+            VALIDATOR) _validator="$_a" ;;
+            CATALOG)
+                case "$_a" in
+                    used) _catalog="field catalog $_b" ;;
+                    none)
+                        warn "Workflow maps: no field catalog configured, so data fields and expected values are not checked against one" \
+                             "$_b" "Set one: fw config set DESIGNER_FIELD_CATALOG <path relative to the project root>" ;;
+                    *)
+                        fail "Workflow maps: the configured field catalog cannot be used; maps were validated without it" \
+                             "$_b" "Fix the file or the DESIGNER_FIELD_CATALOG setting (format v1: version 1 and an attributes list)" ;;
+                esac ;;
+            ERROR)
+                _errors=$((_errors + 1))
+                fail "Workflow map $_a: [$_b] $_c" "$_d" \
+                     "Correct map ${_a%@*} in the designer and save a new version" ;;
+            WARN)
+                _warns=$((_warns + 1))
+                warn "Workflow map $_a: [$_b] $_c" "$_d" \
+                     "Correct map ${_a%@*} in the designer and save a new version" ;;
+            STALE) _stale="${_stale:+$_stale, }$_a (meta.json latest: $_b)" ;;
+            HELD) info "Workflow map ${_a%@*}: current version held at v$_b, newest is ${_a##*@}: $_c" ;;
+            COVER)
+                local _line="Workflow map coverage $_b: steps with data $_c/$_d, gateways fully conditioned $_e/$_f, steps with a declared state change $_g"
+                if [ "$_a" = "full" ]; then
+                    pass "$_line"
+                else
+                    _gaps=$((_gaps + 1))
+                    warn "$_line" \
+                         "Full coverage: every step has an aef:io, every deciding gateway has a condition or default on each branch, and at least one step has an aef:expect on a status field" \
+                         "Add what the workflow does to map ${_b%@*}; how to write it: docs/reports/T-5912-workflow-map-data-and-checks.md (authoring guide)"
+                fi ;;
+            MAPS) _maps="$_a" ;;
+        esac
+    done <<< "$_out"
+
+    if [ -n "$_stale" ]; then
+        # T-5922: FAIL. Two readers disagree on which version is current, and nothing says why.
+        fail "Workflow maps: meta.json 'latest' is not the newest version on disk and no reason is recorded; the newest was checked, readers of 'latest' get the other one" \
+             "$_stale" \
+             "cd $PROJECT_ROOT && python3 $FRAMEWORK_ROOT/lib/designer_store.py sync .context/designer/projects (or, if it is held back on purpose: designer_store.py hold <projects_dir> <map> <v> --reason '...')"
+    fi
+    info "Workflow maps: $_maps map(s) checked with $_validator and $_catalog: $_errors error(s), $_warns warning(s), $_gaps below full coverage"
+}
+check_workflow_maps
+
+# T-5915: the status changes a map's steps declare (aef:expect on the status field) against the
+# transitions the code enforces, both ways. The arrow check is check_map_conformance (structure,
+# WARN). This one is here because it FAILs, and `structure` runs at pre-push (see above).
+# Framework repo only: tools/conformance-registry.yaml says which map answers to which source.
+check_map_state_changes() {
+    local _tool="$PROJECT_ROOT/tools/corpus_conformance.py"
+    if [ ! -f "$_tool" ] || [ ! -f "$PROJECT_ROOT/tools/conformance-registry.yaml" ] \
+       || [ ! -d "$PROJECT_ROOT/.context/designer/projects" ]; then
+        return 0
+    fi
+    local _out _rc=0 _err _k _a _b _c _d
+    _err=$(mktemp "${TMPDIR:-/tmp}/fw-audit-mapstate.XXXXXX")
+    _out=$(_audit_bounded -t 60 python3 "$_tool" --state-changes --root "$PROJECT_ROOT" 2>"$_err") || _rc=$?
+    case "$_rc" in
+        0|1|3) ;;
+        *) fail "Workflow map state changes NOT CHECKED: the check could not run (rc=$_rc)" \
+                "$(tail -3 "$_err")" "The evidence names the map or file that could not be read" ;;
+    esac
+    rm -f "$_err"
+    while IFS=$'\t' read -r _k _a _b _c _d; do
+        case "$_k" in
+            FORBIDDEN)
+                fail "Workflow map $_a: step $_b declares a status change the code forbids: $_c to $_d" \
+                     "Allowed transitions: status-transitions.yaml, enforced by agents/task-create/update-task.sh" \
+                     "Correct the step's expected status in map $_a and save a new version, or change the code's transitions if the map is right" ;;
+            OMITTED)
+                warn "Workflow map $_a: no step declares a status change the code allows: $_b to $_c" "" \
+                     "Add the required and resulting status to the step of map $_a that makes this change" ;;
+            UNCLEAR)
+                warn "Workflow map $_a: step $_b declares a status that cannot be compared with the code" "$_c" \
+                     "State the required status on the input and the resulting status on the output" ;;
+            NONE) info "Workflow map $_a: its steps declare no status, so its state changes are not compared with the code" ;;
+            MATCH) pass "Workflow map $_a: declared status changes are exactly the $_b the code allows" ;;
+        esac
+    done <<< "$_out"
+}
+check_map_state_changes
+
+echo ""
+fi # end workflow-maps
 
 # ============================================
 # SECTION 2: TASK COMPLIANCE CHECKS
@@ -6379,6 +6719,24 @@ if should_run_section "enforcement"; then
 section_mark "enforcement"
 echo "=== ENFORCEMENT CHECKS ==="
 
+# T-3541 (migration option B): legacy path-form slot 3 in AEF addresses. Each
+# distinct path-form project= value read during the window leaves one WARN row in
+# .context/working/aef-path-form-reads.jsonl; after AEF_PATH_FORM_UNTIL such an
+# address is refused, so a non-zero count is the list of callers to migrate first.
+_pf_json=$(PROJECT_ROOT="$PROJECT_ROOT" FW_AEF_PATH_FORM_LOG="$CONTEXT_DIR/working/aef-path-form-reads.jsonl" \
+    python3 "$FRAMEWORK_ROOT/lib/aef_address.py" path-form-summary 2>/dev/null || true)
+if [ -n "$_pf_json" ]; then
+    _pf_line=$(printf '%s' "$_pf_json" | python3 -c 'import json,sys; d=json.load(sys.stdin); print("%d|%d|%s|%s" % (d["count"], d["distinct"], d["example"] or "", d["window_end"]))' 2>/dev/null || true)
+    IFS='|' read -r _pf_count _pf_distinct _pf_example _pf_end <<< "$_pf_line"
+    if [ -n "${_pf_count:-}" ] && [ "$_pf_count" -gt 0 ] 2>/dev/null; then
+        warn "AEF addresses: $_pf_count path-form project= read(s) ($_pf_distinct distinct) — refused after $_pf_end (AEF_PATH_FORM_UNTIL)" \
+             "e.g. $_pf_example — log: .context/working/aef-path-form-reads.jsonl" \
+             "Re-issue those addresses with project=<project-id> (fw whoami shows the id); slot 3 carries the id since T-3541"
+    elif [ -n "${_pf_count:-}" ]; then
+        pass "AEF addresses: no path-form project= reads (window ends $_pf_end)"
+    fi
+fi
+
 # Check for bypass log
 if [ -f "$CONTEXT_DIR/bypass-log.yaml" ]; then
     pass "Bypass log exists"
@@ -6402,7 +6760,12 @@ fi
 # 51 normal --switch-focus events drowned out 3 genuine safety bypasses.
 GATE_BYPASS_LOG="$PROJECT_ROOT/.context/working/.gate-bypass-log.yaml"
 if [ -f "$GATE_BYPASS_LOG" ]; then
-    gb_total=$(grep -c "^- timestamp:" "$GATE_BYPASS_LOG" 2>/dev/null || echo 0)
+    # T-5783: grep exit 2 = unreadable log, reported, not read as zero bypasses
+    gb_total=$(grep -cE "^[[:space:]]*- timestamp:" "$GATE_BYPASS_LOG" 2>/dev/null); _t5783_rc=$?
+    if [ "$_t5783_rc" -gt 1 ]; then
+        warn "Gate bypass log unreadable: $GATE_BYPASS_LOG" "grep exit $_t5783_rc" "Check the file's permissions and YAML"
+        gb_total=0
+    fi
     cutoff=$(date -u -d "7 days ago" +"%Y-%m-%dT%H:%M:%SZ" 2>/dev/null || \
              date -u -v-7d +"%Y-%m-%dT%H:%M:%SZ" 2>/dev/null || echo "1970-01-01T00:00:00Z")
     # T-1862: per-class counts. Awk walks entries, classifies by flag.
@@ -6941,7 +7304,12 @@ if [ -f "$CONTEXT_DIR/project/risks.yaml" ]; then
 fi
 
 if [ -f "$GAPS_FILE" ]; then
-    watching_count=$(grep -c 'status: watching' "$GAPS_FILE" 2>/dev/null) || watching_count=0
+    # T-5783: an unreadable register is reported, not read as no watching gaps
+    watching_count=$(grep -c 'status: watching' "$GAPS_FILE" 2>/dev/null); _t5783_rc=$?
+    if [ "$_t5783_rc" -gt 1 ]; then
+        warn "Concerns register unreadable: $GAPS_FILE" "grep exit $_t5783_rc" "Check the file's permissions"
+        watching_count=0
+    fi
     triggered_gaps=0
 
     if [ "$watching_count" -gt 0 ]; then
@@ -7129,7 +7497,12 @@ if [ -f "$LEARNINGS_FILE" ]; then
     # >=20 branch — the ONLY programmatic caller of `fw promote suggest` —
     # never fired in the counter's entire life. Same file-shape-blindness
     # family as T-2676 (harvest) and T-2672 (resolve.sh).
-    learning_count=$(grep -cE '^[[:space:]]*(- )?id: P?L-' "$LEARNINGS_FILE" 2>/dev/null) || learning_count=0
+    # T-5783: an unreadable store is reported, not read as zero learnings
+    learning_count=$(grep -cE '^[[:space:]]*(- )?id: P?L-' "$LEARNINGS_FILE" 2>/dev/null); _t5783_rc=$?
+    if [ "$_t5783_rc" -gt 1 ]; then
+        warn "Learnings store unreadable: $LEARNINGS_FILE" "grep exit $_t5783_rc" "Check the file's permissions"
+        learning_count=0
+    fi
 
     if [ "$learning_count" -ge 20 ]; then
         # Check for promotion candidates using fw promote
@@ -9474,10 +9847,16 @@ echo "=== OE-WEEKLY: WEEKLY CONTROL CHECKS ==="
 # CTL-016 OE: Hypothesis Debugging — healing patterns resolved with mitigation
 PATTERNS_FILE="$CONTEXT_DIR/project/patterns.yaml"
 if [ -f "$PATTERNS_FILE" ]; then
-    total_patterns=$(grep -c "^  - type:" "$PATTERNS_FILE" 2>/dev/null || true)
-    total_patterns=$(echo "$total_patterns" | tr -d '[:space:]')
-    with_mitigation=$(grep -c "mitigation:" "$PATTERNS_FILE" 2>/dev/null || true)
-    with_mitigation=$(echo "$with_mitigation" | tr -d '[:space:]')
+    # T-5783: failure patterns carry `id:` (no `type:`), so the old "^  - type:"
+    # grep counted 0 here for its whole life. Parse the YAML and count the
+    # failure_patterns entries and those with a mitigation.
+    _t5783_pc=$(python3 -c 'import sys,yaml
+d=yaml.safe_load(open(sys.argv[1])) or {}
+fp=[i for i in (d.get("failure_patterns") or []) if isinstance(i,dict)] if isinstance(d,dict) else []
+print(len(fp), sum(1 for i in fp if i.get("mitigation")))' "$PATTERNS_FILE" 2>/dev/null) \
+        || { warn "Patterns store unreadable: $PATTERNS_FILE" "YAML parse failed" "Fix the YAML"; _t5783_pc="0 0"; }
+    total_patterns=${_t5783_pc% *}
+    with_mitigation=${_t5783_pc#* }
     if [ "$total_patterns" -gt 0 ]; then
         ratio=$(( with_mitigation * 100 / total_patterns ))
         if [ "$ratio" -ge 80 ]; then

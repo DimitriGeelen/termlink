@@ -29,6 +29,7 @@ import argparse
 import json
 import os
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -211,7 +212,93 @@ def _warn_long_body(args) -> None:
               f"(sending anyway)", file=sys.stderr)
 
 
+def _recipients(values) -> list[str]:
+    """T-5703: --to values, comma lists split, blanks dropped, duplicates sent once."""
+    if isinstance(values, str):
+        values = [values]
+    seen: list[str] = []
+    for value in values or []:
+        for part in str(value).split(","):
+            part = part.strip()
+            if part and part not in seen:
+                seen.append(part)
+    return seen
+
+
 def cmd_send(args) -> int:
+    to = getattr(args, "to", None)
+    if not isinstance(to, list):   # a caller-built args with one recipient (or none set)
+        return _cmd_send_one(args)
+    recipients = _recipients(to)
+    if not recipients:
+        print("send: REFUSED, nothing posted — empty --to", file=sys.stderr)
+        return 2
+    if len(recipients) == 1:
+        args.to = recipients[0]
+        return _cmd_send_one(args)
+    return _cmd_send_group(args, recipients)
+
+
+def _cmd_send_group(args, recipients: list[str]) -> int:
+    """T-5703: one body to several recipients on one conversation id — one send
+    per recipient through the single-recipient path, each reported on its own."""
+    import contextlib
+    import copy
+    import io
+    refused = [flag for flag, on in (("--in-reply-to", args.in_reply_to),
+                                     ("--urgent", args.urgent)) if on]
+    if refused:
+        why = (f"{' and '.join(refused)} cannot be used with more than one recipient "
+               f"(--in-reply-to names one message; --urgent's daily cap counts sends) — "
+               f"send those to one recipient at a time")
+        if args.json:
+            print(json.dumps({"verdict": "NOT delivered", "delivered": False,
+                              "state": "REFUSED", "reason": why}))
+        print(f"send: REFUSED, nothing posted — {why}", file=sys.stderr)
+        return 2
+    if not (args.body or "").strip():
+        return _refuse_empty_body(args)
+    _warn_long_body(args)
+    worst, failed = 0, []
+    for to in recipients:
+        sub = copy.copy(args)
+        sub.to = to
+        buf = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(buf):
+                rc = _cmd_send(sub)
+        except Exception as exc:  # one recipient's failure does not stop the others
+            rc = 1
+            print(f"send: {to}: {type(exc).__name__}: {exc}", file=sys.stderr)
+        for line in buf.getvalue().splitlines():
+            if args.json and line.startswith("{"):
+                try:
+                    row = json.loads(line)
+                    print(json.dumps({"to": to, **row}))
+                    continue
+                except ValueError:
+                    pass
+            print(f"[to {to}] {line}")
+        if rc != 0:
+            failed.append(to)
+            worst = max(worst, rc)
+    ok = len(recipients) - len(failed)
+    summary = f"send: {ok} of {len(recipients)} recipients sent"
+    if failed:
+        summary += f"; failed: {', '.join(failed)}"
+    print(summary, file=sys.stderr)
+    return worst
+
+
+def _refuse_empty_body(args) -> int:
+    reason = "empty --body (nothing to send)"
+    if args.json:
+        print(json.dumps({"verdict": "NOT delivered", "delivered": False, "state": "REFUSED", "reason": reason}))
+    print(f"send: REFUSED, nothing posted — {reason}", file=sys.stderr)
+    return 2
+
+
+def _cmd_send_one(args) -> int:
     # T-3889: an empty body is a caller fault (e.g. --body "$(cat <missing>)"),
     # never a message — refused before either path writes or posts anything.
     if not (args.body or "").strip():
@@ -422,6 +509,12 @@ def _meta(value, default: str = "-") -> str:
     return hooks.safe_meta(value, default)
 
 
+def _fw_line(args: str) -> str:
+    """A printed fw command (T-5302)."""
+    from lib import fw_command
+    return fw_command.user_command(args)
+
+
 def _who(label) -> str:
     """T-4145: a sender label — the fixed UNATTRIBUTED text passes, anything a peer wrote is token-reduced."""
     return inbox.UNATTRIBUTED if label in (None, "", inbox.UNATTRIBUTED) else _meta(label)
@@ -607,8 +700,21 @@ def cmd_alerts(args) -> int:
     orphans = addressing.orphan_inboxes() if shutil.which("termlink") else []
     lock = alerts.inbox_lock()  # T-5281: a bind cuts our unsigned reads off
     lock_json = {"state": lock["state"], "detail": lock["detail"]}
+    # T-5958: None = flag absent, [] = bare flag (marks nothing), else the named ids.
+    named = args.mark_seen if isinstance(args.mark_seen, list) else None
+    marked: list[dict] = []
+    refused: list[tuple[str, str]] = []
     try:
+        if named:
+            # The whole unseen set, not the --limit page: an id is valid wherever it sits.
+            # Marked before listing, so the listing below is what is STILL unseen.
+            unseen = alerts.collect(limit=0)
+            marked, refused = alerts.resolve(
+                named, unseen + alerts.withheld_unread(), alerts.known_ids(unseen))
+            alerts.mark_seen(marked)
         rows = alerts.collect(limit=args.limit)
+        known = alerts.known_ids(rows)
+        n_withheld = sum(1 for r in alerts.withheld_unread() if not r["answered"])
     except Exception as e:
         reason = str(e) or type(e).__name__
         if args.json:
@@ -626,7 +732,9 @@ def cmd_alerts(args) -> int:
         print(json.dumps({"checked": True, "mail": [
             {k: v for k, v in r.items() if not k.startswith("_")} for r in rows],
             "orphan_inboxes": orphans, "host_shared": shared,
-            "inbox_lock": lock_json}, indent=2))
+            "inbox_lock": lock_json, "withheld_unread": n_withheld,
+            "marked_seen": [r["id"] for r in marked],
+            "refused": [{"id": i, "reason": why} for i, why in refused]}, indent=2))
     elif not rows:
         for line in shared:
             print(line)
@@ -647,7 +755,7 @@ def cmd_alerts(args) -> int:
                       f"{_meta(r['id'])} (dm, unanswered {_meta(r.get('age_hours'))}h):")
             else:
                 print(f"  - {flag}{_who(r['from'])} [{_meta(r['conversation_id'])}] "
-                      f"{_meta(r['id'][:12])} ({_meta(r['route'])}):")
+                      f"{alerts.printed_id(r['id'], known)} ({_meta(r['route'])}):")
             print(_framed(r["first_line"]))
     if not args.json and any(r["route"] == "dm" for r in rows):
         print(f"  dm mail stays listed until this project posts on that rail; if it was "
@@ -660,9 +768,20 @@ def cmd_alerts(args) -> int:
             print(line)
         for line in _issue_reply_lines():
             print(line)
-    if args.mark_seen and rows:
-        alerts.mark_seen(rows)
-    return 0
+        if n_withheld:
+            print(f"withheld, maybe never read: {n_withheld} message(s) were marked seen without "
+                  f"being named and will not be shown again. List them: "
+                  f"{_fw_line('sidecar held-unsurfaced --withheld')}")
+        for r in marked:
+            print(f"marked seen: {_meta(r['id'])} from {_who(r['from'])}")
+    # stderr, so discarding the listing does not discard the refusal.
+    for want, why in refused:
+        print(f"NOT marked seen: {_meta(want)}: {why}", file=sys.stderr)
+    if named == []:
+        print("NOTHING marked seen: name the ids you have read, as printed in the listing you "
+              f"read them in: {_fw_line('sidecar alerts --mark-seen <id> [<id> ...]')} (T-5958)",
+              file=sys.stderr)
+    return 2 if refused or named == [] else 0
 
 
 #: T-3966 (010's question): DM rails are keyed by `termlink whoami`, which is the
@@ -1026,13 +1145,52 @@ def cmd_held_unsurfaced(args) -> int:
     """T-4207: receiver mail held past --threshold-hours that no session was
     ever shown. Exit 0 always (a backlog is a finding); the fact function is
     local, so there is no rc 2 path here."""
-    rows = inject.held_unsurfaced(threshold_hours=args.threshold_hours)
+    if getattr(args, "withheld", False):
+        return _withheld_unread(args)
+    threshold = 24.0 if args.threshold_hours is None else args.threshold_hours
+    rows = inject.held_unsurfaced(threshold_hours=threshold)
     if args.json:
         print(json.dumps(rows, indent=2))
         return 0
     for row in rows:
         age = "unknown" if row["age_hours"] is None else row["age_hours"]
         print(f"{_meta(row['msg_id'])}\t{age}\t{_who(row['from'])}")
+    return 0
+
+
+def _withheld_unread(args) -> int:
+    """T-5958: `held-unsurfaced --withheld` — mail marked shown that nothing shows was read."""
+    from lib.sidecar import alerts
+    now = datetime.now(timezone.utc)
+    rows = []
+    for r in alerts.withheld_unread():
+        try:
+            stored = datetime.fromisoformat(r["stored_at"])
+            if stored.tzinfo is None:
+                stored = stored.replace(tzinfo=timezone.utc)
+            age = round((now - stored).total_seconds() / 3600, 1)
+        except ValueError:
+            age = None
+        if age is not None and age < (args.threshold_hours or 0):
+            continue
+        rows.append({k: v for k, v in r.items() if not k.startswith("_")} | {"age_hours": age})
+    if args.json:
+        print(json.dumps(rows, indent=2))
+        return 0
+    if not rows:
+        print("withheld without evidence of being read: none")
+        return 0
+    n_ans = sum(1 for r in rows if r["answered"])
+    print(f"withheld without evidence of being read: {len(rows) - n_ans} unanswered, "
+          f"{n_ans} answered since")
+    for r in rows:
+        age = "unknown age" if r["age_hours"] is None else f"{r['age_hours']}h"
+        state = "answered since" if r["answered"] else "unanswered"
+        print(f"  - {_who(r['from'])} {_meta(r['id'])} ({age}, {state}, marked by "
+              f"{_meta(r['marked_by'])}):")
+        print(_framed(r["first_line"]))
+    print(f"  Read one: {_fw_line('sidecar inbox --show <id>')}")
+    print(f"  When read, take it off this list: {_fw_line('sidecar alerts --mark-seen <id>')}")
     return 0
 
 
@@ -1294,6 +1452,22 @@ def _ensure_inbox_topic(agent: str | None, quiet: bool) -> dict:
     return row
 
 
+def _publish_project_id(quiet: bool) -> dict:
+    """T-5952: put `pid=<project id>` on this project's TermLink sessions that lack
+    it, at every start and ensure. Best-effort: a failure is reported on stderr and
+    in the row, and never aborts the start."""
+    import shutil
+    if shutil.which("termlink") is None:
+        return {"project_id": lifecycle.read_project_id(receiver._root()), "tagged": [],
+                "conflicts": [], "reason": "termlink absent"}
+    row = inject.publish_project_id()
+    if row["conflicts"]:
+        print(f"project id: WARN — {row['reason']}", file=sys.stderr)
+    elif row["tagged"] and not quiet:
+        print(f"project id: {row['project_id']} published on {', '.join(row['tagged'])}")
+    return row
+
+
 def _refuse_persist(agent: str, args) -> bool:
     """T-4423: True (refusal printed) when this start would persist `agent` in
     enabled.json and must not. A dispatched worker never persists anything —
@@ -1333,6 +1507,7 @@ def cmd_receiver_start(args) -> int:
     rc, _info = _start_receiver(agent, args.port, args.no_inject, args.quiet)
     if rc != 2:
         _ensure_inbox_topic(agent, args.quiet)
+        _publish_project_id(args.quiet)
     if rc == 0 and not args.no_watcher:
         _start_watcher(agent, args.tick, args.no_inject, args.quiet)
     return rc
@@ -1351,9 +1526,11 @@ def cmd_start(args) -> int:
     if rc == 2:
         return 2
     topic_row = _ensure_inbox_topic(agent, args.quiet or args.json)
+    pid_row = _publish_project_id(args.quiet or args.json)
     res = _start_watcher(agent, args.tick, args.no_inject, args.quiet)
     if args.json:
-        print(json.dumps({"receiver": info, "watcher": res, "inbox_topic": topic_row, "tick_s": watcher.tick_seconds(args.tick),
+        print(json.dumps({"receiver": info, "watcher": res, "inbox_topic": topic_row,
+                          "project_id": pid_row, "tick_s": watcher.tick_seconds(args.tick),
                           "liveness": watcher.liveness_verdict()["state"]}))
     return 0 if (res.get("started") or res.get("reason") == "already running") else 2
 
@@ -1445,6 +1622,7 @@ def cmd_ensure(args) -> int:
     t = _ensure_inbox_topic((watcher.project_agent() if cfg and watcher.persisted_agent_mismatch(cfg)
                              else (cfg or {}).get("agent")) or None, True)
     row["inbox_topic"] = {"topic": t["topic"], "action": t["action"], "reason": t["reason"]}
+    row["project_id"] = _publish_project_id(True)
     if args.json:
         print(json.dumps(row))
     else:
@@ -1722,7 +1900,12 @@ def build_parser() -> argparse.ArgumentParser:
     who.set_defaults(func=cmd_whoami)
 
     send = sub.add_parser("send", help="send a consult to a peer agent")
-    send.add_argument("--to", required=True, help="recipient agent id")
+    send.add_argument("--to", required=True, action="append",
+                      help="recipient agent id. May be given more than once, or as a "
+                           "comma-separated list, to send the same body to several "
+                           "recipients on one --conversation id: one delivery and one "
+                           "result line per recipient, exit 0 only when all succeed "
+                           "(T-5703). --in-reply-to and --urgent take one recipient")
     send.add_argument("--body", required=True, help="the question or message")
     send.add_argument("--hub", default=None,
                       help="target hub host:port (omit for same-host)")
@@ -1771,8 +1954,10 @@ def build_parser() -> argparse.ArgumentParser:
                         "routes, read-only; prints NOT CHECKED (exit 3) when it cannot read")
     al.add_argument("--limit", type=int, default=10)
     al.add_argument("--json", action="store_true")
-    al.add_argument("--mark-seen", action="store_true",
-                    help="record the listed messages as shown (prompt hook will not repeat them)")
+    al.add_argument("--mark-seen", nargs="*", metavar="ID", default=None,
+                    help="record the NAMED messages (id or printed prefix) as read, so they are "
+                    "not shown again; without ids it marks nothing (exit 2, also when an id is "
+                    "refused) (T-5958)")
     al.set_defaults(func=cmd_alerts)
 
     oi = sub.add_parser("orphan-inboxes", help="unread project-level inboxes on this hub that "
@@ -1857,7 +2042,11 @@ def build_parser() -> argparse.ArgumentParser:
     hu = sub.add_parser("held-unsurfaced", help="peer mail held longer than "
                         "--threshold-hours that no session was ever shown (T-4207, "
                         "fw doctor / fw audit fact source)")
-    hu.add_argument("--threshold-hours", type=float, default=24.0)
+    hu.add_argument("--threshold-hours", type=float, default=None,
+                    help="default 24; with --withheld, 0")
+    hu.add_argument("--withheld", action="store_true",
+                    help="instead: mail marked shown (and so withheld) with no evidence that "
+                    "the agent read it (T-5958)")
     hu.add_argument("--json", action="store_true")
     hu.set_defaults(func=cmd_held_unsurfaced)
 

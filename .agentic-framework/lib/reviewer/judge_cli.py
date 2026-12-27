@@ -62,13 +62,17 @@ if str(_HERE.parent) not in sys.path:
 
 from lib import dispatch_tokens  # noqa: E402
 from lib import evidence_need  # noqa: E402
+from lib import evidence_store  # noqa: E402
 from lib import large_file_limit  # noqa: E402
 from lib import review_model_preflight  # noqa: E402
 from lib import review_policy  # noqa: E402
+from lib import review_seat_evidence  # noqa: E402
 from lib import review_seat_health  # noqa: E402
+from lib import commit_records  # noqa: E402
 from lib import task_commits  # noqa: E402
 from lib import verdict_ledger as vl  # noqa: E402
 from lib import verdict_format  # noqa: E402
+from lib.reviewer import restatement_cli  # noqa: E402
 from lib.delegation import (  # noqa: E402
     OPERATOR_ONLY,
     REVIEWER_JUDGES,
@@ -82,20 +86,6 @@ sys.path.insert(0, str(_HERE.parent / "agents" / "context"))
 import ux_shots  # noqa: E402
 import visual_checklist  # noqa: E402
 
-
-def _fwc(args, root=None):
-    """Printed fw command, `cd <root> && <fw path> <args>` (T-5304, lib/fw_command.py)."""
-    try:
-        from lib.fw_command import user_command
-    except ImportError:
-        import os as _os
-        import sys as _sys
-        _base = _os.path.abspath(__file__)
-        for _ in range(3):
-            _base = _os.path.dirname(_base)
-        _sys.path.insert(0, _base)
-        from lib.fw_command import user_command
-    return user_command(args, root)
 
 COST_LEDGER = review_policy.COST_LEDGER
 EVIDENCE_DIR = Path(".context/working/judge-evidence")
@@ -268,7 +258,8 @@ def _backends(root: Path) -> tuple[list[dict], list[dict]]:
     A seat backend is internal and declares the worker kind that runs it in its `match:` list
     (`--worker-kind[= ]<kind>`); it carries `kind`. A paid backend needs an approved proposal."""
     with _Env(root) as rc:
-        reg = rc.load_registry()
+        # T-3773: a backend bound to another estate is never planned (its dispatch is refused).
+        reg = [b for b in rc.load_registry() if not rc.estate_refusal(b)]
     paid = [dict(b) for b in reg if b.get("cost_class") == "paid" or b.get("approval_required")]
     # T-5449: the one seat rule, shared with the ledger's own panel check.
     return review_seat_health.seat_backends(reg), paid
@@ -420,6 +411,60 @@ def _get_routes(src: str) -> list[str]:
             continue
         out.append(path)
     return out
+
+
+_RENDER_CALLS = {"render_page", "render_template", "render_template_string"}
+_JSON_CALLS = {"jsonify", "dumps"}
+
+
+def _json_only_routes(src: str) -> set[str]:
+    """T-5646: route paths whose view answers JSON and never renders a page. A JSON endpoint
+    (designer_api.py's /api/health, /api/list, ...) has no HTML document to screenshot, so
+    requiring it made every seat return not-evaluated. A view is JSON-only when neither it nor
+    a module function it calls (transitively) calls a render function, and one of them
+    produces JSON (`jsonify`, `json.dumps`, or an `application/json` mimetype). A redirect, a
+    bare Response or a static bundle has no JSON signal and stays a page. Unparsable
+    source drops nothing."""
+    import ast
+    try:
+        tree = ast.parse(src)
+    except (SyntaxError, ValueError):
+        return set()
+    funcs = {n.name: n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
+
+    def name(f):
+        return f.id if isinstance(f, ast.Name) else f.attr if isinstance(f, ast.Attribute) else None
+
+    def signals(fn) -> tuple[bool, bool]:
+        renders = json_out = False
+        seen, todo = {fn.name}, [fn]
+        while todo:
+            for node in ast.walk(todo.pop()):
+                if isinstance(node, ast.Constant) and node.value == "application/json":
+                    json_out = True
+                if not isinstance(node, ast.Call):
+                    continue
+                k = name(node.func)
+                if k in _RENDER_CALLS:
+                    renders = True
+                elif k in _JSON_CALLS:
+                    json_out = True
+                elif k in funcs and k not in seen:
+                    seen.add(k)
+                    todo.append(funcs[k])
+        return renders, json_out
+
+    out: set[str] = set()
+    for fn in funcs.values():
+        paths = [d.args[0].value for d in fn.decorator_list
+                 if isinstance(d, ast.Call) and name(d.func) == "route" and d.args
+                 and isinstance(d.args[0], ast.Constant) and isinstance(d.args[0].value, str)]
+        if not paths:
+            continue
+        renders, json_out = signals(fn)
+        if json_out and not renders:
+            out.update(paths)
+    return out
 # T-4455: a criterion names pages as a backticked path with a query (`/search?q=a b`) or as
 # a full URL on this project's Watchtower, backticked or bare (http://<host>:3000/cron).
 _BACKTICK_RE = re.compile(r"`([^`\n]+)`")
@@ -448,6 +493,14 @@ def _own_page(url: str, own_netloc: str, own_port: str) -> str | None:
     return _page_of(path, query)
 
 
+def _names_a_page(page: str) -> bool:
+    """T-5646: the rule `names_page` applies (lib/evidence_need.py `_NOT_A_PAGE`): an /api/
+    endpoint is not a page. The backticked and full-URL branches below used to skip it, so
+    `/api/save` quoted in a criterion's evidence became a required screenshot nobody can take."""
+    first = page.lstrip("/").split("/", 1)[0].split("?", 1)[0].lower()
+    return first not in evidence_need._NOT_A_PAGE
+
+
 def _criterion_pages(root: Path, body: str) -> list[str]:
     own_netloc, own_port = evidence_need.own_origin(root)
     pages: list[str] = []
@@ -456,16 +509,17 @@ def _criterion_pages(root: Path, body: str) -> list[str]:
         raw, span = span, span.strip()
         if _PATH_QUERY_RE.fullmatch(span):
             path, _, query = span.partition("?")
-            pages.append(_page_of(path, query))
+            if _names_a_page(path):
+                pages.append(_page_of(path, query))
             consumed.append(raw)
         elif re.match(r"https?://", span):
             p = _own_page(span, own_netloc, own_port)
-            if p:
+            if p and _names_a_page(p):
                 pages.append(p)
             consumed.append(raw)
     for url in _FULL_URL_RE.findall(_BACKTICK_RE.sub(" ", body)):
         p = _own_page(url.rstrip(".,;:!?"), own_netloc, own_port)
-        if p:
+        if p and _names_a_page(p):
             pages.append(p)
     # T-5493: the bare routes `names_page` counts (`/approvals looks as before`, `<url>/approvals`).
     # Without them a criterion the judge classes as a page criterion had no page to capture, and
@@ -477,19 +531,30 @@ def _criterion_pages(root: Path, body: str) -> list[str]:
     return pages
 
 
+def _names_pages(root: Path, c: dict) -> bool:
+    """T-5709: the criterion names at least one page (a route, an own-Watchtower URL, or a route
+    template the judge resolves), so the pages it names are what it is judged on."""
+    text = _named_text(c)
+    return bool(_criterion_pages(root, text) or evidence_need.route_templates(text))
+
+
 def _named_text(c: dict) -> str:
     """The text a criterion names its pages in: title and body, as `names_page` reads it."""
     return f"{c.get('text') or ''}\n{c.get('body') or ''}"
 
 
 def _changed_web_files(root: Path, task_id: str, text: str) -> list[str]:
+    """The web files the task changed, by its text and by git. Raises HistoryRecordError when git cannot
+    say (T-5892): the pages they render would be missing from what the reviewers see."""
     files = set(re.findall(r"\b(web/(?:templates|blueprints|static)/[\w./-]+|web/(?:shared|app)\.py)", text))
     try:
+        if commit_records.no_repository(root):
+            return sorted(files)
         # T-3189: only commits that BELONG to the task (subject prefix), not ones that cite it.
         files |= {f for f in task_commits.owned_files(root, task_id, timeout=30)
                   if f.startswith("web/")}
-    except Exception:
-        pass
+    except (OSError, subprocess.SubprocessError) as e:
+        raise commit_records.HistoryRecordError(f"git cannot say which web files {task_id} changed: {e}")
     return sorted(files)
 
 
@@ -508,7 +573,9 @@ def _pages_for(root: Path, task_id: str, task_text: str, criteria: list[dict]) -
             hit = rel in changed or any(
                 Path(f).name in src for f in changed if f.startswith("web/templates/"))
             if hit:
-                pages += [r for r in _get_routes(src) if "<" not in r]
+                # T-5646: a JSON endpoint is not a page; a criterion naming it still adds it above.
+                not_pages = _json_only_routes(src)
+                pages += [r for r in _get_routes(src) if "<" not in r and r not in not_pages]
     seen, out = set(), []
     for p in pages:
         if p not in seen:
@@ -528,9 +595,12 @@ def _shot_name(i: int, page: str) -> str:
 
 # T-4960: a full-page shot of /approvals (81,749 px) ran past Playwright's 30 s screenshot
 # timeout, so every render review of it was PARTIAL, and a finished one is unreadable anyway.
-# Above this height the judge keeps the viewport and says so in the brief; the task's own
-# `fw ux shots` crops cover the sections.
-MAX_FULL_PAGE_PX = 16000
+# T-5728: pages are shot as viewport-height bands (ux_shots.shoot_bands, T-5725), never one
+# full-page image. A page gets at most as many bands as one review seat is given
+# (review_seat_evidence.MAX_ATTACHED); below that the page is cut short and says so.
+CAPTURE_VIEWPORT = {"width": 1280, "height": ux_shots.VIEWPORT_HEIGHT}
+MAX_PAGE_BANDS = review_seat_evidence.MAX_ATTACHED
+MAX_FULL_PAGE_PX = MAX_PAGE_BANDS * ux_shots.VIEWPORT_HEIGHT
 CAPTURE_NOTES = "capture-notes.json"
 MAX_CONSOLE_ERRORS = 20
 
@@ -546,10 +616,45 @@ def _apply_appearance(page, palette: str, mode: str) -> None:
     page.wait_for_timeout(150)
 
 
+def _project_root_of(outdir: Path) -> Path:
+    """The project root an EVIDENCE_DIR output directory lives under (the dir holding `.context`);
+    outdir itself when there is none, so bands never land in another project's store (cwd)."""
+    for p in outdir.parents:
+        if p.name == ".context":
+            return p.parent
+    return outdir
+
+
+def _shoot_page_bands(page, key: str, f: Path, root: Path) -> dict:
+    """T-5728: the open page as viewport-height bands (ux_shots.shoot_bands, T-5725), each put in
+    the evidence store; `f` gets the first band only (the git-ignored working copy). Returns the
+    page's capture note: height, captured rows, `cut_short`, and the bands' store `segments`."""
+    shot = ux_shots.Shot(state=key, url="", width=CAPTURE_VIEWPORT["width"], path=f,
+                         band_limit=MAX_PAGE_BANDS)
+    pieces, info = ux_shots.shoot_bands(page, shot)
+    if not pieces:
+        raise RuntimeError("the page has no rows to capture")
+    segs = []
+    for top, bottom, png in pieces:
+        blob = evidence_store.put(png, root)[0]
+        segs.append({"sha256": blob.sha256, "path": evidence_store.rel(blob.path, root),
+                     "top": top, "bottom": bottom})
+    f.write_bytes(pieces[0][2])
+    height = int(info["page_height"])
+    captured = int(info["captured"]["bottom"])
+    note = {"height": height, "captured_px": captured, "cut_short": captured < height,
+            "clipped": captured < height, "bands": len(segs), "segments": segs}
+    if info.get("overflow_x_px"):
+        note["overflow_x_px"] = info["overflow_x_px"]
+    return note
+
+
 def _capture_playwright(base_url: str, pages: list[str], outdir: Path) -> tuple[list[Path], str]:
     """Real capturer. Returns (paths, error); shots are named `_shot_name(i, page)` so each page's
     result can be told apart, and a partial failure comes back as 'partial: <page>: <why>; ...'.
-    Per-page notes (height, viewport-only, console errors) go to `CAPTURE_NOTES` in outdir."""
+    Per-page notes (height, captured rows, cut short, store segments, console errors) go to
+    `CAPTURE_NOTES` in outdir. T-5728: each page is shot as bands into the evidence store; the
+    returned path holds the first band, never a full-page image."""
     if not base_url:
         return [], "no running Watchtower (.context/working/watchtower.url missing)"
     if not pages:
@@ -560,6 +665,7 @@ def _capture_playwright(base_url: str, pages: list[str], outdir: Path) -> tuple[
         return [], f"playwright unavailable: {e}"
     outdir.mkdir(parents=True, exist_ok=True)
     (outdir / CAPTURE_NOTES).unlink(missing_ok=True)
+    root = _project_root_of(outdir.resolve())
     shots: list[Path] = []
     errs: list[str] = []
     notes: dict[str, dict] = {}
@@ -567,7 +673,7 @@ def _capture_playwright(base_url: str, pages: list[str], outdir: Path) -> tuple[
     try:
         with sync_playwright() as pw:
             browser = pw.chromium.launch()
-            page = browser.new_page(viewport={"width": 1280, "height": 900})
+            page = browser.new_page(viewport=dict(CAPTURE_VIEWPORT))
             page.on("console", lambda m: m.type == "error" and console.append(f"console: {m.text}"))
             page.on("pageerror", lambda e: console.append(f"page error: {e}"))
             for i, p in enumerate(pages):
@@ -580,22 +686,13 @@ def _capture_playwright(base_url: str, pages: list[str], outdir: Path) -> tuple[
                         continue
                     _apply_appearance(page, palette, mode)
                     f = outdir / _shot_name(i, p)
-                    height = int(page.evaluate("() => document.documentElement.scrollHeight"))
-                    tall = height > MAX_FULL_PAGE_PX
-                    if tall:
-                        # T-5513: the first MAX_FULL_PAGE_PX of the page, not just the viewport
-                        # (T-4960 kept 900 px of an 81,749 px /approvals: no cards in sight).
-                        page.set_viewport_size({"width": 1280, "height": MAX_FULL_PAGE_PX})
-                        page.screenshot(path=str(f), full_page=False, timeout=60000)
-                        page.set_viewport_size({"width": 1280, "height": 900})
-                    else:
-                        page.screenshot(path=str(f), full_page=True)
+                    note = _shoot_page_bands(page, p, f, root)
                     shots.append(f)
-                    notes[p] = {"height": height, "clipped": tall,
+                    notes[p] = {**note,
                                 "console_errors": [c[:300] for c in console[:MAX_CONSOLE_ERRORS]],
                                 "console_error_count": len(console)}
                 except Exception as e:  # noqa: BLE001
-                    errs.append(f"{p}: {e}")
+                    errs.append(f"{p}: {str(e).splitlines()[0][:300] if str(e) else e!r}")
             browser.close()
     except Exception as e:  # noqa: BLE001
         return shots, f"browser failure: {e}"
@@ -810,9 +907,15 @@ def _gather_visual(root: Path, task_id: str, task_data: dict) -> dict:
     for st in states:
         steps, recorded = _steps_record(root, task_id, st, problems)
         for w in widths:
-            f = root / VISUAL_DIR / task_id / f"{st}@{w}.png"
-            sh = {"state": st, "width": w, "path": f"{VISUAL_DIR}/{task_id}/{st}@{w}.png",
+            # T-5662: a shot `fw ux shots` put into the evidence store is cited by its blob;
+            # one captured before the store is read where it always was.
+            stored = ux_shots.stored_shot(root, task_id, st, w)
+            rel = stored["path"] if stored else f"{VISUAL_DIR}/{task_id}/{st}@{w}.png"
+            f = root / rel
+            sh = {"state": st, "width": w, "path": rel,
                   "sha256": vl._hash_path(f) if f.is_file() else ""}
+            if stored and len(stored["segments"]) > 1:
+                sh["segments"] = stored["segments"]
             if steps:
                 # T-4391: an interaction state carries the hash of the steps that produced it, and
                 # its shot must be the one `fw ux shots` recorded for those steps.
@@ -846,7 +949,12 @@ def _steps_record(root: Path, task_id: str, state: str, problems: list[str]) -> 
         problems.append(f"state '{state}': steps file {rec.get('steps_file')!r} "
                         + ("is missing" if not have else "changed since capture")
                         + " — re-run fw ux shots")
-    shots = {int(x.get("width", 0)): str(x.get("sha256") or "") for x in rec.get("shots") or []}
+    # T-5662: a shot stored in the evidence store is compared by its blob's hash (the file the
+    # judge cites); one captured before the store by its PNG's.
+    shots = {int(x.get("width", 0)): str(((x.get("store") or {}).get("sha256")
+                                          if isinstance(x.get("store"), dict) else "")
+                                         or x.get("sha256") or "")
+             for x in rec.get("shots") or []}
     return want or "missing", shots
 
 
@@ -859,15 +967,26 @@ def _capture_notes(path: Path, pages: list[str]) -> dict:
     return {p: raw[p] for p in pages if isinstance(raw, dict) and isinstance(raw.get(p), dict)}
 
 
+def cut_short_lines(ev: dict) -> list[str]:
+    """T-5728: one line per captured page whose bands stop above its bottom (page, captured vs
+    total px), for the judge's output; the run record carries the same fields per capture."""
+    return [f"CUT SHORT — {c.get('page')}: captured the top {int(c.get('captured_px') or 0):,} of "
+            f"{int(c.get('page_height') or 0):,} px ({len(c.get('segments') or [])} bands, the most "
+            f"one review seat is given)"
+            for c in (ev.get("captures") or []) + (ev.get("context_captures") or [])
+            if c.get("cut_short")]
+
+
 def _note_lines(notes: dict) -> list[str]:
     """Brief lines for the capture notes: tall pages shown from the top, and console errors."""
     out: list[str] = []
     for p, n in notes.items():
-        if n.get("clipped") or n.get("viewport_only"):
+        if n.get("cut_short") or n.get("clipped") or n.get("viewport_only"):
+            shown = int(n.get("captured_px") or MAX_FULL_PAGE_PX)
             out.append(f"- `{p}` is {n.get('height', '?'):,} px tall, over the {MAX_FULL_PAGE_PX:,} px "
-                       f"full-page limit: its screenshot shows the first {MAX_FULL_PAGE_PX:,} px of the "
-                       "page only. Judge sections further down from the task's own visual evidence "
-                       "(fw ux shots crops) below.")
+                       f"a review seat can be given ({MAX_PAGE_BANDS} bands): its screenshots show the "
+                       f"first {shown:,} px of the page only. Judge sections further down from the "
+                       "task's own visual evidence (fw ux shots crops) below.")
         errs = n.get("console_errors") or []
         count = n.get("console_error_count", len(errs))
         if count:
@@ -1234,6 +1353,14 @@ def _never_capture(base_url: str, pages: list[str], outdir: Path) -> tuple[list[
     raise AssertionError("re-planning evidence after dropping criteria never captures")
 
 
+def _checklist_complete(ev: dict) -> bool:
+    """T-5687: the task's Visual Verification checklist passes and has a shot for every state at
+    every configured width (the evidence `verdict_ledger._visual_fault` judges a render green on)."""
+    vis = ev.get("visual") or {}
+    shots = vis.get("shots") or []
+    return bool(shots) and not vis.get("problems") and all(s.get("sha256") for s in shots)
+
+
 def _unseeable(ev: dict, criteria: list[dict], *, dry_run: bool) -> dict[int, str]:
     """T-5493: {ac: reason} for screenshot criteria the judge holds no usable screenshot for: no
     page could be derived, or (after a real capture) not one page was captured. A seat given none
@@ -1243,6 +1370,11 @@ def _unseeable(ev: dict, criteria: list[dict], *, dry_run: bool) -> dict[int, st
     if not screened:
         return {}
     why = ""
+    if not ev.get("pages") and _checklist_complete(ev):
+        # T-5687: no page of the app was derived (an API-only change: /api/ routes are not pages,
+        # T-5646), but the task's own checklist has every state at every width. The criterion is
+        # judged on those shots; the ledger applies `_visual_fault` (every shot exists, is cited).
+        return {}
     if not ev.get("pages"):
         why = "no page of this project's Watchtower is named by the criterion or rendered by the task's web/ changes"
         if ev.get("not_pages"):
@@ -1273,6 +1405,158 @@ def _oversized_evidence(root: Path, evidence: dict) -> list[tuple[str, int]]:
     return found
 
 
+def _last_page_segments(root: Path, task_id: str) -> dict[str, int]:
+    """T-5694: {page: stored segment count} from the task's most recent registered review run,
+    read-only. A dry run captures nothing, so this is the best estimate of how many images each
+    planned page will be (T-4458: 10 pages planned, 37 segments stored by the previous run)."""
+    try:
+        runs = [r for r in vl._read(vl.RUNS, root)
+                if r.get("kind") == "run" and r.get("task") == task_id]
+    except Exception:  # noqa: BLE001 - no estimate is the plain lower bound, not a refusal
+        return {}
+    for r in reversed(runs):
+        got = {c.get("page"): len(c.get("segments") or []) or 1
+               for c in r.get("captures") or [] if c.get("ok") and c.get("page")}
+        if got:
+            return got
+    return {}
+
+
+def _page_capture_images(evidence: dict, estimate: dict[str, int] | None = None
+                         ) -> list[tuple[str, list[str]]]:
+    """T-5694: [(page, image paths)] for the judge's own captures of the required pages, which the
+    ledger needs every seat to cite (`_run_fault` "required page"). After capture: the stored
+    segments of each verified capture (a tall page is several); a failed capture is no image. On a
+    dry run nothing is captured yet: each planned page counts as the segments the last run stored
+    for it (`estimate`), else as one image. Element crops (T-5541) are extra evidence, never
+    required, and are not counted."""
+    caps = evidence.get("captures") or []
+    if not caps:
+        return [(p, [""] * max(1, (estimate or {}).get(p, 1))) for p in evidence.get("pages") or []]
+    return [(c.get("page") or "", [g.get("path") or "" for g in (c.get("segments") or [c])])
+            for c in caps if c.get("ok")]
+
+
+def _seat_image_overflow(evidence: dict, criteria: list[dict],
+                         page_estimate: dict[str, int] | None = None) -> str:
+    """T-5686: the refusal when a screenshot criterion's evidence cannot all reach one review seat, else ''.
+
+    A seat is attached at most review_seat_evidence.MAX_ATTACHED images, in brief order. The ledger
+    needs, for a render green, every Visual Verification shot cited (`_visual_fault`), and for every
+    render or page criterion a cited screenshot of each required page (T-5694). Counted per
+    criterion: checklist shot segments (render criteria only; a tall state is stored as several),
+    the images the criterion itself cites, and the judge's page captures (`_page_capture_images`).
+    Over the cap a panel is spent on evidence no seat sees (T-3580: 49 segments, two rung-5 panels;
+    T-4458: 37 page segments + 12 checklist shots)."""
+    screened = [c for c in criteria if needs_screenshots(c)]
+    if not screened:
+        return ""
+    per: list[tuple[str, int]] = []
+    shot_paths: set[str] = set()
+    for s in (evidence.get("visual") or {}).get("shots") or []:
+        if not s.get("sha256"):
+            continue  # a missing shot is named MISSING in the brief, not attached
+        segs = s.get("segments") or []
+        per.append((f"{s.get('state')}@{s.get('width')}", max(1, len(segs))))
+        shot_paths.add(s.get("path") or "")
+        shot_paths.update(g.get("path") or "" for g in segs)
+    n_shots = sum(n for _, n in per)
+    pages = _page_capture_images(evidence, page_estimate)
+    page_paths = {p for _, paths in pages for p in paths if p}
+    n_pages = sum(len(paths) for _, paths in pages)
+    planned = not (evidence.get("captures") or [])
+    cap = review_seat_evidence.MAX_ATTACHED
+    out = []
+    for c in screened:
+        text = c.get("raw_body") or c.get("body") or ""
+        own = [r for r in review_seat_evidence.cited(text) if r.lower().endswith(review_seat_evidence.IMAGE_EXTS)]
+        own += review_seat_evidence.cited_images(text)
+        checklist = n_shots if c.get("render") else 0
+        own = [r for r in dict.fromkeys(own)
+               if r not in page_paths and not (c.get("render") and r in shot_paths)]
+        total = checklist + len(own) + n_pages
+        if total > cap:
+            out.append(f"AC#{c['ac_index']} needs {total} images ({checklist} checklist segments, "
+                       f"{len(own)} cited by the criterion, {n_pages} page captures)"
+                       + (f" (cited by the criterion: {', '.join(own)})" if own else ""))
+    if not out:
+        return ""
+    msg = ("evidence over the seat attach cap — nothing dispatched: "
+           + "; ".join(out) + f", a seat is given at most {cap} (review_seat_evidence.MAX_ATTACHED) "
+           "and the ledger needs every checklist shot and a screenshot of every required page cited.")
+    if per:
+        msg += (" Checklist shots: "
+                + ", ".join(f"{sw}: {n} segment{'s' if n != 1 else ''}" for sw, n in per)
+                + f" ({n_shots} in total).")
+    if pages:
+        msg += (" Page captures: " + ", ".join(
+            f"{pg}: {len(paths)} segment{'s' if len(paths) != 1 else ''}" for pg, paths in pages)
+            + (f" ({n_pages} planned: the segments the last run stored for the page, else one; "
+               "a tall page is stored as several)"
+               if planned else f" ({n_pages} in total)") + ".")
+    return msg + (" Re-shoot the tall state(s) with a steps file ending in a crop step (fw ux shots, "
+                  "T-4958), or name fewer pages in the criterion, then judge again.")
+
+
+def _stored_capture(root: Path, page: str, f: Path, note: dict | None = None) -> dict:
+    """T-5662: a captured page put into the evidence store (lib/evidence_store.py). The capture
+    record names the store blob (sha256 = the stored bytes' hash, path = the blob) of the page's
+    first segment, and `segments` every stored piece with the page rows it covers: a page taller
+    than EVIDENCE_SEGMENT_CAP_PX is stored as viewport-height segments. The raw capture under
+    EVIDENCE_DIR stays as the git-ignored working copy; nothing cites it.
+
+    T-5728: when the capturer already stored the page as bands (its note carries `segments`, each
+    blob present in the store), those are cited as they are, with the page height, the rows
+    captured and `cut_short`; the working copy (first band only) is not re-stored."""
+    segs = _noted_segments(root, note)
+    if segs:
+        return {"page": page, "ok": True, "sha256": segs[0]["sha256"], "path": segs[0]["path"],
+                "segments": segs, "page_height": int(note.get("height") or 0),
+                "captured_px": int(note.get("captured_px") or 0),
+                "cut_short": bool(note.get("cut_short")), "error": ""}
+    try:
+        segs = evidence_store.segment_records(evidence_store.put_page(f, root), root)
+    except Exception as e:  # noqa: BLE001
+        # An image the store cannot hold losslessly (it refuses rather than convert) is cited
+        # as it was before the store, by its own bytes; the refusal is recorded, not hidden.
+        return {"page": page, "ok": True, "sha256": vl._hash_path(f),
+                "path": str(f.resolve().relative_to(root.resolve())), "error": "",
+                "store_error": f"evidence store refused the capture: {e}"}
+    return {"page": page, "ok": True, "sha256": segs[0]["sha256"], "path": segs[0]["path"],
+            "segments": segs, "error": ""}
+
+
+def _noted_segments(root: Path, note: dict | None) -> list[dict]:
+    """T-5728: the band segments a capture note names, when every one is a present store blob
+    whose name is its hash; [] otherwise (the caller then stores the working copy itself)."""
+    segs = (note or {}).get("segments") if isinstance(note, dict) else None
+    if not isinstance(segs, list) or not segs:
+        return []
+    out = []
+    for g in segs:
+        if not isinstance(g, dict):
+            return []
+        sha, rel = str(g.get("sha256") or ""), str(g.get("path") or "")
+        if not (evidence_store.is_store_path(rel) and Path(rel).stem == sha
+                and (root / rel).is_file()):
+            return []
+        out.append({"sha256": sha, "path": rel, "top": int(g.get("top", 0)),
+                    "bottom": int(g.get("bottom", 0))})
+    return out
+
+
+def _store_crops(root: Path, paths: list[Path]) -> tuple[list[str], str]:
+    """T-5662: element crops put into the evidence store: (store paths, error)."""
+    out, errs = [], []
+    for p in paths:
+        try:
+            out += [evidence_store.rel(b.path, root) for b in evidence_store.put(p, root)]
+        except Exception as e:  # noqa: BLE001 - kept as before the store, and said
+            out.append(str(p.resolve().relative_to(root.resolve())))
+            errs.append(f"evidence store refused {p.name}, cited as captured: {e}")
+    return out, "; ".join(errs)
+
+
 def _gather_evidence(root: Path, task_id: str, task_data: dict, criteria: list[dict],
                      capture: Capturer, *, dry_run: bool, crop: CropCapturer | None = None) -> dict:
     """{'needed', 'pages', 'shots', 'error', 'captures', 'partial'}.
@@ -1287,7 +1571,8 @@ def _gather_evidence(root: Path, task_id: str, task_data: dict, criteria: list[d
     needed = bool(screened)
     ev = {"needed": needed, "pages": [], "shots": [], "error": "", "captures": [], "partial": [],
           "labels": {}, "state_notes": [], "fragments": {}, "dropped": [], "cap": 0,
-          "incidental": {}, "crop_plan": [], "crops": []}
+          "incidental": {}, "crop_plan": [], "crops": [], "context_pages": [],
+          "context_captures": []}
     if not needed:
         return ev
     base = _watchtower_url(root)
@@ -1325,6 +1610,16 @@ def _gather_evidence(root: Path, task_id: str, task_data: dict, criteria: list[d
             ev["pages"].insert(ev["pages"].index(frag), parent)
             ev["labels"][parent] = f"the page {frag} renders inside"
     ev["pages"] = [p for p in ev["pages"] if p not in ev["fragments"]]
+    # T-5709 (T-5700 GO, option a): when every screenshot criterion names a page, the pages named
+    # (with the parents of named fragments) are required, and routes derived only from the task's
+    # changed web files are context: captured once, never ledger-required, not counted by the seat
+    # cap (T-5694). A criterion naming no page keeps the derived routes required (T-4943).
+    named |= {_fragment_parent(f) for f in ev["fragments"] if f in named} - {None, ""}
+    if all(_names_pages(root, c) for c in screened):
+        required = [p for p in ev["pages"] if p in named]
+        if required:
+            ev["context_pages"] = [p for p in ev["pages"] if p not in named]
+            ev["pages"] = required
     ev["state_notes"] = notes + [n for probe in STATE_PROBES for n in [probe(root, text)] if n]
     ev["cap"] = max_captures(root)
     # T-5529: pages only mentioned as where a setting is changed or navigated from: once each.
@@ -1358,28 +1653,37 @@ def _gather_evidence(root: Path, task_id: str, task_data: dict, criteria: list[d
                    for k, t in ev["crop_plan"]]
         for (k, t), r in zip(ev["crop_plan"], got):
             paths = [Path(x) for x in r.get("paths") or [] if Path(x).exists()]
-            ev["crops"].append({"key": k, "target": target_label(t), "error": r.get("error") or "",
-                                "paths": [str(x.resolve().relative_to(root.resolve())) for x in paths]})
+            stored, why = _store_crops(root, paths)
+            err = "; ".join(x for x in (r.get("error") or "", why) if x)
+            ev["crops"].append({"key": k, "target": target_label(t), "error": err, "paths": stored})
     # T-4943: every required page is captured. A cap below the required set (6, from T-3580
     # round 3) recorded the rest as not captured, so the ledger refused every render green on
     # a plan larger than the cap and no reviewer could ever close it.
+    if not ev["pages"]:
+        # T-5687: no page to capture; a render criterion here is judged on the checklist shots.
+        return ev
+    # T-5709: context pages are captured in the same browser run, after the required pages.
+    keys = ev["pages"] + ev["context_pages"]
     try:
-        shots, err = capture(_watchtower_url(root), ev["pages"], root / EVIDENCE_DIR / task_id)
+        shots, err = capture(_watchtower_url(root), keys, root / EVIDENCE_DIR / task_id)
     except Exception as e:  # noqa: BLE001
         shots, err = [], f"capture crashed: {e}"
     by_name = {Path(x).name: Path(x) for x in shots if Path(x).exists()}
     errs = err[len("partial: "):].split("; ") if err.startswith("partial: ") else []
-    for i, pg in enumerate(ev["pages"]):
+    raw_notes = _capture_notes(root / EVIDENCE_DIR / task_id / CAPTURE_NOTES, keys)
+    for i, pg in enumerate(keys):
         f = by_name.get(_shot_name(i, pg))
+        dest = ev["captures"] if i < len(ev["pages"]) else ev["context_captures"]
         if f is not None:
-            ev["captures"].append({"page": pg, "ok": True, "sha256": vl._hash_path(f),
-                                   "path": str(f.resolve().relative_to(root.resolve())), "error": ""})
+            dest.append(_stored_capture(root, pg, f, raw_notes.get(pg)))
         else:
             why = next((e for e in errs if e.startswith(f"{pg}:")), err or "not captured")
-            ev["captures"].append({"page": pg, "ok": False, "sha256": "", "path": "", "error": why})
-    ev["shots"] = [c["path"] for c in ev["captures"] if c["ok"]]
+            dest.append({"page": pg, "ok": False, "sha256": "", "path": "", "error": why})
+    ev["shots"] = [seg["path"] for c in ev["captures"] if c["ok"]
+                   for seg in (c.get("segments") or [{"path": c["path"]}])]
     ev["partial"] = [c["page"] for c in ev["captures"] if not c["ok"]]
-    ev["notes"] = _capture_notes(root / EVIDENCE_DIR / task_id / CAPTURE_NOTES, ev["pages"])
+    # Segment lists live in the capture records; the brief's notes keep heights and errors.
+    ev["notes"] = {k: {x: v for x, v in n.items() if x != "segments"} for k, n in raw_notes.items()}
     ev["error"] = err if (err and not ev["shots"]) else ""
     if not ev["shots"] and not ev["error"]:
         ev["error"] = "no screenshot captured"
@@ -1388,17 +1692,20 @@ def _gather_evidence(root: Path, task_id: str, task_data: dict, criteria: list[d
 
 # ── the brief ────────────────────────────────────────────────────────────────
 
-def record_command(task_id: str, seat: str, rung: int, run_id: str) -> str:
-    """The exact `verdict record` line a worker runs. Every `$FW_SIDECAR_AGENT_ID` sits in double
-    quotes or bare, never single quotes, so the shell expands it (round 3: a single-quoted
-    reviewer string was submitted literally and refused)."""
+def record_command(task_id: str, seat: str, rung: int, run_id: str,
+                   root: Path | None = None) -> str:
+    """The exact `verdict record` line a worker runs. It names neither the reviewer nor the dispatch
+    id: the verb reads both from the seat's signed environment (T-5819). Claude Code refuses a
+    command with a `$VAR` in it even when an allow rule matches, and the id cannot be written here
+    because the brief is signed before the dispatcher gives the id its suffix."""
     run = f" --run-id {run_id}" if run_id else ""
-    return (f'bin/fw reviewer verdict record {task_id} --ac <N> --outcome <OUTCOME> '
-            f'--reviewer "reviewer-$FW_SIDECAR_AGENT_ID:{seat or "reviewer"}" '
-            f'--rung {_rung_label(rung, seat)} --dispatch-id "$FW_SIDECAR_AGENT_ID"{run} '
+    # T-5819: a vendored project has no bin/fw at its root; name the fw this project has.
+    # T-5854: by absolute path, exactly as the seat's derived settings allow it.
+    return (f'{vl.seat_launcher(root)} reviewer verdict record {task_id} --ac <N> --outcome <OUTCOME> '
+            f'--rung {_rung_label(rung, seat)}{run} '
             f'--digest <DIGEST> --evidence <REPORT> --commit')
     # T-3940: `--commit` appends AND commits this row under the ledger lock, as
-    # reviewer-$FW_SIDECAR_AGENT_ID. The old separate `git add .context/reviews && git commit
+    # reviewer-<dispatch id>. The old separate `git add .context/reviews && git commit
     # -- .context/reviews` step could not separate rows inside the ONE shared verdicts.jsonl:
     # a worker that committed first took the rows of workers still running (ring20's
     # permanent 'introduced by other' FAILs). T-3654's pathspec and T-3655's per-dispatch
@@ -1454,9 +1761,13 @@ OUTCOME_EVIDENCE_INSTRUCTION = (
     "Do NOT perform the act, and do not run anything that changes state: you judge only whether "
     "its OUTCOME is already there. Vote green ONLY with read-only command evidence that observes "
     "the outcome: `Location: command: <the read-only command>` and its output quoted verbatim as "
-    "Evidence. When the outcome cannot be observed read-only, or the command shows it absent, "
-    "vote amber and name exactly what is missing. A criterion that turns out to need a login, a "
-    "credential, a payment or an account at another service is not yours: escalate.")
+    "Evidence. The output of such a command recorded in the task (a runme log quoted verbatim, a "
+    "Measured block naming its command) is command evidence too: judge it, quote it, and cite it "
+    "by the task file's `<path>:<line>` (T-5883). When the outcome cannot be observed read-only, or "
+    "the command shows it absent, vote amber and name exactly what is missing. When only YOUR seat "
+    "cannot observe it (no network, no access, no shell) and the task records no output, return "
+    "not-evaluated and say so; never escalate for that. A criterion that turns out to need a login, a "
+    "credential, a payment or an account at another service is not yours: `escalate:secret-account`.")
 
 
 def _crop_lines(ev: dict) -> list[str]:
@@ -1497,6 +1808,86 @@ def _crop_lines(ev: dict) -> list[str]:
     return out
 
 
+def shot_lines(ev: dict) -> list[str]:
+    """T-5662: one line per stored screenshot; a page stored as segments names each segment's rows."""
+    out: list[str] = []
+    for c in ev.get("captures") or []:
+        if not c.get("ok"):
+            continue
+        segs = c.get("segments") or [{"path": c["path"]}]
+        if len(segs) == 1:
+            out.append(f"- `{segs[0]['path']}`")
+            continue
+        out += [f"- `{s['path']}`: `{c['page']}`, segment {j + 1} of {len(segs)}, page rows "
+                f"{s['top']}-{s['bottom']}" for j, s in enumerate(segs)]
+    known = {s["path"] for c in ev.get("captures") or [] for s in c.get("segments") or []}
+    known |= {c.get("path") for c in ev.get("captures") or []}
+    out += [f"- `{p}`" for p in ev.get("shots") or [] if p not in known]
+    return out
+
+
+def _cited_image_count(text: str) -> int:
+    """How many images `text` cites, counted as review_seat_evidence attaches them (brief order)."""
+    return len([r for r in review_seat_evidence.cited(text)
+                if r.lower().endswith(review_seat_evidence.IMAGE_EXTS)]
+               + review_seat_evidence.cited_images(text))
+
+
+CONTEXT_HEADING = "context — not required; judge the criterion on the required pages"
+
+
+def context_lines(ev: dict, before: str) -> list[str]:
+    """T-5709: the brief's context pages (routes derived only from the task's changed web files,
+    when the criterion names its own pages), after all required evidence. A context capture is
+    cited only while every one of its segments still fits under review_seat_evidence.MAX_ATTACHED
+    after the images `before` cites; the rest are named by page, not cited, so nothing a seat is
+    not given is listed as evidence."""
+    pages = ev.get("context_pages") or []
+    if not pages:
+        return []
+    out = ["", f"### Pages for context ({CONTEXT_HEADING})", "",
+           "Routes of the task's changed web files that the criterion does not name. They are "
+           "not required: the ledger checks only the required pages above. Use them only where "
+           "they show something the criterion asks about, and cite one as --evidence only if you "
+           "relied on it."]
+    caps = ev.get("context_captures") or []
+    if not caps:                       # a dry run, or nothing captured yet
+        return out + ["Planned: " + ", ".join(f"`{p}`" for p in pages)]
+    room = review_seat_evidence.MAX_ATTACHED - _cited_image_count(before)
+    shown, left, failed = [], [], []
+    for c in caps:
+        if not c.get("ok"):
+            failed.append(c.get("page") or "")
+            continue
+        segs = c.get("segments") or [{"path": c.get("path") or ""}]
+        if len(segs) > room:
+            left.append(c.get("page") or "")
+            continue
+        room -= len(segs)
+        if len(segs) == 1:
+            shown.append(f"- `{segs[0]['path']}`: `{c['page']}`")
+        else:
+            shown += [f"- `{g['path']}`: `{c['page']}`, segment {j + 1} of {len(segs)}, page rows "
+                      f"{g.get('top')}-{g.get('bottom')}" for j, g in enumerate(segs)]
+    out += shown
+    if left:
+        out.append("Pages for context, not attached (over the seat attach cap of "
+                   f"{review_seat_evidence.MAX_ATTACHED}): " + ", ".join(f"`{p}`" for p in left))
+    if failed:
+        out.append("Pages for context, not captured: " + ", ".join(f"`{p}`" for p in failed))
+    return out
+
+
+def _visual_shot_lines(s: dict) -> list[str]:
+    if not s.get("sha256"):
+        return [f"- MISSING: `{s['path']}`"]
+    segs = s.get("segments") or []
+    if len(segs) <= 1:
+        return [f"- `{s['path']}`"]
+    return [f"- `{g['path']}`: state `{s['state']}` at {s['width']}px, segment {j + 1} of "
+            f"{len(segs)}, page rows {g['top']}-{g['bottom']}" for j, g in enumerate(segs)]
+
+
 def plan_lines(ev: dict) -> list[str]:
     """T-5513: the brief's (and the dry-run's) account of the capture plan: what each capture is,
     the fragment routes left out, the variants over the cap, and page state that is not there."""
@@ -1531,7 +1922,8 @@ def plan_lines(ev: dict) -> list[str]:
 def _build_brief(task_id: str, criteria: list[dict], *, rung: int = 1, rung_reason: str = "",
                  ceiling_note: str = "", evidence: dict | None = None, seat: str = "",
                  operator_only: list[dict] | None = None, run_id: str = "",
-                 degraded: str = "", revision: str = "", kind: str = "") -> str:
+                 degraded: str = "", revision: str = "", kind: str = "",
+                 root: Path | None = None) -> str:
     ev = {"needed": False, "shots": [], "error": "", "pages": [], "partial": [],
           **(evidence or {})}
     lines = [
@@ -1551,10 +1943,21 @@ def _build_brief(task_id: str, criteria: list[dict], *, rung: int = 1, rung_reas
         "- **green:** verified it is met. Say how, with evidence.",
         "- **amber:** mostly met. Say exactly what is needed.",
         "- **red:** not met. Say what is needed.",
-        "- **escalate:** needs the human. Say why.",
+        "- **escalate:<class>:** ONLY when the criterion itself needs the human for one of the "
+        "three risks above. Name which one: "
+        + ", ".join(f"`{f}`" for f in verdict_format.ESCALATE_FORMS)
+        + ", in that order, and say why. An escalate that names none of them is recorded as "
+        "`not-evaluated`.",
         "- **not-evaluated:** you could NOT evaluate it (your sandbox could not run what it needs, "
-        "you did not see the page, a tool failed). Say exactly why. This is not a verdict: it "
+        "you did not see the page, you have no access to the system, a tool failed). Say exactly "
+        "why. This is not a verdict: it "
         "neither passes nor fails the criterion, which goes to a reviewer that can evaluate it.",
+        "",
+        "Not being able to observe, run or reach something is never a reason to escalate: a human "
+        "is not needed because YOU cannot see it (T-5883). Output recorded in the task (a runme log "
+        "quoted verbatim, a Measured block) is evidence for you to judge: check that it is "
+        "what the criterion asks for and that it is consistent with the rest of the task. That you "
+        "could not run it yourself is not a reason to escalate.",
         "",
         "Never vote on what you did not see. A seat that could not evaluate and returns amber or "
         "red gives the operator a false judgement of work that may be perfectly good; return "
@@ -1568,8 +1971,10 @@ def _build_brief(task_id: str, criteria: list[dict], *, rung: int = 1, rung_reas
         "a line `PROPOSED RESTATEMENT: <the criterion as it should read now>`. That line holds "
         "the criterion text ONLY: it is written into the operator's criterion as it stands, "
         "so put whether the evidence meets the restatement on the NEXT line, never after it "
-        "on the same line (T-4939). Put the line in your verdict's guidance (`--guidance`, "
-        "or the GUIDANCE you print), not only in your evidence report (T-4942). "
+        "on the same line (T-4939). It replaces the criterion's title only and may be at most "
+        f"{restatement_cli.MAX_LEN} characters, any `[REVIEW]` prefix included: a longer one "
+        "cannot be accepted as written, so shorten it before you record (T-5910). Put the line in "
+        "your verdict's guidance (`--guidance`, or the GUIDANCE you print), not only in your evidence report (T-4942). "
         "The operator accepts or rejects the "
         "restatement once (operator ruling 2026-10-30, T-4916, decision i). A criterion with a "
         "`**Restated:**` line is one the operator already restated (`fw reviewer restatement "
@@ -1606,7 +2011,8 @@ def _build_brief(task_id: str, criteria: list[dict], *, rung: int = 1, rung_reas
                 "the box records it: that the criterion's question is the one this ruling answers, "
                 "and that what the task records under the criterion matches the ruling. Return "
                 "green only if it does; if the ruling answers a different question, or the task "
-                "records something else, return red or escalate.",
+                "records something else, return red; if the task does not show what was recorded, "
+                "return amber or not-evaluated.",
                 ""]
         elif c.get("widened", {}).get("kind") == "mention":   # T-5480
             lines += [
@@ -1614,7 +2020,7 @@ def _build_brief(task_id: str, criteria: list[dict], *, rung: int = 1, rung_reas
                 f"{c['widened'].get('keyword', '')!r} in this criterion is only mentioned "
                 f"({c['widened'].get('note', '')}); it does not ask anyone to perform or approve "
                 "that act. Judge the criterion as the check it describes. If you find it does ask "
-                "for that act after all, escalate.",
+                "for that act after all, escalate, naming its risk class.",
                 ""]
         elif c.get("widened"):
             lines += [
@@ -1624,7 +2030,8 @@ def _build_brief(task_id: str, criteria: list[dict], *, rung: int = 1, rung_reas
                 "The `**Measured:**` line above names the command that was run and the fenced "
                 "block under it is its recorded output. Judge whether that recorded output proves "
                 "the act happened as the criterion states. Return green only if it does; if the "
-                "output is missing, ambiguous, or does not show the act, return red or escalate.",
+                "output is missing, ambiguous, or does not show the act, return amber, red or not-evaluated, "
+                "naming what is missing.",
                 ""]
 
     imaged = [c for c in criteria if is_image_evidence(c)]
@@ -1633,9 +2040,16 @@ def _build_brief(task_id: str, criteria: list[dict], *, rung: int = 1, rung_reas
 
     if ev["needed"]:
         lines += ["## Rendered pages", ""]
-        if ev["shots"]:
+        checklist_only = not ev.get("pages") and not ev.get("error")
+        if checklist_only:
+            # T-5687: dispatched with no page only when the checklist is complete (`_unseeable`).
+            lines.append("No page of this project's app was derived for this task (its web/ "
+                         "changes render no page on their own, e.g. /api/ routes). Nothing failed "
+                         "to capture: the views to judge are the task's own Visual Verification "
+                         "shots listed below.")
+        elif ev["shots"]:
             lines.append("Screenshots of the pages the task touched (open each with Read):")
-            lines += [f"- `{s}`" for s in ev["shots"]]
+            lines += shot_lines(ev)
             if ev["partial"]:
                 lines.append("**Capture was PARTIAL. You did NOT see: " +
                              ", ".join(f"`{p}`" for p in ev["partial"]) +
@@ -1668,7 +2082,8 @@ def _build_brief(task_id: str, criteria: list[dict], *, rung: int = 1, rung_reas
         # checklist "does NOT pass … MUST NOT return green" made every T-2026 seat return
         # not-evaluated on a green the ledger would have accepted from the page screenshots. A
         # page criterion still gets the task's own checklist shots that exist, as extra evidence.
-        render_any = any(c.get("render") for c in criteria)
+        # T-5687: with no page derived, the checklist shots are the only views, for any criterion.
+        render_any = any(c.get("render") for c in criteria) or checklist_only
         if vis and not render_any:
             extra = [s for s in vis.get("shots") or [] if s.get("sha256")]
             if extra:
@@ -1681,7 +2096,7 @@ def _build_brief(task_id: str, criteria: list[dict], *, rung: int = 1, rung_reas
             # T-4214: the T-4202 evidence — every checklist state at every width, and the checklist.
             lines += ["", "### Visual evidence (every checklist state at every configured width)", ""]
             shots = vis.get("shots") or []
-            lines += [f"- `{s['path']}`" if s["sha256"] else f"- MISSING: `{s['path']}`" for s in shots]
+            lines += [ln for s in shots for ln in _visual_shot_lines(s)]
             # T-4391: an interaction state names the steps that produced its shots.
             stepped = {s["state"]: s["steps_sha256"] for s in shots if s.get("steps_sha256")}
             lines += [f"State `{st}` was captured by `fw ux shots` from a steps file, sha256 `{h}` "
@@ -1695,6 +2110,7 @@ def _build_brief(task_id: str, criteria: list[dict], *, rung: int = 1, rung_reas
                 lines.append("Read EVERY screenshot above and judge it against the task's Visual "
                              "Verification checklist, control by control, at every width (visible, "
                              "reachable, unclipped, no overlap). Cite EVERY screenshot as --evidence.")
+        lines += context_lines(ev, "\n".join(lines))
         lines.append("")
 
     if kind in vl.HARNESS_KINDS:
@@ -1749,7 +2165,7 @@ def _build_brief(task_id: str, criteria: list[dict], *, rung: int = 1, rung_reas
             "## Output format (printed — this IS your record)",
             "",
             *verdict_format.brief_lines(task_id, [c["ac_index"] for c in criteria], printed=True),
-            "Each vote is one of: green | amber | red | escalate | not-evaluated (the same five "
+            f"Each vote is one of: {' | '.join(verdict_format.VOTE_FORMS)} (the same five "
             "outcomes as above). After `===END===` you may end with: 'Summary: N green, M amber, "
             "K red, J escalate, I not-evaluated'. A green from a run that fails or times out "
             "does not count.",
@@ -1758,12 +2174,17 @@ def _build_brief(task_id: str, criteria: list[dict], *, rung: int = 1, rung_reas
             lines += ["", "Not yours (operator-only, never judge): " +
                       ", ".join(f"AC#{c['ac_index']}" for c in operator_only)]
         return "\n".join(lines)
+    # T-5854: every command below starts with the absolute path the seat's settings allow. No `cd`
+    # and no relative path: neither matches an allow rule.
+    fw = f"{vl.seat_launcher(root)} reviewer verdict"
     lines += [
         "## How you record your verdict (you write it; nobody writes it for you)",
         "",
-        f"You review revision `{revision or '$FW_REVIEW_REVISION'}` (registered with your dispatch; "
-        "your verdict is bound to it, not to whatever HEAD is when you record). Your dispatch id "
-        "is `$FW_SIDECAR_AGENT_ID`. For EACH criterion above, in this order:",
+        f"You review revision `{revision or 'the registered revision'}` (registered with your dispatch; "
+        "your verdict is bound to it, not to whatever HEAD is when you record). The commands below "
+        "know your dispatch id: you never need to look it up. Run each command on its own, exactly "
+        "in the form shown, with no shell variable, pipe or redirect (step 2's quoted `<<` block is "
+        "the one exception): anything else may be refused. For EACH criterion above, in this order:",
         "",
         # T-3949 (832 7616ce48): <N> is the task's REAL Human AC number. With --criterion 3 the
         # only criterion is listed as "Criterion 1 (Human AC#3)"; a worker that used the local
@@ -1773,23 +2194,36 @@ def _build_brief(task_id: str, criteria: list[dict], *, rung: int = 1, rung_reas
         "",
         *[f"- Criterion {c['index']} → `--ac {c['ac_index']}`" for c in criteria],
         "",
-        f"1. Write your evidence report to `{REPORT_DIR}/{task_id}/AC<N>-$FW_SIDECAR_AGENT_ID.md`: "
+        f"1. Compute the digest you read: `{fw} digest {task_id} --ac <N>`. "
+        "It prints the digest on the first line and `report: <path>` on the second.",
+        "2. Write your evidence report with this command, which writes it to exactly that `report:` "
+        "path. You have no permission to write files any other way. Keep the quotes around the "
+        "end word, put nothing after it on the first line, and put the end word alone on the last "
+        "line:",
+        "",
+        f"{fw} write-report {task_id} --ac <N> <<'END_OF_REPORT'",
+        "<your report>",
+        "END_OF_REPORT",
+        "",
+        "   You may run it again to correct the report until you have recorded it. The report is "
         "your vote in the verdict/1 format below (section `## AC<N>`, whose Vote is the outcome "
         "you record), then any free notes after `===END===`. `record` reads it strictly and "
-        "refuses a report that is not a valid vote, writing the reason into it. Copy (`cp`) any screenshot you cite into the same directory "
-        "as `<name>-$FW_SIDECAR_AGENT_ID.png` and cite that copy, where `<name>` is the source "
-        "file's name unchanged (`designer@1920.png` → `designer@1920-$FW_SIDECAR_AGENT_ID.png`, "
-        "never `designer-1920-…`): your view of the source counts for the copy only under that "
-        "name (T-5353). Files already in that directory "
+        "refuses a report that is not a valid vote, writing the reason into it. A screenshot under "
+        f"`{evidence_store.STORE_REL}/` is already recorded evidence (its name is its sha256, "
+        "nothing overwrites it): cite it by that path, never copy it (T-5662). Any OTHER "
+        f"screenshot you cite goes into the store too: run `{fw} store-evidence <file>` "
+        "and cite the blob path(s) it prints. Never copy an image into "
+        f"`{REPORT_DIR}/` yourself: the commit refuses any image there that is not a store blob, "
+        "and `record` refuses to cite one (T-5744). Files already in that directory "
         "are other runs' recorded evidence: never move, rename, overwrite or delete them (T-4514).",
-        f"2. Compute the digest you read: `{_fwc('reviewer verdict digest ' + str(task_id) + ' --ac <N>')}`",
-        "3. Record it (replace <N>, <OUTCOME>, <DIGEST>, <REPORT>; run it exactly as written, so "
-        "the shell expands `$FW_SIDECAR_AGENT_ID`):",
+        "3. Record it (replace <N>, <OUTCOME>, <DIGEST> and <REPORT>, the `report:` path; change "
+        "nothing else):",
         "",
-        "   " + record_command(task_id, seat, rung, run_id),
+        "   " + record_command(task_id, seat, rung, run_id, root),
         "",
         "   Add `--evidence <png>` once per screenshot you cite, and `--guidance \"...\"` "
-        "(mandatory unless green; for `not-evaluated` it is the reason you could not evaluate).",
+        "(mandatory unless green; for `not-evaluated` it is the reason you could not evaluate). "
+        "Write the guidance as plain text, without a dollar sign or a backtick.",
         "",
         "   `record` does NOT sign anything. When you exit, the dispatch runtime signs your "
         "completion (your session, exit state, result stream and the exact rows you left). A row "
@@ -1973,6 +2407,20 @@ def _parse_printed(output: str, criteria: list[dict]) -> dict[int, str]:
             for c in criteria}
 
 
+# T-5818: what counts as a rate limit in a worker's lower-cased output. A bare "429" does not:
+# UUIDs and hashes in the stream contain it. Nor do the telemetry keys a healthy stream carries
+# (claude's rate_limit_event / rate_limit_info with status "allowed", codex's rate_limits).
+_RATE_LIMIT = re.compile(
+    r'rate limit|too many requests'
+    r'|rate_limit(?!_event|_info|s\b)'
+    r'|rate_limit_info\\*"\s*:\s*\{\s*\\*"status\\*"\s*:\s*\\*"rejected'
+    # a JSON status/code field (also escaped, as a nested provider body is) equal to 429
+    r'|"(?:http_?)?(?:status|status_?code|code)\\*"\s*:\s*\\*"?429(?![\w.-])'
+    # a standalone 429 next to an HTTP/status/error/code word: "HTTP/1.1 429", "status code: 429"
+    r'|(?<![a-z])(?:http(?:/\d(?:\.\d)?)?|status|status_?code|error|code)\W{0,4}(?<![\w-])429(?![\w-]|\.\d)'
+    r'|(?<![\w.:-])429\s+(?:client\s+|http\s+)?(?:error|status)\b')
+
+
 def _unavailable_reason(dispatch_id: str) -> str:
     """Why a dispatched seat left no ledger row, read from its worker dir (T-3852): the exit
     status and, when the worker's own stream or stderr names one, a usage or rate limit. Short by
@@ -2000,7 +2448,7 @@ def _unavailable_reason(dispatch_id: str) -> str:
     # no verdict; say that, not a bare "exit 0".
     limit = (refused if refused else
              "usage limit" if "usage limit" in text else
-             "rate limit" if ("rate limit" in text or "429" in text) else
+             "rate limit" if _RATE_LIMIT.search(text) else
              "tool permission auto-denied (headless)" if "auto-denied" in text else "")
     # T-4844: the runtime names a seat that exited 0 and left no verdict (completion seat_state,
     # close_state); say `no-verdict`, keeping any known cause beside it.
@@ -2340,9 +2788,13 @@ def judge(task_id: str, root: Path, *, criterion_n: int | None = None, dry_run: 
     skipped = _no_checklist_render(task_data, judged)
     judged = [c for c in judged if c["ac_index"] not in skipped]
     # T-5541: element crops come with the real capturer; a stub capturer (tests) brings its own.
-    evidence = _gather_evidence(root, task_id, task_data, judged, capture or _capture_playwright,
-                                dry_run=dry_run,
-                                crop=crop or (_capture_crops_playwright if capture is None else None))
+    try:
+        evidence = _gather_evidence(root, task_id, task_data, judged, capture or _capture_playwright,
+                                    dry_run=dry_run,
+                                    crop=crop or (_capture_crops_playwright if capture is None else None))
+    except commit_records.HistoryRecordError as e:
+        res.update(error=f"nothing dispatched: {e}", code=1)
+        return res
     unseen = _unseeable(evidence, judged, dry_run=dry_run)
     if unseen:
         skipped.update(unseen)
@@ -2364,14 +2816,21 @@ def judge(task_id: str, root: Path, *, criterion_n: int | None = None, dry_run: 
     # Round 8 (codex 2): THE requirement the ledger enforces at registration, record and apply —
     # history-aware (every committed version of the task file, and HEAD, the revision this run
     # will review) — not the current frontmatter alone.
-    revision = vl._head_sha(root)
     try:
+        revision = vl._head_sha(root)
         due, reason = vl.task_required_strength(root, task_id, [c.get("raw_body", c.get("body", "")) for c in judged],
                                                 task_data.get("text") or "", revision)
     except vl.HistoryUnreadable as e:
         res.update(error=str(e), code=1)
         return res
+    except vl.RUN_ERRORS as e:      # T-5854
+        res.update(error=f"nothing dispatched: git cannot read the reviewed revision "
+                         f"({type(e).__name__}: {vl.why_failed(e)})", code=1)
+        return res
     decision = review_policy.ceiling_decision(root, due, reason, now)
+    # T-5587 (R-21): plan the rung the ledger will grant — never a step-down for outside work.
+    decision = review_policy.hold_for_outside(
+        decision, vl.outside_work_reason(root, task_id, task_data.get("text") or "", revision))
     rung, note = decision["granted"], decision["note"]
     spent, ceiling = decision["spent"], decision["ceiling"]
     res.update(rung_due=due, rung=rung, rung_reason=reason, ceiling_note=note,
@@ -2457,15 +2916,46 @@ def judge(task_id: str, root: Path, *, criterion_n: int | None = None, dry_run: 
             "FW_LARGE_FILE_BLOCK_BYTES). Re-shoot the state with a steps file ending in a crop "
             "step (fw ux shots, T-4958), then judge again."))
         return res
+    overflow = _seat_image_overflow(
+        evidence, judged,
+        _last_page_segments(root, task_id) if not evidence.get("captures") else None)
+    if overflow:
+        res.update(code=1, error=overflow)
+        return res
+    # T-5854: what registration would refuse, before anything is spent.
+    for kind in dict.fromkeys(s["kind"] for s in plan["dispatch"]):
+        if not revision and not vl.runs_verbs(kind):
+            continue                # a harness seat: refused below, where nothing can be bound
+        try:
+            vl.seat_launch(root, revision, kind)
+        except ValueError as e:
+            res.update(code=1, error=f"nothing dispatched: {kind}: {e}")
+            return res
     run_id = f"run-{task_id.lower()}-{uuid.uuid4().hex[:10]}"
-    briefs = {s["seat"]: _build_brief(task_id, judged, rung=rung, rung_reason=reason,
-                                      ceiling_note=note, evidence=evidence,
-                                      seat=s["seat"] if rung >= 5 else "", operator_only=operator,
-                                      run_id=run_id, degraded=degraded, revision=revision,
-                                      kind=s.get("kind", ""))
-              for s in seats}
+
+    def _brief(s: dict, kind: str) -> str:
+        return _build_brief(task_id, judged, rung=rung, rung_reason=reason, ceiling_note=note,
+                            evidence=evidence, seat=s["seat"] if rung >= 5 else "",
+                            operator_only=operator, run_id=run_id, degraded=degraded,
+                            revision=revision, kind=kind, root=root)
+    briefs, dispatched = {}, {s["seat"] for s in plan["dispatch"]}
+    for s in seats:
+        try:
+            briefs[s["seat"]] = _brief(s, s.get("kind", ""))
+        except vl.LauncherPathError as e:      # T-5854: this project's path cannot go into a command
+            if s["seat"] in dispatched:
+                res.update(code=1, error=f"nothing dispatched: {e}")
+                return res
+            # Nothing launches this seat here: it gets the brief that prints no command.
+            briefs[s["seat"]] = _brief(s, vl.HARNESS_KINDS[0])
     res["brief"] = briefs[(plan["dispatch"] or seats)[0]["seat"]]
     if dry_run:
+        # T-5640: name every cited image a seat will not be given (codex sees only attachments).
+        warns: dict[str, str] = {}
+        for b in dict.fromkeys(briefs.values()) or [res["brief"]]:
+            for rel, why in review_seat_evidence.unreceived(b, root):
+                warns.setdefault(rel, why)
+        res["image_warnings"] = [[rel, why] for rel, why in warns.items()]
         if rung >= 5 and revision:
             # T-5486: preview what the ledger would let an earlier run's votes fill.
             _note_reuse(res, root, task_id, {
@@ -2491,7 +2981,11 @@ def judge(task_id: str, root: Path, *, criterion_n: int | None = None, dry_run: 
                     "brief_sha256": vl.brief_digest(briefs[s["seat"]])} for s in seats],
             required_vendors=required,
             pages={str(c["ac_index"]): evidence["pages"] for c in judged if needs_screenshots(c)},
-            captures=evidence["captures"], visual=evidence.get("visual"),
+            # T-5709: context pages are recorded apart; the ledger never requires them.
+            context_pages={str(c["ac_index"]): evidence.get("context_pages") or []
+                           for c in judged if needs_screenshots(c)},
+            captures=evidence["captures"] + (evidence.get("context_captures") or []),
+            visual=evidence.get("visual"),
             inputs=imp["inputs"], reason=reason + (f"; {note}" if note else ""),
             degraded=degraded, rung_due=due, revision=revision,
             excluded_kinds=sorted(set(exclude_kinds) | blind | shellless) if rung >= 5 else None,
@@ -2642,7 +3136,7 @@ def _note_reuse(res: dict, root: Path, task_id: str, run: dict, judged: list[dic
     try:
         plan = vl.reuse_plan(root, task_id, run)
     except Exception as e:  # noqa: BLE001 - no reuse is the safe answer; say why
-        res["reuse_error"] = str(e)
+        res["reuse_error"] = vl.why_failed(e)
         return {}
     res["reused"] = []
     blocked = []
@@ -2718,6 +3212,28 @@ def _recorded(res: dict) -> bool:
 
 
 def judge_with_reassign(task_id: str, root: Path, **kw) -> dict:
+    """One whole judge run (`_judge_with_reassign`), then the commit of what it left uncommitted:
+    the review registers, the cost and probe logs (T-5879). An escalation's note in the task file is
+    named, not committed. A refused commit is reported in `run_end` and on stderr; it never changes the run's result."""
+    res = _judge_with_reassign(task_id, root, **kw)
+    if kw.get("dry_run") or "criteria" not in res:      # nothing written, or no such task
+        return res
+    try:
+        res["run_end"] = vl.commit_run_end(task_id, root)
+    except Exception as e:  # noqa: BLE001 - the verdicts stand whether or not this commit does
+        res["run_end"] = {"commits": [], "left": [], "errors": [f"{vl.RUN_UNKNOWN}: {type(e).__name__}: {e}"]}
+    return res
+
+
+def _print_run_end(res: dict) -> None:
+    end = res.get("run_end") or {}
+    for e in end.get("errors") or []:
+        print(e if e.startswith((vl.COMMITTED_OTHER, vl.RUN_UNKNOWN)) else f"NOT COMMITTED: {e}", file=sys.stderr)
+    for x in end.get("left") or []:
+        print(f"NOT COMMITTED: {x['path']} was left for you to commit — {x['why']}", file=sys.stderr)
+
+
+def _judge_with_reassign(task_id: str, root: Path, **kw) -> dict:
     """`judge`, then the operator's ladder for a criterion no seat could evaluate (T-3986, T-3852):
     reassign it — a new run, per criterion, that seats no worker kind which could not evaluate it
     (not-evaluated) or could not reach a verdict at all (unavailable: a usage limit, a crash, no
@@ -2845,6 +3361,10 @@ def _print_result(res: dict) -> None:
     if ev.get("needed"):
         print(f"Screenshots: {len(ev['shots'])} (pages: {', '.join(ev['pages']) or 'none'})"
               + (f"; capture: {ev['error']}" if ev["error"] else ""))
+        for line in cut_short_lines(ev):   # T-5728: a page cut short is said, never silent
+            print(f"  {line}")
+        if ev.get("context_pages"):      # T-5709
+            print(f"  Pages for context (not required): {', '.join(ev['context_pages'])}")
         for line in plan_lines(ev):      # T-5513: the capture plan and its cap
             print(f"  {line}")
     for u in res.get("reused") or []:
@@ -2852,6 +3372,8 @@ def _print_result(res: dict) -> None:
               f"({u['outcome']}) - not dispatched (T-5486)")
     if res.get("reuse_blocked"):
         print(f"  {res['reuse_blocked']}")
+    for rel, why in res.get("image_warnings") or []:   # T-5640
+        print(f"  WARN cited image {rel} will not reach a review seat: {why}")
     if res["dry_run"]:
         print("\n--- brief ---\n" + res["brief"])
         return
@@ -2902,6 +3424,7 @@ def main(argv: list[str] | None = None, *, dispatcher: Dispatcher | None = None,
 
     res = judge_with_reassign(args.task_id, _root(), criterion_n=args.criterion,
                               dry_run=args.dry_run, dispatcher=dispatcher, capture=capture)
+    _print_run_end(res)
     if res.get("error") and "criteria" not in res:
         print(f"Error: {res['error']}", file=sys.stderr)
         return res["code"]

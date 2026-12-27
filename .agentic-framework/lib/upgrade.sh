@@ -16,6 +16,14 @@ if ! declare -f fw_version_relation >/dev/null 2>&1; then
     # shellcheck source=version-relation.sh
     source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/version-relation.sh"
 fi
+# T-5823: the file set the _self_vendor_* helpers sync, shared with the audit. Not
+# optional: without it the helpers would enumerate nothing and report "in sync".
+# shellcheck source=self-vendor-files.sh
+declare -f _sv_source_files >/dev/null 2>&1 || \
+    source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/self-vendor-files.sh"
+# T-5615: be-tag recorder (display only; no comparison reads version_tag).
+declare -f fw_record_version_tag >/dev/null 2>&1 || \
+    source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/version-tag.sh" 2>/dev/null || true
 
 # T-1481: Opt-in remediation for OBS-023's structural cause. Removes
 # framework hooks from $HOME/.claude/settings.json that duplicate
@@ -93,7 +101,7 @@ print('JSON_END')
     rc=0
 
     # Detect ERROR
-    if echo "$result" | grep -q '^ERROR|'; then
+    if grep -q '^ERROR|' <<<"$result"; then   # T-5833: here-string, no SIGPIPE miss
         echo -e "  ${YELLOW}WARN${NC}  $user_settings: $(echo "$result" | grep '^ERROR|' | head -1 | sed 's/^ERROR|//')"
         return 1
     fi
@@ -208,10 +216,13 @@ _sv_is_withheld() {
     case " ${FW_VENDOR_ONLY:-} " in
         *" $rel "*) return 1 ;;
     esac
-    printf '%s\n' "$_SV_DIRTY_SET" | grep -qxF -- "$rel" || return 1
+    # T-5833: a here-string, never `printf … | grep -q`. Under pipefail grep -q exits on the
+    # first match, printf takes SIGPIPE, the pipeline is 141 and `|| return 1` said "not
+    # withheld" for exactly the dirty file (49/50 misses at a 4,000-line dirty set).
+    grep -qxF -- "$rel" <<<"$_SV_DIRTY_SET" || return 1
 
     # Already reported? Withhold silently — helpers may re-examine a path.
-    if printf '%s\n' "$_SV_WITHHELD" | grep -qxF -- "$rel"; then
+    if grep -qxF -- "$rel" <<<"$_SV_WITHHELD"; then
         return 0
     fi
     _SV_WITHHELD="${_SV_WITHHELD}${rel}
@@ -279,20 +290,10 @@ _self_vendor_libs() {
     fi
     local _sv_updated=0
     local _sv_src _sv_rel _sv_dst _sv_dst_dir
-    # T-2307 (T-2304 follow-on): recursive + `*.sh + *.py + *.md` filter — parity
-    # with `_self_vendor_agents` (T-2266+T-2304) and the audit's libs-class drift
-    # scanner. Replaces the prior non-recursive `lib/*.sh` glob which silently
-    # skipped 33 tracked `.md` siblings under lib/templates/ and
-    # lib/templates/skills/. T-2455 (OBS-085): added `*.py` — the audit
-    # (agents/audit/audit.sh check_self_vendor_drift) scans `*.sh + *.py + fw + *.md`,
-    # but this helper had only `*.sh + *.md`, so every `lib/**/*.py` (40 files incl.
-    # lib/reviewer/static_scan.py, the govd_*.py fabric, lib/integrate.py) was
-    # silently un-vendorable. When source `.py` drifted, the audit FAILed and
-    # `fw vendor self` could NOT clear it → all pushes blocked. The filter now
-    # matches the audit set exactly so coverage parity is mechanical. Recursive:
-    # lib/ has subdirectories (templates/, templates/skills/, reviewer/, ts/, etc.);
-    # helper mirrors the tree under .agentic-framework/lib/, creating missing
-    # subdirs at real-run only.
+    # T-5823: the whole subtree, from the enumeration the audit also uses
+    # (lib/self-vendor-files.sh). Extension lists here were widened one miss at a
+    # time (T-2307 *.md, T-2455 *.py) and still skipped lib/seeds/*.yaml.
+    # Subdirectories are mirrored; missing ones are created at real-run only.
     while IFS= read -r _sv_src; do
         [ -f "$_sv_src" ] || continue
         # T-3165: real runs withhold a concurrent task's uncommitted files.
@@ -310,7 +311,7 @@ _self_vendor_libs() {
             fi
             _sv_updated=$((_sv_updated + 1))
         fi
-    done < <(find "$FRAMEWORK_ROOT/lib" \( -path '*/node_modules/*' -o -path '*/__pycache__/*' -o -path '*/.git/*' \) -prune -o -type f \( -name "*.sh" -o -name "*.py" -o -name "*.md" \) -print 2>/dev/null)
+    done < <(_sv_source_files "$FRAMEWORK_ROOT" lib)
     if [ "$_sv_updated" -gt 0 ]; then
         # T-2239: dry-run reports what WOULD happen; real-run reports what DID.
         # Same prefix, distinct verb — preserves the count semantic for both modes
@@ -405,10 +406,9 @@ _self_vendor_templates() {
 # match, so policy-file drift in the framework repo blocks push the same way
 # lib/ drift does.
 #
-# Explicit sync set (NOT a wildcard over `policy/`): the framework's `policy/`
-# dir also contains arc-specific subdirs (capability-overlay/, prompts/) that
-# are NOT framework→consumer governance templates. Only the two BVP files are
-# in scope; future BVP-arc additions should be added here explicitly.
+# File set: the whole of policy/ via _sv_source_files (T-5823). It was a hand-kept
+# name list, extended after each miss (T-2287, T-2329, T-3064, T-3428, T-3580,
+# T-4411, T-5394, T-5475), while do_vendor always shipped policy/ whole.
 #
 # Inputs:
 #   $1 — dry_run ("true" / "false"). When "true", computes what WOULD sync
@@ -428,39 +428,10 @@ _self_vendor_policy() {
     fi
     local _svp_updated=0
     local _svp_name _svp_src _svp_dst _svp_dst_dir
-    # T-2287: capability-overlay/tool-set.yaml lives in a subdirectory — the
-    # destination needs `mkdir -p` since `.agentic-framework/policy/capability-overlay/`
-    # is absent in fresh vendored copies. The two original flat-list entries
-    # (value-drivers.yaml, bvp-scoring-rubric.md) don't need mkdir; the guard
-    # is harmless for them.
-    # T-2329 (termlink): anti-patterns.yaml + escalation-patterns.yaml are the two
-    # catalogues static_scan.py loads — omitting them left the reviewer's inputs
-    # out of the vendored mirror (reviewer silently disabled in consumers).
-    # T-3064 (found while scoping A2, not original scope): designer-pin.yaml was
-    # ALREADY git-tracked at .agentic-framework/policy/ — committed by a wholesale
-    # resync under T-2992 — but was never in this list. The two copies were
-    # byte-identical purely by accident of that one resync, so the next pin bump
-    # would have moved policy/designer-pin.yaml and left the vendored copy behind.
-    # A consumer would then verify the CORRECT artifact against a STALE sha256 and
-    # refuse it. Failing closed is the safe direction, but the symptom is "the
-    # designer refuses to install" with no visible cause. Load-bearing from A2
-    # onward, because A2 is what makes the vendored pin the thing consumers verify
-    # against. Parity pinned by tests/unit/t3064_self_vendor_designer.bats.
-    # T-3428: driver-scoring-example.yaml is the worked declarative `scoring:`
-    # spec that the vendored value-drivers.yaml header AND the vendored
-    # lib/bvp.sh refusal messages both name by path. Omitting it would point
-    # every consumer at a file that is not there — the same docs↔reality gap
-    # T-3064 found for designer-pin.yaml, one list entry earlier.
-    # T-3580 round 5: review-backends.yaml is the ONE worker-kind→vendor mapping the vendored
-    # lib/verdict_ledger.py derives every review dispatch's vendor from (it falls back to
-    # FRAMEWORK_ROOT/policy/, which in a consumer is .agentic-framework/policy/).
-    # T-4411: issue-areas.yaml is the area mapping the vendored lib/issues.py reads beside it.
-    # T-5394: mcp-egress.yaml is the classification the vendored lib/mcp_egress.py reads; without
-    # it the check-mcp-egress hook fails closed and refuses EVERY MCP tool.
-    # T-5475: designer-published-shas.tsv travels with designer-pin.yaml — the root-designer
-    # prune reads both from the pin source root (the vendored tree in a consumer).
-    for _svp_name in value-drivers.yaml bvp-scoring-rubric.md capability-overlay/tool-set.yaml anti-patterns.yaml escalation-patterns.yaml designer-pin.yaml designer-published-shas.tsv driver-scoring-example.yaml review-backends.yaml issue-areas.yaml mcp-egress.yaml; do
-        _svp_src="$FRAMEWORK_ROOT/policy/$_svp_name"
+    # Subdirectory entries (T-2287: capability-overlay/tool-set.yaml) need the
+    # mkdir -p below, since a fresh copy lacks the directory.
+    while IFS= read -r _svp_src; do
+        _svp_name="${_svp_src#$FRAMEWORK_ROOT/policy/}"
         _svp_dst="$_self_vendor/policy/$_svp_name"
         [ -f "$_svp_src" ] || continue
         _sv_scope_skip "$_svp_src" "$_svp_dst" && continue   # T-4419
@@ -475,7 +446,7 @@ _self_vendor_policy() {
             fi
             _svp_updated=$((_svp_updated + 1))
         fi
-    done
+    done < <(_sv_source_files "$FRAMEWORK_ROOT" policy)
     if [ "$_svp_updated" -gt 0 ]; then
         if [ "$dry_run" = true ]; then
             echo -e "  ${GREEN}Self-vendor:${NC} would sync $_svp_updated file(s) to .agentic-framework/policy/"
@@ -598,11 +569,9 @@ _self_vendor_shim() {
 # mirrors the directory tree under .agentic-framework/agents/, creating missing
 # subdirs at real-run only.
 #
-# Filter: `*.sh + *.py + *.md` — matches audit.sh:check_self_vendor_drift's
-# exact set so coverage parity is mechanical. T-2304 (OBS-068) added `.md`
-# because AGENT.md files (intelligence siblings of agents/*/AGENT.sh) drift
-# silently between source agents/ and vendored .agentic-framework/agents/.
-# Origin: T-2301 hit this on the resume agent.
+# File set: the whole subtree via _sv_source_files (T-5823), the same enumeration
+# audit.sh:check_self_vendor_drift uses. It was an extension list (T-2266, T-2304),
+# which left agents/git/lib/*.txt and agents/testhost/template/ out of the copy.
 #
 # Inputs:
 #   $1 — dry_run ("true" / "false"). When "true", computes what WOULD sync
@@ -637,7 +606,7 @@ _self_vendor_agents() {
             fi
             _sva_updated=$((_sva_updated + 1))
         fi
-    done < <(find "$FRAMEWORK_ROOT/agents" \( -path '*/node_modules/*' -o -path '*/__pycache__/*' -o -path '*/.git/*' \) -prune -o -type f \( -name "*.sh" -o -name "*.py" -o -name "*.md" \) -print 2>/dev/null)
+    done < <(_sv_source_files "$FRAMEWORK_ROOT" agents)
     if [ "$_sva_updated" -gt 0 ]; then
         if [ "$dry_run" = true ]; then
             echo -e "  ${GREEN}Self-vendor:${NC} would sync $_sva_updated agents/ file(s) to .agentic-framework/agents/"
@@ -665,10 +634,9 @@ _self_vendor_agents() {
 # directory tree under .agentic-framework/web/, creating missing subdirs at
 # real-run only.
 #
-# Filter: `*.sh + *.py` — matches audit.sh:1534's exact set so coverage parity
-# is mechanical. Templates (web/templates/*.html) and static assets
-# (web/static/*) are NOT scanned by audit, so this helper deliberately leaves
-# them untouched (out-of-scope per T-2267 fence).
+# File set: the whole subtree via _sv_source_files (T-5823), the same enumeration
+# audit.sh:check_self_vendor_drift uses. It was an extension list (T-2267, T-2412),
+# which left web/requirements.txt stale in the copy.
 #
 # Inputs:
 #   $1 — dry_run ("true" / "false"). When "true", computes what WOULD sync
@@ -703,7 +671,7 @@ _self_vendor_web() {
             fi
             _svw_updated=$((_svw_updated + 1))
         fi
-    done < <(find "$FRAMEWORK_ROOT/web" \( -path '*/node_modules/*' -o -path '*/__pycache__/*' -o -path '*/.git/*' \) -prune -o -type f \( -name "*.sh" -o -name "*.py" -o -name "*.html" -o -name "*.css" -o -name "*.js" -o -name "*.svg" -o -name "*.j2" -o -name "*.jinja2" \) -print 2>/dev/null)
+    done < <(_sv_source_files "$FRAMEWORK_ROOT" web)
     if [ "$_svw_updated" -gt 0 ]; then
         if [ "$dry_run" = true ]; then
             echo -e "  ${GREEN}Self-vendor:${NC} would sync $_svw_updated web/ file(s) to .agentic-framework/web/"
@@ -1001,6 +969,85 @@ _self_vendor_designer() {
             fi
         fi
     done
+    return 0
+}
+
+# T-5609 (T-5563 GO, slice 3): bring the consumer's component cards onto the
+# declared fabric vocabulary, once per upgrade, with the consumer's OWN vendored
+# normalizer (agents/fabric/lib/normalize.py, T-5608) — the copy step 4b just
+# wrote. Called only after the vendor step succeeded.
+#
+# A live run applies; --dry-run previews with the framework's normalizer (the
+# one the vendor step would deliver) and writes nothing. Unmapped kinds or node
+# types are left as they are and listed with the command to inspect them. The
+# step never fails the upgrade: the new framework is already written, and a
+# failure here would leave a half-state. Nothing is committed in the consumer;
+# changed cards join the "commit these" list (T-4697).
+#
+# Inputs: $1 — target project dir; $2 — dry_run ("true"/"false")
+# Return: 0 always.
+_t5609_fabric_normalize() {
+    local target_dir="$1" dry_run="${2:-false}"
+    local comps="$target_dir/.fabric/components" norm out rc=0 changed unmapped
+    local inspect="cd $(_fw_quote_word "$target_dir") && .agentic-framework/bin/fw fabric normalize"
+    if [ ! -d "$comps" ]; then
+        echo -e "  ${CYAN}SKIP${NC}  no .fabric/components — nothing to normalize"
+        return 0
+    fi
+    if [ "$dry_run" = true ]; then
+        norm="$FRAMEWORK_ROOT/agents/fabric/lib/normalize.py"
+    else
+        norm="$target_dir/.agentic-framework/agents/fabric/lib/normalize.py"
+    fi
+    if [ ! -f "$norm" ]; then
+        echo -e "  ${CYAN}SKIP${NC}  the vendored framework has no fabric normalizer ($norm)"
+        return 0
+    fi
+    if ! command -v python3 >/dev/null 2>&1; then
+        echo -e "  ${YELLOW}WARN${NC}  python3 not found — cards not normalized. Later: $inspect --apply"
+        return 0
+    fi
+    out=$(mktemp "${TMPDIR:-/tmp}/fw-upgrade-normalize.XXXXXX") || {
+        echo -e "  ${YELLOW}WARN${NC}  could not create a temp file — cards not normalized. Later: $inspect --apply"
+        return 0
+    }
+    if [ "$dry_run" = true ]; then
+        ( cd "$target_dir" && python3 -I "$norm" .fabric/components --limit 10 ) > "$out" 2>&1 || rc=$?
+    else
+        ( cd "$target_dir" && python3 -I "$norm" .fabric/components --apply --limit 10 ) > "$out" 2>&1 || rc=$?
+    fi
+    changed=$(sed -n 's/.*##CHANGED=\([0-9]*\)##.*/\1/p' "$out" | tail -1)
+    unmapped=$(sed -n 's/.*##UNMAPPED=\([0-9]*\)##.*/\1/p' "$out" | tail -1)
+    if [ -z "$changed" ] || { [ "$rc" -ne 0 ] && [ "$rc" -ne 1 ]; }; then
+        # Refused (relation count would change) or crashed: nothing was written.
+        echo -e "  ${YELLOW}WARN${NC}  fabric normalize did not run to completion (exit $rc) — no card written:"
+        awk 'NR<=8 {print "    " $0}' "$out"
+        echo "    Inspect: $inspect"
+        rm -f "$out"
+        return 0
+    fi
+    if [ "$dry_run" = true ]; then
+        if [ "$changed" -gt 0 ]; then
+            echo -e "  ${CYAN}WOULD UPDATE${NC}  fabric normalize would change $changed card(s) in .fabric/components"
+        else
+            echo -e "  ${GREEN}OK${NC}  0 cards changed — cards already on the declared vocabulary"
+        fi
+    elif [ "$changed" -gt 0 ]; then
+        _t4697_wrote .fabric/components/
+        echo -e "  ${GREEN}UPDATED${NC}  $changed cards changed — edge kinds/node types renamed, depended_by regenerated (relations unchanged)"
+        echo "    The cards changed in your working tree and are not committed: review and commit .fabric/components"
+    else
+        echo -e "  ${GREEN}OK${NC}  0 cards changed — cards already on the declared vocabulary"
+    fi
+    if [ "${unmapped:-0}" -gt 0 ]; then
+        echo -e "  ${YELLOW}NOTE${NC}  $unmapped unmapped edge kind(s)/node type(s) left as they are (upgrade continues):"
+        grep '^  ? unmapped' "$out" | sed 's/^  /    /'
+        echo "    Inspect: $inspect"
+    else
+        # T-5613: state the zero, so "nothing unmapped" is not left to inference.
+        echo "    unmapped: 0 edge kinds/node types"
+    fi
+    rm -f "$out"
     return 0
 }
 
@@ -1466,6 +1513,67 @@ _upgrade_flag_in() {   # _upgrade_flag_in WORD LIST... -> 0 when WORD is one of 
     return 1
 }
 
+# T-5655 (T-5648 F2): check out only what the upgrade uses from a --no-checkout clone.
+# The framework's committed tree is ~1.9 GB (review evidence, mostly), the vendored part
+# ~80 MB; with --filter=blob:none a sparse checkout downloads only the latter's contents.
+# The path list is the CLONE's own `fw vendor --print-includes --upgrade` (do_vendor's
+# includes plus what the upgrade reads), so it always matches the code that will vendor.
+# Stage 1 checks out bin/ and the designer pin (all the printer needs), stage 2 the list.
+# Falls back to the full checkout, with one INFO line, when git is older than 2.25, the
+# upstream predates --print-includes, or the list is unusable. FW_UPGRADE_SPARSE=0
+# forces the full checkout. Returns non-zero only when no checkout could be made.
+_upgrade_sparse_checkout() {
+    local _c="$1" _gv _maj _min _sc _list _p _why=""
+    _gv=$(git --version 2>/dev/null | sed -n 's/^git version \([0-9][0-9]*\)\.\([0-9][0-9]*\).*/\1 \2/p')
+    read -r _maj _min <<<"${_gv:-0 0}"
+    if [ "${FW_UPGRADE_SPARSE:-1}" = 0 ]; then
+        _why="FW_UPGRADE_SPARSE=0"
+    elif [ "${_maj:-0}" -lt 2 ] || { [ "${_maj:-0}" -eq 2 ] && [ "${_min:-0}" -lt 25 ]; }; then
+        _why="git ${_maj:-?}.${_min:-?} is older than 2.25 (no sparse-checkout)"
+    fi
+    if [ -z "$_why" ]; then
+        _sc="$(git -C "$_c" rev-parse --absolute-git-dir 2>/dev/null)/info/sparse-checkout"
+        if mkdir -p "$(dirname "$_sc")" 2>/dev/null \
+                && git -C "$_c" config core.sparseCheckout true \
+                && git -C "$_c" config core.sparseCheckoutCone false \
+                && printf '%s\n' "/bin/" "/policy/designer-pin.yaml" > "$_sc" \
+                && git -C "$_c" checkout -q 2>/dev/null; then
+            if ! grep -q -- '--print-includes' "$_c/bin/fw" 2>/dev/null; then
+                _why="the upstream predates fw vendor --print-includes"
+            else
+                _list=$(bash "$_c/bin/fw" vendor --print-includes --upgrade 2>/dev/null) || _list=""
+                [ -n "$_list" ] || _why="fw vendor --print-includes printed nothing"
+                while IFS= read -r _p; do
+                    [ -z "$_why" ] || break
+                    if ! [[ "$_p" =~ ^[A-Za-z0-9._][A-Za-z0-9._/-]*$ ]] || [[ "/$_p/" == */../* ]]; then
+                        _why="fw vendor --print-includes printed an unusable path"
+                    fi
+                done <<<"$_list"
+                if [ -z "$_why" ]; then
+                    { printf '%s\n' "/bin/" "/policy/designer-pin.yaml"
+                      while IFS= read -r _p; do printf '/%s\n' "$_p"; done <<<"$_list"
+                    } > "$_sc"
+                    if git -C "$_c" read-tree -mu HEAD 2>/dev/null; then
+                        echo "  Checkout: only the $(wc -l <<<"$_list" | tr -d ' ') paths fw vendor and fw upgrade use (T-5655)"
+                        return 0
+                    fi
+                    _why="the sparse checkout failed"
+                fi
+            fi
+        else
+            _why="the sparse checkout could not be set up"
+        fi
+        # Widen to everything, then switch sparse off: the result is today's full tree.
+        echo "  INFO  full checkout: $_why"
+        printf '%s\n' "/*" > "$_sc" 2>/dev/null || true
+        git -C "$_c" read-tree -mu HEAD 2>/dev/null || git -C "$_c" checkout -q -f 2>/dev/null || return 1
+        git -C "$_c" config core.sparseCheckout false 2>/dev/null || true
+        return 0
+    fi
+    echo "  INFO  full checkout: $_why"
+    git -C "$_c" checkout -q
+}
+
 # T-4424: rebuild the caller's argv for the upstream bin/fw into _UPGRADE_REPLAY_ARGS:
 # "upgrade" TARGET, then every flag in order, a value flag together with its value,
 # minus _FW_UPGRADE_HANDOFF_DROP and the positional target (TARGET re-supplies it).
@@ -1727,14 +1835,14 @@ do_upgrade() {
             echo -e "${BOLD}Remediation (pick one):${NC}" >&2
             echo "" >&2
             echo "  1. Add the upstream URL to .framework.yaml (one-time, persists):" >&2
-            echo "       echo 'upstream_repo: https://github.com/OWNER/REPO.git' >> $target_dir/.framework.yaml" >&2
+            echo "       echo 'upstream_repo: https://github.com/OWNER/REPO.git' >> $(_fw_quote_word "$target_dir/.framework.yaml")" >&2
             echo "       $(_emit_user_command_in "$target_dir" "upgrade")" >&2
             echo "" >&2
             echo "  2. Specify upstream URL inline:" >&2
             echo "       $(_emit_user_command_in "$target_dir" "upgrade --from-upstream https://github.com/OWNER/REPO.git")" >&2
             echo "" >&2
             echo "  3. Run from an upstream framework checkout with explicit target:" >&2
-            echo "       cd /path/to/agentic-engineering-framework && bin/fw upgrade $target_dir" >&2
+            echo "       cd /path/to/agentic-engineering-framework && bin/fw upgrade $(_fw_quote_word "$target_dir")" >&2
             echo "" >&2
             return 1
         fi
@@ -1817,12 +1925,16 @@ do_upgrade() {
         # hardlinks the objects (~2 s CPU) and keeps the full history the guard needs.
         # A shallow local source stays shallow on a path clone, so the guard still
         # refuses it with the runnable remedy.
+        local _sparse_note=""
         local _clone_filter=(--filter=blob:none) _clone_src="${_upstream_url#file://}" _clone_from="$_upstream_url"
         if [ -d "$_clone_src" ]; then
             _clone_filter=()
             _clone_from="$_clone_src"
         fi
-        if ! GIT_TERMINAL_PROMPT=0 git clone ${_clone_filter[@]+"${_clone_filter[@]}"} --quiet "$_clone_from" "$_tmpd/fw" 2>"$_tmpd/clone.err"; then
+        # T-5655: --no-checkout, then _upgrade_sparse_checkout checks out only the
+        # vendored paths (local path clones too: the full tree is ~1.9 GB of writes).
+        if ! GIT_TERMINAL_PROMPT=0 git clone ${_clone_filter[@]+"${_clone_filter[@]}"} --no-checkout --quiet "$_clone_from" "$_tmpd/fw" 2>"$_tmpd/clone.err" \
+                || ! _sparse_note=$(GIT_TERMINAL_PROMPT=0 _upgrade_sparse_checkout "$_tmpd/fw" 2>>"$_tmpd/clone.err"); then
             echo "FAILED"
             if [ "$dry_run" = true ]; then
                 echo -e "${YELLOW}WARN${NC}  [dry-run] preview unavailable: could not fetch $_upstream_url — the plan above is all this dry run can show." >&2
@@ -1836,6 +1948,7 @@ do_upgrade() {
             return 1
         fi
         echo "ok"
+        [ -n "$_sparse_note" ] && echo "$_sparse_note"
 
         # T-2756: the downgrade guards (T-1839 pin, T-1912 runtime) live in the
         # child, and the child is whatever the upstream holds — a stale fork, an
@@ -2503,11 +2616,19 @@ $project_owned"
             mkdir -p "$target_dir/.context/cron"
         fi
     fi
+    # T-5962: a project scheduled before the registry existed has its jobs only in a
+    # crontab. Seeding `jobs: []` over that, then regenerating, dropped the whole
+    # schedule. The older jobs go into the new registry; if they cannot be read, no
+    # registry is written, so nothing regenerates the crontab from an empty one.
+    local _ci_imported=0 _ci_out="" _ci_line _ci_root _ci_tmp
     if [ ! -f "$target_dir/.context/cron-registry.yaml" ]; then
+        source "$FRAMEWORK_ROOT/lib/cron-seed.sh"
+        source "$FRAMEWORK_ROOT/lib/cron-registry.sh"
+        _ci_root=$(cron_project_root "$target_dir")
         cron_seeded=$((cron_seeded + 1))
+        _ci_tmp="$target_dir/.context/cron-registry.yaml.tmp-import"
         if [ "$dry_run" != true ]; then
-            _t4697_wrote .context/cron-registry.yaml
-            cat > "$target_dir/.context/cron-registry.yaml" << 'CRONREGEOF'
+            cat > "$_ci_tmp" << 'CRONREGEOF'
 # Cron Registry — Structured source of truth for scheduled jobs (T-448)
 # Read by web/blueprints/cron.py and fw cron generate.
 #
@@ -2524,6 +2645,29 @@ $project_owned"
 # logic: docs-daily, retention-daily, pickup-process, liveness-1m.
 jobs: []
 CRONREGEOF
+        fi
+        if _ci_out=$(CRON_IMPORT_MAIN_ROOT="$_ci_root" cron_import_crontab "$_ci_tmp" "$target_dir" 2>&1); then
+            if [ "$dry_run" != true ]; then
+                _t4697_wrote .context/cron-registry.yaml
+                mv "$_ci_tmp" "$target_dir/.context/cron-registry.yaml"
+            fi
+            while IFS= read -r _ci_line; do
+                case "$_ci_line" in
+                    IMPORTED\ *)
+                        _ci_imported=$((_ci_imported + 1))
+                        if [ "$dry_run" = true ]; then
+                            echo -e "  ${CYAN}WOULD IMPORT${NC}  cron job ${_ci_line#IMPORTED }"
+                        else
+                            echo -e "  ${GREEN}IMPORTED${NC}  cron job ${_ci_line#IMPORTED }"
+                        fi ;;
+                    NOTE\ *) echo -e "  ${YELLOW}WARN${NC}  Cron import: ${_ci_line#NOTE }" ;;
+                esac
+            done <<< "$_ci_out"
+        else
+            rm -f "$_ci_tmp"
+            cron_seeded=$((cron_seeded - 1))
+            echo -e "  ${YELLOW}WARN${NC}  Older cron schedule could not be imported; no cron registry written, existing crontab left as it is"
+            printf '%s\n' "$_ci_out" | sed 's/^/        /'
         fi
     fi
     if [ "$cron_seeded" -gt 0 ]; then
@@ -2565,7 +2709,7 @@ CRONREGEOF
         # longer matches what the unchanged registry renders to, and doctor/audit
         # report "registry edited but not generated" on a registry nobody edited.
         local _cg_src="$target_dir/.context/cron/agentic-audit.crontab" _cg_before=""
-        if [ "$dry_run" != true ] && { [ "$_cs_added" -gt 0 ] || [ -f "$_cg_src" ]; }; then
+        if [ "$dry_run" != true ] && { [ "$_cs_added" -gt 0 ] || [ "$_ci_imported" -gt 0 ] || [ -f "$_cg_src" ]; }; then
             [ -f "$_cg_src" ] && _cg_before=$(cat "$_cg_src")
             # T-3835: $FRAMEWORK_ROOT may be the temp upstream clone; generate
             # resolves the consumer's durable fw itself and refuses a temp one.
@@ -2673,6 +2817,17 @@ CRONREGEOF
     echo -e "${YELLOW}[4b/9] Vendored framework scripts${NC}"
 
     local vendored_dir="$target_dir/.agentic-framework"
+    local _t5647_wt_old=0        # T-5647: 1 = the running Watchtower still serves pre-upgrade web/
+    local _t5609_vendor=absent   # T-5609: absent | ok | failed — gates step 4d
+    # T-5775: tests/ is not in the vendor includes, so a .agentic-framework/tests/ here is a
+    # leftover this upgrade does not refresh; graded against the new code it fails (150, be.119).
+    local _t5775_line=""
+    if [ -f "$FRAMEWORK_ROOT/lib/stale-vendored-tests.sh" ]; then
+        source "$FRAMEWORK_ROOT/lib/stale-vendored-tests.sh"
+        if _t5775_line="$(fw_stale_vendored_tests "$target_dir")"; then
+            echo -e "  ${YELLOW}NOTE${NC}  $_t5775_line"
+        fi
+    fi
     if [ -d "$vendored_dir" ]; then
         # T-2093 F5 fix: capture do_vendor's exit via PIPESTATUS — the pipe
         # through `sed` always exits 0 and used to mask vendor failures
@@ -2708,28 +2863,26 @@ CRONREGEOF
             fi
         fi
         changes=$((changes + 1))
+        if [ "$_vendor_rc" -eq 0 ]; then _t5609_vendor=ok; else _t5609_vendor=failed; fi
         # T-4672: the vendored pin may have moved; bring the installed designer with it.
         if [ "$_vendor_rc" -eq 0 ] && declare -F fw_init_install_designer >/dev/null; then
             _t4672_sync_designer "$target_dir" "$dry_run"
         fi
-        # T-4132: a running Watchtower keeps serving the pre-upgrade web/ bytes
-        # (Flask debug=False, no reloader). Notice only, no auto-restart: the
-        # operator may be mid-[REVIEW] in that very process, and a restart
-        # drops their session. The predicate is the same one `fw watchtower
-        # current` uses, so the notice fires iff that verb would say STALE.
-        if [ "$dry_run" != true ] && [ -f "$FRAMEWORK_ROOT/lib/watchtower-staleness.sh" ]; then
-            local _up_wt_pidf="$target_dir/.context/working/watchtower.pid" _up_wt_pid _up_wt_rc=0
-            if [ -f "$_up_wt_pidf" ]; then
-                _up_wt_pid=$(tr -d '[:space:]' < "$_up_wt_pidf" 2>/dev/null || true)
-                if [ -n "$_up_wt_pid" ] && kill -0 "$_up_wt_pid" 2>/dev/null; then
-                    # shellcheck source=/dev/null
-                    ( . "$FRAMEWORK_ROOT/lib/watchtower-staleness.sh"
-                      watchtower_stale_sources "$_up_wt_pid" "$vendored_dir/web" >/dev/null ) || _up_wt_rc=$?
-                    if [ "$_up_wt_rc" -eq 0 ]; then
-                        echo -e "  ${YELLOW}NOTE${NC}  Watchtower (pid $_up_wt_pid) predates the upgraded web/ files — restart it: ${BOLD}cd $target_dir && .agentic-framework/bin/fw watchtower restart${NC}"
-                    fi
-                fi
-            fi
+        # T-4132 + T-5647: a running Watchtower keeps serving the pre-upgrade web/
+        # bytes (Flask debug=False, no reloader). T-4132 only printed a NOTE; a
+        # field run (skills-manager, be.109) kept T-5637's closed /terminal page
+        # open behind it. Now it is restarted, with the predicate `fw watchtower
+        # current` uses. A systemd-managed one (T-4711) is left to systemd and named
+        # again in the summary; a failed restart is a failed step, not an abort.
+        if [ "$dry_run" != true ] && [ -f "$FRAMEWORK_ROOT/lib/watchtower-ensure.sh" ]; then
+            local _t5647_rc=0
+            # shellcheck source=/dev/null
+            . "$FRAMEWORK_ROOT/lib/watchtower-ensure.sh"
+            fw_watchtower_refresh_after_upgrade "$target_dir" "$vendored_dir" || _t5647_rc=$?
+            case "$_t5647_rc" in
+                3) _t5647_wt_old=1 ;;
+                4) _t5647_wt_old=1; failed_steps=$((failed_steps + 1)) ;;
+            esac
         fi
     else
         echo -e "  ${CYAN}SKIP${NC}  No .agentic-framework/ directory"
@@ -2816,6 +2969,14 @@ CRONREGEOF
     # residue is indistinguishable from a supported install, and bin/fw-router
     # no longer consults it at all. Detection stays in `fw doctor`, which
     # reports the directory and the rm -rf to run.
+
+    # ── 4d. Component fabric vocabulary (T-5609, T-5563 slice 3) ──
+    echo -e "${YELLOW}[4d/9] Component fabric vocabulary (.fabric/components)${NC}"
+    case "$_t5609_vendor" in
+        ok)     _t5609_fabric_normalize "$target_dir" "$dry_run" ;;
+        failed) echo -e "  ${CYAN}SKIP${NC}  the vendor step did not succeed — cards not normalized" ;;
+        *)      echo -e "  ${CYAN}SKIP${NC}  no vendored framework (.agentic-framework/) to normalize with" ;;
+    esac
 
     # T-3836: snapshot .mcp.json before step 5 — settings regeneration runs
     # lib/init.sh code that has rewritten it before. Step 6 compares against this.
@@ -2943,8 +3104,45 @@ print(f'{len(fw_hooks)}|{len(consumer_hooks)}|{len(missing)}|{stale}|{missing_na
                 reason="${reason}${hook_nonportable} non-portable path(s) (host checkout baked in; expected \${CLAUDE_PROJECT_DIR})"
             fi
             if [ "$dry_run" = true ]; then
-                echo -e "  ${CYAN}WOULD UPDATE${NC}  $reason"
-                changes=$((changes + 1))
+                # T-5740: the real run verifies its own effect (T-2912 below); the dry-run
+                # used to promise WOULD UPDATE on the detector's reason alone, and be.116
+                # consumers then got "Regeneration made no change … template does not know
+                # these hooks" and a PARTIAL. Regenerate into a scratch copy — never the
+                # target — and run the same detector on the result.
+                local _t5740_dir _t5740_after _t5740_missing _t5740_names _t5740_stale _t5740_np
+                _t5740_dir=$(mktemp -d)
+                mkdir -p "$_t5740_dir/.claude"
+                cp "$settings_file" "$_t5740_dir/.claude/settings.json"
+                # The generator picks the fw prefix from these markers (framework repo vs consumer).
+                if [ -x "$target_dir/bin/fw" ] && [ -f "$target_dir/FRAMEWORK.md" ]; then
+                    mkdir -p "$_t5740_dir/bin"
+                    : > "$_t5740_dir/bin/fw"; chmod +x "$_t5740_dir/bin/fw"
+                    : > "$_t5740_dir/FRAMEWORK.md"
+                fi
+                ( force=true; generate_claude_code_config "$_t5740_dir" ) >/dev/null 2>&1 || true
+                _t5740_after=$(_t2912_hook_gap "$_t5740_dir/.claude/settings.json")
+                rm -rf "$_t5740_dir"
+                _t5740_missing=$(echo "$_t5740_after" | cut -d'|' -f3)
+                _t5740_names=$(echo "$_t5740_after" | cut -d'|' -f5)
+                _t5740_stale=$(echo "$_t5740_after" | cut -d'|' -f4)
+                _t5740_np=$(echo "$_t5740_after" | cut -d'|' -f6)
+                if [ "${_t5740_missing:-0}" -gt 0 ] || [ "${_t5740_stale:-0}" -gt 0 ] || [ "${_t5740_np:-0}" -gt 0 ]; then
+                    local _t5740_left=""
+                    [ "${_t5740_missing:-0}" -gt 0 ] && _t5740_left="missing ${_t5740_missing} hook(s): ${_t5740_names}"
+                    if [ "${_t5740_stale:-0}" -gt 0 ]; then
+                        [ -n "$_t5740_left" ] && _t5740_left="$_t5740_left + "
+                        _t5740_left="${_t5740_left}${_t5740_stale} hardcoded paths"
+                    fi
+                    if [ "${_t5740_np:-0}" -gt 0 ]; then
+                        [ -n "$_t5740_left" ] && _t5740_left="$_t5740_left + "
+                        _t5740_left="${_t5740_left}${_t5740_np} non-portable path(s)"
+                    fi
+                    echo -e "  ${RED}WOULD FAIL${NC}  $reason — regeneration would not close it; still ${_t5740_left}. lib/init.sh generate_claude_code_config's template does not know these hooks — fix the template, not the consumer."
+                    failed_steps=$((failed_steps + 1))
+                else
+                    echo -e "  ${CYAN}WOULD UPDATE${NC}  $reason"
+                    changes=$((changes + 1))
+                fi
             else
                 # T-2912: verify the regeneration's OWN effect — never trust the
                 # pre-write "reason" string as a report of outcome. Snapshot the
@@ -3646,6 +3844,8 @@ MCPJSON
             # otherwise a same-version consumer stays permanently undecidable.
             if [ "$dry_run" != true ]; then
                 fw_record_version_sha "$yaml_file" "$FRAMEWORK_ROOT"
+                # T-5615: the be-tag the vendored commit sits on, for display.
+                if declare -f fw_record_version_tag >/dev/null 2>&1; then fw_record_version_tag "$yaml_file" "$FRAMEWORK_ROOT"; fi
             fi
         else
             # T-1839: silent-downgrade guard. If consumer's pinned version is
@@ -3688,6 +3888,8 @@ MCPJSON
                 # VERSION resets, so it can never answer "does the framework
                 # contain this consumer's code?". A SHA can, via git ancestry.
                 fw_record_version_sha "$yaml_file" "$FRAMEWORK_ROOT"
+                # T-5615: the be-tag the vendored commit sits on, for display.
+                if declare -f fw_record_version_tag >/dev/null 2>&1; then fw_record_version_tag "$yaml_file" "$FRAMEWORK_ROOT"; fi
                 # Record last_upgrade timestamp
                 local upgrade_ts
                 upgrade_ts=$(date -u +%Y-%m-%dT%H:%M:%SZ)
@@ -3697,6 +3899,12 @@ MCPJSON
                     echo "last_upgrade: $upgrade_ts" >> "$yaml_file"
                 fi
                 echo -e "  ${GREEN}UPDATED${NC}  version: ${current_pinned:-<none>} → $fw_version"
+                # T-5631: name the build (be-tag, or nearest be-tag + N commits).
+                if declare -f fw_version_tag >/dev/null 2>&1; then
+                    local _build_label
+                    _build_label="$(fw_version_tag "$FRAMEWORK_ROOT" "$target_dir" "$fw_version")" || _build_label=""
+                    [ -z "$_build_label" ] || echo -e "          build: $(fw_version_display "$fw_version" "$_build_label")"
+                fi
             fi
         fi
     else
@@ -3783,7 +3991,7 @@ EOF
         local _ir_out
         _ir_out=$(python3 -I "$FRAMEWORK_ROOT/lib/index_reconcile.py" --repo "$target_dir" --apply --quiet 2>&1 || true)
         # `|| true`: set -e is live here and the reconcile is advisory — it must never abort the upgrade.
-        if echo "$_ir_out" | grep -q '^RESET'; then
+        if grep -q '^RESET' <<<"$_ir_out"; then   # T-5833: here-string, no SIGPIPE miss
             echo -e "  ${GREEN}RECONCILED${NC}  Stale index entries reset to HEAD (G-114):"
             echo "$_ir_out" | sed 's/^/         /'
             changes=$((changes + 1))
@@ -3870,6 +4078,8 @@ EOF
         # above, not after the doctor advisory where the be.15 field run found it.
         _t4692_emit_commit_list "$target_dir" "$_t4692_before" "$_t4697_log" "$_t4717_why"
         _t4814_emit_upstream_list "$target_dir" ${_t4814_upstream[@]+"${_t4814_upstream[@]}"}
+        # T-5623: count every .upstream in the project, not only this run's.
+        _t5623_emit_upstream_count "$target_dir" ${_t4814_upstream[@]+"${_t4814_upstream[@]}"}
         # T-4870: lost in-file patches are repeated here, after the counters, so
         # they are not one WARN line in the middle of the log (1409, twice).
         if [ -f "$FRAMEWORK_ROOT/lib/vendor_preserve.py" ]; then
@@ -3892,13 +4102,37 @@ EOF
             # this is the one moment a pull-only propagation model gets to speak.
             _t3113_emit_worktree_advisory "$target_dir"
         fi
+        # T-5647: repeat it after the counters, where the operator reads.
+        if [ "$_t5647_wt_old" = 1 ]; then
+            echo ""
+            echo -e "  ${YELLOW}NOTE${NC}  The running Watchtower still serves the pre-upgrade web/ code (see step 4b for the command that restarts it)."
+        fi
         _t3862_recall_prereqs "$target_dir"
         _t4069_stale_wrapper_notice "$target_dir"
+        # T-5856: last, so it cannot scroll away.
+        _t5856_emit_missing_designer "$target_dir"
         # T-4870: on_missing: fail — the upgrade finished every step, then says no.
         if [ "$_t4870_patches_lost" = 1 ]; then
             return 4
         fi
     fi
+}
+
+# T-5856: pinned designer files the vendored copy still lacks, with the command that
+# fetches them. do_vendor says the same mid-log, where 832 did not see it (be.121).
+# Input: $1 — target project dir. Prints nothing when every pinned file is there.
+_t5856_emit_missing_designer() {
+    local target_dir="$1" v="$1/.agentic-framework" _k _rel
+    local -a _miss=()
+    [ -f "$v/policy/designer-pin.yaml" ] || return 0
+    for _k in $_DESIGNER_PIN_PATH_KEYS; do
+        _rel="$(_designer_pin_path "$v/policy/designer-pin.yaml" "$_k")"
+        if [ -n "$_rel" ] && [ ! -f "$v/$_rel" ]; then _miss+=("$_rel"); fi
+    done
+    [ "${#_miss[@]}" -gt 0 ] || return 0
+    echo ""
+    echo -e "  ${YELLOW}ACTION${NC}  The upgrade source lacked the pinned Workflow Designer file(s): ${_miss[*]}"
+    echo -e "          Fetch them: $(_emit_user_command_in "$target_dir" "designer sync --from-tag")"
 }
 
 # T-4717: lib/upgrade_commit_list.py beside the lib/upgrade.sh that is running.
@@ -3974,6 +4208,21 @@ _t4814_emit_upstream_list() {
         q=$(printf '%q' "$f")
         echo "    diff -u $q $q.upstream"
     done < <(printf '%s\n' "$@" | awk '!seen[$0]++')
+    return 0
+}
+
+# T-5623: one line counting every <file>.upstream in the project, split into new
+# from this run and left from earlier runs, with the command to list them
+# (150-skills-manager be.105: be.94/be.97 copies were never shown again and were
+# later committed). $1 = target_dir, $@ = root-relative files this run KEPT or
+# PRESERVED (the .upstream is beside each). Silent when none. Always returns 0.
+_t5623_emit_upstream_count() {
+    local root="${1:-}" f; shift || true
+    local _fr="${FRAMEWORK_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+    local -a _new=()
+    for f in "$@"; do [ -n "$f" ] && _new+=(--new "$f"); done
+    [ -d "$root" ] && [ -f "$_fr/lib/upstream_leftovers.py" ] || return 0
+    python3 "$_fr/lib/upstream_leftovers.py" summary "$root" ${_new[@]+"${_new[@]}"} 2>/dev/null || true
     return 0
 }
 

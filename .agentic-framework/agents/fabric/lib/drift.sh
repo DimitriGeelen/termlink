@@ -235,7 +235,8 @@ PYEOF
     _me_raw=$(python3 "$LIB_DIR/edge_shape.py" "$COMPONENTS_DIR" --limit 20 2>/dev/null || true)
     if [ -n "$_me_raw" ]; then
         local _me_lines
-        _me_lines=$({ printf '%s\n' "$_me_raw" | grep -v '^##MALFORMED_EDGES=' || true; })
+        # Only malformed (`!`) lines here; `?` lines are undeclared edge keys (T-5607).
+        _me_lines=$({ printf '%s\n' "$_me_raw" | grep '^  ! ' || true; })
         [ -n "$_me_lines" ] && printf '%s\n' "$_me_lines"
         malformed=$(printf '%s\n' "$_me_raw" | sed -n 's/^##MALFORMED_EDGES=\([0-9]*\)##$/\1/p')
     fi
@@ -264,22 +265,8 @@ PYEOF
 }
 
 do_validate() {
+    # T-5614: run the real card checks (readability, edge shape, vocabulary)
+    # and return their verdict. This used to print "checking..." and return 0.
     ensure_fabric_dirs
-
-    local component="${1:-}"
-    if [ -z "$component" ]; then
-        echo "Validating all components..."
-        for card in "$COMPONENTS_DIR"/*.yaml; do
-            [ -f "$card" ] || continue
-            local name
-            name=$({ grep "^name:" "$card" 2>/dev/null || true; } | head -1 | sed 's/^name: //')
-            echo -e "${CYAN}$name${NC}: checking..."
-            # TODO: deep validation per card
-        done
-    else
-        echo "Validating: $component"
-        # TODO: deep validation for specific component
-    fi
-    echo -e "${YELLOW}Deep validation not yet implemented — use: $(_emit_user_command "fabric drift")  for basic checks${NC}"
-    return 0
+    python3 -I "$LIB_DIR/validate.py" "$COMPONENTS_DIR" "$@"
 }
