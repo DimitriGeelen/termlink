@@ -31,3 +31,4 @@ SIDECAR_INBOX_ALIASES: termlink
 SIDECAR_W1_PROMPT_ORIGIN: 1
 TERMLINK_SIDECAR_SOCKET: /var/lib/termlink/sidecar/claude-termlink.send.sock
 version_tag: v1.8.16-be.122
+ESTATE: ring20
