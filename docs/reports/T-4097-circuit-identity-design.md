@@ -228,7 +228,53 @@ The check in §6 therefore records each verified caller as a circuit id built fr
 id, `caller.pid`, the registered session whose key equals `caller.pubkey_hex` (when there is one), and
 `caller.agent`.
 
-## 12. Risk
+## 12. As built: log mode, slice 1 (2026-12-27)
+
+Code:
+1. `crates/termlink-session/src/caller_sig.rs`: the block, `canonical_call_bytes`, the params
+   digest, and signer resolution. One module serves both sides, so the bytes cannot drift.
+2. `crates/termlink-hub/src/caller_check.rs`: the check, the setting, the counters and
+   `hub.caller_check_report`.
+3. `server.rs`: one hook after transport auth and scope.
+4. `client.rs`: signing in `Client::call`.
+
+Where the build differs from §5-§6, and why:
+
+1. **The client signs only for a hub that says it strips the block.** On the first non-exempt call
+   per connected address, the client asks `hub.version`. It attaches `caller` only when the answer
+   carries `caller_check: 1` and a `hub_id`, and it caches the answer for the process. Older hubs and
+   sessions never see the field, so a fleet with mixed versions is safe. The cost is one extra
+   `hub.version` per address per process.
+2. **The hub always takes `caller` out of the params before routing**, whatever the setting. No
+   handler, and no session a call is forwarded to, sees it.
+3. **Who signs:** only a process with a declared `TERMLINK_AGENT_ID` that is a plain lower-case name
+   and whose key file already exists. The client never creates a key, and never signs with the host
+   default key. Anything else is sent unsigned, and the report counts it as `unsigned`.
+   `TERMLINK_CALLER_SIGN=0` turns signing off. `pid` is optional and comes from
+   `TERMLINK_PROJECT_ID`. Nothing sets that variable yet: `claude-fw` publishes the pid as a
+   registration tag only. That is why §6.4 compares projects only when the card itself records a
+   `pid-` project, and today's cards record names (`010-termlink`).
+4. **The shared host key comes from a list, not from reading a private key.** The list is
+   `<runtime_dir>/caller-check-shared-keys`, one 16-hex fingerprint per line. A call signed by a
+   listed key is recorded as `shared-key`. The hub never opens `identity.key`.
+5. **Setting:** `<runtime_dir>/caller-check` = `off` (the default when the file is absent) or `log`.
+   `enforce` is not built. That value, or any other, runs as `log`. A broken setting therefore keeps
+   measuring and never blocks. That is the reverse of `key-card-check`, which fails closed, because
+   this check refuses nothing.
+6. **Bounds:** at most 4,096 counter rows (the rest fold into `_other`). Agents without a card share
+   one `_uncarded` bucket. At most 8 fingerprints per row. A nonce cache of 10,000 entries within a
+   ±120 s window. At most 120 log lines per minute.
+7. **Not in this slice:** the worker certificate (§7, AC4), cards from another host (§8, waiting on
+   AEF), and enforce.
+
+To soak it, a hub host needs three things, all operator steps:
+1. the new hub binary;
+2. `log` written to `caller-check`;
+3. the host-key fingerprints written to `caller-check-shared-keys`.
+
+Then `hub.caller_check_report` is read after the soak period.
+
+## 13. Risk
 
 A trust-boundary change (new credential use, a new gate on every state-changing call). Risk matrix:
 `docs/reports/T-4097-risk-matrix.md` (6 risks; R-006..R-010 in `concerns.yaml`, mitigations T-4101).

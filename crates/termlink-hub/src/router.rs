@@ -179,6 +179,12 @@ pub async fn route(req: &Request, peer_addr: Option<&str>) -> Option<RpcResponse
         "hub.key_card_mode" => handle_key_card_mode(id, &req.params, peer_addr),
         "hub.key_card_get" => handle_key_card_get(id, &req.params),
         "hub.key_card_list" => handle_key_card_list(id),
+        // T-4097: the log-mode caller check's counts (Observe; nothing is refused by it)
+        "hub.caller_check_report" => Response::success(
+            id,
+            crate::caller_check::report(&termlink_session::discovery::runtime_dir()),
+        )
+        .into(),
         "hub.revocation_head" => handle_revocation_read(id, true),
         "hub.revocation_get" => handle_revocation_read(id, false),
         "hub.revoke" => handle_revoke(id, &req.params, peer_addr),
@@ -1229,6 +1235,9 @@ fn handle_hub_version(id: serde_json::Value) -> RpcResponse {
             "signing_public_key": signing_public_key,
             // T-3708 (V-5): the hub's clock, so every client pass can estimate skew (additive field)
             "hub_now_ms": crate::channel::hub_now_ms(),
+            // T-4097: this hub takes the signed `caller` params member out before routing, so a
+            // client may attach one (older hubs would pass it on to handlers and sessions)
+            "caller_check": termlink_session::caller_sig::VERSION,
         }),
     )
     .into()
@@ -1479,6 +1488,7 @@ fn handle_hub_capabilities(id: serde_json::Value) -> RpcResponse {
         "hub.key_card_mode",
         "hub.key_card_get",
         "hub.key_card_list",
+        "hub.caller_check_report",
         "hub.legacy_usage",
         "hub.bus_state",
         "hub.governor_status",

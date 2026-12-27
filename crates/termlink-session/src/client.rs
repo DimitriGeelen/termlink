@@ -11,6 +11,41 @@ use termlink_protocol::TransportAddr;
 pub struct Client {
     writer: Box<dyn tokio::io::AsyncWrite + Send + Unpin>,
     reader: tokio::io::Lines<BufReader<Box<dyn tokio::io::AsyncRead + Send + Unpin>>>,
+    /// T-4097: whether calls on this connection carry the signed `caller` block.
+    caller: CallerSign,
+    /// The connected address, keying the process-wide probe cache (`None` for `from_stream`).
+    target: Option<String>,
+}
+
+/// T-4097: per-connection signing state. `Unknown` until the first non-exempt call probes the
+/// peer with `hub.version`; `On` only for a hub that says it strips the block.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum CallerSign {
+    Unknown,
+    Off,
+    On(String),
+}
+
+/// T-4097: probe answers per connected address, for this process (a long-lived process, the MCP
+/// server or a sidecar, probes each hub once, not once per connection).
+static PROBED: std::sync::Mutex<Option<std::collections::HashMap<String, CallerSign>>> = std::sync::Mutex::new(None);
+
+fn probed_get(target: &Option<String>) -> Option<CallerSign> {
+    let t = target.as_ref()?;
+    PROBED.lock().unwrap_or_else(|p| p.into_inner()).as_ref()?.get(t).cloned()
+}
+
+fn probed_put(target: &Option<String>, v: &CallerSign) {
+    if let Some(t) = target {
+        PROBED.lock().unwrap_or_else(|p| p.into_inner()).get_or_insert_with(Default::default).insert(t.clone(), v.clone());
+    }
+}
+
+fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
 }
 
 impl Client {
@@ -48,6 +83,8 @@ impl Client {
                 Ok(Self {
                     writer: Box::new(writer),
                     reader: BufReader::new(Box::new(reader) as Box<dyn tokio::io::AsyncRead + Send + Unpin>).lines(),
+                    caller: CallerSign::Unknown,
+                    target: Some(format!("{addr:?}")),
                 })
             }
             TransportAddr::Tcp { host, port } => {
@@ -64,6 +101,8 @@ impl Client {
                 Ok(Self {
                     writer: Box::new(writer),
                     reader: BufReader::new(Box::new(reader) as Box<dyn tokio::io::AsyncRead + Send + Unpin>).lines(),
+                    caller: CallerSign::Unknown,
+                    target: Some(format!("{addr:?}")),
                 })
             }
         }
@@ -113,6 +152,8 @@ impl Client {
                 Ok(Self {
                     writer: Box::new(writer),
                     reader: BufReader::new(Box::new(reader) as Box<dyn tokio::io::AsyncRead + Send + Unpin>).lines(),
+                    caller: CallerSign::Unknown,
+                    target: Some(format!("{addr:?}")),
                 })
             }
             TransportAddr::Tcp { host, port } => {
@@ -122,6 +163,8 @@ impl Client {
                 Ok(Self {
                     writer: Box::new(writer),
                     reader: BufReader::new(Box::new(reader) as Box<dyn tokio::io::AsyncRead + Send + Unpin>).lines(),
+                    caller: CallerSign::Unknown,
+                    target: Some(format!("{addr:?}")),
                 })
             }
         }
@@ -134,6 +177,61 @@ impl Client {
 
     /// Send a JSON-RPC request and wait for the response.
     pub async fn call(
+        &mut self,
+        method: &str,
+        id: serde_json::Value,
+        params: serde_json::Value,
+    ) -> Result<RpcResponse, ClientError> {
+        let params = self.sign_params(method, params, crate::caller_sig::process_signer()).await;
+        self.call_unsigned(method, id, params).await
+    }
+
+    /// T-4097: attach the signed `caller` block when this process has a signer and the peer is a
+    /// hub that strips it. Never fails a call: any problem leaves the params as they were.
+    async fn sign_params(
+        &mut self,
+        method: &str,
+        mut params: serde_json::Value,
+        who: Option<&(crate::agent_identity::Identity, crate::caller_sig::Signer)>,
+    ) -> serde_json::Value {
+        use crate::caller_sig;
+        if caller_sig::exempt(method) || !params.is_object() {
+            return params;
+        }
+        let Some((identity, signer)) = who else { return params };
+        if self.caller == CallerSign::Unknown
+            && let Some(cached) = probed_get(&self.target)
+        {
+            self.caller = cached;
+        }
+        if self.caller == CallerSign::Unknown {
+            let probe = self
+                .call_unsigned("hub.version", serde_json::json!("caller-probe"), serde_json::json!({}))
+                .await;
+            match probe {
+                Ok(RpcResponse::Success(r)) => {
+                    self.caller = caller_sig::hub_accepts(&r.result).map_or(CallerSign::Off, CallerSign::On);
+                    probed_put(&self.target, &self.caller);
+                }
+                // not authenticated yet: ask again after hub.auth, do not cache
+                Ok(RpcResponse::Error(e)) if e.error.code == control::error_code::AUTH_REQUIRED => {}
+                // a session, or an older hub: never sign for it
+                Ok(RpcResponse::Error(_)) => {
+                    self.caller = CallerSign::Off;
+                    probed_put(&self.target, &self.caller);
+                }
+                Err(_) => {}
+            }
+        }
+        if let CallerSign::On(hub_id) = &self.caller {
+            let block = caller_sig::build_block(identity, signer, hub_id, method, &params, now_ms(), &caller_sig::fresh_nonce());
+            caller_sig::attach(&mut params, block);
+        }
+        params
+    }
+
+    /// Send a JSON-RPC request as given (no caller block) and wait for the response.
+    async fn call_unsigned(
         &mut self,
         method: &str,
         id: serde_json::Value,
@@ -243,6 +341,8 @@ impl Client {
         Self {
             writer: Box::new(writer),
             reader: BufReader::new(Box::new(reader) as Box<dyn tokio::io::AsyncRead + Send + Unpin>).lines(),
+            caller: CallerSign::Unknown,
+            target: None,
         }
     }
 }
@@ -443,6 +543,99 @@ mod tests {
     use std::sync::atomic::{AtomicU32, Ordering};
     use std::sync::Arc;
     use tokio::sync::RwLock;
+
+    /// T-4097: a fake line server answering `hub.version` with `probe_result` (or an error when
+    /// `None`), then echoing each later request's params back as its result.
+    async fn caller_fake(probe_result: Option<serde_json::Value>, calls: usize) -> (Client, tokio::task::JoinHandle<Vec<serde_json::Value>>) {
+        let (a, b) = tokio::io::duplex(64 * 1024);
+        let server = tokio::spawn(async move {
+            let (r, mut w) = tokio::io::split(b);
+            let mut lines = BufReader::new(r).lines();
+            let mut seen = vec![];
+            while let Ok(Some(line)) = lines.next_line().await {
+                let req: serde_json::Value = serde_json::from_str(&line).unwrap();
+                seen.push(req.clone());
+                let resp = if req["method"] == "hub.version" {
+                    match &probe_result {
+                        Some(r) => serde_json::json!({"jsonrpc": "2.0", "id": req["id"], "result": r}),
+                        None => serde_json::json!({"jsonrpc": "2.0", "id": req["id"], "error": {"code": -32601, "message": "method not found"}}),
+                    }
+                } else {
+                    serde_json::json!({"jsonrpc": "2.0", "id": req["id"], "result": req["params"]})
+                };
+                w.write_all(format!("{resp}\n").as_bytes()).await.unwrap();
+                if seen.iter().filter(|r| r["method"] != "hub.version").count() >= calls {
+                    break;
+                }
+            }
+            seen
+        });
+        (Client::from_stream(a), server)
+    }
+
+    fn fx_signer() -> (crate::agent_identity::Identity, crate::caller_sig::Signer) {
+        (crate::agent_identity::Identity::generate(), crate::caller_sig::Signer { agent: "fx-a".into(), pid: None })
+    }
+
+    #[tokio::test]
+    async fn t4097_signs_for_a_hub_that_strips_the_block_and_probes_once() {
+        let who = fx_signer();
+        let (mut c, server) = caller_fake(Some(serde_json::json!({"caller_check": 1, "hub_id": "cacc73ea32b121dd"})), 2).await;
+        for topic in ["a", "b"] {
+            let p = c.sign_params("channel.create", serde_json::json!({"topic": topic}), Some(&who)).await;
+            c.call_unsigned("channel.create", serde_json::json!(1), p).await.unwrap();
+        }
+        let seen = server.await.unwrap();
+        assert_eq!(seen.iter().filter(|r| r["method"] == "hub.version").count(), 1, "one probe per connection: {seen:?}");
+        let calls: Vec<_> = seen.iter().filter(|r| r["method"] == "channel.create").collect();
+        assert_eq!(calls.len(), 2);
+        for r in calls {
+            let b = &r["params"]["caller"];
+            let msg = crate::caller_sig::canonical_call_bytes(
+                "cacc73ea32b121dd",
+                "channel.create",
+                &crate::caller_sig::params_digest(&r["params"]),
+                b["ts_ms"].as_u64().unwrap(),
+                b["nonce"].as_str().unwrap(),
+            );
+            let chk = crate::agent_identity::check_detached_hex(b["pubkey_hex"].as_str().unwrap(), b["sig_hex"].as_str().unwrap(), &msg).unwrap();
+            assert!(chk.signature_ok, "{r}");
+            assert_eq!(b["agent"], "fx-a");
+        }
+    }
+
+    #[tokio::test]
+    async fn t4097_never_signs_for_an_older_hub_or_a_session() {
+        let who = fx_signer();
+        // an older hub: hub.version answers without caller_check
+        let (mut c, server) = caller_fake(Some(serde_json::json!({"hub_id": "cacc73ea32b121dd"})), 2).await;
+        for _ in 0..2 {
+            let p = c.sign_params("channel.create", serde_json::json!({"topic": "a"}), Some(&who)).await;
+            assert!(p.get("caller").is_none());
+            c.call_unsigned("channel.create", serde_json::json!(1), p).await.unwrap();
+        }
+        assert_eq!(server.await.unwrap().iter().filter(|r| r["method"] == "hub.version").count(), 1);
+        // a session: hub.version is not a method there
+        let (mut c, server) = caller_fake(None, 1).await;
+        let p = c.sign_params("command.execute", serde_json::json!({"command": "true"}), Some(&who)).await;
+        assert!(p.get("caller").is_none());
+        c.call_unsigned("command.execute", serde_json::json!(1), p).await.unwrap();
+        server.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn t4097_no_signer_or_an_exempt_method_sends_nothing_extra() {
+        let (mut c, server) = caller_fake(Some(serde_json::json!({"caller_check": 1, "hub_id": "h"})), 1).await;
+        let p = c.sign_params("channel.create", serde_json::json!({"topic": "a"}), None).await;
+        assert!(p.get("caller").is_none());
+        let who = fx_signer();
+        for m in ["hub.auth", "auth.token", "hub.version"] {
+            assert!(c.sign_params(m, serde_json::json!({"token": "x"}), Some(&who)).await.get("caller").is_none());
+        }
+        c.call_unsigned("channel.create", serde_json::json!(1), p).await.unwrap();
+        let seen = server.await.unwrap();
+        assert!(seen.iter().all(|r| r["method"] != "hub.version"), "no probe without a signer: {seen:?}");
+    }
 
     /// T-3666: a large request over TLS on a narrow path must reach the peer
     /// whole. The transport is a 2 KB in-memory pipe drained slowly, so the

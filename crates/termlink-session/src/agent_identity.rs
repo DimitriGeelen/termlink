@@ -299,6 +299,12 @@ fn load_or_create_at(path: &Path, refuse_create: bool) -> Result<Identity> {
     }
 }
 
+/// T-4097: load the key at `path` if it exists; never create one. For signers that must not
+/// mint a key as a side effect (the per-call caller block).
+pub fn load_existing(path: &Path) -> Option<Identity> {
+    load_or_create_at(path, true).ok()
+}
+
 pub fn resolve_signing_identity(fallback_base: &Path) -> Result<Identity> {
     let path = resolve_signing_identity_path(fallback_base, |k| std::env::var(k).ok());
     Identity::load_or_create_from_file(&path)

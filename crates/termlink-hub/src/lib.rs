@@ -1,6 +1,7 @@
 pub mod aggregator;
 pub mod artifact;
 pub mod bypass;
+pub mod caller_check;
 pub mod channel;
 pub mod circuit_breaker;
 pub mod cv_index;

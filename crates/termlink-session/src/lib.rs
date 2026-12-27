@@ -18,6 +18,7 @@ pub mod child_env;
 pub mod claim_client;
 pub mod main_lease;
 pub mod test_seam;
+pub mod caller_sig;
 pub mod client;
 pub mod codec;
 pub mod offline_queue;

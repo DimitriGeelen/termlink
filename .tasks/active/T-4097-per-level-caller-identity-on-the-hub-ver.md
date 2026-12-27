@@ -44,7 +44,7 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-26T14:29:32Z
-last_update: 2026-12-27T16:56:21Z
+last_update: 2026-12-27T17:27:52Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -380,6 +380,12 @@ bvp_scores_proposed:
 - **Chose:** A — `RAIL_IDENTITY_FILE=/root/.termlink/identities/claude-termlink.key` (fingerprint 6738c073bbcc587a, the key this session's posts already sign with) and `SIDECAR_RAIL_IDENTITY=1`; host-rail transition stays on (`SIDECAR_HOST_DM_TRANSITION` default 1). Operator's words: "A".
 - **Rejected:** B (a new project-only key: one more fingerprint for peers), C (defer: the caller check would record the host key as the main session).
 - **How:** neither key is operator-reserved in `lib/config.sh`, so the agent set them with `fw config set` and committed; effective at the next `claude-fw --termlink` start and sidecar start. Peers told the new fingerprint.
+
+### 2026-12-27 — log-mode slice 1: how the client decides to sign, and how the host key is known
+- **Chose:** the client probes `hub.version` once per address per process and signs only when the hub answers `caller_check: 1` with a `hub_id`; the hub always strips `caller` before routing; the shared host key is a fingerprint list file (`caller-check-shared-keys`); an `enforce` or broken setting runs as `log`. Design note §12.
+- **Why:** older hubs and sessions never see the new field (mixed-version fleet safe); the hub never reads a private key; a check that refuses nothing should keep measuring when its setting is broken.
+- **Rejected:** signing every call without a probe (an old hub would pass `caller` to handlers and forwarded sessions); reading `~/.termlink/identity.key` at the hub to learn the host key (a private key read for a public fact; does not cover other hosts' host keys); a `hub.caller_check_mode` admin RPC (nothing to protect while there is no enforce).
+- **Tests:** caller_sig 5, caller_check 7, server 1, client 3, all pass; hub 694/0, session 686/0 + integration, workspace clippy clean. Workspace run: one failure, `cli_register_shell_sigterm_removes_all_files`, which then passed alone 3/3 and the whole cli_integration file 188/188 twice with signing on and twice with `TERMLINK_CALLER_SIGN=0`: a load flake, not this change.
 
 ## Decision
 

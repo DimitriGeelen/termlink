@@ -799,6 +799,7 @@ fn hub_method_scope(method: &str) -> PermissionScope {
         | "hub.governor_status"
         | "hub.key_card_get"
         | "hub.key_card_list"
+        | "hub.caller_check_report"
         | "hub.revocation_head"
         | "hub.revocation_get"
         | "inbox.consumers" => PermissionScope::Observe,
@@ -1952,6 +1953,14 @@ where
     resp
 }
 
+/// T-4097: remove the signed `caller` member from a request's params and return it.
+fn take_caller_block(params: &mut serde_json::Value) -> Option<serde_json::Value> {
+    match params {
+        serde_json::Value::Object(m) => m.remove(termlink_session::caller_sig::FIELD),
+        _ => None,
+    }
+}
+
 /// T-2305: process one JSON-RPC request message (one line for the legacy
 /// transport, or the text of one WS frame for arc-004 push-transport) and return
 /// the serialized response WITHOUT a trailing newline, or `None` for a
@@ -1972,7 +1981,10 @@ async fn process_request_message(
     }
 
     let response = match serde_json::from_str::<Request>(line) {
-            Ok(req) => {
+            Ok(mut req) => {
+                // T-4097: the signed caller block is taken out before anything reads the params,
+                // so no handler (and no session a call is routed to) ever sees it.
+                let caller_block = take_caller_block(&mut req.params);
                 // T-1304: Record every parseable RPC dispatch (auth attempts,
                 // notifications, and authenticated calls). Auth rejections still
                 // get recorded — that's the point: the audit log is "what was
@@ -2048,6 +2060,19 @@ async fn process_request_message(
                     // Notifications don't get responses
                     router::route(&req, peer_addr_ref).await
                 } else {
+                    // T-4097 (log mode): record who made an authenticated state-changing call.
+                    // Never changes the response; enforcement is not built (operator step).
+                    if let Some(scope) = *granted_scope {
+                        let required = hub_method_scope(&req.method);
+                        if required.satisfies(PermissionScope::Interact) && scope.satisfies(required) {
+                            crate::caller_check::observe(
+                                &termlink_session::discovery::runtime_dir(),
+                                &req.method,
+                                &req.params,
+                                caller_block.as_ref(),
+                            );
+                        }
+                    }
                     match *granted_scope {
                         None => {
                             // Unauthenticated — only hub.auth is allowed
@@ -4462,6 +4487,26 @@ mod tests {
             .lines()
             .map(|l| serde_json::from_str(l).unwrap())
             .collect()
+    }
+
+    /// T-4097: the caller block is taken out of the params (handlers never see it), other
+    /// members stay, and a request carrying one is answered as before.
+    #[tokio::test]
+    async fn t4097_caller_block_is_removed_and_changes_no_answer() {
+        let mut p = serde_json::json!({"topic": "t", "caller": {"v": 1, "agent": "fx-a"}});
+        let got = take_caller_block(&mut p).unwrap();
+        assert_eq!(got["agent"], "fx-a");
+        assert_eq!(p, serde_json::json!({"topic": "t"}));
+        assert!(take_caller_block(&mut serde_json::json!([1, 2])).is_none());
+        assert!(take_caller_block(&mut serde_json::json!({"topic": "t"})).is_none());
+
+        let line = serde_json::json!({"jsonrpc": "2.0", "id": 1, "method": "hub.version",
+            "params": {"caller": {"v": 1, "agent": "fx-a", "sig_hex": "00"}}}).to_string();
+        let mut granted = Some(PermissionScope::Observe);
+        let out = process_request_message(&line, &None, &mut granted, &mut None, None, &None).await.unwrap();
+        let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+        assert!(v.get("error").is_none(), "{v}");
+        assert_eq!(v["result"]["caller_check"], termlink_session::caller_sig::VERSION);
     }
 
     /// E-68 at the hub: observe and notify are refused for both verbs through
