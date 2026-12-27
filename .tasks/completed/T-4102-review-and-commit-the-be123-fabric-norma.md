@@ -9,10 +9,10 @@ description: >
   drop, and tell AEF-ontology-agent the map changed. Diff kept at the session scratchpad
   be123-fabric.patch.
 
-status: started-work
+status: work-completed
 workflow_type: refactor
 owner: agent
-horizon: now
+horizon: null
 tags: []
 components: []
 related_tasks: []
@@ -43,8 +43,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-27T16:03:58Z
-last_update: 2026-12-27T16:32:37Z
-date_finished:
+last_update: 2026-12-27T16:49:57Z
+date_finished: 2026-12-27T16:49:57Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -85,9 +85,9 @@ bvp_scores_proposed:
 
 ### Agent
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
-- [ ] No relation is lost: every (depends_on|depended_by, target) pair on HEAD is still present in the working tree for all rewritten cards; type renames listed in Decisions
-- [ ] Every rewritten card still parses as YAML and `fw fabric drift` / `fw doctor` show no new FAIL
-- [ ] The rewrite is committed on its own and AEF-ontology-agent is told the map changed
+- [x] No relation is lost: every (depends_on|depended_by, target) pair on HEAD is still present in the working tree for all rewritten cards; type renames listed in Decisions
+- [x] Every rewritten card still parses as YAML and `fw fabric drift` / `fw doctor` show no new FAIL
+- [x] The rewrite is committed on its own and AEF-ontology-agent is told the map changed
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -291,6 +291,8 @@ bvp_scores_proposed:
 # reports a FAIL ("Enforcement baseline CHANGED") that accumulates silently.
 # Origin: T-1849/T-1730/T-1731 each added a legitimate hook without refreshing
 # the baseline — FAIL sat for multiple sessions until T-1886 cleaned up.
+git cat-file -e 8d8e378b0^{commit}
+python3 -c "import yaml,glob; fs=glob.glob('.fabric/components/*.yaml'); assert len(fs)>0; [yaml.safe_load(open(f)) for f in fs]"
 
 ## RCA
 
@@ -372,6 +374,11 @@ bvp_scores_proposed:
      - **Rejected:** [alternatives and why not]
 -->
 
+### 2026-12-27 — accept the normalizer rewrite as is; keep pre-existing malformed edges out of scope
+- **Chose:** commit all 245 cards unchanged (8d8e378b0). Checked by a HEAD-vs-tree script: 0 unparseable, 0 (section,target) pairs lost, 51 added (all resolve), 4 moved depends_on→depended_by where the old type was an inverse (called-by, invoked-by). Renames: calls→called_by 77, triggers→triggered_by 23, uses→imports 18, triggers_by→triggered_by 14, reads→read_by 13, uses_by→imported_by 13, implements_by→implemented_by 3, tests→tested_by 3, tested_by→tests 3, uses_by→uses 2, tests_by→tested_by 2, uses→imported_by 2, sourced_by→_by 1; card type module→source 53, skill→document 1, documentation→document 1.
+- **Why:** no relation lost; fw doctor rc=0; the 56 malformed edges fw fabric drift reports (plain strings, `relationship:` keys under depends_on) were already on HEAD in the same counts on the changed cards.
+- **Rejected:** hand-fixing the two odd mappings (uses_by→uses vs →imported_by; tested_by→tests under depends_on) in this commit, because that would mix our edits into the vendor's rewrite. Reported to AEF-ontology-agent (msg 4a115b72). Fixing the pre-existing malformed edges (edge_shape.py --fix) is separate work.
+
 ## Decision
 
 <!-- Filled at completion of inception tasks via:
@@ -392,3 +399,16 @@ bvp_scores_proposed:
 ### 2026-12-27T16:28:28Z — status-update [task-update-agent]
 - **Change:** status: captured → started-work
 - **Change:** horizon: next → now (auto-sync)
+
+### 2026-12-27T16:49:57Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-90c62787
+- **Timestamp:** 2026-12-27T16:50:03Z
+- **Catalogue:** v1.3-seed
+- **Overall:** PASS
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** none

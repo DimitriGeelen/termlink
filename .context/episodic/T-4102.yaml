@@ -1,0 +1,326 @@
+# ============================================================================
+# EPISODIC MEMORY - T-4102: Review and commit the be.123 fabric normalizer rewrite (245 cards)
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-27T16:50:20Z
+# ============================================================================
+
+task_id: T-4102
+task_name: "Review and commit the be.123 fabric normalizer rewrite (245 cards)"
+workflow_type: refactor
+enrichment_status: complete  # AC checked + decisions recorded
+
+# Timeline
+created: 2026-12-27T16:03:58Z
+completed: 2026-12-27T16:49:57Z
+duration_days: 0
+updates_count: 3
+first_commit: 2026-12-27T17:32:37+01:00
+last_commit: 2026-12-27T17:32:37+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  commit the be.123 fabric normalizer rewrite (245 cards)
+
+# Key outcomes
+outcomes:
+  - 'No relation is lost: every (depends_on|depended_by, target) pair on HEAD is still present in the working tree for all rewritten cards; type renames listed in Decisions'
+  - 'Every rewritten card still parses as YAML and `fw fabric drift` / `fw doctor` show no new FAIL'
+  - 'The rewrite is committed on its own and AEF-ontology-agent is told the map changed'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  # No challenges detected in commit messages
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  - decision: '2026-12-27 — accept the normalizer rewrite as is; keep pre-existing malformed edges out of scope'
+    chose: 'commit all 245 cards unchanged (8d8e378b0). Checked by a HEAD-vs-tree script: 0 unparseable, 0 (section,target) pairs lost, 51 added (all resolve), 4 moved depends_on→depended_by where the old type was an inverse (called-by, invoked-by). Renames: calls→called_by 77, triggers→triggered_by 23, uses→imports 18, triggers_by→triggered_by 14, reads→read_by 13, uses_by→imported_by 13, implements_by→implemented_by 3, tests→tested_by 3, tested_by→tests 3, uses_by→uses 2, tests_by→tested_by 2, uses→imported_by 2, sourced_by→_by 1; card type module→source 53, skill→document 1, documentation→document 1.'
+    rationale: 'no relation lost; fw doctor rc=0; the 56 malformed edges fw fabric drift reports (plain strings, `relationship:` keys under depends_on) were already on HEAD in the same counts on the changed cards.'
+    alternatives_rejected: ['hand-fixing the two odd mappings (uses_by→uses vs →imported_by; tested_by→tests under depends_on) in this commit, because that would mix our edits into the vendor''s rewrite. Reported to AEF-ontology-agent (msg 4a115b72). Fixing the pre-existing malformed edges (edge_shape.py --fix) is separate work.']
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.fabric/components/agents-mesh-agent-wrapper.yaml'
+  - '.fabric/components/agents-mesh-dispatch.yaml'
+  - '.fabric/components/agents-mesh-orchestrate.yaml'
+  - '.fabric/components/agents-mesh-prompt-template.yaml'
+  - '.fabric/components/capture-reader.yaml'
+  - '.fabric/components/capture-skill.yaml'
+  - '.fabric/components/claude-commands-capture.yaml'
+  - '.fabric/components/context-cron-heartbeat.yaml'
+  - '.fabric/components/context-cron-hook-counter-integrity-canary.yaml'
+  - '.fabric/components/context-cron-hub-outage-collector.yaml'
+  - '.fabric/components/context-cron-notify-sidecar-canary.yaml'
+  - '.fabric/components/context-cron-notify-sidecar-supervisor.yaml'
+  - '.fabric/components/context-cron-root-mode-canary.yaml'
+  - '.fabric/components/context-cron-sidecar-backstop.yaml'
+  - '.fabric/components/crates-termlink-bus-src-lib.yaml'
+  - '.fabric/components/crates-termlink-bus-src-worker_contract-answer.yaml'
+  - '.fabric/components/crates-termlink-bus-src-worker_contract-answer_tests.yaml'
+  - '.fabric/components/crates-termlink-bus-src-worker_contract-notices.yaml'
+  - '.fabric/components/crates-termlink-bus-src-worker_contract-notices_tests.yaml'
+  - '.fabric/components/crates-termlink-bus-src-worker_contract-sweep.yaml'
+  - '.fabric/components/crates-termlink-bus-src-worker_contract-sweep_tests.yaml'
+  - '.fabric/components/crates-termlink-bus-src-worker_contract-tests.yaml'
+  - '.fabric/components/crates-termlink-bus-src-worker_contract.yaml'
+  - '.fabric/components/crates-termlink-cli-build.yaml'
+  - '.fabric/components/crates-termlink-cli-src-cli.yaml'
+  - '.fabric/components/crates-termlink-cli-src-commands-agent.yaml'
+  - '.fabric/components/crates-termlink-cli-src-commands-channel.yaml'
+  - '.fabric/components/crates-termlink-cli-src-commands-dispatch-lite.yaml'
+  - '.fabric/components/crates-termlink-cli-src-commands-dispatch.yaml'
+  - '.fabric/components/crates-termlink-cli-src-commands-events.yaml'
+  - '.fabric/components/crates-termlink-cli-src-commands-execution.yaml'
+  - '.fabric/components/crates-termlink-cli-src-commands-file.yaml'
+  - '.fabric/components/crates-termlink-cli-src-commands-infrastructure.yaml'
+  - '.fabric/components/crates-termlink-cli-src-commands-metadata.yaml'
+  - '.fabric/components/crates-termlink-cli-src-commands-mod.yaml'
+  - '.fabric/components/crates-termlink-cli-src-commands-pty.yaml'
+  - '.fabric/components/crates-termlink-cli-src-commands-push.yaml'
+  - '.fabric/components/crates-termlink-cli-src-commands-remote.yaml'
+  - '.fabric/components/crates-termlink-cli-src-commands-session.yaml'
+  - '.fabric/components/crates-termlink-cli-src-commands-tmux_spawn.yaml'
+  - '.fabric/components/crates-termlink-cli-src-commands-token.yaml'
+  - '.fabric/components/crates-termlink-cli-src-commands-vendor.yaml'
+  - '.fabric/components/crates-termlink-cli-src-config.yaml'
+  - '.fabric/components/crates-termlink-cli-src-main.yaml'
+  - '.fabric/components/crates-termlink-cli-src-manifest.yaml'
+  - '.fabric/components/crates-termlink-cli-src-target.yaml'
+  - '.fabric/components/crates-termlink-cli-src-test_env_lock.yaml'
+  - '.fabric/components/crates-termlink-cli-src-util.yaml'
+  - '.fabric/components/crates-termlink-hub-build.yaml'
+  - '.fabric/components/crates-termlink-hub-src-aggregator.yaml'
+  - '.fabric/components/crates-termlink-hub-src-bypass.yaml'
+  - '.fabric/components/crates-termlink-hub-src-circuit_breaker.yaml'
+  - '.fabric/components/crates-termlink-hub-src-inbox.yaml'
+  - '.fabric/components/crates-termlink-hub-src-inbox_consumers.yaml'
+  - '.fabric/components/crates-termlink-hub-src-inbox_consumers_tests.yaml'
+  - '.fabric/components/crates-termlink-hub-src-lib.yaml'
+  - '.fabric/components/crates-termlink-hub-src-pidfile.yaml'
+  - '.fabric/components/crates-termlink-hub-src-remote_store.yaml'
+  - '.fabric/components/crates-termlink-hub-src-retention_sweeper.yaml'
+  - '.fabric/components/crates-termlink-hub-src-route_cache.yaml'
+  - '.fabric/components/crates-termlink-hub-src-router.yaml'
+  - '.fabric/components/crates-termlink-hub-src-rpc_audit.yaml'
+  - '.fabric/components/crates-termlink-hub-src-server.yaml'
+  - '.fabric/components/crates-termlink-hub-src-supervisor.yaml'
+  - '.fabric/components/crates-termlink-hub-src-template_cache.yaml'
+  - '.fabric/components/crates-termlink-hub-src-tls.yaml'
+  - '.fabric/components/crates-termlink-hub-src-trust.yaml'
+  - '.fabric/components/crates-termlink-mcp-build.yaml'
+  - '.fabric/components/crates-termlink-mcp-src-lib.yaml'
+  - '.fabric/components/crates-termlink-mcp-src-server.yaml'
+  - '.fabric/components/crates-termlink-mcp-src-tools.yaml'
+  - '.fabric/components/crates-termlink-mcp-tests-parity.yaml'
+  - '.fabric/components/crates-termlink-protocol-src-control.yaml'
+  - '.fabric/components/crates-termlink-protocol-src-data.yaml'
+  - '.fabric/components/crates-termlink-protocol-src-error.yaml'
+  - '.fabric/components/crates-termlink-protocol-src-events.yaml'
+  - '.fabric/components/crates-termlink-protocol-src-governance.yaml'
+  - '.fabric/components/crates-termlink-protocol-src-jsonrpc.yaml'
+  - '.fabric/components/crates-termlink-protocol-src-lib.yaml'
+  - '.fabric/components/crates-termlink-protocol-src-transport.yaml'
+  - '.fabric/components/crates-termlink-session-build.yaml'
+  - '.fabric/components/crates-termlink-session-src-auth.yaml'
+  - '.fabric/components/crates-termlink-session-src-child_env.yaml'
+  - '.fabric/components/crates-termlink-session-src-client.yaml'
+  - '.fabric/components/crates-termlink-session-src-codec.yaml'
+  - '.fabric/components/crates-termlink-session-src-data_server.yaml'
+  - '.fabric/components/crates-termlink-session-src-discovery.yaml'
+  - '.fabric/components/crates-termlink-session-src-endpoint.yaml'
+  - '.fabric/components/crates-termlink-session-src-events.yaml'
+  - '.fabric/components/crates-termlink-session-src-executor.yaml'
+  - '.fabric/components/crates-termlink-session-src-fleet_presence.yaml'
+  - '.fabric/components/crates-termlink-session-src-governance_subscriber.yaml'
+  - '.fabric/components/crates-termlink-session-src-handler.yaml'
+  - '.fabric/components/crates-termlink-session-src-identity.yaml'
+  - '.fabric/components/crates-termlink-session-src-identity_dir.yaml'
+  - '.fabric/components/crates-termlink-session-src-invocation_audit.yaml'
+  - '.fabric/components/crates-termlink-session-src-lib.yaml'
+  - '.fabric/components/crates-termlink-session-src-lifecycle.yaml'
+  - '.fabric/components/crates-termlink-session-src-liveness.yaml'
+  - '.fabric/components/crates-termlink-session-src-manager.yaml'
+  - '.fabric/components/crates-termlink-session-src-pty.yaml'
+  - '.fabric/components/crates-termlink-session-src-registration.yaml'
+  - '.fabric/components/crates-termlink-session-src-scrollback.yaml'
+  - '.fabric/components/crates-termlink-session-src-server.yaml'
+  - '.fabric/components/crates-termlink-session-src-tofu.yaml'
+  - '.fabric/components/crates-termlink-session-src-transport.yaml'
+  - '.fabric/components/crates-termlink-session-src-ws_consumer.yaml'
+  - '.fabric/components/crates-termlink-sidecar-src-api.yaml'
+  - '.fabric/components/crates-termlink-sidecar-src-deliver.yaml'
+  - '.fabric/components/crates-termlink-sidecar-src-enckey.yaml'
+  - '.fabric/components/crates-termlink-sidecar-src-enckey_tests.yaml'
+  - '.fabric/components/crates-termlink-sidecar-src-fields.yaml'
+  - '.fabric/components/crates-termlink-sidecar-src-fields_tests.yaml'
+  - '.fabric/components/crates-termlink-sidecar-src-lib.yaml'
+  - '.fabric/components/crates-termlink-sidecar-src-meter.yaml'
+  - '.fabric/components/crates-termlink-sidecar-src-store.yaml'
+  - '.fabric/components/crates-termlink-test-utils-src-lib.yaml'
+  - '.fabric/components/crates-version-derive.yaml'
+  - '.fabric/components/docs-guides-upstream-reporting.yaml'
+  - '.fabric/components/extract-tool-calls.yaml'
+  - '.fabric/components/install.yaml'
+  - '.fabric/components/scripts-agent-chat-arc-recent.yaml'
+  - '.fabric/components/scripts-agent-listeners-fleet.yaml'
+  - '.fabric/components/scripts-agent-listeners.yaml'
+  - '.fabric/components/scripts-agent-respond.yaml'
+  - '.fabric/components/scripts-agent-send.yaml'
+  - '.fabric/components/scripts-arc011-ph1-demo.yaml'
+  - '.fabric/components/scripts-arc011-plan-status.yaml'
+  - '.fabric/components/scripts-arc011-w1-killswitch-drill.yaml'
+  - '.fabric/components/scripts-arc011-w1-provision.yaml'
+  - '.fabric/components/scripts-be-reachable.yaml'
+  - '.fabric/components/scripts-canary-status.yaml'
+  - '.fabric/components/scripts-chat-arc-broadcast.yaml'
+  - '.fabric/components/scripts-check-absence-assertion.yaml'
+  - '.fabric/components/scripts-check-agent-send-suites-freshness.yaml'
+  - '.fabric/components/scripts-check-alloc-sink-clamps.yaml'
+  - '.fabric/components/scripts-check-arc-claim-drift.yaml'
+  - '.fabric/components/scripts-check-artifact-writers.yaml'
+  - '.fabric/components/scripts-check-busy-spin.yaml'
+  - '.fabric/components/scripts-check-canary-aliveness.yaml'
+  - '.fabric/components/scripts-check-canary-log-hygiene.yaml'
+  - '.fabric/components/scripts-check-canary-log-isolation.yaml'
+  - '.fabric/components/scripts-check-charter-drift-freshness.yaml'
+  - '.fabric/components/scripts-check-charter-sentence-drift.yaml'
+  - '.fabric/components/scripts-check-cron-install-drift.yaml'
+  - '.fabric/components/scripts-check-dead-letter-freshness.yaml'
+  - '.fabric/components/scripts-check-decisions-yaml-format.yaml'
+  - '.fabric/components/scripts-check-drain-sink-caps.yaml'
+  - '.fabric/components/scripts-check-env-leak-freshness.yaml'
+  - '.fabric/components/scripts-check-episodic-parse.yaml'
+  - '.fabric/components/scripts-check-error-code-emission.yaml'
+  - '.fabric/components/scripts-check-file-shaped-posts.yaml'
+  - '.fabric/components/scripts-check-fleet-binary-freshness.yaml'
+  - '.fabric/components/scripts-check-fleet-doorbell-mail-health.yaml'
+  - '.fabric/components/scripts-check-fleet-recipient-agreement.yaml'
+  - '.fabric/components/scripts-check-forever-archival-freshness.yaml'
+  - '.fabric/components/scripts-check-forever-owner-freshness.yaml'
+  - '.fabric/components/scripts-check-framework-pickup-freshness.yaml'
+  - '.fabric/components/scripts-check-framework-tracking-drift.yaml'
+  - '.fabric/components/scripts-check-frozen-husk-freshness.yaml'
+  - '.fabric/components/scripts-check-guard-severity-markers.yaml'
+  - '.fabric/components/scripts-check-handover-staleness.yaml'
+  - '.fabric/components/scripts-check-hook-counter-integrity.yaml'
+  - '.fabric/components/scripts-check-hub-outage-collector-freshness.yaml'
+  - '.fabric/components/scripts-check-human-ac-escalation.yaml'
+  - '.fabric/components/scripts-check-human-ac-steps-heading.yaml'
+  - '.fabric/components/scripts-check-instructed-verb-resolves.yaml'
+  - '.fabric/components/scripts-check-mcp-cli-twin-drift.yaml'
+  - '.fabric/components/scripts-check-mcp-parity-census.yaml'
+  - '.fabric/components/scripts-check-mirror-freshness.yaml'
+  - '.fabric/components/scripts-check-notify-sidecar-freshness.yaml'
+  - '.fabric/components/scripts-check-outbox.yaml'
+  - '.fabric/components/scripts-check-pickup-deferred-freshness.yaml'
+  - '.fabric/components/scripts-check-planted-default-gate.yaml'
+  - '.fabric/components/scripts-check-platform-lock.yaml'
+  - '.fabric/components/scripts-check-preflight-doc-set-drift.yaml'
+  - '.fabric/components/scripts-check-receiver-ack-lag.yaml'
+  - '.fabric/components/scripts-check-release-artifact-drift.yaml'
+  - '.fabric/components/scripts-check-release-publication-freshness.yaml'
+  - '.fabric/components/scripts-check-root-mode-freshness.yaml'
+  - '.fabric/components/scripts-check-session-control-freshness.yaml'
+  - '.fabric/components/scripts-check-session-leak-freshness.yaml'
+  - '.fabric/components/scripts-check-silent-exit.yaml'
+  - '.fabric/components/scripts-check-stale-sidecar-code.yaml'
+  - '.fabric/components/scripts-check-stale-waker-code-freshness.yaml'
+  - '.fabric/components/scripts-check-strict-star.yaml'
+  - '.fabric/components/scripts-check-stuck-claims-freshness.yaml'
+  - '.fabric/components/scripts-check-substrate-smoke-freshness.yaml'
+  - '.fabric/components/scripts-check-task-finalization-freshness.yaml'
+  - '.fabric/components/scripts-check-task-id-collisions.yaml'
+  - '.fabric/components/scripts-check-task-template-idioms.yaml'
+  - '.fabric/components/scripts-check-test-artifact-secrets.yaml'
+  - '.fabric/components/scripts-check-topic-growth-freshness.yaml'
+  - '.fabric/components/scripts-check-unbounded-rpc-call.yaml'
+  - '.fabric/components/scripts-check-unconfirmed-delivery-freshness.yaml'
+  - '.fabric/components/scripts-check-unpaired-capture.yaml'
+  - '.fabric/components/scripts-check-vacuous-verification.yaml'
+  - '.fabric/components/scripts-check-vendor-divergence.yaml'
+  - '.fabric/components/scripts-check-verification-heading-shadow.yaml'
+  - '.fabric/components/scripts-check-verification-pipefail.yaml'
+  - '.fabric/components/scripts-check-version-derivation.yaml'
+  - '.fabric/components/scripts-check-waker-liveness-freshness.yaml'
+  - '.fabric/components/scripts-collect-hub-outages.yaml'
+  - '.fabric/components/scripts-commit-pending.yaml'
+  - '.fabric/components/scripts-fleet-adoption-snapshot.yaml'
+  - '.fabric/components/scripts-fleet-deploy-binary.yaml'
+  - '.fabric/components/scripts-fleet-token-remint.yaml'
+  - '.fabric/components/scripts-hooks-check-tmux-socket-path.yaml'
+  - '.fabric/components/scripts-hub-link-provision.yaml'
+  - '.fabric/components/scripts-lib-arc011-acceptance-report.yaml'
+  - '.fabric/components/scripts-lib-env-leak-scan.yaml'
+  - '.fabric/components/scripts-lib-hubs-toml-walk.yaml'
+  - '.fabric/components/scripts-lib-reap-topic.yaml'
+  - '.fabric/components/scripts-lib-remote-inbox-mail.yaml'
+  - '.fabric/components/scripts-lib-session-zombies.yaml'
+  - '.fabric/components/scripts-lib-tmux_servers.yaml'
+  - '.fabric/components/scripts-lib-verification-block-batch.yaml'
+  - '.fabric/components/scripts-notify-ack-read.yaml'
+  - '.fabric/components/scripts-notify-sidecar-api.yaml'
+  - '.fabric/components/scripts-peer-presence-lookup.yaml'
+  - '.fabric/components/scripts-relay-hop-check.yaml'
+  - '.fabric/components/scripts-remediate-main-checkout.yaml'
+  - '.fabric/components/scripts-run-guard-layer.yaml'
+  - '.fabric/components/scripts-run-procasfit-round.yaml'
+  - '.fabric/components/scripts-run-wc-vectors.yaml'
+  - '.fabric/components/scripts-session-start-alerts.yaml'
+  - '.fabric/components/scripts-sidecar-supervise.yaml'
+  - '.fabric/components/scripts-substrate-preflight.yaml'
+  - '.fabric/components/scripts-summarise-hub-outages.yaml'
+  - '.fabric/components/scripts-sweep-test-debris.yaml'
+  - '.fabric/components/scripts-telemetry-rollup.yaml'
+  - '.fabric/components/scripts-tl-dispatch.yaml'
+  - '.fabric/components/scripts-verify-register-union.yaml'
+  - '.fabric/components/scripts-voi-prompt.yaml'
+  - '.fabric/components/scripts-wake-confirm.yaml'
+  - '.fabric/components/scripts-warn-escalation-file.yaml'
+  - '.fabric/components/scripts-woken-silent-triage.yaml'
+  - '.fabric/components/systemd-templates-termlink-sidecar@.yaml'
+  - '.fabric/components/tests-arc011-clean-host-inner.yaml'
+  - '.fabric/components/tests-canary-not-scheduled-fixtures.yaml'
+  - '.fabric/components/tests-e2e-level9-dispatch-collect.yaml'
+  - '.fabric/components/tests-e2e-setup.yaml'
+  - '.fabric/components/tests-session-message-selftest-fixtures.yaml'
+  - '.fabric/components/tests-verification-block-batch-proof.yaml'
+  - '.fabric/components/workflow-aef-task-lifecycle-tl-verify.yaml'
+  - '.tasks/active/T-4102-review-and-commit-the-be123-fabric-norma.md'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-12-27T17:32:37'
+    action: 'T-4102: commit the be.123 fabric normalizer rewrite (245 cards)'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 1 commit(s), 45 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 45
+  commits: 2
+  files_changed: 248
+  lines_added: 1365
+  lines_removed: 1204
+  footprint_refreshed_at: '2026-12-27T16:50:30Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-4102-review-and-commit-the-be123-fabric-norma.md
+generated_by: context-agent-hybrid
