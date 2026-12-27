@@ -6230,6 +6230,125 @@ owner_handover() {
 head2 "50. Hand the seven bug-waiting review tasks to the agent (T-2940; your ruling A)"
 owner_handover
 
+# ---------------------------------------------------------------------------
+# 51. Restore the four subscription review seats under estate ring20 (T-4099; operator ruling RS-1 A 2026-12-27)
+# be.122 (AEF T-3773) keeps only generic seats in the vendored policy/review-backends.yaml; codex,
+# antigravity, opencode and mistral-vibe are declared per estate in .context/estate/review-backends.yaml.
+# We had none, so rung-5 panels went single-vendor. This copies the four entries VERBATIM from the
+# be.101 registry (commit 5a764a3ab, the last vendored copy that carried them), adds `estate: ring20`
+# (top level and per entry, AEF msg eae31dfd), sets ESTATE, commits and pushes. Verified after:
+# the file parses with exactly those four ids bound to ring20, ESTATE reads ring20, the file is
+# committed (the resolver reads the registry AS COMMITTED), and kind-vendors lists the four vendors.
+# Idempotent: all of that already true -> skip. Agent shell -> FAILED (declaring review backends is the
+# operator's act: `fw review backend add` takes --i-am-human).
+# Seams (fixtures only): RUNME_ES_FILE, RUNME_ES_SRC, RUNME_ES_FWYAML, RUNME_ES_CONFIG, RUNME_ES_COMMIT,
+#   RUNME_ES_COMMITTED, RUNME_ES_TRACKED, RUNME_ES_KV, RUNME_ES_PUSH, RUNME_ES_PUSHED, RUNME_ES_ADD.
+# ---------------------------------------------------------------------------
+ES_ID="ring20"
+ES_IDS="codex antigravity opencode mistral-vibe"
+ES_WANT="codex:openai antigravity:google opencode:zai vibe:mistral"
+seam ES_FILE RUNME_ES_FILE "$PROJECT_ROOT/.context/estate/review-backends.yaml"
+seam ES_SRC RUNME_ES_SRC "git -C $PROJECT_ROOT show 5a764a3ab:.agentic-framework/policy/review-backends.yaml"
+seam ES_FWYAML RUNME_ES_FWYAML "$PROJECT_ROOT/.framework.yaml"
+seam ES_CONFIG RUNME_ES_CONFIG "$FW config set ESTATE"
+seam ES_COMMIT RUNME_ES_COMMIT "$FW git commit -m"
+seam ES_COMMITTED RUNME_ES_COMMITTED "git -C $PROJECT_ROOT diff --quiet HEAD --"
+seam ES_TRACKED RUNME_ES_TRACKED "git -C $PROJECT_ROOT ls-files --error-unmatch --"
+seam ES_KV RUNME_ES_KV "python3 $PROJECT_ROOT/.agentic-framework/lib/verdict_ledger.py kind-vendors"
+seam ES_PUSH RUNME_ES_PUSH "git -C $PROJECT_ROOT push origin main"
+seam ES_PUSHED RUNME_ES_PUSHED "git -C $PROJECT_ROOT log -1 --format=%H origin/main --"
+seam ES_ADD RUNME_ES_ADD "git -C $PROJECT_ROOT add --"
+
+es_file_ok() {  # the estate file parses, holds exactly ES_IDS, each and the file bound to ES_ID
+    python3 - "$ES_FILE" "$ES_ID" "$ES_IDS" <<'PY' 2>/dev/null
+import sys, yaml
+f, est, ids = sys.argv[1], sys.argv[2], sys.argv[3].split()
+d = yaml.safe_load(open(f)) or {}
+b = d.get("backends") or []
+ok = d.get("estate") == est and sorted(e.get("id") for e in b) == sorted(ids) and all(e.get("estate") == est for e in b)
+sys.exit(0 if ok else 1)
+PY
+}
+es_estate_ok() { grep -qE "^ESTATE:[[:space:]]*[\"']?$ES_ID[\"']?[[:space:]]*$" "$ES_FWYAML" 2>/dev/null; }
+es_vendors_ok() {  # every kind:vendor in ES_WANT appears in kind-vendors
+    local kv w; kv=$($ES_KV 2>/dev/null) || return 1
+    for w in $ES_WANT; do printf '%s\n' "$kv" | grep -qx "${w%%:*} ${w#*:}" || return 1; done
+}
+# Committed = tracked (an untracked file passes `diff --quiet HEAD`) and no change against HEAD.
+es_committed() { $ES_TRACKED "$ES_FILE" >/dev/null 2>&1 && $ES_COMMITTED "$ES_FILE" "$ES_FWYAML" >/dev/null 2>&1; }
+es_pushed() { [ -n "$($ES_PUSHED "$ES_FILE" 2>/dev/null)" ]; }   # origin/main has a commit touching the file
+
+estate_seats_restore() {
+    if [ -e "$ES_FILE" ] && es_file_ok && es_estate_ok && es_committed && es_vendors_ok; then
+        if es_pushed; then
+            say "  skip    estate $ES_ID already declares $ES_IDS (committed, pushed; kind-vendors lists all four)"; SKIPPED=$((SKIPPED+1)); return
+        fi
+        if [ "$DRY_RUN" = "1" ]; then say "  [DRY]   would push the committed estate file to origin"; DONE=$((DONE+1)); return; fi
+        if $ES_PUSH > /tmp/.runme-es-push 2>&1 && es_pushed; then
+            say "  OK      estate $ES_ID seats were committed; pushed to origin now"; DONE=$((DONE+1))
+        else
+            say "  FAILED  the estate file is committed but the push to origin did not take (log: /tmp/.runme-es-push)"; FAILED=$((FAILED+1))
+        fi
+        return
+    fi
+    if [ "$DRY_RUN" = "1" ]; then
+        say "  [DRY]   would write $ES_FILE (codex, antigravity, opencode, mistral-vibe verbatim from be.101, estate $ES_ID), set ESTATE $ES_ID, commit, push"; DONE=$((DONE+1)); return
+    fi
+    if [ "${CLAUDECODE:-}" = "1" ] || [ -n "${AI_AGENT:-}" ]; then
+        say "  FAILED  declaring review backends is your act and this shell is an agent's; run $PROJECT_ROOT/runme.sh from your own terminal"
+        FAILED=$((FAILED+1)); return
+    fi
+    local src tmp
+    src=$($ES_SRC 2>/dev/null)
+    if [ -z "$src" ]; then say "  FAILED  could not read the be.101 registry ($ES_SRC)"; FAILED=$((FAILED+1)); return; fi
+    tmp=$(mktemp)
+    if ! printf '%s\n' "$src" | python3 -c '
+import re, sys
+est, ids = sys.argv[1], sys.argv[2].split()
+lines = sys.stdin.read().split("\n")
+starts = [i for i, l in enumerate(lines) if re.match(r"^  - id: ", l)]
+blocks = {}
+for n, s in enumerate(starts):
+    e = starts[n + 1] if n + 1 < len(starts) else len(lines)
+    while e > s and not lines[e - 1].strip():
+        e -= 1
+    bid = lines[s].split(":", 1)[1].strip().strip("\"\x27")
+    blocks[bid] = lines[s:e]
+missing = [i for i in ids if i not in blocks]
+if missing:
+    sys.exit("missing in the be.101 registry: " + " ".join(missing))
+out = ["# Estate review backends for estate %s (T-4099, operator ruling RS-1 A 2026-12-27)." % est,
+       "# Copied VERBATIM from the be.101 vendored policy/review-backends.yaml (commit 5a764a3ab), the last",
+       "# vendored copy that carried them; AEF T-3773 moved subscription seats out of the vendored registry.",
+       "# Never vendored; the resolver reads this file AS COMMITTED (lib/review_cost.py).",
+       "estate: %s" % est, "backends:"]
+for i in ids:
+    b = blocks[i]
+    out += [b[0], "    estate: %s" % est] + b[1:] + [""]
+print("\n".join(out).rstrip("\n"))
+' "$ES_ID" "$ES_IDS" > "$tmp" 2>/tmp/.runme-es-err; then
+        say "  FAILED  could not extract the four entries: $(tail -1 /tmp/.runme-es-err)"; FAILED=$((FAILED+1)); rm -f "$tmp"; return
+    fi
+    mkdir -p "$(dirname "$ES_FILE")"
+    mv "$tmp" "$ES_FILE"
+    if ! es_file_ok; then say "  FAILED  $ES_FILE was written but does not hold exactly $ES_IDS bound to $ES_ID"; FAILED=$((FAILED+1)); return; fi
+    es_estate_ok || $ES_CONFIG "$ES_ID" > /tmp/.runme-es-config 2>&1
+    if ! es_estate_ok; then say "  FAILED  ESTATE is not $ES_ID in $ES_FWYAML after setting it (log: /tmp/.runme-es-config)"; FAILED=$((FAILED+1)); return; fi
+    if ! es_committed; then
+        $ES_ADD "$ES_FILE" "$ES_FWYAML" >/dev/null 2>&1 || true
+        $ES_COMMIT "T-4099: estate $ES_ID review seats restored (codex, antigravity, opencode, mistral-vibe verbatim from be.101; operator RS-1 A; runme 51)" > /tmp/.runme-es-commit 2>&1
+    fi
+    if ! es_committed; then say "  FAILED  $ES_FILE or ESTATE is not committed (log: /tmp/.runme-es-commit)"; FAILED=$((FAILED+1)); return; fi
+    if ! es_vendors_ok; then say "  FAILED  committed, but kind-vendors does not list $ES_WANT"; FAILED=$((FAILED+1)); return; fi
+    if ! { $ES_PUSH > /tmp/.runme-es-push 2>&1 && es_pushed; }; then
+        say "  FAILED  seats restored and committed, but the push to origin did not take (log: /tmp/.runme-es-push); re-run to retry"; FAILED=$((FAILED+1)); return
+    fi
+    say "  OK      estate $ES_ID declares codex, antigravity, opencode, mistral-vibe; ESTATE set, committed, pushed; kind-vendors lists openai, google, zai, mistral"; DONE=$((DONE+1))
+}
+
+head2 "51. Restore the four subscription review seats under estate ring20 (T-4099; your ruling RS-1 A)"
+estate_seats_restore
+
 
 head2 "Verification"
 if [ "$DRY_RUN" = "1" ]; then

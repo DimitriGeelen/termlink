@@ -557,6 +557,34 @@ EOS
 chmod +x "$WT/curl"
 export RUNME_WT_URL="http://fake-wt" RUNME_WT_CURL="$WT/curl" RUNME_RT_ROWS=""
 export RUNME_OH_ROWS=""   # T-2940 action 50: no rows by default, so ordinary runs print nothing
+# T-4099 action 51: fakes for every seam. State lives in $FAKE_ES_DIR (files: estate.yaml, fw.yaml,
+# committed, untracked, pushed, kv). Default dir $ESD is the DONE state, so ordinary runs skip.
+ESB="$TMP/es-bin"; mkdir -p "$ESB"
+cat > "$ESB/src" <<'EOS'
+#!/usr/bin/env bash
+[ "${FAKE_ES_SRC:-}" = none ] && exit 1
+printf 'backends:\n  - id: claude-code\n    vendor: anthropic\n'
+for i in codex antigravity opencode mistral-vibe; do
+  [ "${FAKE_ES_SRC:-}" = partial ] && [ "$i" = opencode ] && continue
+  printf '  - id: %s\n    name: "%s seat"\n    worker_kind: %s\n\n' "$i" "$i" "${i#mistral-}"
+done
+EOS
+printf '#!/usr/bin/env bash\nprintf "ESTATE: %%s\\n" "$1" >> "$FAKE_ES_DIR/fw.yaml"\n' > "$ESB/config"
+printf '#!/usr/bin/env bash\n[ "${FAKE_ES_COMMIT:-}" = noop ] && exit 0\ntouch "$FAKE_ES_DIR/committed"\n' > "$ESB/commit"
+printf '#!/usr/bin/env bash\n[ -e "$FAKE_ES_DIR/committed" ]\n' > "$ESB/committed"
+printf '#!/usr/bin/env bash\n[ ! -e "$FAKE_ES_DIR/untracked" ]\n' > "$ESB/tracked"
+printf '#!/usr/bin/env bash\ncat "$FAKE_ES_DIR/kv" 2>/dev/null\n' > "$ESB/kv"
+printf '#!/usr/bin/env bash\n[ "${FAKE_ES_PUSH:-}" = fail ] && exit 1\ntouch "$FAKE_ES_DIR/pushed"\n' > "$ESB/push"
+printf '#!/usr/bin/env bash\n[ -e "$FAKE_ES_DIR/pushed" ] && echo abc123\n' > "$ESB/pushed"
+chmod +x "$ESB"/*
+es_kv_all() { printf 'claude anthropic\ncodex openai\nantigravity google\nopencode zai\nvibe mistral\n' > "$1/kv"; }
+ESD="$TMP/es-done"; mkdir -p "$ESD"
+{ printf 'estate: ring20\nbackends:\n'; for i in codex antigravity opencode mistral-vibe; do printf '  - id: %s\n    estate: ring20\n' "$i"; done; } > "$ESD/estate.yaml"
+printf 'ESTATE: ring20\n' > "$ESD/fw.yaml"; touch "$ESD/committed" "$ESD/pushed"; es_kv_all "$ESD"
+export FAKE_ES_DIR="$ESD" RUNME_ES_FILE="$ESD/estate.yaml" RUNME_ES_FWYAML="$ESD/fw.yaml" \
+       RUNME_ES_SRC="$ESB/src" RUNME_ES_CONFIG="$ESB/config" RUNME_ES_COMMIT="$ESB/commit" \
+       RUNME_ES_COMMITTED="$ESB/committed" RUNME_ES_TRACKED="$ESB/tracked" RUNME_ES_KV="$ESB/kv" \
+       RUNME_ES_PUSH="$ESB/push" RUNME_ES_PUSHED="$ESB/pushed" RUNME_ES_ADD="true"
 rt_seed() {  # <id> <n Human boxes>
     { printf -- '---\nid: %s\nstatus: work-completed\nowner: human\n---\n## Acceptance Criteria\n### Agent\n- [x] done\n### Human\n' "$1"
       for i in $(seq "$2"); do printf -- '- [ ] [REVIEW] box %s\n' "$i"; done; printf '## Verification\n'; } > "$TMP/tasks/active/$1-fixture.md"
@@ -1446,7 +1474,7 @@ kill "$OTHER" 2>/dev/null; wait "$OTHER" 2>/dev/null
 REAL_RUN=1
 # The summary's already-done count is derived from runme.sh itself, never a literal:
 # a literal went stale when T-3068 added a third crontab and failed on every host.
-EXPECT_N=$(( $(grep -c '^install_crontab ' "$RUNME") + $(printf '%s\n' "$RUNME_TEST_CLOSES" | grep -c '|') + $(printf '%s\n' "$RUNME_TEST_APPROVED_DECISIONS" | grep -c '|')  + 73 ))   # +1 duplicate pickup cron already gone (T-2870 action 48); +1 legacy-usage evidence already taken (T-1415 action 46); +1 no refs/replace refs left (T-1799 action 44); +3 canary action 43 without the test user: merged charter crontab identical, no separate sentence cron file, test user absent (T-3361); +1 no project declared for P-36a (T-3936 action 17a); +1 no key decision recorded (T-3669 action 4g); +2 main session socket: config key already set + no live main session (T-3882 action 42); +2 Homebrew tap repo + secret already in place (T-3879 action 41); +1 W1 prompt origin waits for 11a (T-3852 action 40); +1 origin reporting off, no go (T-3850 action 39); +1 no W1 units for P-24 (T-3708 action 38); +1 no W1 units for P-12 (T-3700 action 37); +2 no W1 units for P-31 (T-3713 actions 35, 36); +1 no stray key-card store (T-3822 action 34); +1 no revocation ruled on (T-3703 action 33); +1 restatement accepted (T-3814 action 32); +1 per-project tmux switch (T-3806 action 31); +1 T-3800 widening (T-3812 action 30); +1 podman install (T-3811 action 29); +1 aef-meter restart request (T-3789 action 22f); +1 hub link (T-3781 action 22e); +1 vendored framework at be.49 (T-3778 action 11a); +1 stale user termlink moved aside (T-3758 action 22d); +1 local design user token (T-3756 action 22c); +1 release list-only (T-3698 action 4e); +1 testdev long-lived token (T-3685 action 28); +1 docker tcp 2375 closed (T-3664 action 27); +1 drop T-3656 waiting (T-3657 action 26); +1 ntfy cron lines (T-3618 action 25); +3 T-3615 (action 1b background-class resync, action 23 fleet rollup, action 22b fleet token); +2 operator tick records (T-3611: T-3006, T-3200); +1 hub flap ack (T-3587 action 5b); +1 watchtower onto current (T-3568 action 11c); +1 audit crontab sync (T-3554 action 11b); +1 ring20 pack (T-3477 action 22); +1 .122 retention sweeper (T-3311 action 21); +6 driver specs (T-3440 5c: arc-substrate-fitness 3, arc-011 3); +1 W1 drill (T-3426); +1 inbox cap (T-3443); +1 W1 readiness/wait (T-3438); +2 sidecar supervision: settings dir + unit template (T-3435); +1 claude-fw router (T-3421); +1 testdev claude (T-3416); +5 operator tick records (T-3351, T-3393: T-3349, T-3351, T-3388; T-3460: T-3291, T-3302); +1 sidecar sweep cron (T-3370); +1 stray-hub stop (T-3343); +1 reindex schedule (T-3336); +1 termlink install (T-3287); +1 hub unit (T-3299); +1 hub restart (T-3290); +1 fleet hub (T-3290 action 6); +1 zombie reap (T-3297); +1 identity env (T-3303); +1 fedprobe bound (T-2988); +1 sidecar restart (T-3325)
+EXPECT_N=$(( $(grep -c '^install_crontab ' "$RUNME") + $(printf '%s\n' "$RUNME_TEST_CLOSES" | grep -c '|') + $(printf '%s\n' "$RUNME_TEST_APPROVED_DECISIONS" | grep -c '|')  + 74 ))   # +1 estate ring20 seats already declared (T-4099 action 51); +1 duplicate pickup cron already gone (T-2870 action 48); +1 legacy-usage evidence already taken (T-1415 action 46); +1 no refs/replace refs left (T-1799 action 44); +3 canary action 43 without the test user: merged charter crontab identical, no separate sentence cron file, test user absent (T-3361); +1 no project declared for P-36a (T-3936 action 17a); +1 no key decision recorded (T-3669 action 4g); +2 main session socket: config key already set + no live main session (T-3882 action 42); +2 Homebrew tap repo + secret already in place (T-3879 action 41); +1 W1 prompt origin waits for 11a (T-3852 action 40); +1 origin reporting off, no go (T-3850 action 39); +1 no W1 units for P-24 (T-3708 action 38); +1 no W1 units for P-12 (T-3700 action 37); +2 no W1 units for P-31 (T-3713 actions 35, 36); +1 no stray key-card store (T-3822 action 34); +1 no revocation ruled on (T-3703 action 33); +1 restatement accepted (T-3814 action 32); +1 per-project tmux switch (T-3806 action 31); +1 T-3800 widening (T-3812 action 30); +1 podman install (T-3811 action 29); +1 aef-meter restart request (T-3789 action 22f); +1 hub link (T-3781 action 22e); +1 vendored framework at be.49 (T-3778 action 11a); +1 stale user termlink moved aside (T-3758 action 22d); +1 local design user token (T-3756 action 22c); +1 release list-only (T-3698 action 4e); +1 testdev long-lived token (T-3685 action 28); +1 docker tcp 2375 closed (T-3664 action 27); +1 drop T-3656 waiting (T-3657 action 26); +1 ntfy cron lines (T-3618 action 25); +3 T-3615 (action 1b background-class resync, action 23 fleet rollup, action 22b fleet token); +2 operator tick records (T-3611: T-3006, T-3200); +1 hub flap ack (T-3587 action 5b); +1 watchtower onto current (T-3568 action 11c); +1 audit crontab sync (T-3554 action 11b); +1 ring20 pack (T-3477 action 22); +1 .122 retention sweeper (T-3311 action 21); +6 driver specs (T-3440 5c: arc-substrate-fitness 3, arc-011 3); +1 W1 drill (T-3426); +1 inbox cap (T-3443); +1 W1 readiness/wait (T-3438); +2 sidecar supervision: settings dir + unit template (T-3435); +1 claude-fw router (T-3421); +1 testdev claude (T-3416); +5 operator tick records (T-3351, T-3393: T-3349, T-3351, T-3388; T-3460: T-3291, T-3302); +1 sidecar sweep cron (T-3370); +1 stray-hub stop (T-3343); +1 reindex schedule (T-3336); +1 termlink install (T-3287); +1 hub unit (T-3299); +1 hub restart (T-3290); +1 fleet hub (T-3290 action 6); +1 zombie reap (T-3297); +1 identity env (T-3303); +1 fedprobe bound (T-2988); +1 sidecar restart (T-3325)
 
 if [ "$REAL_RUN" = "1" ]; then
 # ---------------------------------------------------------------------------
@@ -4626,6 +4654,63 @@ if [ "$rc" = 1 ] && echo "$x" | grep_all 'FAILED  T-9599 is in neither active/ n
     ok "50: an unknown task => FAILED"
 else bad "50 missing" "rc=$rc: $x"; fi
 rm -f "$OHF"
+
+# ---------------------------------------------------------------------------
+# T-4099 action 51 — restore the four subscription review seats under estate ring20 (operator RS-1 A).
+# ---------------------------------------------------------------------------
+s51() { echo "$1" | sed -n '/^.*51\. Restore the four subscription review seats/,/^.*Verification/p'; }
+es_fresh() { ES="$TMP/es-case"; rm -rf "${ES:?}"; mkdir -p "$ES"; : > "$ES/fw.yaml"; es_kv_all "$ES"; }
+es_run() { FAKE_ES_DIR="$ES" RUNME_ES_FILE="$ES/estate.yaml" RUNME_ES_FWYAML="$ES/fw.yaml" run "$@"; }
+out=$(run); x=$(s51 "$out")
+if echo "$x" | grep_all 'skip    estate ring20 already declares codex antigravity opencode mistral-vibe (committed, pushed'; then
+    ok "51: the done state (file, ESTATE, committed, pushed, vendors) is a skip"
+else bad "51 done skip" "$x"; fi
+es_fresh; out=$(es_run --dry-run); x=$(s51 "$out")
+if echo "$x" | grep_all '\[DRY\]   would write .*estate.yaml (codex, antigravity, opencode, mistral-vibe verbatim from be.101, estate ring20)' && [ ! -e "$ES/estate.yaml" ]; then
+    ok "51: --dry-run names the write and touches nothing"
+else bad "51 dry-run" "$x"; fi
+es_fresh; out=$(CLAUDECODE=1 es_run); rc=$?; x=$(s51 "$out")
+if [ "$rc" = 1 ] && echo "$x" | grep_all 'FAILED  declaring review backends is your act' && [ ! -e "$ES/estate.yaml" ]; then
+    ok "51: under an agent shell => FAILED, nothing written"
+else bad "51 agent shell" "rc=$rc: $x"; fi
+es_fresh; out=$(CLAUDECODE= AI_AGENT= FAKE_ES_SRC=none es_run); rc=$?; x=$(s51 "$out")
+if [ "$rc" = 1 ] && echo "$x" | grep_all 'FAILED  could not read the be.101 registry'; then
+    ok "51: the be.101 registry unreadable => FAILED"
+else bad "51 no source" "rc=$rc: $x"; fi
+es_fresh; out=$(CLAUDECODE= AI_AGENT= FAKE_ES_SRC=partial es_run); rc=$?; x=$(s51 "$out")
+if [ "$rc" = 1 ] && echo "$x" | grep_all 'FAILED  could not extract the four entries: missing in the be.101 registry: opencode' && [ ! -e "$ES/estate.yaml" ]; then
+    ok "51: an entry missing from the source => FAILED, no file written"
+else bad "51 partial source" "rc=$rc: $x"; fi
+es_fresh; out=$(CLAUDECODE= AI_AGENT= FAKE_ES_COMMIT=noop es_run); rc=$?; x=$(s51 "$out")
+if [ "$rc" = 1 ] && echo "$x" | grep_all 'FAILED  .*estate.yaml or ESTATE is not committed'; then
+    ok "51: commit claims success but nothing is committed => FAILED (verified)"
+else bad "51 commit noop" "rc=$rc: $x"; fi
+es_fresh; grep -v '^opencode' "$ES/kv" > "$ES/kv.1"; mv "$ES/kv.1" "$ES/kv"
+out=$(CLAUDECODE= AI_AGENT= es_run); rc=$?; x=$(s51 "$out")
+if [ "$rc" = 1 ] && echo "$x" | grep_all 'FAILED  committed, but kind-vendors does not list'; then
+    ok "51: kind-vendors still lacks a vendor after the commit => FAILED"
+else bad "51 vendors" "rc=$rc: $x"; fi
+es_fresh; out=$(CLAUDECODE= AI_AGENT= FAKE_ES_PUSH=fail es_run); rc=$?; x=$(s51 "$out")
+if [ "$rc" = 1 ] && echo "$x" | grep_all 'FAILED  seats restored and committed, but the push to origin did not take'; then
+    ok "51: push fails => FAILED"
+else bad "51 push fail" "rc=$rc: $x"; fi
+out=$(CLAUDECODE= AI_AGENT= es_run); x=$(s51 "$out")
+if echo "$x" | grep_all 'OK      estate ring20 seats were committed; pushed to origin now' && [ -e "$ES/pushed" ]; then
+    ok "51: a re-run after a failed push pushes and reports it"
+else bad "51 push retry" "$x"; fi
+es_fresh; out=$(CLAUDECODE= AI_AGENT= es_run); x=$(s51 "$out")
+if echo "$x" | grep_all 'OK      estate ring20 declares codex, antigravity, opencode, mistral-vibe; ESTATE set, committed, pushed' \
+   && python3 -c 'import sys,yaml; d=yaml.safe_load(open(sys.argv[1])); b=d["backends"]; sys.exit(0 if d["estate"]=="ring20" and [e["id"] for e in b]==["codex","antigravity","opencode","mistral-vibe"] and all(e["estate"]=="ring20" for e in b) and b[0]["name"]=="codex seat" else 1)' "$ES/estate.yaml" \
+   && grep -q '^ESTATE: ring20' "$ES/fw.yaml" && [ "$(grep -c '^ESTATE' "$ES/fw.yaml")" = 1 ]; then
+    ok "51: writes the four entries verbatim with estate ring20, sets ESTATE once, commits, pushes"
+else bad "51 happy path" "$x / $(cat "$ES/estate.yaml" 2>&1 | head -5)"; fi
+out=$(CLAUDECODE= AI_AGENT= es_run); x=$(s51 "$out")
+if echo "$x" | grep_all 'skip    estate ring20 already declares'; then ok "51: a second run skips"; else bad "51 idempotent" "$x"; fi
+es_fresh; touch "$ES/untracked" "$ES/committed"; out=$(CLAUDECODE= AI_AGENT= FAKE_ES_COMMIT=noop es_run); rc=$?; x=$(s51 "$out")
+if [ "$rc" = 1 ] && echo "$x" | grep_all 'or ESTATE is not committed'; then
+    ok "51: an untracked file is not 'committed' even when diff against HEAD is clean"
+else bad "51 untracked" "rc=$rc: $x"; fi
+rm -rf "${ES:?}"
 
 # ---------------------------------------------------------------------------
 # T-4074 action 48 — remove the unlocked duplicate pickup cron (T-2870).
