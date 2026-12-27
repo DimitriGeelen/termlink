@@ -2070,6 +2070,7 @@ async fn process_request_message(
                                 &req.method,
                                 &req.params,
                                 caller_block.as_ref(),
+                                || crate::caller_check::unsigned_hint(from, sender_id, peer_pid, peer_addr_ref),
                             );
                         }
                     }

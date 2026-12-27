@@ -258,13 +258,15 @@ struct Row {
     first_ms: u64,
     last_ms: u64,
     fingerprints: BTreeMap<String, u64>,
+    /// Who an unsigned call says it is (claimed, unverified; at most 8 per row, the rest "other").
+    hints: BTreeMap<String, u64>,
 }
 
 static STATE: Mutex<Option<State>> = Mutex::new(None);
 const MAX_FPS_PER_ROW: usize = 8;
 
 /// Count one finding (bounded) and say whether to log it this minute.
-fn record(method: &str, f: &Finding, now_ms: u64) -> bool {
+fn record(method: &str, f: &Finding, hint: Option<&str>, now_ms: u64) -> bool {
     let mut g = STATE.lock().unwrap_or_else(|p| p.into_inner());
     let st = g.get_or_insert_with(|| State { since_ms: now_ms, ..Default::default() });
     let who = match (&f.agent, f.carded) {
@@ -282,6 +284,10 @@ fn record(method: &str, f: &Finding, now_ms: u64) -> bool {
         let k = if row.fingerprints.contains_key(fp) || row.fingerprints.len() < MAX_FPS_PER_ROW { fp.clone() } else { "other".into() };
         *row.fingerprints.entry(k).or_insert(0) += 1;
     }
+    if let Some(h) = hint {
+        let k = if row.hints.contains_key(h) || row.hints.len() < MAX_FPS_PER_ROW { h.to_string() } else { "other".into() };
+        *row.hints.entry(k).or_insert(0) += 1;
+    }
     let minute = now_ms / 60_000;
     if st.minute != minute {
         st.minute = minute;
@@ -297,9 +303,42 @@ fn now_ms() -> u64 {
         .unwrap_or(0)
 }
 
+/// Who the transport says the caller is, for UNSIGNED calls only (a claim, never verified, and
+/// never used for anything but the report). First of: the post signer fingerprint the call
+/// carries (`sender_id`), its `from` name, the local peer process's command name, the peer's
+/// address without the port. Sanitised and length-capped: the strings are caller-chosen.
+pub fn unsigned_hint(from: Option<&str>, sender_id: Option<&str>, peer_pid: Option<u32>, peer_addr: Option<&str>) -> String {
+    fn clean(s: &str) -> String {
+        s.chars().filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-' | ':')).take(48).collect()
+    }
+    if let Some(fp) = sender_id.map(clean).filter(|s| !s.is_empty()) {
+        return format!("sender:{fp}");
+    }
+    if let Some(f) = from.map(clean).filter(|s| !s.is_empty()) {
+        return format!("from:{f}");
+    }
+    if let Some(c) = peer_pid.and_then(termlink_session::procinfo::comm).map(|c| clean(&c)).filter(|s| !s.is_empty()) {
+        return format!("proc:{c}");
+    }
+    if let Some(a) = peer_addr {
+        let host = a.rsplit_once(':').map_or(a, |(h, _)| h);
+        let h = clean(host.trim_matches(|c| c == '[' || c == ']'));
+        if !h.is_empty() {
+            return format!("addr:{h}");
+        }
+    }
+    "unknown".into()
+}
+
 /// The server's hook: called once per authenticated state-changing request, AFTER its `caller`
 /// member was taken out of the params. Never changes the response; returns the finding for tests.
-pub fn observe(dir: &Path, method: &str, params: &serde_json::Value, caller: Option<&serde_json::Value>) -> Option<Finding> {
+pub fn observe(
+    dir: &Path,
+    method: &str,
+    params: &serde_json::Value,
+    caller: Option<&serde_json::Value>,
+    hint: impl FnOnce() -> String,
+) -> Option<Finding> {
     if read_mode(dir) == Mode::Off {
         return None;
     }
@@ -314,12 +353,14 @@ pub fn observe(dir: &Path, method: &str, params: &serde_json::Value, caller: Opt
         // is safe because key_card never takes this module's lock
         evaluate(caller, method, params, &hub_id, now, |a| key_card::get(dir, a).ok().flatten(), &shared, nonces)
     };
-    if record(method, &finding, now) {
+    let hint = (finding.outcome == Outcome::Unsigned).then(hint);
+    if record(method, &finding, hint.as_deref(), now) {
         tracing::info!(
             method = %method,
             agent = %finding.agent.as_deref().unwrap_or("-"),
             outcome = finding.outcome.as_str(),
             fingerprint = %finding.fingerprint.as_deref().unwrap_or("-"),
+            hint = %hint.as_deref().unwrap_or("-"),
             "T-4097: caller check (log mode, nothing refused)"
         );
     }
@@ -340,7 +381,7 @@ pub fn report(dir: &Path) -> serde_json::Value {
                 .iter()
                 .map(|((m, a, o), r)| {
                     serde_json::json!({"method": m, "agent": a, "outcome": o, "count": r.count,
-                        "first_ms": r.first_ms, "last_ms": r.last_ms, "fingerprints": r.fingerprints})
+                        "first_ms": r.first_ms, "last_ms": r.last_ms, "fingerprints": r.fingerprints, "hints": r.hints})
                 })
                 .collect::<Vec<_>>(),
         ),
@@ -467,6 +508,33 @@ mod tests {
     }
 
     #[test]
+    fn unsigned_hint_prefers_the_post_signer_and_is_sanitised() {
+        assert_eq!(unsigned_hint(Some("x"), Some("d1993c2c3ec44c94"), None, None), "sender:d1993c2c3ec44c94");
+        assert_eq!(unsigned_hint(Some("pen-agent"), None, None, Some("10.0.0.9:4711")), "from:pen-agent");
+        assert_eq!(unsigned_hint(None, None, None, Some("192.168.10.121:50122")), "addr:192.168.10.121");
+        assert_eq!(unsigned_hint(None, None, None, Some("[fe80::1]:9")), "addr:fe80::1");
+        assert_eq!(unsigned_hint(None, None, None, None), "unknown");
+        let evil = format!("{}\n$(rm -rf /)", "a".repeat(100));
+        let h = unsigned_hint(Some(&evil), None, None, None);
+        assert!(h.len() <= 5 + 48 && h.chars().all(|c| c.is_ascii_alphanumeric() || ".:_-".contains(c)), "{h}");
+        // the current process has a command name
+        assert!(unsigned_hint(None, None, Some(std::process::id()), None).starts_with("proc:"));
+    }
+
+    #[test]
+    fn hints_per_row_are_bounded() {
+        let f = Finding { outcome: Outcome::Unsigned, agent: None, carded: false, fingerprint: None };
+        for i in 0..40 {
+            record("t4097.test.hints", &f, Some(&format!("from:x{i}")), NOW);
+        }
+        let g = STATE.lock().unwrap_or_else(|p| p.into_inner());
+        let row = g.as_ref().unwrap().rows.iter().find(|((m, _, _), _)| m == "t4097.test.hints").unwrap().1;
+        assert_eq!(row.count, 40);
+        assert_eq!(row.hints.len(), MAX_FPS_PER_ROW + 1);
+        assert_eq!(row.hints["other"], 40 - MAX_FPS_PER_ROW as u64);
+    }
+
+    #[test]
     fn nonce_cache_is_bounded_and_forgets_oldest_first() {
         let mut n = NonceCache::with_cap(3);
         for x in ["a", "b", "c"] {
@@ -505,7 +573,7 @@ mod tests {
         let before = STATE.lock().unwrap_or_else(|p| p.into_inner()).as_ref().map_or(0, |s| s.rows.len());
         for i in 0..50 {
             let f = Finding { outcome: Outcome::NoCard, agent: Some(format!("made-up-{i}")), carded: false, fingerprint: None };
-            record("t4097.test.uncarded", &f, NOW);
+            record("t4097.test.uncarded", &f, None, NOW);
         }
         let g = STATE.lock().unwrap_or_else(|p| p.into_inner());
         let st = g.as_ref().unwrap();

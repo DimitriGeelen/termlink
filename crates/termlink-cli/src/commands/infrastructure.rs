@@ -1066,12 +1066,13 @@ pub(crate) async fn cmd_hub_caller_check(json_out: bool) -> Result<()> {
     rows.sort_by_key(|x| std::cmp::Reverse(x["count"].as_u64().unwrap_or(0)));
     for x in rows {
         println!(
-            "{:>8}  {:<14} {:<32} {}  {}",
+            "{:>8}  {:<14} {:<32} {}  {}{}",
             x["count"],
             x["outcome"].as_str().unwrap_or("?"),
             x["method"].as_str().unwrap_or("?"),
             x["agent"].as_str().unwrap_or("?"),
-            x["fingerprints"]
+            x["fingerprints"],
+            x.get("hints").filter(|h| h.as_object().is_some_and(|o| !o.is_empty())).map(|h| format!("  claimed: {h}")).unwrap_or_default()
         );
     }
     Ok(())
