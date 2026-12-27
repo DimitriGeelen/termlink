@@ -17,7 +17,7 @@ workflow_type: build
 horizon: now
 owner: human
 created: 2026-08-20
-last_update: 2026-12-27T14:30:16Z
+last_update: 2026-12-27T14:33:23Z
 tags: [governance, framework-defect, cross-repo, cron, worktree]
 bvp_scores_proposed:
   - ts: '2026-08-20T15:20:37Z'
@@ -210,6 +210,8 @@ test "$(grep -c worktree .agentic-framework/agents/audit/audit.sh)" = "0"
 - **Operator, verbatim:** "we're doing something double which we don't and there's a good way to do it, so we work on doing it the right way, right? A long-term proper fix." then, on the three-part plan, "yes, go ahead".
 - **Chose:** (1) file with AEF: name the deployed crontab after the main checkout (`cron_project_root`), never a worktree; (2) file with AEF: cron-orphans/doctor flags a deployed crontab rooted in a linked worktree of a live project; (3) ask 002's agent to remove its stray file; if no answer by 2026-12-29, a runme action removes it (backup to /root/, cron reload, verify 002's main file still holds all 34 jobs) and 002 is told.
 - **Supersedes:** the 2026-12-25 ruling A (leave it to 002) for the removal path.
+- **Filed (AEF msg 88b14f0b):** T-5987 (priority now): the crontab file name comes from the main checkout; T-5988: `fw doctor` flags a crontab rooted in a linked worktree of a live project, or duplicating another project's jobs.
+- **Fallback date:** 2026-12-29 (kept here: `revisit_at` is refused on build tasks, T-5227).
 
 ### 2026-12-25 — the stray cron file is not TermLink's to remove (operator)
 - **Found:** `/etc/cron.d/agentic-audit-agent-a1edeca4dc54e9ac7` (2026-08-04, 10.7 KB) still exists. Its jobs run from `/opt/002-Claude-Partner-Network/.claude/worktrees/agent-a1edeca4dc54e9ac7` (for example `dkim_watcher.sh` every 15 minutes), and 002 has no other file in `/etc/cron.d/`, so it may be that project's only schedule. Its directory is outside this project's boundary, so whether the worktree exists or which jobs fail was not checked.
