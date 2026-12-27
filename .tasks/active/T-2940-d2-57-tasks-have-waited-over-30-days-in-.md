@@ -24,7 +24,7 @@ arc_id: arc-008
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-09-09T17:56:23Z
-last_update: 2026-12-27T00:08:32Z
+last_update: 2026-12-27T00:58:38Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -230,6 +230,13 @@ test -f .context/audits/arc-008-cycle1-census.md
 - **Why:** all seven are built and wait only on agent bug tasks T-4080 (full-screen redraw) and T-4081 (no presence heartbeats); the remaining visual box is reviewer-judged.
 - **Rejected:** B (keep human, add revisit dates) and C (no change), which leave agent work in the operator's queue.
 - **How:** R-033 protects human ownership, so the agent cannot make the change; runme action 50 runs `fw task update <id> --owner agent --i-am-human` from the operator's terminal.
+- **Result:** runme-20261227T000727Z rc 0: all seven now `owner: agent` (e574cb80e).
+
+### 2026-12-27 — R2: how to close T-1419
+- **Chose:** A — close T-1419 through runme action 2 with `--skip-acceptance-criteria`, reason "no longer checkable, superseded (operator, 2026-12-12)"; the Human box stays unticked on purpose. Operator's words: "A".
+- **Why:** no legacy callers are left, so the post-deploy freshness check can never run; ticking it would claim a check that never happened.
+- **Rejected:** B (restate the box into a weaker present-day check), C (leave it open forever).
+- **How:** fw's first close already left T-1419 partial-complete, and action 2 skipped partial-complete tasks. Added runme's own `--finalize-partial` token (never passed to fw; requires `--skip-acceptance-criteria`), which re-runs the close so fw's T-1559 recheck archives it.
 
 ## Decision
 

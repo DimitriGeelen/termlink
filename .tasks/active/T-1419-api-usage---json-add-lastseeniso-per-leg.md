@@ -96,8 +96,9 @@ bash -c '.agentic-framework/bin/fw metrics api-usage --last-Nd 7 --json || true'
 test -s /tmp/api-usage-t1419.json
 python3 -c 'import json; d=json.load(open("/tmp/api-usage-t1419.json")); rows = d["legacy_callers_by_ip"] + d["legacy_callers_by_pid"] + d["legacy_callers"]; missing = [r for r in rows if "last_seen_iso" not in r]; assert not missing, f"missing last_seen_iso in {len(missing)} rows: {missing[:3]}"'
 python3 -c 'import json,re; d=json.load(open("/tmp/api-usage-t1419.json")); [re.match(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}", r["last_seen_iso"]) or (_ for _ in ()).throw(AssertionError(f"bad iso: {r}")) for r in d["legacy_callers_by_ip"]]'
-test -f /opt/999-Agentic-Engineering-Framework/agents/metrics/api-usage.sh
-diff -q .agentic-framework/agents/metrics/api-usage.sh /opt/999-Agentic-Engineering-Framework/agents/metrics/api-usage.sh
+# T-2940 R2 (2026-12-27): the upstream-checkout diff was replaced — it read another project's tree and
+# failed on any version skew. The deliverable is the field in our vendored script:
+grep -q 'last_seen_iso' .agentic-framework/agents/metrics/api-usage.sh
 
 ## Recommendation
 

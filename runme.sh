@@ -428,15 +428,19 @@ close_task() {
     # $3 may list several space-separated bypasses; each must be on the allow-list.
     # --skip-sovereignty is allowed for an operator-owned task the operator ruled closed
     # (T-4074 decision 13, T-1420: operator "yes" 2026-12-25) — he runs this script himself.
-    local id="$1" reason="$2" flag="${3:---skip-acceptance-criteria}" done_f act_f f
-    local -a flags
-    read -r -a flags <<< "$flag"
-    for f in "${flags[@]}"; do
+    local id="$1" reason="$2" flag="${3:---skip-acceptance-criteria}" done_f act_f f finalize=0
+    local -a flags raw
+    read -r -a raw <<< "$flag"
+    for f in "${raw[@]}"; do
         case "$f" in
-            --skip-acceptance-criteria|--skip-self-deferral|--skip-sovereignty) ;;
+            --skip-acceptance-criteria|--skip-self-deferral|--skip-sovereignty) flags+=("$f") ;;
+            --finalize-partial) finalize=1 ;;
             *) say "  FAILED  $id: bypass '$f' is not on action 2's allow-list (nothing run)"; FAILED=$((FAILED+1)); return ;;
         esac
     done
+    if [ "$finalize" = 1 ] && [[ " ${flags[*]} " != *" --skip-acceptance-criteria "* ]]; then
+        say "  FAILED  $id: --finalize-partial needs --skip-acceptance-criteria in the same row (nothing run)"; FAILED=$((FAILED+1)); return
+    fi
     done_f=$(ls "$TASKS_DIR"/completed/"$id"-*.md 2>/dev/null | head -1)
     if [ -n "$done_f" ] && grep -q '^status: work-completed' "$done_f"; then
         say "  skip    already closed: $id"; SKIPPED=$((SKIPPED+1)); return
@@ -445,7 +449,10 @@ close_task() {
     if [ -z "$act_f" ]; then
         say "  FAILED  $id is in neither active/ nor completed/"; FAILED=$((FAILED+1)); return
     fi
-    if grep -q '^status: work-completed' "$act_f"; then
+    # T-2940 R2 (T-1419): --finalize-partial (runme's own token, never passed to fw) marks a ruling that
+    # closes a partial-complete task with its Human box unticked: the close is re-run with
+    # --skip-acceptance-criteria and fw's T-1559 recheck archives it. Without the token it waits.
+    if grep -q '^status: work-completed' "$act_f" && [ "$finalize" != 1 ]; then
         say "  skip    already work-completed (partial-complete, Human ACs the operator's): $id"; SKIPPED=$((SKIPPED+1)); return
     fi
     if [ "$DRY_RUN" = "1" ]; then
@@ -462,9 +469,17 @@ close_task() {
     # not the deprecated blanket --force, which would also skip verification.
     "$FW" task update "$id" --status work-completed "${flags[@]}" --reason "$reason" >>/tmp/.runme-close-"$id" 2>&1
     done_f=$(ls "$TASKS_DIR"/completed/"$id"-*.md 2>/dev/null | head -1)
+    # --finalize-partial: a first close that landed partial-complete is re-run once to archive it.
+    if [ -z "$done_f" ] && [ "$finalize" = 1 ] && grep -q '^status: work-completed' "$act_f" 2>/dev/null; then
+        "$FW" task update "$id" --status work-completed "${flags[@]}" --reason "$reason" >>/tmp/.runme-close-"$id" 2>&1
+        done_f=$(ls "$TASKS_DIR"/completed/"$id"-*.md 2>/dev/null | head -1)
+    fi
     # Verify the result, not fw's exit code: the close must be visible on disk.
     if [ -n "$done_f" ] && grep -q '^status: work-completed' "$done_f"; then
         say "  OK      closed and verified: $id"; DONE=$((DONE+1))
+    elif [ "$finalize" = 1 ]; then
+        say "  FAILED  $id: --finalize-partial was ruled but the task is not in completed/ (fw output: /tmp/.runme-close-$id)"
+        FAILED=$((FAILED+1))
     elif grep -q '^status: work-completed' "$act_f" 2>/dev/null; then
         # T-4074 (T-1420, T-1885): the framework keeps a work-completed task with unticked
         # Human ACs in active/ (partial-complete). That is the correct landing, not a failure.
@@ -511,6 +526,7 @@ close_task() {
 # T-2567: operator "A" 2026-12-25 (T-4074 decision 25): force -1 when truncated; built by T-4095.
 APPROVED_CLOSES=(
     "T-2567|operator A 2026-12-25 (T-4074 decision 25): force exit_code -1 whenever truncated; caller audit, code change and test carried by T-4095|--skip-sovereignty"
+    "T-1419|operator A 2026-12-27 (T-2940 R2): no longer checkable, superseded (operator, 2026-12-12); no legacy callers left; the Human box stays unticked on purpose|--skip-acceptance-criteria --skip-sovereignty --finalize-partial"
 )
 if [ -n "${RUNME_TEST_CLOSES+x}" ]; then
     APPROVED_CLOSES=()

@@ -4464,6 +4464,28 @@ if [ "$rc" = 0 ] && echo "$out" | grep_all "skip    already work-completed (part
     ok "2: a re-run skips a partial-complete task and calls fw for nothing"
 else bad "2 partial-complete re-run" "rc=$rc: $out / $(cat "$FWC")"; fi
 rm -f "$TMP/tasks/active/T-9795-fixture.md"
+# T-2940 R2 (T-1419): --finalize-partial closes a partial-complete task; runme's token never reaches fw.
+printf -- '---\nid: T-9793\nstatus: work-completed\nowner: human\n---\n' > "$TMP/tasks/active/T-9793-fixture.md"
+out=$(RUNME_TEST_CLOSES="T-9793|fixture ruling|--skip-acceptance-criteria --finalize-partial" run --dry-run)
+if echo "$out" | grep_all '\[DRY\]   would close T-9793' && [ -e "$TMP/tasks/active/T-9793-fixture.md" ]; then
+    ok "2: --finalize-partial on a partial-complete task: --dry-run names the close, touches nothing"
+else bad "2 finalize dry-run" "$out"; fi
+: > "$FWC"; out=$(FAKE_PARTIAL=1 FAKE_FW_CALLS="$FWC" RUNME_TEST_CLOSES="T-9793|fixture ruling|--skip-acceptance-criteria --finalize-partial" run); rc=$?
+if [ "$rc" = 1 ] && echo "$out" | grep_all 'FAILED  T-9793: --finalize-partial was ruled but the task is not in completed/'; then
+    ok "2: --finalize-partial that fw leaves in active/ => FAILED, not a partial OK"
+else bad "2 finalize stays partial" "rc=$rc: $out"; fi
+: > "$FWC"; out=$(FAKE_FW_CALLS="$FWC" RUNME_TEST_CLOSES="T-9793|fixture ruling|--skip-acceptance-criteria --finalize-partial" run); rc=$?
+if [ "$rc" = 0 ] && echo "$out" | grep_all 'OK      closed and verified: T-9793' && [ -e "$TMP/tasks/completed/T-9793-fixture.md" ] \
+   && grep -q -- '--skip-acceptance-criteria' "$FWC" && ! grep -q -- '--finalize-partial' "$FWC"; then
+    ok "2: --finalize-partial re-runs the close, archives it, and never passes its token to fw"
+else bad "2 finalize" "rc=$rc: $out / $(cat "$FWC")"; fi
+rm -f "$TMP/tasks/completed/T-9793-fixture.md"
+printf -- '---\nid: T-9792\nstatus: work-completed\nowner: human\n---\n' > "$TMP/tasks/active/T-9792-fixture.md"
+: > "$FWC"; out=$(FAKE_FW_CALLS="$FWC" RUNME_TEST_CLOSES="T-9792|fixture ruling|--skip-sovereignty --finalize-partial" run); rc=$?
+if [ "$rc" = 1 ] && echo "$out" | grep_all 'FAILED  T-9792: --finalize-partial needs --skip-acceptance-criteria' && ! grep -q 'T-9792' "$FWC"; then
+    ok "2: --finalize-partial without --skip-acceptance-criteria => FAILED, fw not called"
+else bad "2 finalize needs skip-ac" "rc=$rc: $out / $(cat "$FWC")"; fi
+rm -f "$TMP/tasks/active/T-9792-fixture.md"
 # Control: a fake that claims success and changes nothing is still FAILED.
 printf -- '---\nid: T-9794\nstatus: started-work\n---\n' > "$TMP/tasks/active/T-9794-fixture.md"
 out=$(RUNME_FW="$TMP/noop-fw" RUNME_TEST_CLOSES="T-9794|fixture ruling" run); rc=$?
