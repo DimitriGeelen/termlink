@@ -581,6 +581,23 @@ es_kv_all() { printf 'claude anthropic\ncodex openai\nantigravity google\nopenco
 ESD="$TMP/es-done"; mkdir -p "$ESD"
 { printf 'estate: ring20\nbackends:\n'; for i in codex antigravity opencode mistral-vibe; do printf '  - id: %s\n    estate: ring20\n' "$i"; done; } > "$ESD/estate.yaml"
 printf 'ESTATE: ring20\n' > "$ESD/fw.yaml"; touch "$ESD/committed" "$ESD/pushed"; es_kv_all "$ESD"
+# T-4097 action 52: a fake `termlink hub caller-check --json` that reports from the fake runtime
+# dir's files (FAKE_CC_HUB=old: the hub has no report; =stuck: always reports mode off).
+CCB="$TMP/cc-bin"; mkdir -p "$CCB"
+cat > "$CCB/termlink" <<'EOS'
+#!/usr/bin/env bash
+[ "$1 $2 $3" = "hub caller-check --json" ] || exit 9
+[ "${FAKE_CC_HUB:-}" = old ] && { echo "Error: hub.caller_check_report: JSON-RPC error -32001: Missing 'target' in params" >&2; exit 1; }
+# as the hub: absent or "off" = off; "log" or anything else = log
+m=off
+if [ -e "$RUNME_CC_RT/caller-check" ] && [ "$(tr -d '[:space:]' < "$RUNME_CC_RT/caller-check")" != off ]; then m=log; fi
+[ "${FAKE_CC_HUB:-}" = stuck ] && m=off
+n=$(grep -cE '^[0-9a-f]{16}$' "$RUNME_CC_RT/caller-check-shared-keys" 2>/dev/null); n=${n:-0}
+printf '{"mode":"%s","enforce_built":false,"shared_keys":%s,"totals":{},"rows":[]}\n' "$m" "$n"
+EOS
+chmod +x "$CCB/termlink"
+CCD="$TMP/cc-done"; mkdir -p "$CCD"; printf 'log\n' > "$CCD/caller-check"; printf '# x\nd1993c2c3ec44c94\n' > "$CCD/caller-check-shared-keys"
+export RUNME_CC_RT="$CCD" RUNME_CC_TL="$CCB/termlink"
 export FAKE_ES_DIR="$ESD" RUNME_ES_FILE="$ESD/estate.yaml" RUNME_ES_FWYAML="$ESD/fw.yaml" \
        RUNME_ES_SRC="$ESB/src" RUNME_ES_CONFIG="$ESB/config" RUNME_ES_COMMIT="$ESB/commit" \
        RUNME_ES_COMMITTED="$ESB/committed" RUNME_ES_TRACKED="$ESB/tracked" RUNME_ES_KV="$ESB/kv" \
@@ -1474,7 +1491,7 @@ kill "$OTHER" 2>/dev/null; wait "$OTHER" 2>/dev/null
 REAL_RUN=1
 # The summary's already-done count is derived from runme.sh itself, never a literal:
 # a literal went stale when T-3068 added a third crontab and failed on every host.
-EXPECT_N=$(( $(grep -c '^install_crontab ' "$RUNME") + $(printf '%s\n' "$RUNME_TEST_CLOSES" | grep -c '|') + $(printf '%s\n' "$RUNME_TEST_APPROVED_DECISIONS" | grep -c '|')  + 74 ))   # +1 estate ring20 seats already declared (T-4099 action 51); +1 duplicate pickup cron already gone (T-2870 action 48); +1 legacy-usage evidence already taken (T-1415 action 46); +1 no refs/replace refs left (T-1799 action 44); +3 canary action 43 without the test user: merged charter crontab identical, no separate sentence cron file, test user absent (T-3361); +1 no project declared for P-36a (T-3936 action 17a); +1 no key decision recorded (T-3669 action 4g); +2 main session socket: config key already set + no live main session (T-3882 action 42); +2 Homebrew tap repo + secret already in place (T-3879 action 41); +1 W1 prompt origin waits for 11a (T-3852 action 40); +1 origin reporting off, no go (T-3850 action 39); +1 no W1 units for P-24 (T-3708 action 38); +1 no W1 units for P-12 (T-3700 action 37); +2 no W1 units for P-31 (T-3713 actions 35, 36); +1 no stray key-card store (T-3822 action 34); +1 no revocation ruled on (T-3703 action 33); +1 restatement accepted (T-3814 action 32); +1 per-project tmux switch (T-3806 action 31); +1 T-3800 widening (T-3812 action 30); +1 podman install (T-3811 action 29); +1 aef-meter restart request (T-3789 action 22f); +1 hub link (T-3781 action 22e); +1 vendored framework at be.49 (T-3778 action 11a); +1 stale user termlink moved aside (T-3758 action 22d); +1 local design user token (T-3756 action 22c); +1 release list-only (T-3698 action 4e); +1 testdev long-lived token (T-3685 action 28); +1 docker tcp 2375 closed (T-3664 action 27); +1 drop T-3656 waiting (T-3657 action 26); +1 ntfy cron lines (T-3618 action 25); +3 T-3615 (action 1b background-class resync, action 23 fleet rollup, action 22b fleet token); +2 operator tick records (T-3611: T-3006, T-3200); +1 hub flap ack (T-3587 action 5b); +1 watchtower onto current (T-3568 action 11c); +1 audit crontab sync (T-3554 action 11b); +1 ring20 pack (T-3477 action 22); +1 .122 retention sweeper (T-3311 action 21); +6 driver specs (T-3440 5c: arc-substrate-fitness 3, arc-011 3); +1 W1 drill (T-3426); +1 inbox cap (T-3443); +1 W1 readiness/wait (T-3438); +2 sidecar supervision: settings dir + unit template (T-3435); +1 claude-fw router (T-3421); +1 testdev claude (T-3416); +5 operator tick records (T-3351, T-3393: T-3349, T-3351, T-3388; T-3460: T-3291, T-3302); +1 sidecar sweep cron (T-3370); +1 stray-hub stop (T-3343); +1 reindex schedule (T-3336); +1 termlink install (T-3287); +1 hub unit (T-3299); +1 hub restart (T-3290); +1 fleet hub (T-3290 action 6); +1 zombie reap (T-3297); +1 identity env (T-3303); +1 fedprobe bound (T-2988); +1 sidecar restart (T-3325)
+EXPECT_N=$(( $(grep -c '^install_crontab ' "$RUNME") + $(printf '%s\n' "$RUNME_TEST_CLOSES" | grep -c '|') + $(printf '%s\n' "$RUNME_TEST_APPROVED_DECISIONS" | grep -c '|')  + 75 ))   # +1 caller check already logging (T-4097 action 52); +1 estate ring20 seats already declared (T-4099 action 51); +1 duplicate pickup cron already gone (T-2870 action 48); +1 legacy-usage evidence already taken (T-1415 action 46); +1 no refs/replace refs left (T-1799 action 44); +3 canary action 43 without the test user: merged charter crontab identical, no separate sentence cron file, test user absent (T-3361); +1 no project declared for P-36a (T-3936 action 17a); +1 no key decision recorded (T-3669 action 4g); +2 main session socket: config key already set + no live main session (T-3882 action 42); +2 Homebrew tap repo + secret already in place (T-3879 action 41); +1 W1 prompt origin waits for 11a (T-3852 action 40); +1 origin reporting off, no go (T-3850 action 39); +1 no W1 units for P-24 (T-3708 action 38); +1 no W1 units for P-12 (T-3700 action 37); +2 no W1 units for P-31 (T-3713 actions 35, 36); +1 no stray key-card store (T-3822 action 34); +1 no revocation ruled on (T-3703 action 33); +1 restatement accepted (T-3814 action 32); +1 per-project tmux switch (T-3806 action 31); +1 T-3800 widening (T-3812 action 30); +1 podman install (T-3811 action 29); +1 aef-meter restart request (T-3789 action 22f); +1 hub link (T-3781 action 22e); +1 vendored framework at be.49 (T-3778 action 11a); +1 stale user termlink moved aside (T-3758 action 22d); +1 local design user token (T-3756 action 22c); +1 release list-only (T-3698 action 4e); +1 testdev long-lived token (T-3685 action 28); +1 docker tcp 2375 closed (T-3664 action 27); +1 drop T-3656 waiting (T-3657 action 26); +1 ntfy cron lines (T-3618 action 25); +3 T-3615 (action 1b background-class resync, action 23 fleet rollup, action 22b fleet token); +2 operator tick records (T-3611: T-3006, T-3200); +1 hub flap ack (T-3587 action 5b); +1 watchtower onto current (T-3568 action 11c); +1 audit crontab sync (T-3554 action 11b); +1 ring20 pack (T-3477 action 22); +1 .122 retention sweeper (T-3311 action 21); +6 driver specs (T-3440 5c: arc-substrate-fitness 3, arc-011 3); +1 W1 drill (T-3426); +1 inbox cap (T-3443); +1 W1 readiness/wait (T-3438); +2 sidecar supervision: settings dir + unit template (T-3435); +1 claude-fw router (T-3421); +1 testdev claude (T-3416); +5 operator tick records (T-3351, T-3393: T-3349, T-3351, T-3388; T-3460: T-3291, T-3302); +1 sidecar sweep cron (T-3370); +1 stray-hub stop (T-3343); +1 reindex schedule (T-3336); +1 termlink install (T-3287); +1 hub unit (T-3299); +1 hub restart (T-3290); +1 fleet hub (T-3290 action 6); +1 zombie reap (T-3297); +1 identity env (T-3303); +1 fedprobe bound (T-2988); +1 sidecar restart (T-3325)
 
 if [ "$REAL_RUN" = "1" ]; then
 # ---------------------------------------------------------------------------
@@ -4654,6 +4671,46 @@ if [ "$rc" = 1 ] && echo "$x" | grep_all 'FAILED  T-9599 is in neither active/ n
     ok "50: an unknown task => FAILED"
 else bad "50 missing" "rc=$rc: $x"; fi
 rm -f "$OHF"
+
+# ---------------------------------------------------------------------------
+# T-4097 action 52 — caller check to log on the .107 hub (refuses nothing).
+# ---------------------------------------------------------------------------
+s52() { echo "$1" | sed -n '/^.*52\. Caller check to log on the .107 hub/,/^.*Verification/p'; }
+cc_fresh() { CC="$TMP/cc-case"; rm -rf "${CC:?}"; mkdir -p "$CC"; }
+cc_run() { RUNME_CC_RT="$CC" run "$@"; }
+out=$(run); x=$(s52 "$out")
+if echo "$x" | grep_all 'skip    caller check already logging on this hub (1 shared host key listed)'; then
+    ok "52: the done state (log, host key listed, report agrees) is a skip"
+else bad "52 done skip" "$x"; fi
+cc_fresh; out=$(cc_run --dry-run); x=$(s52 "$out")
+if echo "$x" | grep_all '\[DRY\]   would write log to .*/caller-check and 1 host key fingerprint' && [ ! -e "$CC/caller-check" ] && [ ! -e "$CC/caller-check-shared-keys" ]; then
+    ok "52: --dry-run names both writes and touches nothing"
+else bad "52 dry-run" "$x"; fi
+cc_fresh; out=$(FAKE_CC_HUB=old cc_run --dry-run); rc=$?; x=$(s52 "$out")
+if echo "$x" | grep_all '\[DRY\]   would turn the caller check to log once the hub runs the T-4097 binary' && ! echo "$x" | grep_all FAILED; then
+    ok "52: --dry-run before the hub is restarted is not a failure"
+else bad "52 dry-run old hub" "rc=$rc: $x"; fi
+cc_fresh; out=$(FAKE_CC_HUB=old cc_run); rc=$?; x=$(s52 "$out")
+if [ "$rc" = 1 ] && echo "$x" | grep_all 'FAILED  the hub does not serve hub.caller_check_report yet' && [ ! -e "$CC/caller-check" ]; then
+    ok "52: a hub without the report => FAILED, nothing written"
+else bad "52 old hub" "rc=$rc: $x"; fi
+cc_fresh; out=$(FAKE_CC_HUB=stuck cc_run); rc=$?; x=$(s52 "$out")
+if [ "$rc" = 1 ] && echo "$x" | grep_all "FAILED  files written but the hub reports mode 'off'"; then
+    ok "52: files written but the hub's report disagrees => FAILED (verified, not trusted)"
+else bad "52 stuck" "rc=$rc: $x"; fi
+cc_fresh; printf 'off\n' > "$CC/caller-check"; out=$(cc_run); x=$(s52 "$out")
+if echo "$x" | grep_all 'OK      caller check logging on this hub (nothing is refused); 1 shared host key listed' \
+   && [ "$(cat "$CC/caller-check")" = log ] && grep -qx d1993c2c3ec44c94 "$CC/caller-check-shared-keys" \
+   && [ -z "$(find "$CC" -name '.caller-check-shared-keys.*' -o -name 'caller-check.tmp')" ]; then
+    ok "52: off -> log, host key listed, no temp files left, report agrees"
+else bad "52 happy path" "$x / $(ls -a "$CC")"; fi
+out=$(cc_run); x=$(s52 "$out")
+if echo "$x" | grep_all 'skip    caller check already logging'; then ok "52: a second run skips"; else bad "52 idempotent" "$x"; fi
+cc_fresh; printf 'log\n' > "$CC/caller-check"; out=$(cc_run); x=$(s52 "$out")
+if echo "$x" | grep_all 'OK      caller check logging' && grep -qx d1993c2c3ec44c94 "$CC/caller-check-shared-keys"; then
+    ok "52: log set but the host key not listed => lists it"
+else bad "52 keys missing" "$x"; fi
+rm -rf "${CC:?}"
 
 # ---------------------------------------------------------------------------
 # T-4099 action 51 — restore the four subscription review seats under estate ring20 (operator RS-1 A).

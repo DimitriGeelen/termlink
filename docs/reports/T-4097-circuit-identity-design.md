@@ -167,10 +167,19 @@ cards" means.
 
 ## 10. Open questions
 
-1. §3 root cause: which registration path takes the host key? Test before building.
-2. §8: inline home-hub-signed cards, or provisioning only? Needs AEF (team topic).
-3. Level 4 vs 5 for the main session: is the interactive main session a session (level 4) with an agent
-   (level 5) inside it, or one identity? AEF T-3287 D1-D7 is the reference.
+1. §3 root cause: which registration path takes the host key? **Answered** (§3): `RAIL_IDENTITY_FILE`
+   was unset; fixed by ID-1.
+2. §8: inline home-hub-signed cards, or provisioning only? **Open, with AEF's operator** (AEF msg 0065f77c,
+   2026-12-27). It is not covered by D1-D7: whether one hub trusts cards signed by another hub's pinned
+   key is a trust decision. Log mode proceeds with provisioning.
+3. Level 4 vs 5 for the main session. **Answered in part** (AEF msg 0065f77c). They are two levels: the
+   session (level 4, the smallest unit that runs) with an agent (level 5) inside it. D1 makes level 5 a
+   first-class endpoint with its own liveness, an agent profile can switch within one session, and
+   "agent gone" and "session gone" are independent failures. **Not ratified:** whether each level
+   carries its own key, or the agent signs under a session key plus its name. AEF T-3558 placed key
+   binding in TermLink's identity layer ("theirs to decide, ours to propose"), and AEF has taken it to
+   its operator. Until then the block names `level: 5` and signs with the agent's key. The session
+   (level 4) is identified by its registration, not by a key of its own.
 4. Replay window and nonce-cache size: ±120 s and 10 000 entries proposed; measure clock skew across hosts.
 5. Scripts that call the hub JSON-RPC directly (no `termlink-session` client): list them in the soak
    report rather than guess.

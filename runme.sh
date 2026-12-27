@@ -6354,6 +6354,63 @@ print("\n".join(out).rstrip("\n"))
 head2 "51. Restore the four subscription review seats under estate ring20 (T-4099; your ruling RS-1 A)"
 estate_seats_restore
 
+# ---------------------------------------------------------------------------
+# 52. Caller check to LOG on the .107 hub, with the shared host key listed (T-4097 AC3 soak)
+# The hub binary from action 4 (restarted by action 5) can record, per state-changing call, which
+# agent signed it and whether that matches its key card (design note T-4097 §12). LOG ONLY: it
+# refuses nothing; `enforce` is not built and runs as log. This writes two files in the hub's
+# runtime dir, which the hub reads per call (no restart): `caller-check` = log, and
+# `caller-check-shared-keys` = the host key fingerprints (a call signed by one is `shared-key`:
+# valid signature, no identity above the host). Verified through the hub's own report
+# (`termlink hub caller-check --json`): mode log, shared_keys = the number listed.
+# Idempotent: both files as wanted and the report agrees -> skip. A hub that does not serve the
+# report yet (action 5 did not restart it onto the new binary) -> FAILED, nothing written.
+# Undo: write `off` into caller-check (or delete it); nothing else depends on it.
+# Seams (fixtures only): RUNME_CC_RT, RUNME_CC_TL.
+# ---------------------------------------------------------------------------
+CC_KEYS="d1993c2c3ec44c94"   # .107 host key ~/.termlink/identity.key (whoami: identity_shared_with 34, 2026-12-27)
+seam CC_RT RUNME_CC_RT "/var/lib/termlink"
+seam CC_TL RUNME_CC_TL "${HOME:-/root}/.cargo/bin/termlink"
+cc_report_field() {  # <field>: the field from the hub's caller-check report; non-zero when the hub has no report
+    local r; r=$("$CC_TL" hub caller-check --json 2>/dev/null) || return 1
+    printf '%s' "$r" | python3 -c 'import json,sys; v=json.load(sys.stdin).get(sys.argv[1]); print(v if v is not None else "")' "$1" 2>/dev/null
+}
+cc_files_ok() {
+    [ "$(tr -d '[:space:]' < "$CC_RT/caller-check" 2>/dev/null)" = "log" ] || return 1
+    local k; for k in $CC_KEYS; do grep -qx "$k" "$CC_RT/caller-check-shared-keys" 2>/dev/null || return 1; done
+}
+cc_want_n() { set -- $CC_KEYS; echo $#; }
+caller_check_log() {
+    local mode n
+    if ! mode=$(cc_report_field mode); then
+        if [ "$DRY_RUN" = "1" ]; then
+            say "  [DRY]   would turn the caller check to log once the hub runs the T-4097 binary (a dry run does not restart it)"; DONE=$((DONE+1)); return
+        fi
+        say "  FAILED  the hub does not serve hub.caller_check_report yet: action 5 has not restarted it onto the T-4097 binary; nothing written"; FAILED=$((FAILED+1)); return
+    fi
+    n=$(cc_report_field shared_keys)
+    if cc_files_ok && [ "$mode" = "log" ] && [ "$n" = "$(cc_want_n)" ]; then
+        say "  skip    caller check already logging on this hub ($n shared host key listed); read it with: termlink hub caller-check"; SKIPPED=$((SKIPPED+1)); return
+    fi
+    if [ "$DRY_RUN" = "1" ]; then
+        say "  [DRY]   would write log to $CC_RT/caller-check and $(cc_want_n) host key fingerprint(s) to $CC_RT/caller-check-shared-keys (now: mode $mode)"; DONE=$((DONE+1)); return
+    fi
+    local tmp k
+    tmp=$(mktemp "$CC_RT/.caller-check-shared-keys.XXXXXX") || { say "  FAILED  cannot write in $CC_RT"; FAILED=$((FAILED+1)); return; }
+    { echo "# T-4097: key fingerprints shared by many registrations on a host (runme 52)"; for k in $CC_KEYS; do echo "$k"; done; } > "$tmp"
+    chmod 644 "$tmp" && mv "$tmp" "$CC_RT/caller-check-shared-keys"
+    printf 'log\n' > "$CC_RT/caller-check.tmp" && mv "$CC_RT/caller-check.tmp" "$CC_RT/caller-check"
+    mode=$(cc_report_field mode); n=$(cc_report_field shared_keys)
+    if cc_files_ok && [ "$mode" = "log" ] && [ "$n" = "$(cc_want_n)" ]; then
+        say "  OK      caller check logging on this hub (nothing is refused); $n shared host key listed; the hub's report agrees"; DONE=$((DONE+1))
+    else
+        say "  FAILED  files written but the hub reports mode '${mode:-?}', shared keys '${n:-?}' (want log, $(cc_want_n))"; FAILED=$((FAILED+1))
+    fi
+}
+
+head2 "52. Caller check to log on the .107 hub, refusing nothing (T-4097 soak)"
+caller_check_log
+
 
 head2 "Verification"
 if [ "$DRY_RUN" = "1" ]; then

@@ -1770,6 +1770,13 @@ pub(crate) enum HubAction {
         #[command(subcommand)]
         action: KeyCardAction,
     },
+    /// The log-mode caller check at the local hub (T-4097): its setting and the outcome counts per
+    /// (method, agent) since hub start. The check refuses nothing; enforce is not built.
+    CallerCheck {
+        /// Output the hub's report as JSON: {"mode","enforce_built","since_ms","hub_id","shared_keys","totals","rows"}
+        #[arg(long)]
+        json: bool,
+    },
     /// Probe a remote hub via TLS handshake and print its leaf cert sha256
     ///
     /// G-011 rotation-protocol companion to `hub fingerprint` (which reads

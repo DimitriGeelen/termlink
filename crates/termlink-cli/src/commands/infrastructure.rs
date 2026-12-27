@@ -1040,6 +1040,43 @@ pub(crate) async fn cmd_hub_key_card(action: crate::cli::KeyCardAction) -> Resul
     Ok(())
 }
 
+/// T-4097: `termlink hub caller-check [--json]`: the local hub's caller-check report. A hub that
+/// predates T-4097 answers "method not found"; that exits non-zero (runme reads it as "not live").
+pub(crate) async fn cmd_hub_caller_check(json_out: bool) -> Result<()> {
+    use termlink_session::client;
+    let socket_path = termlink_hub::server::hub_socket_path();
+    let method = "hub.caller_check_report";
+    let resp = tokio::time::timeout(std::time::Duration::from_secs(10), client::rpc_call(&socket_path, method, json!({})))
+        .await
+        .map_err(|_| anyhow::anyhow!("{method}: the local hub did not answer within 10s"))??;
+    let r = client::unwrap_result(resp).map_err(|e| anyhow::anyhow!("{method}: {e}"))?;
+    if json_out {
+        println!("{r}");
+        return Ok(());
+    }
+    println!(
+        "mode: {}  (enforce built: {})  hub: {}  shared keys listed: {}",
+        r["mode"].as_str().unwrap_or("?"),
+        r["enforce_built"],
+        r["hub_id"].as_str().unwrap_or("?"),
+        r["shared_keys"]
+    );
+    println!("totals: {}", r["totals"]);
+    let mut rows: Vec<&serde_json::Value> = r["rows"].as_array().map(|a| a.iter().collect()).unwrap_or_default();
+    rows.sort_by_key(|x| std::cmp::Reverse(x["count"].as_u64().unwrap_or(0)));
+    for x in rows {
+        println!(
+            "{:>8}  {:<14} {:<32} {}  {}",
+            x["count"],
+            x["outcome"].as_str().unwrap_or("?"),
+            x["method"].as_str().unwrap_or("?"),
+            x["agent"].as_str().unwrap_or("?"),
+            x["fingerprints"]
+        );
+    }
+    Ok(())
+}
+
 /// T-3703: `termlink hub revocation revoke|show|reissue` over the local hub socket.
 pub(crate) async fn cmd_hub_revocation(action: crate::cli::RevocationAction) -> Result<()> {
     use crate::cli::RevocationAction as A;
