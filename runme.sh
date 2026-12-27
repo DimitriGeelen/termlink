@@ -2940,7 +2940,7 @@ seam AEFU_WORKROOT RUNME_AEFU_WORKROOT "/var/tmp"
 seam AEFU_DIVCHECK RUNME_AEFU_DIVCHECK "$PROJECT_ROOT/scripts/check-vendor-divergence.sh"
 seam AEFU_URL RUNME_AEFU_URL "http://192.168.10.107:3003"
 seam AEFU_CURL RUNME_AEFU_CURL "curl"
-seam AEFU_MERGES RUNME_AEFU_MERGES "$PROJECT_ROOT/.context/vendor-merges/T-4100"
+seam AEFU_MERGES RUNME_AEFU_MERGES "$PROJECT_ROOT/.context/vendor-merges/T-4104"
 # T-3794: retargeted be.49 -> be.51 (AEF T-5137, the send-guard fix from our T-3790). The tag,
 # the marker that proves the wanted fix landed, and the task the commit names are seams, so the
 # fixtures keep their be.49 scenario while a real run takes be.51.
@@ -2991,10 +2991,15 @@ seam AEFU_MERGES RUNME_AEFU_MERGES "$PROJECT_ROOT/.context/vendor-merges/T-4100"
 # (doctor/audit/upgrade WARN on a review backend the registry no longer has), T-5972, T-5974, T-5980. No preserved file
 # changed upstream; .context/vendor-merges/T-4100 restates the eight T-4099 merges. Marker: T-5977 in
 # agents/fabric/lib/normalize.py (absent at be.122, not a merged file).
-seam AEFU_TAG RUNME_AEFU_TAG "v1.8.16-be.123"
+# T-4104 retarget be.123 -> be.124 (a4351d2fb; operator ruling "A", 2026-12-27): AEF T-6000 (normalizer reads a source
+# card's mirror of a flipped edge as the same relation; our T-4103), T-5987 (fw cron install from a linked worktree names
+# the main checkout's crontab; our T-2815), T-5982, T-5985, T-5976. No preserved file changed upstream;
+# .context/vendor-merges/T-4104 restates the eight T-4099 merges. Marker: T-6000 in agents/fabric/lib/normalize.py
+# (absent at be.123, present twice at be.124, not a merged file).
+seam AEFU_TAG RUNME_AEFU_TAG "v1.8.16-be.124"
 seam AEFU_MARK_FILE RUNME_AEFU_MARK_FILE "agents/fabric/lib/normalize.py"
-seam AEFU_MARK RUNME_AEFU_MARK "T-5977"
-seam AEFU_TASK RUNME_AEFU_TASK "T-4100"
+seam AEFU_MARK RUNME_AEFU_MARK "T-6000"
+seam AEFU_TASK RUNME_AEFU_TASK "T-4104"
 AEFU_PATHS=".agentic-framework CLAUDE.md .framework.yaml .claude/settings.json"
 
 aefu_fw()  { (cd "$AEFU_PROJECT" && "$AEFU_PROJECT/.agentic-framework/bin/fw" "$@"); }
