@@ -112,7 +112,9 @@ Per state-changing call, after transport auth and scope succeed:
 3. Key card for `agent` on this hub: none → `no-card`; card key ≠ `pubkey_hex` → `card-mismatch`.
 4. `pid` differs from the card's project → `wrong-project`.
 5. Worker certificate (§7), when present → `bad-cert` / `no-live-claim`.
-6. Otherwise `pass`.
+6. `pubkey_hex` is this host's shared host key (§11) → `host-key`. It is valid as a signature, but it
+   proves no level above the host.
+7. Otherwise `pass`.
 
 A new hub setting `<runtime_dir>/caller-check` = `off | log | enforce`, separate from `key-card-check` so
 the existing arc-011 post check is not changed by this task. In **log**, nothing is refused: each result is
@@ -173,7 +175,60 @@ cards" means.
 5. Scripts that call the hub JSON-RPC directly (no `termlink-session` client): list them in the soak
    report rather than guess.
 
-## 11. Risk
+## 11. V9 address mapping for today's identifiers (measured 2026-12-27)
+
+The V9 grammar (AEF T-3287 D3, `lib/aef_address.py`) is
+`aef::host=<fqdn>::hub=<H>::project=<project-id>::session=<S>::@<agent>::`; the durable name (a
+correspondent) is the same string without `session=`, and slot 3 carries the minted project id (T-3541).
+What each identifier this project uses today maps to:
+
+| Identifier seen today | Example (ours) | V9 slot | Notes |
+|---|---|---|---|
+| host name | `dimitrimintdev` (LAN 192.168.10.107) | `host=` | level 1 |
+| hub id (`.context/sidecar/hub-id`) | `cacc73ea32b121dd` | `hub=` | level 2; one hub per host (D6), so optional |
+| project id (`fw project id`, registration tag `pid=`) | `pid-4c0095875ce41e2f` | `project=` | level 3, canonical (T-5952) |
+| readable project name (`posts_as.from_project`) | `010-termlink` | none | display only |
+| legacy project tags | `project=termlink`, `fw-project=e5237bacbb3617f1` (tmux socket `tl-termlink-e5237bac`) | none | not addresses; kept for old readers |
+| TermLink session id | `tl-dacmk5ou` (display `claude-master-4898`) | `session=` | level 4, transient |
+| agent id (`TERMLINK_AGENT_ID`) | `claude-termlink` | `@agent` | level 5, durable in the project |
+| dispatched worker | `T-4097-review-1` (§7) | `@agent` under the dispatcher's session | level 5, lives as long as the claim |
+
+So our main session's circuit id is
+`aef::host=dimitrimintdev::hub=cacc73ea32b121dd::project=pid-4c0095875ce41e2f::session=tl-dacmk5ou::@claude-termlink::`
+and its durable name drops `session=tl-dacmk5ou::`.
+
+**Key fingerprints are not address slots.** A fingerprint names a credential, which a key card binds to
+an address. Two keys matter here:
+
+1. `6738c073bbcc587a` (`~/.termlink/identities/claude-termlink.key`): the agent's own key. Its card binds
+   it to `project=pid-4c0095875ce41e2f::@claude-termlink`. After ID-1 it also signs the main
+   registration.
+2. `d1993c2c3ec44c94` (`~/.termlink/identity.key`): the host key. `whoami` reports
+   `identity_shared_with: 34`: 34 registrations on this host present it. It can identify at most level 1
+   (the host). The caller check must never accept it as proof of a level 3-5 identity. In log mode it
+   is recorded as `host-key` (a seventh result beside the six in §6), so the report counts how many
+   callers still use it.
+
+**Rail topics, re-expressed:**
+
+1. `dm:<fpA>:<fpB>` (sorted pair of key fingerprints): a channel between two credentials. Each
+   fingerprint resolves through its card to a durable name, so a dm topic maps to a pair of durable
+   names. When one side signs with the host key, that side cannot be resolved above level 1. That is why
+   `fw sidecar alerts` warns that dm mail "may be addressed to other agents on this host". Moving to
+   `6738c073…` opens a new dm topic per peer. The old `dm:d1993c2c…:*` topics are read during the
+   transition (`SIDECAR_HOST_DM_TRANSITION`, risk R-010).
+2. `inbox:<hub-id>/<agent>` (e.g. `inbox:cacc73ea32b121dd/claude-termlink`): the climbed address
+   `hub=<H>::@<agent>` with the project left implicit. Two projects on one hub that use the same agent
+   name share it, so the caller check keys its counts on `(project, agent)`, never on `agent` alone.
+3. Sidecar path form `//host/hub/project/session/agent`: the same five slots. Its project slot is still
+   the folder basename in old senders (a T-3751 finding); the check reads the project from `caller.pid`,
+   never from a path.
+
+The check in §6 therefore records each verified caller as a circuit id built from: this hub's host and
+id, `caller.pid`, the registered session whose key equals `caller.pubkey_hex` (when there is one), and
+`caller.agent`.
+
+## 12. Risk
 
 A trust-boundary change (new credential use, a new gate on every state-changing call). Risk matrix:
-`docs/reports/T-4097-risk-matrix.md` (next deliverable).
+`docs/reports/T-4097-risk-matrix.md` (6 risks; R-006..R-010 in `concerns.yaml`, mitigations T-4101).
