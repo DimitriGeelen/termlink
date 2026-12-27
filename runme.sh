@@ -6376,7 +6376,7 @@ cc_report_field() {  # <field>: the field from the hub's caller-check report; no
     printf '%s' "$r" | python3 -c 'import json,sys; v=json.load(sys.stdin).get(sys.argv[1]); print(v if v is not None else "")' "$1" 2>/dev/null
 }
 cc_files_ok() {
-    [ "$(tr -d '[:space:]' < "$CC_RT/caller-check" 2>/dev/null)" = "log" ] || return 1
+    [ -e "$CC_RT/caller-check" ] && [ "$(tr -d '[:space:]' < "$CC_RT/caller-check")" = "log" ] || return 1
     local k; for k in $CC_KEYS; do grep -qx "$k" "$CC_RT/caller-check-shared-keys" 2>/dev/null || return 1; done
 }
 cc_want_n() { set -- $CC_KEYS; echo $#; }

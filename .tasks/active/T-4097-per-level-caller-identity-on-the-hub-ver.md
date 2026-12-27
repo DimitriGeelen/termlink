@@ -44,7 +44,7 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-26T14:29:32Z
-last_update: 2026-12-27T19:06:58Z
+last_update: 2026-12-27T20:12:27Z
 date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -380,6 +380,10 @@ bvp_scores_proposed:
 - **Chose:** A — `RAIL_IDENTITY_FILE=/root/.termlink/identities/claude-termlink.key` (fingerprint 6738c073bbcc587a, the key this session's posts already sign with) and `SIDECAR_RAIL_IDENTITY=1`; host-rail transition stays on (`SIDECAR_HOST_DM_TRANSITION` default 1). Operator's words: "A".
 - **Rejected:** B (a new project-only key: one more fingerprint for peers), C (defer: the caller check would record the host key as the main session).
 - **How:** neither key is operator-reserved in `lib/config.sh`, so the agent set them with `fw config set` and committed; effective at the next `claude-fw --termlink` start and sidecar start. Peers told the new fingerprint.
+
+### 2026-12-27 — soak started on .107 (runme-20261227T191022Z, rc=0)
+- **Live:** hub binary 0.12.13+1073.g103d9aea6 on .107 (restarted, hub.id cacc73ea32b121dd unchanged), and by the existing action 6 also on .121, .122 and .132, where the check stays off. Runme 52 set `.107` to `log` with host key d1993c2c3ec44c94 listed; the hub's report agreed. Soak started 2026-12-27T19:28Z.
+- **First reading (minutes in):** pass 1 (claude-termlink, 6738c073bbcc587a, a sidecar send), unsigned 21 (channel.post 15, channel.create 6). The measured report for AC3 is taken after the soak.
 
 ### 2026-12-27 — log-mode slice 1: how the client decides to sign, and how the host key is known
 - **Chose:** the client probes `hub.version` once per address per process and signs only when the hub answers `caller_check: 1` with a `hub_id`; the hub always strips `caller` before routing; the shared host key is a fingerprint list file (`caller-check-shared-keys`); an `enforce` or broken setting runs as `log`. Design note §12.
