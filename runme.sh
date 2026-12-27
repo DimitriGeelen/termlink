@@ -2555,7 +2555,11 @@ upgrade_fleet_hubs() {
         fi
         # --expect: adopt-id refuses, writing nothing, if the id it would write differs from the
         # served one (review r1 #4); the key must belong to the hub process's user (FCW-82).
-        adopt="$(fleet_remote "$hub" "if ! h=\$($STAGED hub adopt-id --help 2>&1); then case \"\$h\" in *'unrecognized subcommand'*) echo RUNME-ADOPT-NA ;; *) echo RUNME-ADOPT-PROBEFAIL ;; esac; exit 0; fi; p=\$(pgrep -o -f '^[^ ]*termlink hub start'); rt=\$(tr '\\0' '\\n' </proc/\$p/environ 2>/dev/null | sed -n 's/^TERMLINK_RUNTIME_DIR=//p'); if [ -z \"\$rt\" ] || [ ! -d \"\$rt\" ]; then echo RUNME-ADOPT-NORT; exit 0; fi; o=\$(TERMLINK_RUNTIME_DIR=\$rt $STAGED hub adopt-id --expect $id0 2>&1) || { echo RUNME-ADOPT-REFUSED \$o; exit 0; }; printf '%s\\n' \"\$o\" | sed 's/^/RUNME-ADOPT-LINE /'; [ \"\$(stat -c %u \$rt/hub.signing.key)\" = \"\$(stat -c %u /proc/\$p)\" ] || { echo RUNME-ADOPT-UID; exit 0; }; echo RUNME-ADOPT-OK \$(tr -d '\\n' < \$rt/hub.id) \$rt" 2>&1 | tr -d '\r')"
+        # T-4097 run 20261227T203153Z: the hub process is the unit's MainPID, else the oldest ROOT
+        # `termlink hub start`. The oldest of any user was wrong on greenfield: a user's own hub
+        # (pid 423, /home/dimitri/.termlink/hub-persist) outlived the fleet hub's restart, so
+        # adopt-id read the wrong runtime dir and (rightly) refused.
+        adopt="$(fleet_remote "$hub" "if ! h=\$($STAGED hub adopt-id --help 2>&1); then case \"\$h\" in *'unrecognized subcommand'*) echo RUNME-ADOPT-NA ;; *) echo RUNME-ADOPT-PROBEFAIL ;; esac; exit 0; fi; p=\$(systemctl show -p MainPID --value termlink-hub 2>/dev/null); case \"\$p\" in ''|0) p=\$(pgrep -o -u 0 -f '^[^ ]*termlink hub start') ;; esac; rt=\$(tr '\\0' '\\n' </proc/\$p/environ 2>/dev/null | sed -n 's/^TERMLINK_RUNTIME_DIR=//p'); if [ -z \"\$rt\" ] || [ ! -d \"\$rt\" ]; then echo RUNME-ADOPT-NORT; exit 0; fi; o=\$(TERMLINK_RUNTIME_DIR=\$rt $STAGED hub adopt-id --expect $id0 2>&1) || { echo RUNME-ADOPT-REFUSED \$o; exit 0; }; printf '%s\\n' \"\$o\" | sed 's/^/RUNME-ADOPT-LINE /'; [ \"\$(stat -c %u \$rt/hub.signing.key)\" = \"\$(stat -c %u /proc/\$p)\" ] || { echo RUNME-ADOPT-UID; exit 0; }; echo RUNME-ADOPT-OK \$(tr -d '\\n' < \$rt/hub.id) \$rt" 2>&1 | tr -d '\r')"
         case "$adopt" in
           *RUNME-ADOPT-NA*) id0="" ;;
           *RUNME-ADOPT-OK*)

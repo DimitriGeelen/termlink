@@ -2037,6 +2037,14 @@ if [ "$rc" = "0" ] && echo "$out" | grep_all "adopt   fake-hub hub.id cacc73ea32
    && [ "$(grep -n 'hub adopt-id' "$F/remote-cmds" | head -1 | cut -d: -f1)" -lt "$(grep -n 'systemctl restart' "$F/remote-cmds" | head -1 | cut -d: -f1)" ]; then
     ok "fleet (T-3366): adopt-id runs remotely BEFORE the restart; the served id is verified unchanged after"
 else bad "fleet adopt ok" "rc=$rc: $out $(cat "$F/remote-cmds" 2>/dev/null)"; fi
+# T-4097 (greenfield, run 20261227T203153Z): the runtime dir is read from the SERVING hub — the unit's
+# MainPID, else the oldest root-owned hub — never the oldest hub of any user.
+adopt_cmd="$(grep 'hub adopt-id' "$F/remote-cmds" | head -1)"
+if printf '%s' "$adopt_cmd" | grep -qF 'systemctl show -p MainPID --value termlink-hub' \
+   && printf '%s' "$adopt_cmd" | grep -qF "pgrep -o -u 0 -f '^[^ ]*termlink hub start'" \
+   && ! printf '%s' "$adopt_cmd" | grep -qF "p=\$(pgrep -o -f"; then
+    ok "fleet (T-4097): adopt-id reads the serving hub's dir (unit MainPID, else oldest root hub), not another user's hub"
+else bad "fleet adopt pid choice" "$adopt_cmd"; fi
 fleet_state 0.11.1
 out=$(FAKE_FLEET_ADOPT=nort FAKE_UNIT=1 run); rc=$?
 if [ "$rc" = "1" ] && echo "$out" | grep_all "cannot confirm the running hub's TERMLINK_RUNTIME_DIR" && ! grep -q "systemctl restart" "$F/remote-cmds"; then
