@@ -10,13 +10,13 @@ description: >
 
 status: work-completed
 workflow_type: build
-owner: human
+owner: agent
 horizon: now
 tags: []
 components: []
 related_tasks: []
 created: 2026-05-04T19:54:18Z
-last_update: '2026-12-12T18:52:43Z'
+last_update: 2026-12-27T00:08:01Z
 date_finished: 2026-05-04T20:08:00Z
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:43Z'
@@ -168,3 +168,7 @@ out=$(timeout 7 target/release/termlink agent recent --target-fp d1993c2c3ec44c9
       T-1438 vendored-arc heartbeat from dimitrimintdev (x86_64, Linux) at 2026-06-13T15:17:01+02:00. Binary: /usr/local/bin/termlink (termlink 0.9.1542).
   ```
 - **Note:** Human [REVIEW] AC remains UNCHECKED — sovereignty; evidence provided for batch-confirm.
+
+### 2026-12-27T00:08:01Z — status-update [task-update-agent]
+- **Change:** owner: human → agent
+- **Reason:** operator ruling A 2026-12-27 (T-2940 R1): waits only on agent bug tasks T-4080/T-4081

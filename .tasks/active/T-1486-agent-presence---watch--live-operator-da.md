@@ -6,13 +6,13 @@ description: >
 
 status: work-completed
 workflow_type: build
-owner: human
+owner: agent
 horizon: now
 tags: []
 components: []
 related_tasks: []
 created: 2026-05-04T15:28:20Z
-last_update: '2026-12-12T18:52:43Z'
+last_update: 2026-12-27T00:08:00Z
 date_finished: 2026-05-04T15:39:29Z
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:43Z'
@@ -140,3 +140,7 @@ out=$(timeout 5 target/release/termlink agent presence --watch --watch-interval 
   [exit=124]
   ```
 - **Note:** Human [REVIEW] AC remains UNCHECKED — sovereignty; evidence provided for batch-confirm.
+
+### 2026-12-27T00:08:00Z — status-update [task-update-agent]
+- **Change:** owner: human → agent
+- **Reason:** operator ruling A 2026-12-27 (T-2940 R1): waits only on agent bug tasks T-4080/T-4081

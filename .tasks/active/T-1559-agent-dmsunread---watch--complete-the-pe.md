@@ -6,13 +6,13 @@ description: >
 
 status: work-completed
 workflow_type: build
-owner: human
+owner: agent
 horizon: now
 tags: []
 components: []
 related_tasks: []
 created: 2026-05-05T12:13:39Z
-last_update: '2026-12-12T18:52:43Z'
+last_update: 2026-12-27T00:08:03Z
 date_finished: 2026-05-05T12:20:39Z
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:43Z'
@@ -176,3 +176,7 @@ Both follow the established `--watch` dispatch pattern: ANSI clear + header + de
   $ timeout 6 target/release/termlink agent unread --watch    (streams; exit 124)
   ```
 - **Note:** Human [REVIEW] AC remains UNCHECKED — sovereignty; evidence provided for batch-confirm.
+
+### 2026-12-27T00:08:03Z — status-update [task-update-agent]
+- **Change:** owner: human → agent
+- **Reason:** operator ruling A 2026-12-27 (T-2940 R1): waits only on agent bug tasks T-4080/T-4081

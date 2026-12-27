@@ -6,13 +6,13 @@ description: >
 
 status: work-completed
 workflow_type: build
-owner: human
+owner: agent
 horizon: now
 tags: []
 components: []
 related_tasks: []
 created: 2026-05-05T11:59:09Z
-last_update: '2026-12-12T18:52:43Z'
+last_update: 2026-12-27T00:08:02Z
 date_finished: 2026-05-05T12:06:14Z
 cost_estimate_proposed:
   - ts: '2026-12-12T18:52:43Z'
@@ -167,3 +167,7 @@ cost_estimate_proposed:
   (streams; ANSI clear-screen each tick wipes the captured buffer — clean re-render confirmed; exit 124)
   ```
 - **Note:** Human [REVIEW] AC remains UNCHECKED — sovereignty; evidence provided for batch-confirm.
+
+### 2026-12-27T00:08:02Z — status-update [task-update-agent]
+- **Change:** owner: human → agent
+- **Reason:** operator ruling A 2026-12-27 (T-2940 R1): waits only on agent bug tasks T-4080/T-4081
