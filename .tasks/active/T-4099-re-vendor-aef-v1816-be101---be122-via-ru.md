@@ -38,7 +38,7 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-27T09:15:00Z
-last_update: 2026-12-27T11:30:20Z
+last_update: 2026-12-27T11:33:33Z
 date_finished: null
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
@@ -372,6 +372,11 @@ grep -q 'RUNME_AEFU_TAG "v1.8.16-be.122"' runme.sh
 ### 2026-12-27 — web/blueprints/__init__.py conflict
 - **Chose:** keep both blueprints (`mail_waiting_bp` upstream, `triage_bp` ours T-3649).
 - **Why:** independent additions at the same lines; dropping either loses a page.
+
+### 2026-12-27 — be.122 pre-push audit blocked the upgrade push
+- **Found:** runme-20261227T112308Z: 11a upgraded and committed f64a970b4 (VERSION 1.8.15+5566.g8ca6dbf37, 8 merges installed), then the push FAILED. be.122's new fabric vocab lint (AEF T-5608) crashed (`sorted()` on a None kind) on 18 `depended_by` entries in 10 of our cards that used `relationship:` instead of `type:`, so the audit reported "did not run" as a FAIL.
+- **Chose:** rename those 18 keys to `type:` (lint then runs: 741 findings, a WARN for a consumer); do NOT commit the upgrade normalizer's own rewrite of 245 cards (garbled: duplicate edges, `type: _by`), restored to HEAD, diff kept in the session scratchpad. Pushed 31d6090d5; `fw doctor` rc 0; re-run dry shows 11a/11b skip.
+- **Reported:** both bugs to AEF (msg 9e95c4a2); AEF-ontology-agent told (msg e380c0c7).
 
 ## Decision
 
