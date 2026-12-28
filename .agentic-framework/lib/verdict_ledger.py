@@ -117,6 +117,7 @@ import shlex
 import shutil
 import stat
 import time
+import unicodedata
 import uuid
 from collections import Counter
 from typing import Callable, Iterable, Iterator, NamedTuple, NoReturn
@@ -252,6 +253,9 @@ class LauncherPathError(VerdictRefused):
 
 #: What a command or file the ledger depends on raises when it cannot be run or read.
 RUN_ERRORS = (OSError, subprocess.SubprocessError)
+#: What makes `_records_only` answer "work": git gave no answer (HistoryUnreadable is a ValueError, and
+#: commit_records.HistoryRecordError one of RUN_ERRORS), or committed content no reader expected (T-5982 round 4).
+_UNDECIDED = (*RUN_ERRORS, ValueError, KeyError, AttributeError, TypeError, RecursionError)
 
 
 class AppendFailed(OSError):
@@ -3804,7 +3808,7 @@ def _identity_keys(identity: str) -> set[str]:
 _TRAILER_RE = re.compile(r"^\s*Co-Authored-By:\s*(.+?)\s*$", re.IGNORECASE | re.MULTILINE)
 #: The registers this ledger and the cost log append to, and the operator's rulings and mention marks
 #: (lib/recorded_ruling.py, lib/mention_mark.py). A commit is a review record, not the task's work,
-#: only when it adds whole rows to these or new evidence reports (`_records_only`).
+#: only when it adds whole rows to these or new evidence reports (`_records_only`, which has the exceptions).
 _REGISTERS = frozenset(str(p) for p in (
     VERDICTS, RECORDED, REFUSALS, APPLIED, DISPATCHES, RUNS, COMPLETIONS, ACKS, COMMIT_ERRORS,
     DISCARDED, VISION_PROBES, review_policy.COST_LEDGER,
@@ -3949,21 +3953,307 @@ def _by_the_judge(c: commit_records.Commit) -> bool:
                 & {c.author, c.author_email, c.committer, c.committer_email})
 
 
+def _folded(text: str) -> str:
+    """`text` for a comparison that ignores letter case and how an accented letter is stored."""
+    return unicodedata.normalize("NFC", text).casefold()
+
+
+_LINKS_EVER: dict[tuple, frozenset[str]] = {}
+
+
+def _links_ever(root: Path, *revs: str) -> frozenset[str]:
+    """Every path of the project, `_folded`, that is or was a symbolic link (or a submodule, whose content is not
+    here to read) in any commit that `revs`, full commit ids, reach. '' stands for one whose name is not text.
+    Raises when git cannot answer, and when its answer is not one record for each parent of each commit it listed
+    (one for a commit with none), in that order: it can pass over a commit without a word (T-5982 round 5)."""
+    commit_records.require_complete_history(root)
+    key = (str(root), *revs)
+    if key not in _LINKS_EVER:
+        listed = commit_records.ids_with_parents(root, *revs)
+        if not listed:
+            return frozenset()
+        # "<id> <parent>": a record even where nothing differs, which `-m` leaves out for a merge
+        asked = [(sha, p) for sha, parents in listed for p in (parents or [""])]
+        tok = commit_records._git(root, ["diff-tree", "--stdin", "--always", "--root", "-r", "-z", "--raw",
+                                         "--no-abbrev", "--no-renames", "--no-ext-diff", "--no-textconv",
+                                         "--ignore-submodules=none"],
+                                  "".join(f"{sha} {p}".strip() + "\n" for sha, p in asked).encode(),
+                                  warnings=False).split(b"\0")
+        if tok.pop() != b"":
+            raise HistoryUnreadable("the links in the history could not be read")
+        got, i = set(), 0
+        for sha, _ in asked:
+            if tok[i:i + 1] != [sha.encode()]:
+                raise HistoryUnreadable(f"git did not say what commit {sha[:9]} changed")
+            i += 1
+            while i < len(tok) and tok[i].startswith(b":"):
+                f = tok[i].split(b" ")
+                if len(f) != 5 or not all(tok[i + 1:i + 2]):
+                    raise HistoryUnreadable(f"a change of commit {sha[:9]} could not be read")
+                if {f[0][1:], f[1]} & {b"120000", b"160000"}:
+                    got.add(tok[i + 1])
+                i += 2
+        if i != len(tok):
+            raise HistoryUnreadable("git answered about more commits than were asked for")
+        prefix = os.fsencode(_prefix(root))
+        names = [n[len(prefix):].decode("utf-8", "replace") for n in got if n.startswith(prefix)]
+        _LINKS_EVER[key] = frozenset("" if "\ufffd" in n else _folded(n) for n in names)
+    return _LINKS_EVER[key]
+
+
+#: What no plain path holds: a character of a pattern, variable or escape, a place in a file (`:12`, `#part`), a
+#: control character.
+_NOT_PLAIN_RE = re.compile(r"[*?\[\]{}$%\\~:#\x00-\x1f\x7f]|\.\.")
+_HELD_AT: dict[tuple[str, str, str], bool] = {}
+
+
+def _held_at(root: Path, sha: str, paths: Iterable[str]) -> bool:
+    """Whether commit `sha` holds each of `paths`, as the project names them, as a regular file. Not so a directory:
+    it can have held more than git was told of when it was read, a link to a report too (T-5982 round 6). A path
+    through a link is not held: git does not follow one. Raises when git cannot answer."""
+    paths, key = {*paths}, str(root)
+    ask = {f"{_prefix(root)}{p}": p for p in paths if (key, sha, p) not in _HELD_AT}
+    for some in _batches(ask):
+        rows = _tree_rows(_git_raw(root, "--literal-pathspecs", "ls-tree", "--full-tree", "-z", sha, "--", *some))
+        for f in some:
+            _HELD_AT[key, sha, ask[f]] = f in rows and rows[f][0] in _REGULAR
+    return all(_HELD_AT[key, sha, p] for p in paths)
+
+
+def _parse_exact(line: str) -> dict | None:
+    """The row in `line`, or None when it is none or names a field twice anywhere: `json.loads` keeps the last value
+    and says nothing of the others, so such a line can hold a citation no reader sees (T-5982 round 6)."""
+    def once(pairs: list[tuple[str, object]]) -> dict:
+        if len({k for k, _ in pairs}) != len(pairs):
+            raise ValueError("a field is named twice")
+        return dict(pairs)
+    return _parse(line, once)
+
+
+def _texts(value, at: tuple = ()) -> Iterator[tuple[tuple, str]]:
+    """(where it is, the text) for every text in a parsed row: the names of the fields that lead to it from the row,
+    in full, and the number of its place in each list. The name of a field, at any depth, is a text too and is at
+    (), where no value can be: so no name is ever taken for the value of a field (T-5982 round 9)."""
+    if isinstance(value, str):
+        yield at, value
+    elif isinstance(value, dict):
+        for k, v in value.items():
+            yield (), k
+            yield from _texts(v, (*at, k))
+    elif isinstance(value, list):
+        for i, v in enumerate(value):
+            yield from _texts(v, (*at, i))
+
+
+#: The fields of a row that are not searched for a citation, each only while its value has the form the recorder
+#: gives it: an id, a time, a digest or a word of a fixed list, none of which can name a path. All others are
+#: searched: a caller, a reviewer or a task wrote them, or (`check`, `judgement`) they repeat such text. A field is
+#: the row's own, not one of that name further down; for `evidence_sha256` it is each value directly in it.
+_NO_CITATION = {(k,): re.compile(v) for k, v in {
+    "id": r"V-[0-9]{8}-[0-9a-f]{8}", "ts": r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z",
+    "task": r"T-[0-9]+", "ac_digest": r"[0-9a-f]{12}", "revision": r"[0-9a-f]{40}|[0-9a-f]{64}",
+    "evidence_sha256": r"[0-9a-f]{64}", "outcome": "|".join(OUTCOMES), "verdict": "|".join(_STATE.values())}.items()}
+_SLASHES_RE = re.compile(r"[/\\]+(?:\.[/\\]+)*")
+#: Where a row holds its own ids (`_texts`), each with the form the framework gives it. They have the row's task in
+#: them, so rule 2 of `_mentions` is not asked of them about a report of the task in the row's `task`: else every row
+#: would cite every report of its task, the row of the very commit that is judged too, and ruling "1" would never
+#: apply. About a report of any other task it is asked, and so are the other rules always. (T-5982 rounds 8, 9)
+_DISPATCH = r"judge-t-[0-9]+-r[0-9]+(?:-[a-z0-9]+)*-[0-9a-f]{12}"
+_REVIEWER = f"reviewer-{_DISPATCH}(?::[a-z0-9-]+)?"
+_OWN_IDS = {k: re.compile(v) for k, v in {
+    ("dispatch_id",): _DISPATCH, ("worker",): f"reviewer-{_DISPATCH}", ("reviewer",): _REVIEWER,
+    ("run_id",): r"run-t-[0-9]+-[0-9a-f]+",
+    ("judgement", "judge"): _REVIEWER, ("judgement", "judged"): r"T-[0-9]+#AC[0-9]+"}.items()}
+
+#: Characters without a width, and the dashes that are written for a `-`.
+_NO_WIDTH_RE = re.compile("[\u200b-\u200d\u2060\ufeff]")
+_DASH_RE = re.compile("[\u2010-\u2015\u2212\ufe58\ufe63\uff0d]")
+
+
+def _comparable(text: str) -> str:
+    """`text` as the rule of `_mentions` compares it, a link's name too: `_folded`, without characters that have no
+    width, every dash as `-`, and every separator between two names (`//`, `/./`, a backslash) as one `/`."""
+    return _SLASHES_RE.sub("/", _folded(_DASH_RE.sub("-", _NO_WIDTH_RE.sub("", text))))
+
+
+def _readings(text: str) -> set[str]:
+    """The ways `_mentions` reads a text, each `_comparable`: as it is, and with a blank for each line break or tab
+    that is written out (`\\n`), for each character without a width, and for both. Else the `n` of `\\nT-9`, or the
+    `x` of `x<no width>T-9`, would stand right before the task id."""
+    unescaped = re.sub(r"\\[nrt]", " ", text)
+    return {_comparable(x) for t in (text, unescaped) for x in (t, _NO_WIDTH_RE.sub(" ", t))}
+
+
+@functools.lru_cache(maxsize=256)
+def _mentions(path: str, links: frozenset[str]) -> Callable[[str, bool], bool]:
+    """The one rule for text outside the evidence fields (T-5982 round 8; operator ruling 2026-12-27, a blunt rule):
+    what says whether a text may cite the report `path`. It may when ANY of these holds for any of its `_readings`:
+    1. it has the report's name in it, with or without `.md`;
+    2. it has the report's task id in it (`t-9`; not `t-90`, not `xt-9`). Not asked when the second argument says
+       that the text is one of the own ids of a row on that very task (_OWN_IDS);
+    3. it has REPORT_DIR in it, not followed at once by the folder of another task;
+    4. it has the last name of one of `links` in it;
+    5. a word in it has a `/` and a character of a pattern, a variable or a home folder, or `..`.
+    There is no other condition on what stands around a name: each one that was tried let some spelling through."""
+    want = _comparable(path)
+    stem, task = os.path.basename(want).removesuffix(".md"), re.escape(want.split("/")[-2])
+    named = re.compile(rf"(?<![a-z0-9]){task}(?![0-9])")
+    folder = re.compile(rf"{re.escape(_comparable(REPORT_DIR))}(?!/(?!{task}(?![0-9]))t-[0-9])")
+    last = {_comparable(x).rsplit("/", 1)[-1].strip() for x in links}
+
+    def may(text: str, own_id: bool = False) -> bool:
+        return any(stem in t or not own_id and named.search(t) is not None or folder.search(t) is not None
+                   or any(n in t for n in last)
+                   or any("/" in w and re.search(r"[*?\[\]{}$%~]|\.\.", w) for w in t.split())
+                   for t in _readings(text))
+    return may
+
+
+def _may_cite(root: Path, sha: str, row: dict | None, path: str, links: frozenset[str]) -> bool:
+    """Whether a line that commit `sha` added to VERDICTS may cite the report `path` (`AC<n>-<dispatch id>.md`),
+    itself or a directory it is in. `row` is `_parse_exact` of the line. When it is not certain, it may: the commit
+    is then work.
+
+    T-5982 round 5: for the evidence, this says what does NOT cite the report, and all else may. The recorder keeps
+    a path as the reviewer spelled it, so a list of the ways to cite one was never complete. A line does not cite
+    it only when
+    - no text anywhere in the row, field names included, holds the report's name without its `.md`;
+    - `evidence` is a list of texts and `evidence_sha256` an object, the shape the recorder writes. Only a missing
+      `evidence_sha256` is let pass: rows older than it have none;
+    - each text of those two names something else: it is a plain relative path (no blank at either end, no `.` or
+      `..` or empty part, nothing of _NOT_PLAIN_RE), not a directory the report is in, not one of `links`
+      (`_links_ever`), below one or above one, and commit `sha` holds it as a regular file (`_held_at`);
+    - every other text passes the one rule of `_mentions` (_NO_CITATION has the few that are not asked). A text that
+      is, word for word, one of those two fields has been asked already.
+    Letter case and how an accented letter is stored are ignored, except in `_held_at`: there a path is exact.
+    Raises when git cannot answer.
+    Limits: outside the evidence, a text that has none of the five in it is not seen: prose ("the first report"), a
+    folder above REPORT_DIR (`.context/reviews`), one a link is in, a pattern without a `/` (`AC*.md`)."""
+    if row is None:
+        return True
+    ev, hashes = row.get("evidence"), row.get("evidence_sha256", {})
+    if not isinstance(ev, list) or not isinstance(hashes, dict) or not all(isinstance(e, str) for e in ev):
+        return True
+    want = _folded(path)
+    stem = os.path.basename(want).removesuffix(".md")
+
+    def elsewhere(e: str) -> bool:
+        n = _folded(e)
+        return not (e != e.strip() or _NOT_PLAIN_RE.search(e) or {"", "."} & {*e.split("/")}
+                    or want.startswith(f"{n}/")
+                    or any(not x or f"{n}/".startswith(f"{x}/") or x.startswith(f"{n}/") for x in links))
+
+    held = {*ev, *hashes}
+    if not all(map(elsewhere, held)):
+        return True
+    mentions, task = _mentions(path, links), row.get("task")
+    same_task = isinstance(task, str) and _NO_CITATION["task",].fullmatch(task) and _folded(task) == want.split("/")[-2]
+    for at, t in _texts(row):
+        if stem in _folded(t):
+            return True
+        skip = _NO_CITATION.get(at[:1] if at[:1] == ("evidence_sha256",) and len(at) == 2 else at)
+        if t in held or skip and skip.fullmatch(t):
+            continue
+        if mentions(t, bool(same_task and at in _OWN_IDS and _OWN_IDS[at].fullmatch(t))):
+            return True
+    return not _held_at(root, sha, held)
+
+
+def _names_a_co_author(c: commit_records.Commit, worker: str) -> bool:
+    """Whether commit `c` carries a Co-Authored-By trailer that names anyone but `worker`, a tool included. The
+    producer check counts every such name (`_commit_identities`), so the worker is not its only author then.
+    THE ONE PLACE for this condition (T-5982 round 4): narrow it here. Raises when the message is not text."""
+    return any(t not in (worker, f"{worker} <{c.author_email}>") for t in _TRAILER_RE.findall(c.message))
+
+
+def _worker_emails(did: str) -> set[str]:
+    """The addresses the framework gives a review worker's commits, all fixed by its dispatch: what `record --commit`
+    sets, what `_commit_rows_once` derives from the worker's name, and the one every reviewer shared before T-3655."""
+    return {f"{who}@aef.local" for who in ("reviewer", f"reviewer+{did}", f"reviewer+{worker_identity(did)}")}
+
+
+def _judge_rewrites_its_own_evidence(root: Path, c: commit_records.Commit, changes: list[_Change],
+                                     rewrites: list[_Change]) -> bool:
+    """Whether the evidence files that commit `c` rewrote, emptied or deleted (`rewrites`, among all its
+    `changes`) are the reports of the judge who made it, first cited by the verdicts it records there, or
+    dropped by it and cited by no verdict at all.
+    T-5982, operator rulings 2026-12-27, "narrow the rule" and then "1" (a judge may also empty or delete
+    its own report that no verdict row ever cites): such a commit is a review record, not work.
+    All of these hold:
+
+    - One judge made it. It adds verdict rows, and every one names a signed review dispatch of its task
+      and the worker derived from that dispatch; that worker is the commit's only author and committer, by
+      name and by one address the framework gives it (`_worker_emails`), and no trailer names a co-author
+      (`_names_a_co_author`).
+      That is how `_worker_fault` binds a row to its worker and its commit. The commit's author alone, or
+      the row's `worker` alone, is text anyone can write.
+    - Each file is that dispatch's report on a criterion of that task, `AC<n>-<dispatch id>.md`, and stays
+      a plain file or goes.
+    - Either a row added in this commit cites the file, by its exact path, and no row that was recorded
+      before does: none that this commit's own history added, whether or not HEAD reaches it and whether or not
+      the row was still there, and none that HEAD's history added in a commit that does not come after this
+      one (a parallel branch).
+    - Or (ruling "1") the file is now empty or gone, and no row cites it: none it adds, and none that any
+      commit in its own history or HEAD's added, before it, after it or beside it. A row that cites it later
+      makes this commit work again.
+    What cites a file is asked of each row in the commit that added it (`_may_cite`).
+
+    Whether the file still is what a green row hashed is asked of the row, as always (`_row_fault`).
+    Raises when git cannot answer. The registry and HEAD can change, so the answer is not kept."""
+    log = next((x for x in changes if x.path == str(VERDICTS)), None)
+    added = _added_rows(root, [log])[0] if log else None
+    *lines, rest = _split_lines(added or b"")
+    rows = [r for ln in lines if (r := _parse_exact(ln.decode("utf-8"))) is not None]
+    if rest or not rows or len(rows) != len(lines) or not all(map(_is_verdict, rows)):
+        return False
+    did, task = str(rows[0]["dispatch_id"]), str(rows[0]["task"])
+    worker = worker_identity(did)
+    if {c.author.strip(), c.committer.strip()} != {worker} or c.author_email != c.committer_email \
+            or c.author_email not in _worker_emails(did) or any(
+            (r["dispatch_id"], r["task"], r.get("worker")) != (did, task, worker) for r in rows) \
+            or _names_a_co_author(c, worker) or any(_provenance_fault(root, task, r) for r in rows):
+        return False
+    own = re.compile(rf"{re.escape(f'{REPORT_DIR}/{task}/')}AC[0-9]+-{re.escape(did)}\.md")
+    if not all(own.fullmatch(x.path) and x.old_mode == _PLAIN and x.mode in (_PLAIN, _ABSENT)
+               for x in rewrites):
+        return False
+    files = [x.path for x in rewrites]
+    dropped = [x for x in rewrites if not any(x.path in r["evidence"] for r in rows)]
+    uncited = [x.path for x in dropped]
+    kept = [x.new for x in dropped if x.mode != _ABSENT]
+    now = _blobs(root, kept)
+    head = _head_checked(root)
+    links = _links_ever(root, head) | _links_ever(root, c.sha, f"^{head}")
+    if any(now.get(oid) != b"" for oid in kept):
+        return False
+    for tip in (head,) if _is_ancestor(root, c.sha, head) else (head, c.sha):
+        for v in _versions(root, VERDICTS, tip):
+            cited = {f for ln in v.added for f in files if _may_cite(root, v.sha, _parse_exact(ln), f, links)}
+            if cited.intersection(uncited) or (cited and v.sha != c.sha and not _is_ancestor(root, c.sha, v.sha)):
+                return False
+    return True
+
+
 def _records_only(root: Path, c: commit_records.Commit, paths: list[str]) -> bool:
     """Whether commit `c`, which changed `paths`, is a review record and not work (T-5879 round 3):
     every change adds whole rows to one of _REGISTERS, adds a new evidence report as a plain file, or
     adds whole lines to a file the project declared (REVIEW_RECORD_FILES, `declared_record_files`; T-5972).
-    Rewriting or deleting any of them, any other file under .context/reviews/, a path outside the project,
-    a merge, and an answer git cannot give are work.
+    One more change is allowed: a judge's rewrite, emptying or deletion of its own evidence reports in the
+    commit that records the first verdicts citing them, and, by the operator's ruling "1", its emptying or
+    deletion there of its own reports that no verdict row in any commit cites
+    (`_judge_rewrites_its_own_evidence`; T-5982).
+    Any other rewrite or deletion of any of them, any other file under .context/reviews/, a path outside
+    the project, a merge, an answer git cannot give, and content that cannot be read (_UNDECIDED) are work.
 
     A commit by _JUDGE_IDENTITY is one only when it is what `commit_run_end` makes: rows their writers
-    append (`_foreign_row`) added to the logs of _RUN_END_ROWS, and nothing else (round 5)."""
+    append (`_foreign_row`) added to the logs of _RUN_END_ROWS, and nothing else (round 5). That is asked
+    first, so the exception for a judge's own reports is never open to it (T-5982 round 3)."""
     try:
         own = [_in_project(_prefix(root), f) for f in paths]
         others = {f for f in own if not (f in _REGISTERS or _EVIDENCE_RE.fullmatch(f))}
         if not own or any(map(_record_file_fault, others)) or others and others - declared_record_files(root)[0]:
             return False
-    except (HistoryUnreadable, *RUN_ERRORS):
+    except _UNDECIDED:
         return False
     key = (str(root), c.sha)
     if key not in _RECORDS_ONLY:
@@ -3971,16 +4261,19 @@ def _records_only(root: Path, c: commit_records.Commit, paths: list[str]) -> boo
             changes = _changes(root, c.sha)
             logs = [x for x in changes if x.path in _REGISTERS]
             added = _added_rows(root, logs)
+            rewrites = [x for x in changes if _EVIDENCE_RE.fullmatch(x.path) and x.old_mode != _ABSENT]
             ok = bool(changes) and None not in added and all(
-                (x.old_mode, x.mode) == (_ABSENT, _PLAIN) if _EVIDENCE_RE.fullmatch(x.path)
+                x in rewrites or (x.old_mode, x.mode) == (_ABSENT, _PLAIN) if _EVIDENCE_RE.fullmatch(x.path)
                 else x.path in others and _adds_lines(root, x)
                 for x in changes if x.path not in _REGISTERS)
-            if ok and _by_the_judge(c):
+            if ok and _by_the_judge(c):         # first: the stricter rule holds for a rewrite too
                 ok = len(logs) == len(changes) and all(
                     Path(x.path) in _RUN_END_ROWS and not _foreign_row(Path(x.path), rows)
                     for x, rows in zip(logs, added))
+            elif ok and rewrites:
+                return _judge_rewrites_its_own_evidence(root, c, changes, rewrites)
             _RECORDS_ONLY[key] = ok
-        except (HistoryUnreadable, *RUN_ERRORS):
+        except _UNDECIDED:                      # KeyError: an answer without a blob asked for
             return False
     return _RECORDS_ONLY[key]
 
@@ -4630,10 +4923,10 @@ def load_ledger(root: Path) -> Ledger:
     return led
 
 
-def _parse(line: str) -> dict | None:
+def _parse(line: str, pairs_hook=None) -> dict | None:
     try:
-        obj = json.loads(line)
-    except ValueError:
+        obj = json.loads(line, object_pairs_hook=pairs_hook)
+    except (ValueError, RecursionError):        # nested too deep to read
         return None
     return obj if isinstance(obj, dict) else None
 
@@ -4774,9 +5067,9 @@ def _structural_fault(row: dict) -> str:
         if row["format"] != verdict_format.FORMAT:
             return f"row has an unknown verdict format {row['format']!r}"
         st = row.get("structured")
-        if (not isinstance(st, dict) or st.get("format") != verdict_format.FORMAT
-                or st.get("ac") != row["ac"]
-                or (st.get("criterion") or {}).get("vote") != row["outcome"]):
+        crit = st.get("criterion") if isinstance(st, dict) else None
+        if (not isinstance(crit, dict) or st.get("format") != verdict_format.FORMAT
+                or st.get("ac") != row["ac"] or crit.get("vote") != row["outcome"]):
             return "row's structured vote does not agree with the row (format, criterion, outcome)"
     # T-5883: a row that names a risk class, or says it was downgraded, must be what it says. Rows
     # without either field (every row recorded before T-5883) are unchanged.
