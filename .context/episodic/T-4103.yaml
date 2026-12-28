@@ -1,0 +1,81 @@
+# ============================================================================
+# EPISODIC MEMORY - T-4103: After AEF be.124: restore 4 fabric cards to 8d8e378b0^ and re-normalize (AEF T-6000)
+# ============================================================================
+# STATUS: AUTO-GENERATED
+# Hybrid episodic: git-mined timeline/metrics + task-file decisions/AC.
+# Generated: 2026-12-28T13:37:53Z
+# ============================================================================
+
+task_id: T-4103
+task_name: "After AEF be.124: restore 4 fabric cards to 8d8e378b0^ and re-normalize (AEF T-6000)"
+workflow_type: refactor
+enrichment_status: auto-complete  # Mechanical task — AC checked, no decisions to record
+
+# Timeline
+created: 2026-12-27T17:49:54Z
+completed: 2026-12-28T13:37:43Z
+duration_days: 1
+updates_count: 3
+first_commit: 2026-12-28T14:37:42+01:00
+last_commit: 2026-12-28T14:37:42+01:00
+
+# Summary (auto-generated from git commit messages)
+summary: |
+  4 fabric cards restored to 8d8e378b0^ and re-normalized by be.124 (AEF T-6000): one relation per pair, right direction
+
+# Key outcomes
+outcomes:
+  - 'After be.124 is vendored, the four cards (workflow-aef-task-lifecycle-tl-verify, scripts-check-verification-pipefail, scripts-check-unpaired-capture, scripts-check-vacuous-verification) are restored from 8d8e378b0^ and re-normalized by the upgrade''s normalizer'
+  - 'Result matches AEF''s expectation (msg e24b7233, from running the T-6000 code on our pre-be.123 shape): tl-verify `depends_on` empty and `depended_by` holding the three `tested_by`; each script card `depends_on` tl_verify `tests` and `depended_by` empty; nothing unmapped. Any difference is reported to 999'
+
+# Challenges (auto-detected from git: commits with fix/revert/bug/error)
+challenges:
+  # No challenges detected in commit messages
+
+# Decisions (task file Decisions section, joined with decisions.yaml by task id — T-4193)
+decisions:
+  # No decisions recorded (mechanical task or old template)
+
+# Artifacts (auto-mined from git --name-only)
+artifacts:
+  - '.fabric/components/scripts-check-unpaired-capture.yaml'
+  - '.fabric/components/scripts-check-vacuous-verification.yaml'
+  - '.fabric/components/scripts-check-verification-pipefail.yaml'
+  - '.fabric/components/workflow-aef-task-lifecycle-tl-verify.yaml'
+  - '.tasks/active/T-4103-after-aef-be124-restore-4-fabric-cards-t.md'
+
+# Timeline (auto-mined from git log)
+git_timeline:
+  - time: '2026-12-28T14:37:42'
+    action: 'T-4103: 4 fabric cards restored to 8d8e378b0^ and re-normalized by be.124 (AEF T-6000): one relation per pair, right direction'
+
+# What worked well (requires judgment — [TODO] if enrichment_status is pending)
+successes:
+  # Completed successfully in 1 commit(s), 1187 min
+
+# Related tasks
+related_tasks:
+  blocked: []
+  absorbed: []
+  spawned: []
+
+# Tags for retrieval
+tags: []
+
+# Passive metrics (derived automatically — do not edit)
+metrics:
+  # git_mining: ok = the four counters below are measurements.
+  #             skipped = git could not be reached from PROJECT_ROOT; the
+  #             counters are null (absent measurement), NOT zero (T-3129).
+  git_mining: ok
+  wall_clock_minutes: 1187
+  commits: 2
+  files_changed: 7
+  lines_added: 139
+  lines_removed: 28
+  footprint_refreshed_at: '2026-12-28T13:38:00Z'
+  footprint_refreshed_by_commit: pre-commit
+
+# Metadata
+source_file: /opt/termlink/.tasks/completed/T-4103-after-aef-be124-restore-4-fabric-cards-t.md
+generated_by: context-agent-hybrid
