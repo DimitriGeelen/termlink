@@ -10,6 +10,8 @@ depends_on: []
 depended_by:
 - target: crates/termlink-hub/src/lib.rs
   type: called_by
+- target: crates/termlink-hub/src/caller_check.rs
+  type: read_by
 last_verified: 2026-11-27
 created_by: unknown
 last_enriched: '2026-11-27'

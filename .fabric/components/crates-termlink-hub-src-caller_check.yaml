@@ -3,24 +3,27 @@ name: caller_check
 type: source
 subsystem: hub
 location: crates/termlink-hub/src/caller_check.rs
-tags: [identity, caller-check, key-card, log-mode, T-4097]
-
-purpose: "T-4097: per-call caller identity at the hub, log mode only. Checks the signed caller block on each state-changing request against the caller's key card and counts one outcome per call (pass, unsigned, no-card, card-mismatch, shared-key, replay, stale, ...). Refuses nothing; hub.caller_check_report returns the counts."
+tags:
+- identity
+- caller-check
+- key-card
+- log-mode
+- T-4097
+purpose: 'T-4097: per-call caller identity at the hub, log mode only. Checks the signed caller block on each state-changing
+  request against the caller''s key card and counts one outcome per call (pass, unsigned, no-card, card-mismatch, shared-key,
+  replay, stale, ...). Refuses nothing; hub.caller_check_report returns the counts.'
 purpose_source: manual
-
 depends_on:
-  - target: crates/termlink-session/src/caller_sig.rs
-    type: calls
-  - target: crates/termlink-hub/src/key_card.rs
-    type: reads
-  - target: crates/termlink-hub/src/hub_identity.rs
-    type: reads
-
+- target: crates/termlink-session/src/caller_sig.rs
+  type: calls
+- target: crates/termlink-hub/src/key_card.rs
+  type: reads
+- target: crates/termlink-hub/src/hub_identity.rs
+  type: reads
 depended_by:
-  - target: crates/termlink-hub/src/server.rs
-    type: called_by
-  - target: crates/termlink-hub/src/router.rs
-    type: called_by
-
+- target: crates/termlink-hub/src/router.rs
+  type: called_by
+- target: crates/termlink-hub/src/server.rs
+  type: called_by
 last_verified: 2026-12-27
 created_by: T-4097

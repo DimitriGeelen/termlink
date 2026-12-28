@@ -3,24 +3,26 @@ name: caller_sig
 type: source
 subsystem: session
 location: crates/termlink-session/src/caller_sig.rs
-tags: [identity, caller-check, signing, T-4097]
-
-purpose: "T-4097: the signed caller block on a hub request. Canonical signed bytes (hub id, method, params digest, time, nonce), signer resolution (declared agent id with an existing key, never the host default), and the probe answer that says a hub strips the block. Shared by the client and the hub so the bytes cannot drift."
+tags:
+- identity
+- caller-check
+- signing
+- T-4097
+purpose: 'T-4097: the signed caller block on a hub request. Canonical signed bytes (hub id, method, params digest, time, nonce),
+  signer resolution (declared agent id with an existing key, never the host default), and the probe answer that says a hub
+  strips the block. Shared by the client and the hub so the bytes cannot drift.'
 purpose_source: manual
-
 depends_on:
-  - target: crates/termlink-session/src/agent_identity.rs
-    type: calls
-
+- target: crates/termlink-session/src/agent_identity.rs
+  type: calls
 depended_by:
-  - target: crates/termlink-session/src/client.rs
-    type: called_by
-  - target: crates/termlink-hub/src/caller_check.rs
-    type: called_by
-  - target: crates/termlink-hub/src/server.rs
-    type: called_by
-  - target: crates/termlink-hub/src/router.rs
-    type: called_by
-
+- target: crates/termlink-hub/src/caller_check.rs
+  type: called_by
+- target: crates/termlink-hub/src/router.rs
+  type: called_by
+- target: crates/termlink-hub/src/server.rs
+  type: called_by
+- target: crates/termlink-session/src/client.rs
+  type: called_by
 last_verified: 2026-12-27
 created_by: T-4097
