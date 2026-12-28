@@ -4,12 +4,12 @@ name: "Re-vendor AEF v1.8.16-be.123 -> be.124 via runme 11a"
 description: >
   Operator ruling A 2026-12-27 ('What do you suggest' -> A). be.124 (a4351d2fb) carries T-6000 (fabric normalizer mirror fix, unblocks T-4103), T-5987 (cron install from a linked worktree names the main checkout's crontab; T-2815), T-5982, T-5985, T-5976. Same route as T-4099/T-4100: preserved-file merge set, runme 11a retargeted, fw doctor, field report to AEF.
 
-status: started-work
+status: work-completed
 workflow_type: build
 owner: agent
-horizon: now
+horizon: null
 tags: []
-components: []
+components: [runme.sh]
 related_tasks: []
 # write_set:                      # T-3512: optional — globs (relative to PROJECT_ROOT)
 #                                 # naming the files this task intends to write. Declared
@@ -38,8 +38,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-27T21:04:11Z
-last_update: 2026-12-27T22:37:05Z
-date_finished: null
+last_update: 2026-12-28T13:41:13Z
+date_finished: 2026-12-28T13:41:13Z
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -68,10 +68,10 @@ date_finished: null
 
 ### Agent
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
-- [ ] Every preserved file's be.123 -> be.124 state compared (public mirror, sha256); each changed one 3-way merged into `.context/vendor-merges/T-4104` with a MANIFEST.tsv
-- [ ] runme 11a retargeted (tag v1.8.16-be.124, a marker absent at be.123 and present at be.124, task T-4104, merges T-4104); fixtures pass
-- [ ] After the operator's run: VERSION names a4351d2fb, `fw doctor` no new FAIL, `fw review estate-status` still PASS with 4 entries
-- [ ] Field report to AEF: WORKS/FAILS, doctor, our tests, T-6000 (via T-4103), T-5987
+- [x] Every preserved file's be.123 -> be.124 state compared (public mirror, sha256); each changed one 3-way merged into `.context/vendor-merges/T-4104` with a MANIFEST.tsv
+- [x] runme 11a retargeted (tag v1.8.16-be.124, a marker absent at be.123 and present at be.124, task T-4104, merges T-4104); fixtures pass
+- [x] After the operator's run: VERSION names a4351d2fb, `fw doctor` no new FAIL, `fw review estate-status` still PASS with 4 entries
+- [x] Field report to AEF: WORKS/FAILS, doctor, our tests, T-6000 (via T-4103), T-5987
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -275,6 +275,9 @@ date_finished: null
 # reports a FAIL ("Enforcement baseline CHANGED") that accumulates silently.
 # Origin: T-1849/T-1730/T-1731 each added a legitimate hook without refreshing
 # the baseline — FAIL sat for multiple sessions until T-1886 cleaned up.
+grep -q a4351d2fb .agentic-framework/VERSION
+grep -q T-6000 .agentic-framework/agents/fabric/lib/normalize.py
+test -f .context/vendor-merges/T-4104/MANIFEST.tsv
 
 ## RCA
 
@@ -372,3 +375,16 @@ date_finished: null
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-4104-re-vendor-aef-v1816-be123---be124-via-ru.md
 - **Context:** Initial task creation
+
+### 2026-12-28T13:41:13Z — status-update [task-update-agent]
+- **Change:** status: started-work → work-completed
+
+## Reviewer Verdict (v1.5)
+
+- **Scan ID:** R-18d7745b
+- **Timestamp:** 2026-12-28T13:41:15Z
+- **Catalogue:** v1.3-seed
+- **Overall:** PASS
+- **Scope:** static anti-pattern scan; PASS means no anti-pattern was found, not that the criteria hold
+- **Needs Human:** no
+- **Findings:** none
