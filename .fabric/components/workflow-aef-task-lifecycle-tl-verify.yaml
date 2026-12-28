@@ -12,13 +12,7 @@ purpose: 'Workflow step (aef:uid tl_verify, node agt_10_completion, serviceTask)
 workflow: aef-task-lifecycle
 aef_uid: tl_verify
 bpmn_node_id: agt_10_completion
-depends_on:
-- target: scripts/check-unpaired-capture.sh
-  type: tests
-- target: scripts/check-vacuous-verification.sh
-  type: tests
-- target: scripts/check-verification-pipefail.sh
-  type: tests
+depends_on: []
 created_by: T-2839
 last_verified: '2026-08-27'
 pseudocode: 'The gate runs each ## Verification line under `set -eo pipefail` as

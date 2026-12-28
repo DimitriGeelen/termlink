@@ -8,9 +8,7 @@ purpose: '(no --no-heartbeat: these checks have no heartbeat companion to skip. 
 depends_on:
 - target: workflow/aef-task-lifecycle/tl_verify
   type: tests
-depended_by:
-- target: workflow/aef-task-lifecycle/tl_verify
-  type: tested_by
+depended_by: []
 last_verified: 2026-08-26
 created_by: unknown
 last_enriched: '2026-09-25'

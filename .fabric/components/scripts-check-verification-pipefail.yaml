@@ -11,8 +11,6 @@ depends_on:
 depended_by:
 - target: tests/verification-pipefail-check-fixtures.sh
   type: called_by
-- target: workflow/aef-task-lifecycle/tl_verify
-  type: tested_by
 last_verified: 2026-08-20
 created_by: unknown
 last_enriched: '2026-10-18'

@@ -1,13 +1,18 @@
 ---
 id: T-4103
-name: "After AEF be.124: restore 4 fabric cards to 8d8e378b0^ and re-normalize (AEF T-6000)"
+name: "After AEF be.124: restore 4 fabric cards to 8d8e378b0^ and re-normalize (AEF
+  T-6000)"
 description: >
-  be.123's normalizer reversed the tested_by mirror on workflow-aef-task-lifecycle-tl-verify and the three scripts-check-{verification-pipefail,unpaired-capture,vacuous-verification} cards. AEF fixed it in T-6000 (e1ae48221, ships in be.124) but cannot repair already-normalized cards. After be.124 is vendored: git checkout 8d8e378b0^ -- those four cards, run the upgrade's normalize, diff, commit.
+  be.123's normalizer reversed the tested_by mirror on workflow-aef-task-lifecycle-tl-verify
+  and the three scripts-check-{verification-pipefail,unpaired-capture,vacuous-verification}
+  cards. AEF fixed it in T-6000 (e1ae48221, ships in be.124) but cannot repair already-normalized
+  cards. After be.124 is vendored: git checkout 8d8e378b0^ -- those four cards, run
+  the upgrade's normalize, diff, commit.
 
-status: captured
+status: started-work
 workflow_type: refactor
 owner: agent
-horizon: later
+horizon: now
 tags: []
 components: []
 related_tasks: []
@@ -38,8 +43,8 @@ related_tasks: []
 #                                 # session from consuming the captured→started-work transition the demo
 #                                 # worker expects to drive. Origin OBS-057.
 created: 2026-12-27T17:49:54Z
-last_update: 2026-12-27T17:49:54Z
-date_finished: null
+last_update: 2026-12-28T13:37:42Z
+date_finished:
 # revisit_at: YYYY-MM-DD          # T-1451: set on DEFER decisions to enable G-053 daily revisit scan
 # revisit_evidence_needed:        # T-1451: one-line description of what evidence makes the revisit actionable
 # ── BVP scoring fields (T-1918, arc-006). See docs/reports/T-1915-bvp-inception.md for semantics. ──
@@ -50,20 +55,38 @@ date_finished: null
 #                                 # from bvp_scores: on any driver (M3 v2-delta). Shape: list of timestamped entries.
 # cost_estimate:                  # F8 composite: 0.6×blast_radius + 0.3×tier + 0.1×effort.
 #                                 # Q2 fallback: T-shirt S/M/L/XL mapped to 2/4/6/8 when blast_radius is not yet computable.
+bvp_scores_proposed:
+  - ts: '2026-12-28T13:36:02Z'
+    estimator: bvp-estimator-v1-heuristic
+    scores:
+      D1: 0
+      D2: 0
+      D3: 0
+      D4: 0
+      F-RECALL: 0
+    rationale: D1=0 (no-signal); D2=0 (no-signal); D3=0 (no-signal); D4=0 
+      (no-signal); F-RECALL=0 (no-signal)
+    rubric_sha: e4a00f38e801
 ---
 
 # T-4103: After AEF be.124: restore 4 fabric cards to 8d8e378b0^ and re-normalize (AEF T-6000)
 
 ## Context
 
-<!-- One sentence for small tasks. Link to design docs for substantial ones. -->
+**Background / trigger:** Reviewing be.123's fabric rewrite (T-4102), we found tl-verify's three tested_by edges stated twice, once per direction. AEF confirmed a normalizer bug (T-6000), fixed it in be.124 (vendored 2026-12-28, T-4104), and said already-normalized cards must be restored and normalized again (msgs d2fae168, e24b7233).
+
+**Problem / hypothesis:** Four cards (workflow-aef-task-lifecycle-tl-verify and the three scripts-check-* cards it names) carry be.123's reversed copies; the fixed normalizer cannot repair them because they now look authored.
+
+**Goal:** Restore the four cards to 8d8e378b0^ (their state before be.123), run be.124's normalizer over them, and keep its result if it matches AEF's expectation.
+
+**Expected outcome:** One relation per pair in the right direction on all four cards (tl-verify: depends_on empty, depended_by three tested_by; each script card: depends_on tl_verify tests, depended_by empty); nothing else in the map changes; result reported to AEF.
 
 ## Acceptance Criteria
 
 ### Agent
 <!-- Criteria the agent can verify (code, tests, commands). P-010 gates on these. -->
-- [ ] After be.124 is vendored, the four cards (workflow-aef-task-lifecycle-tl-verify, scripts-check-verification-pipefail, scripts-check-unpaired-capture, scripts-check-vacuous-verification) are restored from 8d8e378b0^ and re-normalized by the upgrade's normalizer
-- [ ] Result matches AEF's expectation (msg e24b7233, from running the T-6000 code on our pre-be.123 shape): tl-verify `depends_on` empty and `depended_by` holding the three `tested_by`; each script card `depends_on` tl_verify `tests` and `depended_by` empty; nothing unmapped. Any difference is reported to 999
+- [x] After be.124 is vendored, the four cards (workflow-aef-task-lifecycle-tl-verify, scripts-check-verification-pipefail, scripts-check-unpaired-capture, scripts-check-vacuous-verification) are restored from 8d8e378b0^ and re-normalized by the upgrade's normalizer
+- [x] Result matches AEF's expectation (msg e24b7233, from running the T-6000 code on our pre-be.123 shape): tl-verify `depends_on` empty and `depended_by` holding the three `tested_by`; each script card `depends_on` tl_verify `tests` and `depended_by` empty; nothing unmapped. Any difference is reported to 999
 
 ### Human
 <!-- Criteria requiring human verification (UI/UX, subjective quality). Not blocking.
@@ -267,6 +290,8 @@ date_finished: null
 # reports a FAIL ("Enforcement baseline CHANGED") that accumulates silently.
 # Origin: T-1849/T-1730/T-1731 each added a legitimate hook without refreshing
 # the baseline — FAIL sat for multiple sessions until T-1886 cleaned up.
+python3 -c "import yaml,sys; d=yaml.safe_load(open('.fabric/components/workflow-aef-task-lifecycle-tl-verify.yaml')); b=d.get('depended_by') or []; sys.exit(0 if not d.get('depends_on') and sorted(e['type'] for e in b)==['tested_by']*3 else 1)"
+python3 -c "import yaml,sys; c=['scripts-check-verification-pipefail','scripts-check-unpaired-capture','scripts-check-vacuous-verification']; ok=all([(e['target'],e['type']) for e in (yaml.safe_load(open('.fabric/components/'+n+'.yaml')).get('depends_on') or [])]==[('workflow/aef-task-lifecycle/tl_verify','tests')] for n in c); sys.exit(0 if ok else 1)"
 
 ## RCA
 
@@ -364,3 +389,7 @@ date_finished: null
 - **Action:** Created task via task-create agent
 - **Output:** /opt/termlink/.tasks/active/T-4103-after-aef-be124-restore-4-fabric-cards-t.md
 - **Context:** Initial task creation
+
+### 2026-12-28T13:36:00Z — status-update [task-update-agent]
+- **Change:** status: captured → started-work
+- **Change:** horizon: later → now
